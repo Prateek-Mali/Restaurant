@@ -30,4 +30,7 @@ orderSchema.pre('validate', function calculateTotal(next) {
   next();
 });
 
+// Fast count of a table's recent orders (order limit).
+orderSchema.index({ table: 1, createdAt: -1 });
+
 module.exports = mongoose.model('Order', orderSchema);

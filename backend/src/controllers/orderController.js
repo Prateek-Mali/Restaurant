@@ -17,6 +17,16 @@ async function placeOrder(req, res) {
 
   const { table, restaurant } = await resolveTableContext(tableId);
 
+  // Stops spam: a table can place at most 3 orders in 10 minutes.
+  const recentOrders = await Order.countDocuments({ table: table._id, createdAt: { $gte: new Date(Date.now() - 10 * 60 * 1000) } });
+  if (recentOrders >= 3) {
+    return res.status(429).json({
+      success: false,
+      code: 'TOO_MANY_ORDERS',
+      message: 'Too many orders from this table. Please wait a few minutes or ask a waiter.',
+    });
+  }
+
   // Only this restaurant's dishes: an id from another restaurant's menu is treated
   // as nonexistent, so nobody can order across restaurants.
   const menuItemIds = items.map((i) => i.menuItem);
@@ -35,6 +45,9 @@ async function placeOrder(req, res) {
     }
 
     const quantity = Number(requested.quantity) || 1;
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
+      return res.status(400).json({ success: false, message: 'Quantity must be between 1 and 50' });
+    }
     orderItems.push({
       menuItem: menuItem._id,
       name: menuItem.name,
