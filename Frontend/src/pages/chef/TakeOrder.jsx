@@ -1,3 +1,4 @@
+import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import tableService from '../../services/tableService';
@@ -16,6 +17,8 @@ export function TakeOrder() {
     <div style={{ padding: 28, background: '#FAF6F0', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box' }}>
       <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 22, color: '#2B2420' }}>Take an order</div>
       <div style={{ fontSize: 13, color: '#8C8073', margin: '4px 0 20px' }}>Pick the table you're ordering for.</div>
+
+      <QrOrderingSwitch />
 
       {!tables ? (
         <div style={{ color: '#8C8073', fontSize: 14 }}>Loading tables…</div>

@@ -1,3 +1,4 @@
+const Restaurant = require('../models/Restaurant');
 const { v4: uuidv4 } = require('uuid');
 const Table = require('../models/Table');
 const { generateTableQR } = require('../utils/generateQR');
@@ -39,8 +40,21 @@ async function resolveTable(req, res) {
       tableId: table.tableId,
       status: table.status,
       restaurantName: restaurant.name,
+      qrOrdering: restaurant.qrOrdering !== false,
     },
   });
+}
+
+// GET /api/tables/qr-ordering — admin or waiter
+async function getQrOrdering(req, res) {
+  const restaurant = await Restaurant.findById(req.restaurantId).select('qrOrdering');
+  res.json({ success: true, qrOrdering: restaurant.qrOrdering !== false });
+}
+
+// PATCH /api/tables/qr-ordering { on } — admin or waiter
+async function setQrOrdering(req, res) {
+  const restaurant = await Restaurant.findByIdAndUpdate(req.restaurantId, { qrOrdering: Boolean(req.body.on) }, { new: true });
+  res.json({ success: true, qrOrdering: restaurant.qrOrdering });
 }
 
 // GET /api/tables — admin-only
@@ -82,4 +96,4 @@ async function deleteTable(req, res) {
   res.json({ success: true, message: 'Table deleted' });
 }
 
-module.exports = { createTable, getAllTables, getTableById, resolveTable, regenerateQR, deleteTable };
+module.exports = { getQrOrdering, setQrOrdering, createTable, getAllTables, getTableById, resolveTable, regenerateQR, deleteTable };

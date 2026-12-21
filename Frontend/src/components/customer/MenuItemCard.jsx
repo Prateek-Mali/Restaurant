@@ -94,7 +94,7 @@ export function MenuItemCard({ item, quantity, onAdd, onInc, onDec }) {
       </div>
 
       <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>
-        {!available ? null : quantity > 0 ? (
+        {!available || !onAdd ? null : quantity > 0 ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#F2EAE0', borderRadius: 999, padding: '4px 8px' }}>
             <div
               onClick={() => onDec(item._id)}

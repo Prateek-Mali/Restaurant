@@ -24,4 +24,14 @@ async function deleteTable(id) {
   await api.delete(`/tables/${id}`);
 }
 
-export default { getAllTables, resolveTable, createTable, regenerateQR, deleteTable };
+async function getQrOrdering() {
+  const { data } = await api.get('/tables/qr-ordering');
+  return data.qrOrdering;
+}
+
+async function setQrOrdering(on) {
+  const { data } = await api.patch('/tables/qr-ordering', { on });
+  return data.qrOrdering;
+}
+
+export default { getQrOrdering, setQrOrdering, getAllTables, resolveTable, createTable, regenerateQR, deleteTable };

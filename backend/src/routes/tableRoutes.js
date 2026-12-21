@@ -1,5 +1,7 @@
 const express = require('express');
 const {
+  getQrOrdering,
+  setQrOrdering,
   createTable,
   getAllTables,
   getTableById,
@@ -14,6 +16,8 @@ const router = express.Router();
 router.get('/resolve/:tableId', resolveTable);
 // Waiters list tables to open a table's menu and order on the customer's behalf.
 router.get('/', protect, restrictTo('admin', 'waiter'), getAllTables);
+router.get('/qr-ordering', protect, restrictTo('admin', 'waiter'), getQrOrdering);
+router.patch('/qr-ordering', protect, restrictTo('admin', 'waiter'), setQrOrdering);
 
 router.use(protect, restrictTo('admin'));
 

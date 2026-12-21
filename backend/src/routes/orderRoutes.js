@@ -8,12 +8,12 @@ const {
   updateOrderStatus,
   getAllOrders,
 } = require('../controllers/orderController');
-const { protect, restrictTo } = require('../middleware/authMiddleware');
+const { protect, restrictTo, optionalAuth } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
 // Public customer flow
-router.post('/', placeOrder);
+router.post('/', optionalAuth, placeOrder);
 router.get('/table/:tableId', getOrdersByTable);
 
 // Chef/admin flow

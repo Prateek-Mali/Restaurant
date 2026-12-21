@@ -1,3 +1,4 @@
+import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
 import { useEffect, useState } from 'react';
 import paymentService from '../../services/paymentService';
 import orderService from '../../services/orderService';
@@ -96,6 +97,8 @@ export function Dashboard() {
       <div style={{ fontSize: 13, color: '#8C8073', marginBottom: 22 }}>
         Overview for {new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}
       </div>
+
+      <QrOrderingSwitch />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 24 }}>
         {statCards.map((stat) => (
