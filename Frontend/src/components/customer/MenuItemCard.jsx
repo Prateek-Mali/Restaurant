@@ -17,7 +17,8 @@ export function VegMark({ isVeg }) {
   );
 }
 
-export function MenuItemCard({ item, quantity, onAdd, onInc, onDec }) {
+export function MenuItemCard({ item, quantity, onAdd, onInc, onDec, lang }) {
+  const hi = lang === 'hi';
   const available = item.isAvailable;
 
   return (
@@ -73,7 +74,7 @@ export function MenuItemCard({ item, quantity, onAdd, onInc, onDec }) {
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3 }}>
         <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15, color: '#2B2420' }}>
           <VegMark isVeg={item.isVeg} />
-          {item.name}
+          {(hi && item.nameHi) || item.name}
         </div>
         <div
           style={{
@@ -86,7 +87,7 @@ export function MenuItemCard({ item, quantity, onAdd, onInc, onDec }) {
             overflow: 'hidden',
           }}
         >
-          {item.description}
+          {(hi && item.descriptionHi) || item.description}
         </div>
         <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 14, color: '#DE5B33', marginTop: 2 }}>
           {formatCurrency(item.price)}

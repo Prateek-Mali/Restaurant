@@ -7,6 +7,8 @@ import { MenuItemForm } from '../../components/admin/MenuItemForm';
 const EMPTY_FORM = {
   name: '',
   description: '',
+  nameHi: '',
+  descriptionHi: '',
   price: '',
   section: 'starters',
   group: 'cold',
@@ -51,6 +53,8 @@ export function ManageMenu() {
     setForm({
       name: item.name,
       description: item.description || '',
+      nameHi: item.nameHi || '',
+      descriptionHi: item.descriptionHi || '',
       price: String(item.price),
       section: item.section,
       group: item.group,

@@ -6,6 +6,9 @@ const menuItemSchema = new mongoose.Schema({
   restaurant: { type: mongoose.Schema.Types.ObjectId, ref: 'Restaurant', required: true, index: true },
   name: { type: String, required: true, trim: true },
   description: { type: String, trim: true },
+  // Optional Hindi text; customers who pick हिंदी see these, else the English.
+  nameHi: { type: String, trim: true },
+  descriptionHi: { type: String, trim: true },
   price: { type: Number, required: true, min: 0 },
 
   section: { type: String, required: true, enum: SECTIONS },

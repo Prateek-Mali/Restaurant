@@ -41,6 +41,18 @@ export function MenuItemForm({ mode, form, onChange, onCancel, onSave, saving, e
             />
           </Field>
 
+          <Field label="Name in Hindi (optional)">
+            <input value={form.nameHi || ''} onChange={(e) => onChange({ ...form, nameHi: e.target.value })} placeholder="जैसे: पनीर टिक्का" style={inputStyle} />
+          </Field>
+
+          <Field label="Description in Hindi (optional)">
+            <textarea
+              value={form.descriptionHi || ''}
+              onChange={(e) => onChange({ ...form, descriptionHi: e.target.value })}
+              style={{ ...inputStyle, resize: 'vertical', minHeight: 50 }}
+            />
+          </Field>
+
           <Field label="Price (₹)">
             <input
               type="number"
