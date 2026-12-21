@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import menuService from '../../services/menuService';
 import tableService from '../../services/tableService';
 import { useCart } from '../../hooks/useCart';
+import { useAuth } from '../../hooks/useAuth';
 import { useActiveOrder } from '../../hooks/useActiveOrder';
 import { useMenuTaxonomy, getSections, getGroups } from '../../hooks/useMenuTaxonomy';
 import { CustomerHeader } from '../../components/layout/CustomerHeader';
@@ -17,6 +18,7 @@ export function Menu() {
   const { lines, totalQuantity, subtotal, addItem, incItem, decItem, clearCart } = useCart();
   const { hasActiveOrder, latestStatus, total } = useActiveOrder(tableId);
   const { taxonomy, loading: taxonomyLoading } = useMenuTaxonomy();
+  const { user } = useAuth();
 
   const [table, setTable] = useState(null);
   const [items, setItems] = useState([]);
@@ -72,6 +74,8 @@ export function Menu() {
     );
   }
 
+  // Paused by the admin or a waiter: customers can look but not order. Staff still can.
+  const paused = table.qrOrdering === false && !['admin', 'waiter'].includes(user?.role);
   const q = search.trim().toLowerCase();
   const filteredItems = items.filter(
     (i) =>
@@ -89,6 +93,12 @@ export function Menu() {
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#FAF6F0', fontFamily: "'Public Sans', system-ui, sans-serif" }}>
       <CustomerHeader tableNumber={table.tableNumber} restaurantName={table.restaurantName} />
       {hasActiveOrder && <ActiveOrderBanner tableId={tableId} status={latestStatus} total={total} />}
+
+      {paused && (
+        <div style={{ margin: '8px 20px 0', padding: '12px 14px', borderRadius: 12, background: '#FCE3D6', color: '#C24A26', fontSize: 13, fontWeight: 600 }}>
+          Ordering from the phone is paused right now. Please ask a waiter to take your order.
+        </div>
+      )}
 
       <div style={{ display: 'flex', gap: 8, padding: '10px 20px 4px', alignItems: 'center' }}>
         <input
@@ -123,7 +133,7 @@ export function Menu() {
               key={item._id}
               item={item}
               quantity={lines[item._id]?.quantity || 0}
-              onAdd={addItem}
+              onAdd={paused ? undefined : addItem}
               onInc={incItem}
               onDec={decItem}
             />

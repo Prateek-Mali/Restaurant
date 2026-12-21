@@ -13,6 +13,8 @@ const restaurantSchema = new mongoose.Schema(
     status: { type: String, enum: ['active', 'suspended'], default: 'active' },
     // null = no expiry. Access stops automatically the day after this date.
     paidUntil: { type: Date, default: null },
+    // Admin or waiter can pause customer QR ordering (e.g. in a rush). Staff can still order.
+    qrOrdering: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

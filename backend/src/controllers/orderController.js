@@ -17,6 +17,16 @@ async function placeOrder(req, res) {
 
   const { table, restaurant } = await resolveTableContext(tableId);
 
+  // Paused by the admin or a waiter: only this restaurant's staff can still place orders.
+  const isStaff = req.user && String(req.user.restaurant) === String(restaurant._id);
+  if (restaurant.qrOrdering === false && !isStaff) {
+    return res.status(403).json({
+      success: false,
+      code: 'ORDERING_PAUSED',
+      message: 'Ordering from the phone is paused right now. Please ask a waiter to take your order.',
+    });
+  }
+
   // Stops spam: a table can place at most 3 orders in 10 minutes.
   const recentOrders = await Order.countDocuments({ table: table._id, createdAt: { $gte: new Date(Date.now() - 10 * 60 * 1000) } });
   if (recentOrders >= 3) {
