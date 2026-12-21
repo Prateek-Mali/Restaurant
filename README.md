@@ -144,16 +144,14 @@ Run it **before** deploying the new backend: the new code refuses records that h
 
 ### Testing the QR flow from a real phone
 
-`localhost` won't work — on a phone it resolves to the phone itself. Use your machine's LAN IP:
+`localhost` won't work — on a phone it resolves to the phone itself. QR codes are built from `FRONTEND_URL`, so point it at your machine's LAN IP (`ipconfig getifaddr en0` on a Mac):
 
 ```bash
 # backend/.env
 FRONTEND_URL=http://192.168.x.x:5173
-
-# Frontend/.env
-VITE_API_URL=http://192.168.x.x:5000/api
-VITE_SOCKET_URL=http://192.168.x.x:5000
 ```
+
+Leave `VITE_API_URL` / `VITE_SOCKET_URL` **unset** in `Frontend/.env` for local dev: the Vite dev server then proxies `/api` and `/socket.io` to the backend on `localhost:1000`, so the phone only needs to reach port 5173. Set them only for production builds.
 
 Vite already binds to `0.0.0.0` (`host: true`), so a phone on the same Wi-Fi can reach it.
 
