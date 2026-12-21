@@ -5,7 +5,8 @@ import { useAuth } from '../../hooks/useAuth';
 export function ChefLogin() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
+  // A shared owner link (?email=) fills the email in for them.
+  const [email, setEmail] = useState(() => new URLSearchParams(window.location.search).get('email') || '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(() => {
     const notice = sessionStorage.getItem('loginNotice') || '';

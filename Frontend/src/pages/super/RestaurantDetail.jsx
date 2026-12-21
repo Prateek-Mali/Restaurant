@@ -152,6 +152,8 @@ export function RestaurantDetail() {
             ))}
           </Card>
 
+          <ShareLogin restaurant={restaurant} admin={staff.find((u) => u.role === 'admin')} />
+
           <Card>
             <SectionTitle>Recent errors</SectionTitle>
             <ErrorList errors={recentErrors} showRestaurant={false} />
@@ -175,6 +177,37 @@ export function RestaurantDetail() {
 }
 
 const two = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 };
+
+// The link to hand the owner: opens the staff login with their email filled in.
+function ShareLogin({ restaurant, admin }) {
+  const [copied, setCopied] = useState(false);
+  const link = `${window.location.origin}/chef/login${admin ? `?email=${encodeURIComponent(admin.email)}` : ''}`;
+  const message = `Your ${restaurant.name} panel: ${link}${admin ? `\nLogin email: ${admin.email}` : ''}`;
+  const phone = (restaurant.ownerPhone || '').replace(/\D/g, '');
+
+  function copy() {
+    navigator.clipboard.writeText(message).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  return (
+    <Card>
+      <SectionTitle>Share login link with owner</SectionTitle>
+      <div style={{ fontSize: 13.5, color: C.ink, background: '#F6F1EA', borderRadius: 10, padding: '10px 12px', wordBreak: 'break-all', marginBottom: 12 }}>{link}</div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <Btn kind="dark" onClick={copy}>{copied ? 'Copied ✓' : 'Copy link + email'}</Btn>
+        {phone && (
+          <Btn onClick={() => window.open(`https://wa.me/${phone.length === 10 ? `91${phone}` : phone}?text=${encodeURIComponent(message)}`, '_blank')}>
+            Send on WhatsApp
+          </Btn>
+        )}
+      </div>
+      <div style={{ fontSize: 12, color: C.muted, marginTop: 10 }}>Send the password separately. Use Reset password above if they don't have it.</div>
+    </Card>
+  );
+}
 
 function SectionTitle({ children }) {
   return <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 15, color: C.ink, marginBottom: 12 }}>{children}</div>;
