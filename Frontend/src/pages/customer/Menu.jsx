@@ -27,6 +27,11 @@ export function Menu() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [vegOnly, setVegOnly] = useState(false);
+  const [lang, setLang] = useState(() => localStorage.getItem('menuLang') || 'en');
+  function switchLang(next) {
+    setLang(next);
+    localStorage.setItem('menuLang', next);
+  }
 
   // The cart is shared by the whole app: empty it when moving to another table, so a
   // waiter's items for one table never show up on the next.
@@ -82,7 +87,7 @@ export function Menu() {
       (!vegOnly || i.isVeg === true) &&
       // Searching looks across the whole menu, not just the open category.
       (q
-        ? `${i.name} ${i.description || ''}`.toLowerCase().includes(q)
+        ? `${i.name} ${i.description || ''} ${i.nameHi || ''} ${i.descriptionHi || ''}`.toLowerCase().includes(q)
         : i.section === selection.section &&
           i.group === selection.group &&
           // No subgroup picked means "All" within this group.
@@ -114,6 +119,13 @@ export function Menu() {
         >
           🟢 Veg only
         </div>
+        <div style={{ flexShrink: 0, display: 'flex', borderRadius: 999, border: '1px solid #E7DCCC', background: '#fff', overflow: 'hidden', fontSize: 12.5, fontWeight: 700 }}>
+          {[['en', 'EN'], ['hi', 'हिं']].map(([key, label]) => (
+            <div key={key} onClick={() => switchLang(key)} style={{ padding: '9px 10px', cursor: 'pointer', background: lang === key ? '#2B2420' : 'transparent', color: lang === key ? '#fff' : '#8C8073' }}>
+              {label}
+            </div>
+          ))}
+        </div>
       </div>
 
       {!q && <CategoryTabs
@@ -134,6 +146,7 @@ export function Menu() {
               item={item}
               quantity={lines[item._id]?.quantity || 0}
               onAdd={paused ? undefined : addItem}
+              lang={lang}
               onInc={incItem}
               onDec={decItem}
             />
