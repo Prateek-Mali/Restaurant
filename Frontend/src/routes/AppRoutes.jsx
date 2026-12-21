@@ -5,6 +5,7 @@ import { ChefLayout } from '../components/layout/ChefLayout';
 import { ChefLogin } from '../pages/chef/ChefLogin';
 import { KitchenDashboard } from '../pages/chef/KitchenDashboard';
 import { Payments } from '../pages/chef/Payments';
+import { TakeOrder } from '../pages/chef/TakeOrder';
 import { Dashboard } from '../pages/admin/Dashboard';
 import { ManageMenu } from '../pages/admin/ManageMenu';
 import { ManageTables } from '../pages/admin/ManageTables';
@@ -45,6 +46,14 @@ export function AppRoutes() {
           element={
             <ProtectedRoute roles={['chef', 'admin', 'cashier']} redirectTo="/chef">
               <Payments />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="tables"
+          element={
+            <ProtectedRoute roles={['admin', 'waiter']} redirectTo="/chef">
+              <TakeOrder />
             </ProtectedRoute>
           }
         />
