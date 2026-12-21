@@ -2,6 +2,7 @@ import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
 import { useEffect, useState } from 'react';
 import paymentService from '../../services/paymentService';
 import orderService from '../../services/orderService';
+import tableService from '../../services/tableService';
 import { StatCard } from '../../components/admin/StatCard';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getElapsedMinutes } from '../../utils/formatElapsedTime';
@@ -37,13 +38,17 @@ function formatDelta(current, previous) {
 export function Dashboard() {
   const [revenue, setRevenue] = useState(null);
   const [orders, setOrders] = useState([]);
+  const [allOrders, setAllOrders] = useState([]);
+  const [tables, setTables] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([paymentService.getRevenueSummary(), orderService.getAllOrders()])
-      .then(([revenueData, allOrders]) => {
+    Promise.all([paymentService.getRevenueSummary(), orderService.getAllOrders(), tableService.getAllTables()])
+      .then(([revenueData, all, tableList]) => {
         setRevenue(revenueData);
-        setOrders(allOrders.slice(0, 6));
+        setOrders(all.slice(0, 6));
+        setAllOrders(all);
+        setTables(tableList);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -66,7 +71,35 @@ export function Dashboard() {
     { label: 'Revenue this month', value: formatCurrency(monthRevenue), delta: formatDelta(monthRevenue, prevMonthRevenue) },
   ];
 
-  const bestSellersRaw = revenue.topSellingItems.slice(0, 5);
+  // Today at a glance, from today's orders (cancelled ones left out).
+  // ponytail: counts all orders on the client; move to an API sum if a restaurant has many thousands.
+  const todayStr = new Date().toDateString();
+  const todayOrders = allOrders.filter((o) => o.status !== 'cancelled' && new Date(o.createdAt).toDateString() === todayStr);
+  const todaySales = todayOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+  const busyTables = tables.filter((t) => t.status === 'occupied').length;
+  const todayCards = [
+    { label: 'Orders today', value: String(todayOrders.length) },
+    { label: 'Average order today', value: formatCurrency(todayOrders.length ? todaySales / todayOrders.length : 0) },
+    { label: 'Tables busy now', value: `${busyTables} of ${tables.length}` },
+  ];
+
+  // Sales by hour today, shown from the first to the last busy hour (at least 10 AM–10 PM).
+  const byHour = Array(24).fill(0);
+  todayOrders.forEach((o) => (byHour[new Date(o.createdAt).getHours()] += o.totalAmount));
+  const busyHours = byHour.map((v, h) => (v ? h : null)).filter((h) => h !== null);
+  const fromHour = Math.min(10, ...busyHours);
+  const toHour = Math.max(22, ...busyHours);
+  const maxHour = Math.max(1, ...byHour);
+  const hourBars = byHour.slice(fromHour, toHour + 1).map((v, i) => ({ hour: fromHour + i, value: v, pct: `${Math.round((v / maxHour) * 100)}%` }));
+  const hourLabel = (h) => `${h % 12 || 12}${h < 12 ? 'a' : 'p'}`;
+
+  // Same dish name counted once, even if the menu has duplicates.
+  const merged = {};
+  revenue.topSellingItems.forEach((b) => (merged[b.name] = (merged[b.name] || 0) + b.quantitySold));
+  const bestSellersRaw = Object.entries(merged)
+    .map(([name, quantitySold]) => ({ name, quantitySold }))
+    .sort((a, b) => b.quantitySold - a.quantitySold)
+    .slice(0, 5);
   const maxCount = Math.max(1, ...bestSellersRaw.map((b) => b.quantitySold));
   const bestSellers = bestSellersRaw.map((b) => ({
     name: b.name,
@@ -100,10 +133,31 @@ export function Dashboard() {
 
       <QrOrderingSwitch />
 
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 16 }}>
+        {todayCards.map((stat) => (
+          <StatCard key={stat.label} {...stat} />
+        ))}
+      </div>
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 24 }}>
         {statCards.map((stat) => (
           <StatCard key={stat.label} {...stat} />
         ))}
+      </div>
+
+      <div style={{ background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 16, padding: 20, marginBottom: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 14 }}>
+          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15, color: '#2B2420' }}>Sales by hour (today)</div>
+          <div style={{ fontSize: 13, color: '#8C8073' }}>Total {formatCurrency(todaySales)}</div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 140 }}>
+          {hourBars.map((b) => (
+            <div key={b.hour} title={`${hourLabel(b.hour)}: ${formatCurrency(b.value)}`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
+              <div style={{ width: '100%', height: b.pct, minHeight: b.value ? 4 : 1, background: b.value ? '#DE5B33' : '#F2EAE0', borderRadius: '6px 6px 0 0' }} />
+              <div style={{ fontSize: 10.5, color: '#8C8073', marginTop: 6 }}>{hourLabel(b.hour)}</div>
+            </div>
+          ))}
+        </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 16 }}>
