@@ -20,11 +20,15 @@ export function Bill() {
   const [error, setError] = useState('');
   const [justPaid, setJustPaid] = useState(false);
   const [restaurantName, setRestaurantName] = useState('');
+  const [upiId, setUpiId] = useState(null);
 
   useEffect(() => {
     tableService
       .resolveTable(tableId)
-      .then((t) => setRestaurantName(t.restaurantName))
+      .then((t) => {
+        setRestaurantName(t.restaurantName);
+        setUpiId(t.upiId);
+      })
       .catch(() => {});
   }, [tableId]);
 
@@ -167,6 +171,23 @@ export function Bill() {
       </div>
 
       <div style={{ flexShrink: 0, padding: '14px 20px 28px', boxSizing: 'border-box', background: '#FAF6F0', borderTop: '1px solid #E7DCCC' }}>
+        {upiId ? (
+          // Free UPI deep link: opens GPay / PhonePe / Paytm with the amount filled in.
+          // ponytail: no auto-confirm — the cashier marks it paid after seeing the money arrive.
+          <>
+            <a
+              href={`upi://pay?pa=${upiId}&pn=${encodeURIComponent(restaurantName || 'Restaurant')}&am=${grandTotal.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Table ${tableNumber} bill`)}`}
+              style={{ display: 'block', textDecoration: 'none', background: '#DE5B33', color: '#fff', textAlign: 'center', padding: 16, borderRadius: 14, fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 15 }}
+            >
+              Pay {formatCurrency(grandTotal)} with UPI
+            </a>
+            <div style={{ marginTop: 8, fontSize: 12, color: '#8C8073', textAlign: 'center', lineHeight: 1.45 }}>
+              Opens GPay, PhonePe or Paytm. UPI ID: <b>{upiId}</b>
+              <br />
+              After paying, show it to the staff. They will confirm your bill.
+            </div>
+          </>
+        ) : (
         <div
           onClick={paying ? undefined : handlePay}
           style={{
@@ -183,6 +204,7 @@ export function Bill() {
         >
           {paying ? 'Processing…' : `Pay now · ${formatCurrency(grandTotal)}`}
         </div>
+        )}
       </div>
     </div>
   );

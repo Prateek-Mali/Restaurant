@@ -15,6 +15,8 @@ const restaurantSchema = new mongoose.Schema(
     paidUntil: { type: Date, default: null },
     // Admin or waiter can pause customer QR ordering (e.g. in a rush). Staff can still order.
     qrOrdering: { type: Boolean, default: true },
+    // Restaurant's UPI ID (e.g. tmc@okaxis). Shows a "Pay with UPI" button on the bill.
+    upiId: { type: String, trim: true, default: null, match: [/^[\w.-]{2,}@[a-zA-Z]{2,}$/, 'UPI ID looks wrong (example: name@okaxis)'] },
   },
   { timestamps: true }
 );

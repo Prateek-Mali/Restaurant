@@ -10,7 +10,7 @@ const { httpError } = require('../utils/tenant');
 
 // Everything here is for the platform owner (role superadmin) only.
 
-const EDITABLE = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'status', 'paidUntil'];
+const EDITABLE = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'status', 'paidUntil', 'upiId'];
 
 function startOfToday() {
   const d = new Date();
