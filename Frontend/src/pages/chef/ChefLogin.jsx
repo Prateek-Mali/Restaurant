@@ -7,7 +7,11 @@ export function ChefLogin() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => {
+    const notice = sessionStorage.getItem('loginNotice') || '';
+    sessionStorage.removeItem('loginNotice');
+    return notice;
+  });
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e) {
@@ -16,7 +20,7 @@ export function ChefLogin() {
     setSubmitting(true);
     try {
       const loggedInUser = await login(email, password);
-      navigate(loggedInUser.role === 'admin' ? '/admin' : '/chef');
+      navigate({ superadmin: '/super', admin: '/admin' }[loggedInUser.role] || '/chef');
     } catch (err) {
       // Only trust the message when it came from our own API. A response without
       // one means we hit something else entirely (a misconfigured API URL landing
@@ -55,9 +59,9 @@ export function ChefLogin() {
         }}
       >
         <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 20, color: '#2B2420' }}>
-          TMC
+          Sign in
         </div>
-        <div style={{ fontSize: 13, color: '#8C8073', marginBottom: 24 }}>Staff sign in</div>
+        <div style={{ fontSize: 13, color: '#8C8073', marginBottom: 24 }}>Restaurant staff and owners</div>
 
         <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#5A5148', marginBottom: 6 }}>
           Email

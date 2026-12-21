@@ -24,9 +24,16 @@ A QR-based restaurant ordering platform. Customers scan the QR code on their tab
 
 | Role | Auth | Can do |
 |---|---|---|
+| **Super admin** | JWT login | You, the platform owner. Add, edit, suspend and delete restaurants, set paid-until dates, manage every restaurant's logins, see errors and server health (`/super`) |
 | **Customer** | None — identified only by the scanned table | Browse menu, order, track status, view bill |
 | **Chef** | JWT login | See live orders, advance status, confirm payments |
-| **Admin** | JWT login | Everything above + manage menu, tables/QRs, staff, revenue |
+| **Admin** | JWT login | Everything above + manage menu, tables/QRs, staff, revenue — for their own restaurant only |
+
+### Multiple restaurants
+
+Every table, menu item, order, payment and staff login belongs to one restaurant, and each staff request only ever sees its own restaurant's data. Kitchen alerts go to a per-restaurant Socket.IO room that staff join with their login token.
+
+A restaurant stops working (staff are signed out, customers who scan see "ordering not available") when the super admin **suspends** it or its **paid-until** date passes. Server errors are saved to an `errorlogs` collection for 30 days and shown on the super admin's Errors page.
 
 ---
 
@@ -110,17 +117,30 @@ Open http://localhost:5173
 
 > Vite inlines these at **build** time. Changing them requires a rebuild — not just a restart.
 
-### Creating the first admin
+### Creating your super admin login
 
-On an **empty database**, `POST /api/auth/register` creates the first account as admin with no token required. Once any user exists, the endpoint locks down to admin-only.
+On an **empty database**, `POST /api/auth/register` creates the first account as the **super admin** with no token required. Once any user exists, the endpoint locks down to restaurant admins adding their own staff.
 
 ```bash
 curl -X POST http://localhost:5000/api/auth/register \
   -H "Content-Type: application/json" \
-  -d '{"name":"Owner","email":"owner@example.com","password":"yourpassword"}'
+  -d '{"name":"Your Name","email":"you@example.com","password":"yourpassword"}'
 ```
 
-Then sign in at `/chef/login` — admins land on `/admin`, chefs on `/chef`.
+Sign in at `/chef/login`: the super admin lands on `/super`, restaurant admins on `/admin`, chefs on `/chef`. Add restaurants and their owner logins from `/super`.
+
+### Upgrading an existing single-restaurant database
+
+Databases from before multi-restaurant support need a one-time migration. It moves every existing record into one restaurant (`RESTAURANT_NAME`, default `TMC`), fixes the table-number index, and creates your super admin. It is safe to run twice.
+
+```bash
+cd backend
+node scripts/migrate-to-multi-restaurant.js --dry-run     # preview, changes nothing
+SUPER_NAME="Your Name" SUPER_EMAIL=you@example.com SUPER_PASSWORD='...' \
+  node scripts/migrate-to-multi-restaurant.js
+```
+
+Run it **before** deploying the new backend: the new code refuses records that have no restaurant.
 
 ### Testing the QR flow from a real phone
 

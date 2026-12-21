@@ -1,13 +1,9 @@
 const mongoose = require('mongoose');
 const { SECTIONS, validateCategory } = require('../config/menuTaxonomy');
 
-// Category is a path, not a single value: section → group → subgroup.
-// Depth varies — Mains uses all three (Main Menu · Veg · Punjabi), while
-// Starters/Desserts/Beverages stop at the group (Desserts · Hot Desserts).
-// The enums below only catch the shape; the pre-validate hook enforces that the
-// combination actually exists in the taxonomy, since e.g. "hyderabadi" is a valid
-// subgroup under Non-Veg but not under Veg.
+
 const menuItemSchema = new mongoose.Schema({
+  restaurant: { type: mongoose.Schema.Types.ObjectId, ref: 'Restaurant', required: true, index: true },
   name: { type: String, required: true, trim: true },
   description: { type: String, trim: true },
   price: { type: Number, required: true, min: 0 },
@@ -36,6 +32,6 @@ menuItemSchema.pre('validate', function validateTaxonomy(next) {
 });
 
 // Makes browsing by section/group fast once the menu grows.
-menuItemSchema.index({ section: 1, group: 1, subgroup: 1 });
+menuItemSchema.index({ restaurant: 1, section: 1, group: 1, subgroup: 1 });
 
 module.exports = mongoose.model('MenuItem', menuItemSchema);

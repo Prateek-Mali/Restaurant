@@ -1,5 +1,31 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Restaurant = require('../models/Restaurant');
+const { BLOCK_MESSAGES } = require('../utils/tenant');
+
+// Verifies a Bearer token and returns its user, or null.
+async function userFromToken(token) {
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    return await User.findById(decoded.id);
+  } catch {
+    return null;
+  }
+}
+
+// Why this staff account can't be used right now, or null. Checked on every
+// request, so suspending a restaurant or a staff member takes effect at once
+// instead of waiting for their 7-day token to expire.
+// ponytail: one Restaurant lookup per request; cache it if request volume ever matters.
+async function accessBlock(user) {
+  if (!user.active) return { status: 403, message: 'This account has been deactivated' };
+  if (user.role === 'superadmin') return null;
+
+  const restaurant = await Restaurant.findById(user.restaurant);
+  const reason = restaurant ? restaurant.blockReason() : 'missing';
+  if (reason) return { status: 403, message: BLOCK_MESSAGES[reason], code: 'RESTAURANT_UNAVAILABLE' };
+  return null;
+}
 
 async function protect(req, res, next) {
   const authHeader = req.headers.authorization;
@@ -8,21 +34,20 @@ async function protect(req, res, next) {
     return res.status(401).json({ success: false, message: 'Not authorized, no token provided' });
   }
 
-  const token = authHeader.split(' ')[1];
-
-  let decoded;
-  try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET);
-  } catch (error) {
+  const user = await userFromToken(authHeader.split(' ')[1]);
+  if (!user) {
     return res.status(401).json({ success: false, message: 'Not authorized, invalid or expired token' });
   }
 
-  const user = await User.findById(decoded.id);
-  if (!user) {
-    return res.status(401).json({ success: false, message: 'Not authorized, user no longer exists' });
+  const block = await accessBlock(user);
+  if (block) {
+    return res.status(block.status).json({ success: false, message: block.message, code: block.code });
   }
 
   req.user = user;
+  // Every restaurant-scoped query filters on this. Undefined for the super admin,
+  // who is kept out of restaurant routes by restrictTo().
+  req.restaurantId = user.restaurant;
   next();
 }
 
@@ -37,23 +62,17 @@ function restrictTo(...roles) {
 
 // Populates req.user when a valid token is present, but never rejects the
 // request outright — lets a route decide its own authorization rules (used to
-// let registerStaff bootstrap the very first admin on an empty database).
+// let registerStaff bootstrap the very first account on an empty database).
 async function optionalAuth(req, res, next) {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return next();
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const user = await userFromToken(authHeader.split(' ')[1]);
+    if (user && !(await accessBlock(user))) {
+      req.user = user;
+      req.restaurantId = user.restaurant;
+    }
   }
-
-  const token = authHeader.split(' ')[1];
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.id);
-    if (user) req.user = user;
-  } catch {
-    // Invalid/expired token on an optional-auth route — proceed unauthenticated.
-  }
-
   next();
 }
 
-module.exports = { protect, restrictTo, optionalAuth };
+module.exports = { protect, restrictTo, optionalAuth, userFromToken, accessBlock };

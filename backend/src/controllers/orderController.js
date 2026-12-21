@@ -1,7 +1,8 @@
 const Order = require('../models/Order');
 const Table = require('../models/Table');
 const MenuItem = require('../models/MenuItem');
-const { getIO } = require('../config/socket');
+const { getIO, kitchenRoom } = require('../config/socket');
+const { resolveTableContext } = require('../utils/tenant');
 const { NEW_ORDER, ORDER_STATUS_UPDATED, PAYMENT_UPDATED } = require('../sockets/orderEvents');
 
 const UNPAID_STATUSES = ['placed', 'preparing', 'ready', 'served'];
@@ -14,13 +15,12 @@ async function placeOrder(req, res) {
     return res.status(400).json({ success: false, message: 'tableId and a non-empty items array are required' });
   }
 
-  const table = await Table.findOne({ tableId });
-  if (!table) {
-    return res.status(404).json({ success: false, message: 'Table not found' });
-  }
+  const { table, restaurant } = await resolveTableContext(tableId);
 
+  // Only this restaurant's dishes: an id from another restaurant's menu is treated
+  // as nonexistent, so nobody can order across restaurants.
   const menuItemIds = items.map((i) => i.menuItem);
-  const menuItems = await MenuItem.find({ _id: { $in: menuItemIds } });
+  const menuItems = await MenuItem.find({ _id: { $in: menuItemIds }, restaurant: restaurant._id });
   const menuItemMap = new Map(menuItems.map((m) => [m._id.toString(), m]));
 
   const orderItems = [];
@@ -43,7 +43,7 @@ async function placeOrder(req, res) {
     });
   }
 
-  const order = await Order.create({ table: table._id, items: orderItems, status: 'placed' });
+  const order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed' });
 
   table.status = 'occupied';
   await table.save();
@@ -51,7 +51,7 @@ async function placeOrder(req, res) {
   const populatedOrder = await order.populate('table', 'tableNumber tableId');
 
   const io = getIO();
-  io.to('kitchen').emit(NEW_ORDER, populatedOrder);
+  io.to(kitchenRoom(restaurant._id)).emit(NEW_ORDER, populatedOrder);
   io.to(`table:${tableId}`).emit(NEW_ORDER, populatedOrder);
 
   res.status(201).json({ success: true, order: populatedOrder });
@@ -59,10 +59,7 @@ async function placeOrder(req, res) {
 
 // GET /api/orders/table/:tableId — public, customer polls their own order status
 async function getOrdersByTable(req, res) {
-  const table = await Table.findOne({ tableId: req.params.tableId });
-  if (!table) {
-    return res.status(404).json({ success: false, message: 'Table not found' });
-  }
+  const { table } = await resolveTableContext(req.params.tableId);
 
   const orders = await Order.find({ table: table._id })
     .populate('table', 'tableNumber tableId')
@@ -72,7 +69,7 @@ async function getOrdersByTable(req, res) {
 
 // GET /api/orders/kitchen — chef/admin only. Active orders, oldest first.
 async function getKitchenOrders(req, res) {
-  const orders = await Order.find({ status: { $in: ['placed', 'preparing', 'ready'] } })
+  const orders = await Order.find({ restaurant: req.restaurantId, status: { $in: ['placed', 'preparing', 'ready'] } })
     .populate('table', 'tableNumber tableId')
     .sort({ createdAt: 1 });
 
@@ -88,7 +85,10 @@ async function updateOrderStatus(req, res) {
     return res.status(400).json({ success: false, message: 'Invalid status value' });
   }
 
-  const order = await Order.findById(req.params.id).populate('table', 'tableNumber tableId');
+  const order = await Order.findOne({ _id: req.params.id, restaurant: req.restaurantId }).populate(
+    'table',
+    'tableNumber tableId'
+  );
   if (!order) {
     return res.status(404).json({ success: false, message: 'Order not found' });
   }
@@ -97,7 +97,7 @@ async function updateOrderStatus(req, res) {
   await order.save();
 
   const io = getIO();
-  io.to('kitchen').emit(ORDER_STATUS_UPDATED, order);
+  io.to(kitchenRoom(req.restaurantId)).emit(ORDER_STATUS_UPDATED, order);
   io.to(`table:${order.table.tableId}`).emit(ORDER_STATUS_UPDATED, order);
 
   res.json({ success: true, order });
@@ -107,7 +107,7 @@ async function updateOrderStatus(req, res) {
 async function getAllOrders(req, res) {
   const { startDate, endDate } = req.query;
 
-  const filter = {};
+  const filter = { restaurant: req.restaurantId };
   if (startDate || endDate) {
     filter.createdAt = {};
     if (startDate) filter.createdAt.$gte = new Date(startDate);
@@ -123,7 +123,7 @@ async function getAllOrders(req, res) {
 
 // GET /api/orders/open-tabs — chef/admin only. Every table with unpaid orders, combined into one running bill.
 async function getOpenTabs(req, res) {
-  const orders = await Order.find({ status: { $in: UNPAID_STATUSES } })
+  const orders = await Order.find({ restaurant: req.restaurantId, status: { $in: UNPAID_STATUSES } })
     .populate('table', 'tableNumber tableId')
     .sort({ createdAt: 1 });
 
@@ -150,7 +150,7 @@ async function getOpenTabs(req, res) {
 // this (settle whole tab → free table → emit PAYMENT_UPDATED). If you're adding
 // Razorpay, share this logic rather than reimplementing it. docs/ADDING_PAYMENTS.md
 async function checkoutTable(req, res) {
-  const table = await Table.findById(req.params.tableId);
+  const table = await Table.findOne({ _id: req.params.tableId, restaurant: req.restaurantId });
   if (!table) {
     return res.status(404).json({ success: false, message: 'Table not found' });
   }
@@ -169,7 +169,7 @@ async function checkoutTable(req, res) {
   const totalAmount = orders.reduce((sum, o) => sum + o.totalAmount, 0);
 
   const io = getIO();
-  io.to('kitchen').emit(PAYMENT_UPDATED, { table, totalAmount, orderIds });
+  io.to(kitchenRoom(req.restaurantId)).emit(PAYMENT_UPDATED, { table, totalAmount, orderIds });
   io.to(`table:${table.tableId}`).emit(PAYMENT_UPDATED, { table, totalAmount, orderIds });
 
   res.json({ success: true, table, paidOrderIds: orderIds, totalAmount });

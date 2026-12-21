@@ -12,6 +12,7 @@ const orderItemSchema = new mongoose.Schema(
 
 const orderSchema = new mongoose.Schema(
   {
+    restaurant: { type: mongoose.Schema.Types.ObjectId, ref: 'Restaurant', required: true, index: true },
     table: { type: mongoose.Schema.Types.ObjectId, ref: 'Table', required: true },
     items: { type: [orderItemSchema], required: true },
     status: {

@@ -25,12 +25,18 @@ export function Menu() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([tableService.resolveTable(tableId), menuService.getMenu()])
+    Promise.all([tableService.resolveTable(tableId), menuService.getMenu(tableId)])
       .then(([tableData, menuItems]) => {
         setTable(tableData);
         setItems(menuItems);
       })
-      .catch(() => setError('This table QR code is not valid. Please ask staff for help.'))
+      .catch((err) =>
+        setError(
+          err.response?.data?.code === 'RESTAURANT_UNAVAILABLE'
+            ? 'Online ordering is not available at this restaurant right now. Please ask staff to take your order.'
+            : 'This table QR code is not valid. Please ask staff for help.'
+        )
+      )
       .finally(() => setLoading(false));
   }, [tableId]);
 
@@ -65,7 +71,7 @@ export function Menu() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#FAF6F0', fontFamily: "'Public Sans', system-ui, sans-serif" }}>
-      <CustomerHeader tableNumber={table.tableNumber} />
+      <CustomerHeader tableNumber={table.tableNumber} restaurantName={table.restaurantName} />
       {hasActiveOrder && <ActiveOrderBanner tableId={tableId} status={latestStatus} total={total} />}
 
       <CategoryTabs

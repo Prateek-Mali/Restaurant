@@ -13,6 +13,10 @@ import { Menu } from '../pages/customer/Menu';
 import { Cart } from '../pages/customer/Cart';
 import { OrderStatus } from '../pages/customer/OrderStatus';
 import { Bill } from '../pages/customer/Bill';
+import { SuperLayout } from '../components/layout/SuperLayout';
+import { Restaurants } from '../pages/super/Restaurants';
+import { RestaurantDetail } from '../pages/super/RestaurantDetail';
+import { Errors } from '../pages/super/Errors';
 
 export function AppRoutes() {
   return (
@@ -44,6 +48,19 @@ export function AppRoutes() {
         <Route path="menu" element={<ManageMenu />} />
         <Route path="tables" element={<ManageTables />} />
         <Route path="staff" element={<ManageStaff />} />
+      </Route>
+
+      <Route
+        path="/super"
+        element={
+          <ProtectedRoute roles={['superadmin']} redirectTo="/chef/login">
+            <SuperLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<Restaurants />} />
+        <Route path="restaurants/:id" element={<RestaurantDetail />} />
+        <Route path="errors" element={<Errors />} />
       </Route>
 
       <Route path="/menu/:tableId" element={<Menu />} />

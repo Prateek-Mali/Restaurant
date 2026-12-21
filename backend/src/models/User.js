@@ -5,7 +5,16 @@ const userSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String, required: true, select: false },
-  role: { type: String, enum: ['admin', 'chef'], required: true },
+  // superadmin = the platform owner: belongs to no restaurant and manages all of them.
+  role: { type: String, enum: ['superadmin', 'admin', 'chef'], required: true },
+  restaurant: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Restaurant',
+    index: true,
+    required() {
+      return this.role !== 'superadmin';
+    },
+  },
   active: { type: Boolean, default: true },
   createdAt: { type: Date, default: Date.now },
 });

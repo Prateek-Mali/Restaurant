@@ -1,4 +1,4 @@
-export function CustomerHeader({ tableNumber, title, onBack }) {
+export function CustomerHeader({ tableNumber, restaurantName, title, onBack }) {
   return (
     <div style={{ padding: '24px 20px 12px', boxSizing: 'border-box', background: '#FAF6F0', flexShrink: 0 }}>
       {onBack ? (
@@ -11,7 +11,7 @@ export function CustomerHeader({ tableNumber, title, onBack }) {
       ) : (
         <>
           <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 22, color: '#2B2420', letterSpacing: -0.3 }}>
-            TMC
+            {restaurantName || 'Menu'}
           </div>
           {tableNumber && (
             <div

@@ -8,8 +8,8 @@ async function getTaxonomy() {
   return data.taxonomy;
 }
 
-async function getMenu() {
-  const { data } = await api.get('/menu');
+async function getMenu(tableId) {
+  const { data } = await api.get('/menu', { params: { tableId } });
   return data.items;
 }
 
