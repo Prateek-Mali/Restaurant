@@ -17,10 +17,12 @@ router.post('/', placeOrder);
 router.get('/table/:tableId', getOrdersByTable);
 
 // Chef/admin flow
-router.get('/kitchen', protect, restrictTo('admin', 'chef'), getKitchenOrders);
-router.get('/open-tabs', protect, restrictTo('admin', 'chef'), getOpenTabs);
-router.patch('/checkout/:tableId', protect, restrictTo('admin', 'chef'), checkoutTable);
-router.patch('/:id/status', protect, restrictTo('admin', 'chef'), updateOrderStatus);
+// Kitchen board: chefs cook, waiters watch it to serve (they may only mark served).
+router.get('/kitchen', protect, restrictTo('admin', 'chef', 'waiter'), getKitchenOrders);
+router.patch('/:id/status', protect, restrictTo('admin', 'chef', 'waiter'), updateOrderStatus);
+// Bills: cashier / reception settles them.
+router.get('/open-tabs', protect, restrictTo('admin', 'chef', 'cashier'), getOpenTabs);
+router.patch('/checkout/:tableId', protect, restrictTo('admin', 'chef', 'cashier'), checkoutTable);
 
 // Admin only
 router.get('/', protect, restrictTo('admin'), getAllOrders);

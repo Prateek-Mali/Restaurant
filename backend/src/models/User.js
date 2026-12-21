@@ -1,12 +1,15 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
+// Roles a restaurant's own logins can have. What each may do lives in the routes.
+const STAFF_ROLES = ['admin', 'chef', 'waiter', 'cashier'];
+
 const userSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String, required: true, select: false },
   // superadmin = the platform owner: belongs to no restaurant and manages all of them.
-  role: { type: String, enum: ['superadmin', 'admin', 'chef'], required: true },
+  role: { type: String, enum: ['superadmin', ...STAFF_ROLES], required: true },
   restaurant: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Restaurant',
@@ -31,3 +34,4 @@ userSchema.methods.comparePassword = async function comparePassword(candidatePas
 };
 
 module.exports = mongoose.model('User', userSchema);
+module.exports.STAFF_ROLES = STAFF_ROLES;

@@ -84,6 +84,9 @@ async function updateOrderStatus(req, res) {
   if (!validStatuses.includes(status)) {
     return res.status(400).json({ success: false, message: 'Invalid status value' });
   }
+  if (req.user.role === 'waiter' && status !== 'served') {
+    return res.status(403).json({ success: false, message: 'Waiters can only mark orders as served' });
+  }
 
   const order = await Order.findOne({ _id: req.params.id, restaurant: req.restaurantId }).populate(
     'table',

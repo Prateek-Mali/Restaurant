@@ -27,13 +27,27 @@ export function AppRoutes() {
       <Route
         path="/chef"
         element={
-          <ProtectedRoute roles={['chef', 'admin']} redirectTo="/chef/login">
+          <ProtectedRoute roles={['chef', 'admin', 'waiter', 'cashier']} redirectTo="/chef/login">
             <ChefLayout />
           </ProtectedRoute>
         }
       >
-        <Route index element={<KitchenDashboard />} />
-        <Route path="payments" element={<Payments />} />
+        <Route
+          index
+          element={
+            <ProtectedRoute roles={['chef', 'admin', 'waiter']} redirectTo="/chef/payments">
+              <KitchenDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="payments"
+          element={
+            <ProtectedRoute roles={['chef', 'admin', 'cashier']} redirectTo="/chef">
+              <Payments />
+            </ProtectedRoute>
+          }
+        />
       </Route>
 
       <Route

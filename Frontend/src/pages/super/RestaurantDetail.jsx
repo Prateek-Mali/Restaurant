@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import superService from '../../services/superService';
 import { Btn, C, Card, ErrorText, Field, Modal, PageTitle, StatusBadge, apiMessage, dateInput, dateText, rupees } from './ui';
 import { ErrorList } from './Errors';
+import { STAFF_ROLES, roleLabel } from '../../utils/roles';
 
 const DETAIL_FIELDS = ['name', 'city', 'ownerName', 'ownerPhone', 'ownerEmail'];
 
@@ -141,7 +142,7 @@ export function RestaurantDetail() {
               <div key={u._id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: `1px solid ${C.line}` }}>
                 <div style={{ flex: '1 1 180px', minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: 14, color: u.active ? C.ink : C.muted }}>
-                    {u.name} <span style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>· {u.role}{u.active ? '' : ' · off'}</span>
+                    {u.name} <span style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>· {roleLabel(u.role)}{u.active ? '' : ' · off'}</span>
                   </div>
                   <div style={{ fontSize: 12.5, color: C.muted, overflow: 'hidden', textOverflow: 'ellipsis' }}>{u.email}</div>
                 </div>
@@ -241,8 +242,9 @@ function AddLogin({ restaurantId, onClose, onDone }) {
         <label style={{ display: 'block', marginBottom: 14 }}>
           <div style={{ fontSize: 12.5, fontWeight: 600, color: C.body, marginBottom: 6 }}>Role</div>
           <select value={form.role} onChange={set('role')} style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${C.line}`, fontSize: 14, fontFamily: 'inherit' }}>
-            <option value="chef">Chef (kitchen and payments)</option>
-            <option value="admin">Admin (everything in their restaurant)</option>
+            {STAFF_ROLES.map((r) => (
+              <option key={r.value} value={r.value}>{r.label} — {r.hint}</option>
+            ))}
           </select>
         </label>
         <ErrorText>{error}</ErrorText>

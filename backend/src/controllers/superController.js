@@ -178,7 +178,7 @@ async function addStaff(req, res) {
   const restaurant = await findRestaurant(req.params.id);
   const { name, email, password, role } = req.body;
   if (!name || !email || !password) throw httpError(400, 'name, email and password are required');
-  if (!['admin', 'chef'].includes(role)) throw httpError(400, 'role must be admin or chef');
+  if (!User.STAFF_ROLES.includes(role)) throw httpError(400, 'role must be one of: ' + User.STAFF_ROLES.join(', '));
   if (await User.exists({ email: email.toLowerCase() })) throw httpError(409, 'A user with this email already exists');
 
   const user = await User.create({ name, email: email.toLowerCase(), password, role, restaurant: restaurant._id });

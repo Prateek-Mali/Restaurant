@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { homeFor } from '../../utils/roles';
 
 export function ChefLogin() {
   const { login } = useAuth();
@@ -21,7 +22,7 @@ export function ChefLogin() {
     setSubmitting(true);
     try {
       const loggedInUser = await login(email, password);
-      navigate({ superadmin: '/super', admin: '/admin' }[loggedInUser.role] || '/chef');
+      navigate(homeFor(loggedInUser.role));
     } catch (err) {
       // Only trust the message when it came from our own API. A response without
       // one means we hit something else entirely (a misconfigured API URL landing

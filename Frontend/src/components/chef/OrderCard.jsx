@@ -1,3 +1,4 @@
+import { useAuth } from '../../hooks/useAuth';
 import { getElapsedColor, getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
 
 const ACTION_BY_STATUS = {
@@ -9,7 +10,9 @@ const ACTION_BY_STATUS = {
 export function OrderCard({ order, now, isNew, onAdvance }) {
   const elapsedMin = getElapsedMinutes(order.createdAt, now);
   const elapsedColor = getElapsedColor(elapsedMin);
-  const action = ACTION_BY_STATUS[order.status];
+  const { user } = useAuth();
+  // Waiters see the whole board but only serve; the API enforces the same rule.
+  const action = user?.role === 'waiter' && order.status !== 'ready' ? null : ACTION_BY_STATUS[order.status];
 
   const borderColor = isNew ? '#FF6B45' : elapsedMin > 10 ? '#FF5A5A' : '#3D332A';
 

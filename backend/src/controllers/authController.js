@@ -69,8 +69,8 @@ async function registerStaff(req, res) {
   }
 
   const finalRole = isBootstrap ? 'superadmin' : role;
-  if (!isBootstrap && !['admin', 'chef'].includes(finalRole)) {
-    return res.status(400).json({ success: false, message: 'role must be admin or chef' });
+  if (!isBootstrap && !User.STAFF_ROLES.includes(finalRole)) {
+    return res.status(400).json({ success: false, message: 'role must be one of: ' + User.STAFF_ROLES.join(', ') });
   }
 
   const existing = await User.findOne({ email: email.toLowerCase() });

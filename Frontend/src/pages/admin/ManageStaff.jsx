@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import authService from '../../services/authService';
 import { useAuth } from '../../hooks/useAuth';
 import { StaffForm } from '../../components/admin/StaffForm';
+import { roleLabel } from '../../utils/roles';
 
 const EMPTY_FORM = { name: '', email: '', role: 'chef', password: '' };
 
@@ -111,7 +112,7 @@ export function ManageStaff() {
                     color: p.role === 'admin' ? '#C24A26' : '#3B6FA6',
                   }}
                 >
-                  {p.role === 'admin' ? 'Admin' : 'Chef'}
+                  {roleLabel(p.role)}
                 </div>
                 <div
                   style={{
