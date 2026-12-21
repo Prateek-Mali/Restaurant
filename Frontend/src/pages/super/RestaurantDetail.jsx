@@ -5,7 +5,7 @@ import { Btn, C, Card, ErrorText, Field, Modal, PageTitle, StatusBadge, apiMessa
 import { ErrorList } from './Errors';
 import { STAFF_ROLES, roleLabel } from '../../utils/roles';
 
-const DETAIL_FIELDS = ['name', 'city', 'ownerName', 'ownerPhone', 'ownerEmail', 'upiId'];
+const DETAIL_FIELDS = ['name', 'city', 'ownerName', 'ownerPhone', 'ownerEmail', 'upiId', 'address', 'gstin', 'fssai'];
 
 export function RestaurantDetail() {
   const { id } = useParams();
@@ -125,6 +125,11 @@ export function RestaurantDetail() {
               <Field label="Owner phone" value={form.ownerPhone} onChange={set('ownerPhone')} />
             </div>
             <Field label="Owner email" type="email" value={form.ownerEmail} onChange={set('ownerEmail')} />
+            <Field label="Address (printed on bill)" value={form.address} onChange={set('address')} />
+            <div style={two}>
+              <Field label="GSTIN" value={form.gstin} onChange={set('gstin')} hint="Empty = no GST on the bill" />
+              <Field label="FSSAI number" value={form.fssai} onChange={set('fssai')} hint="14 digits" />
+            </div>
             <Field label="UPI ID" value={form.upiId} onChange={set('upiId')} hint="Customers pay this on the bill, e.g. name@okaxis. Empty = pay at counter." />
             <ErrorText>{saveError}</ErrorText>
             <Btn kind="dark" type="submit" disabled={saveState === 'saving'}>

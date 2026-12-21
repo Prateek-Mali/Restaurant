@@ -42,6 +42,9 @@ async function resolveTable(req, res) {
       restaurantName: restaurant.name,
       qrOrdering: restaurant.qrOrdering !== false,
       upiId: restaurant.upiId || null,
+      address: restaurant.address || null,
+      gstin: restaurant.gstin || null,
+      fssai: restaurant.fssai || null,
     },
   });
 }

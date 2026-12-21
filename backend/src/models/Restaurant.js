@@ -15,6 +15,10 @@ const restaurantSchema = new mongoose.Schema(
     paidUntil: { type: Date, default: null },
     // Admin or waiter can pause customer QR ordering (e.g. in a rush). Staff can still order.
     qrOrdering: { type: Boolean, default: true },
+    // Printed on the customer's bill. GSTIN set = bill shows the GST breakup.
+    address: { type: String, trim: true, default: null },
+    gstin: { type: String, trim: true, uppercase: true, default: null, match: [/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'GSTIN looks wrong (15 characters, e.g. 08ABCDE1234F1Z5)'] },
+    fssai: { type: String, trim: true, default: null, match: [/^\d{14}$/, 'FSSAI number must be 14 digits'] },
     // Restaurant's UPI ID (e.g. tmc@okaxis). Shows a "Pay with UPI" button on the bill.
     upiId: { type: String, trim: true, default: null, match: [/^[\w.-]{2,}@[a-zA-Z]{2,}$/, 'UPI ID looks wrong (example: name@okaxis)'] },
   },
