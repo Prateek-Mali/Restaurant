@@ -1,0 +1,34 @@
+// Prints a kitchen ticket (KOT) for one order on the device's default printer
+// (USB/Bluetooth thermal printer, 58 or 80 mm). Uses a hidden iframe so only the
+// ticket prints, not the kitchen screen. For printing without the print dialog,
+// open the kitchen screen in Chrome started with --kiosk-printing.
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+export function printKot(order, restaurantName = '') {
+  const time = new Date(order.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const items = order.items.map((it) => `<tr><td class="q">${it.quantity} ×</td><td>${esc(it.name)}</td></tr>`).join('');
+
+  const html = `<!doctype html><html><head><style>
+    @page { size: 80mm auto; margin: 3mm; }
+    body { font-family: monospace; font-size: 13px; margin: 0; color: #000; }
+    h1 { font-size: 16px; text-align: center; margin: 0 0 4px; }
+    .row { display: flex; justify-content: space-between; font-weight: bold; font-size: 15px; }
+    hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    td { padding: 2px 0; vertical-align: top; } .q { width: 38px; font-weight: bold; }
+  </style></head><body>
+    <h1>KOT${restaurantName ? ` · ${esc(restaurantName)}` : ''}</h1>
+    <div class="row"><span>Table ${esc(order.table?.tableNumber ?? '-')}</span><span>${time}</span></div>
+    <div>#${esc(order._id.slice(-6).toUpperCase())}</div>
+    <hr /><table>${items}</table><hr />
+  </body></html>`;
+
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;width:0;height:0;border:0;';
+  document.body.appendChild(frame);
+  frame.contentDocument.write(html);
+  frame.contentDocument.close();
+  frame.contentWindow.focus();
+  frame.contentWindow.print();
+  setTimeout(() => frame.remove(), 1000);
+}
