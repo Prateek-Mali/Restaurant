@@ -1,3 +1,4 @@
+import { printKot } from '../../utils/printKot';
 import { useAuth } from '../../hooks/useAuth';
 import { getElapsedColor, getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
 
@@ -70,6 +71,12 @@ export function OrderCard({ order, now, isNew, onAdvance }) {
             {it.quantity}× {it.name}
           </div>
         ))}
+        <div
+          onClick={() => printKot(order, user?.restaurant?.name)}
+          style={{ alignSelf: 'flex-start', marginTop: 6, fontSize: 12, fontWeight: 700, color: '#A89C8E', border: '1px solid #3A3029', borderRadius: 8, padding: '4px 10px', cursor: 'pointer' }}
+        >
+          🖨 Print KOT
+        </div>
       </div>
 
       {action && (

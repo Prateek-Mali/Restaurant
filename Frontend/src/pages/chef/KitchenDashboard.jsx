@@ -3,6 +3,8 @@ import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
 import { StatusColumn } from '../../components/chef/StatusColumn';
 import { playNewOrderChime } from '../../utils/playNotificationSound';
+import { printKot } from '../../utils/printKot';
+import { useAuth } from '../../hooks/useAuth';
 import '../../styles/chef.css';
 
 const COLUMN_DEFS = [
@@ -21,6 +23,14 @@ export function KitchenDashboard() {
   const [newOrderIds, setNewOrderIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const newOrderTimers = useRef([]);
+  const { user } = useAuth();
+  // Per device: only the kitchen screen next to the printer should auto-print.
+  const [autoKot, setAutoKot] = useState(() => localStorage.getItem('autoKot') === '1');
+  const autoKotRef = useRef(autoKot);
+  autoKotRef.current = autoKot;
+  const restaurantName = user?.restaurant?.name || '';
+  const nameRef = useRef(restaurantName);
+  nameRef.current = restaurantName;
 
   useEffect(() => {
     orderService
@@ -76,6 +86,7 @@ export function KitchenDashboard() {
       setOrders((prev) => (prev.some((o) => o._id === order._id) ? prev : [...prev, order]));
       markAsNew(order._id);
       playNewOrderChime();
+      if (autoKotRef.current) printKot(order, nameRef.current);
     }
 
     function handleStatusUpdated(updatedOrder) {
@@ -125,6 +136,17 @@ export function KitchenDashboard() {
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginRight: 16, fontSize: 13, color: '#D8CFC4', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={autoKot}
+                onChange={(e) => {
+                  setAutoKot(e.target.checked);
+                  localStorage.setItem('autoKot', e.target.checked ? '1' : '0');
+                }}
+              />
+              Auto-print KOT
+            </label>
             <div
               style={{
                 width: 7,
