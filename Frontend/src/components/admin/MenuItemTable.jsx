@@ -1,3 +1,4 @@
+import { thumb, VegMark } from '../customer/MenuItemCard';
 import { useState } from 'react';
 import { formatCurrency } from '../../utils/formatCurrency';
 
@@ -31,11 +32,14 @@ export function MenuItemTable({ items, onToggle, onEdit, onDelete }) {
                   height: 44,
                   borderRadius: 10,
                   flexShrink: 0,
-                  background: m.imageUrl ? `url(${m.imageUrl}) center/cover` : m.isAvailable ? stripeOn : stripeOff,
+                  background: m.imageUrl ? `url(${thumb(m.imageUrl)}) center/cover` : m.isAvailable ? stripeOn : stripeOff,
                 }}
               />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 14, color: '#2B2420' }}>{m.name}</div>
+                <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 14, color: '#2B2420' }}>
+                  <VegMark isVeg={m.isVeg} />
+                  {m.name}
+                </div>
                 <div style={{ fontSize: 12, color: '#8C8073', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {m.description}
                 </div>

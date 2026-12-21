@@ -23,6 +23,8 @@ export function Menu() {
   const [selection, setSelection] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [vegOnly, setVegOnly] = useState(false);
 
   useEffect(() => {
     Promise.all([tableService.resolveTable(tableId), menuService.getMenu(tableId)])
@@ -61,12 +63,17 @@ export function Menu() {
     );
   }
 
+  const q = search.trim().toLowerCase();
   const filteredItems = items.filter(
     (i) =>
-      i.section === selection.section &&
-      i.group === selection.group &&
-      // No subgroup picked means "All" within this group.
-      (!selection.subgroup || i.subgroup === selection.subgroup)
+      (!vegOnly || i.isVeg === true) &&
+      // Searching looks across the whole menu, not just the open category.
+      (q
+        ? `${i.name} ${i.description || ''}`.toLowerCase().includes(q)
+        : i.section === selection.section &&
+          i.group === selection.group &&
+          // No subgroup picked means "All" within this group.
+          (!selection.subgroup || i.subgroup === selection.subgroup))
   );
 
   return (
@@ -74,17 +81,33 @@ export function Menu() {
       <CustomerHeader tableNumber={table.tableNumber} restaurantName={table.restaurantName} />
       {hasActiveOrder && <ActiveOrderBanner tableId={tableId} status={latestStatus} total={total} />}
 
-      <CategoryTabs
+      <div style={{ display: 'flex', gap: 8, padding: '10px 20px 4px', alignItems: 'center' }}>
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search dishes…"
+          style={{ flex: 1, minWidth: 0, padding: '10px 14px', borderRadius: 999, border: '1px solid #E7DCCC', background: '#fff', fontSize: 14, color: '#2B2420', fontFamily: 'inherit' }}
+        />
+        <div
+          onClick={() => setVegOnly(!vegOnly)}
+          style={{ flexShrink: 0, padding: '9px 12px', borderRadius: 999, border: `1px solid ${vegOnly ? '#1E8E3E' : '#E7DCCC'}`, background: vegOnly ? '#E8F5EC' : '#fff', color: vegOnly ? '#1E8E3E' : '#8C8073', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+        >
+          🟢 Veg only
+        </div>
+      </div>
+
+      {!q && <CategoryTabs
         taxonomy={taxonomy}
         section={selection.section}
         group={selection.group}
         subgroup={selection.subgroup}
         onChange={setSelection}
-      />
+      />}
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '4px 20px 24px', boxSizing: 'border-box' }}>
         {filteredItems.length === 0 ? (
-          <div style={{ color: '#8C8073', fontSize: 13, padding: '24px 0' }}>Nothing here yet — try another category.</div>
+          <div style={{ color: '#8C8073', fontSize: 13, padding: '24px 0' }}>{q ? 'No dish matches your search.' : 'Nothing here yet — try another category.'}</div>
         ) : (
           filteredItems.map((item) => (
             <MenuItemCard

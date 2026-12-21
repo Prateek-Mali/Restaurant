@@ -42,7 +42,7 @@ async function getAllMenuItems(req, res) {
 
 // POST /api/menu — admin-only
 async function createMenuItem(req, res) {
-  const { name, description, price, section, group, subgroup, imageUrl, isAvailable } = req.body;
+  const { name, description, price, section, group, subgroup, imageUrl, isAvailable, isVeg } = req.body;
 
   if (!name || price === undefined || !section || !group) {
     return res.status(400).json({ success: false, message: 'name, price, section and group are required' });
@@ -60,6 +60,7 @@ async function createMenuItem(req, res) {
     subgroup: subgroup || null,
     imageUrl,
     isAvailable,
+    isVeg,
   });
 
   res.status(201).json({ success: true, item: withPath(item) });
@@ -75,7 +76,7 @@ async function updateMenuItem(req, res) {
   // Loaded and saved rather than findByIdAndUpdate: document pre('validate') hooks
   // don't run on update queries, so the taxonomy check would be skipped entirely and
   // an edit could park an item in a category that doesn't exist.
-  const fields = ['name', 'description', 'price', 'section', 'group', 'subgroup', 'imageUrl', 'isAvailable'];
+  const fields = ['name', 'description', 'price', 'section', 'group', 'subgroup', 'imageUrl', 'isAvailable', 'isVeg'];
   for (const field of fields) {
     if (req.body[field] !== undefined) item[field] = req.body[field];
   }

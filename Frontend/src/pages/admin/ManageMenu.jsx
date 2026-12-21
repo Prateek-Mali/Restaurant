@@ -13,6 +13,7 @@ const EMPTY_FORM = {
   subgroup: '',
   imageUrl: '',
   isAvailable: true,
+  isVeg: true,
 };
 
 export function ManageMenu() {
@@ -56,6 +57,7 @@ export function ManageMenu() {
       subgroup: item.subgroup || '',
       imageUrl: item.imageUrl || '',
       isAvailable: item.isAvailable,
+      isVeg: item.isVeg,
     });
     setEditingId(item._id);
     setFormError('');

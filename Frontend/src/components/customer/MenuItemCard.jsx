@@ -3,6 +3,20 @@ import { formatCurrency } from '../../utils/formatCurrency';
 const stripeOn = 'repeating-linear-gradient(135deg,#EFE6D8 0px,#EFE6D8 8px,#E4D6C2 8px,#E4D6C2 16px)';
 const stripeOff = 'repeating-linear-gradient(135deg,#ECECEC 0px,#ECECEC 8px,#E0E0E0 8px,#E0E0E0 16px)';
 
+// Wikimedia links give the full original (often 4 MB+); ask for a small copy instead.
+export const thumb = (url) => (url?.includes('Special:FilePath') && !url.includes('?') ? `${url}?width=200` : url);
+
+// Indian-standard food mark: green dot = veg, red = non-veg.
+export function VegMark({ isVeg }) {
+  if (isVeg !== true && isVeg !== false) return null;
+  const c = isVeg ? '#1E8E3E' : '#C62828';
+  return (
+    <span title={isVeg ? 'Veg' : 'Non-veg'} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 13, height: 13, border: `1.5px solid ${c}`, borderRadius: 3, marginRight: 6, verticalAlign: 'middle', flexShrink: 0 }}>
+      <span style={{ width: 6, height: 6, borderRadius: 999, background: c }} />
+    </span>
+  );
+}
+
 export function MenuItemCard({ item, quantity, onAdd, onInc, onDec }) {
   const available = item.isAvailable;
 
@@ -15,9 +29,24 @@ export function MenuItemCard({ item, quantity, onAdd, onInc, onDec }) {
           borderRadius: 14,
           flexShrink: 0,
           position: 'relative',
-          background: item.imageUrl ? `url(${item.imageUrl}) center/cover` : available ? stripeOn : stripeOff,
+          background: available ? stripeOn : stripeOff,
+          overflow: 'hidden',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
         }}
       >
+        {/* The dish's first letter shows when there is no photo, or the photo link is broken. */}
+        <span style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 26, color: '#B9A58C' }}>{item.name?.[0]?.toUpperCase()}</span>
+        {item.imageUrl && (
+          <img
+            src={thumb(item.imageUrl)}
+            alt=""
+            loading="lazy"
+            onError={(e) => (e.currentTarget.style.display = 'none')}
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+          />
+        )}
         {!available && (
           <div
             style={{
@@ -42,7 +71,10 @@ export function MenuItemCard({ item, quantity, onAdd, onInc, onDec }) {
       </div>
 
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3 }}>
-        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15, color: '#2B2420' }}>{item.name}</div>
+        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15, color: '#2B2420' }}>
+          <VegMark isVeg={item.isVeg} />
+          {item.name}
+        </div>
         <div
           style={{
             fontSize: 12.5,

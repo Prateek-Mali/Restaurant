@@ -52,6 +52,18 @@ export function MenuItemForm({ mode, form, onChange, onCancel, onSave, saving, e
             />
           </Field>
 
+          <Field label="Food type">
+            <select
+              value={form.isVeg === true ? 'veg' : form.isVeg === false ? 'nonveg' : ''}
+              onChange={(e) => onChange({ ...form, isVeg: e.target.value === '' ? null : e.target.value === 'veg' })}
+              style={inputStyle}
+            >
+              <option value="veg">🟢 Veg</option>
+              <option value="nonveg">🔴 Non-veg</option>
+              <option value="">Not marked</option>
+            </select>
+          </Field>
+
           <div style={{ height: 1, background: '#E7DCCC', margin: '4px 0' }} />
 
           {loading ? (
