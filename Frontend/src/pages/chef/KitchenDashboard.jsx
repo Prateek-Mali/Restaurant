@@ -52,7 +52,7 @@ export function KitchenDashboard() {
     if (!socket) return;
 
     function joinKitchen() {
-      socket.emit('join_kitchen');
+      socket.emit('join_kitchen', localStorage.getItem('token'));
       // Resync in case orders changed while disconnected (e.g. a server restart).
       orderService.getKitchenOrders().then(setOrders);
     }

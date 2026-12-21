@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import orderService from '../../services/orderService';
 import paymentService from '../../services/paymentService';
+import tableService from '../../services/tableService';
 import { useSocket } from '../../hooks/useSocket';
 import { CustomerHeader } from '../../components/layout/CustomerHeader';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -18,6 +19,14 @@ export function Bill() {
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState('');
   const [justPaid, setJustPaid] = useState(false);
+  const [restaurantName, setRestaurantName] = useState('');
+
+  useEffect(() => {
+    tableService
+      .resolveTable(tableId)
+      .then((t) => setRestaurantName(t.restaurantName))
+      .catch(() => {});
+  }, [tableId]);
 
   function loadOrders() {
     return orderService.getOrdersByTable(tableId).then((allOrders) => {
@@ -94,7 +103,7 @@ export function Bill() {
         <div style={{ fontSize: 14, color: '#8C8073', lineHeight: 1.5 }}>
           Your bill has been paid.
           <br />
-          See you again soon at TMC.
+          See you again soon{restaurantName ? ` at ${restaurantName}` : ''}.
         </div>
         <div
           onClick={() => {
@@ -128,7 +137,7 @@ export function Bill() {
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '0 20px 12px', boxSizing: 'border-box' }}>
         <div style={{ fontSize: 12, color: '#8C8073', marginBottom: 8 }}>
-          Table {tableNumber} · TMC · {orders.length} order{orders.length === 1 ? '' : 's'} this visit
+          Table {tableNumber}{restaurantName ? ` · ${restaurantName}` : ''} · {orders.length} order{orders.length === 1 ? '' : 's'} this visit
         </div>
 
         {orders.map((order, orderIdx) => (

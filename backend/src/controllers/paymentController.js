@@ -1,20 +1,11 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// ⚠️  UNFINISHED — online payment is NOT production-ready. Read docs/ADDING_PAYMENTS.md
-//     before changing anything here.
-//
-//     Working today: cash/counter payment, settled by staff via
-//     orderController.checkoutTable(). That is the correct reference behaviour.
-//
-//     The trap: this file is written PER-ORDER, but a bill is a running tab of
-//     MANY orders on one table. Wiring a checkout UI to it as-is would charge the
-//     customer for only their first round and leave the rest of the tab unpaid.
-//     Fix the model to be tab-scoped first. See §3 of the handoff doc.
-// ─────────────────────────────────────────────────────────────────────────────
+
 const crypto = require('crypto');
 const Razorpay = require('razorpay');
 const Payment = require('../models/Payment');
 const Order = require('../models/Order');
-const { getIO } = require('../config/socket');
+const Restaurant = require('../models/Restaurant');
+const { getIO, kitchenRoom } = require('../config/socket');
+const { assertRestaurantOpen } = require('../utils/tenant');
 const { PAYMENT_UPDATED } = require('../sockets/orderEvents');
 
 function getRazorpayInstance() {
@@ -40,6 +31,7 @@ async function initiatePayment(req, res) {
   if (!order) {
     return res.status(404).json({ success: false, message: 'Order not found' });
   }
+  assertRestaurantOpen(await Restaurant.findById(order.restaurant));
 
   if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
     return res.status(503).json({
@@ -56,6 +48,7 @@ async function initiatePayment(req, res) {
   });
 
   const payment = await Payment.create({
+    restaurant: order.restaurant,
     order: order._id,
     amount: order.totalAmount,
     method,
@@ -110,7 +103,7 @@ async function verifyPayment(req, res) {
     );
 
     const io = getIO();
-    io.to('kitchen').emit(PAYMENT_UPDATED, { payment, order });
+    io.to(kitchenRoom(order.restaurant)).emit(PAYMENT_UPDATED, { payment, order });
     io.to(`table:${order.table.tableId}`).emit(PAYMENT_UPDATED, { payment, order });
   }
 
@@ -121,7 +114,7 @@ async function verifyPayment(req, res) {
 async function getRevenueSummary(req, res) {
   const { startDate, endDate } = req.query;
 
-  const matchStage = { status: 'paid' };
+  const matchStage = { restaurant: req.restaurantId, status: 'paid' };
   if (startDate || endDate) {
     matchStage.createdAt = {};
     if (startDate) matchStage.createdAt.$gte = new Date(startDate);

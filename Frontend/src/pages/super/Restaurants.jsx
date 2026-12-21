@@ -1,0 +1,204 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import superService from '../../services/superService';
+import { Btn, C, Card, ErrorText, Field, Modal, PageTitle, StatusBadge, apiMessage, dateText, rupees, timeAgo } from './ui';
+
+const EMPTY = {
+  name: '',
+  city: '',
+  ownerName: '',
+  ownerPhone: '',
+  ownerEmail: '',
+  paidUntil: '',
+  adminName: '',
+  adminEmail: '',
+  adminPassword: '',
+};
+
+export function Restaurants() {
+  const navigate = useNavigate();
+  const [restaurants, setRestaurants] = useState([]);
+  const [health, setHealth] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [adding, setAdding] = useState(false);
+
+  function load() {
+    return Promise.all([superService.listRestaurants(), superService.getHealth()])
+      .then(([list, h]) => {
+        setRestaurants(list);
+        setHealth(h);
+        setLoadError('');
+      })
+      .catch((err) => setLoadError(apiMessage(err, 'Could not load restaurants')))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function toggleSuspend(r) {
+    const next = r.status === 'suspended' ? 'active' : 'suspended';
+    if (next === 'suspended' && !window.confirm(`Suspend ${r.name}? Their staff are signed out and customers can't order until you resume.`)) return;
+    await superService.updateRestaurant(r._id, { status: next });
+    load();
+  }
+
+  const todayRevenue = restaurants.reduce((sum, r) => sum + r.stats.revenueToday, 0);
+
+  return (
+    <div>
+      <PageTitle
+        title="Restaurants"
+        subtitle="Every restaurant on your platform, with live numbers"
+        action={<Btn kind="primary" onClick={() => setAdding(true)}>+ Add restaurant</Btn>}
+      />
+
+      {health && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginBottom: 20 }}>
+          <Stat label="Restaurants" value={`${health.activeRestaurants} active / ${health.restaurants}`} />
+          <Stat label="Orders today" value={health.ordersToday} />
+          <Stat label="Revenue today" value={rupees(todayRevenue)} />
+          <Stat label="Errors (24 h)" value={health.errors24h} alert={health.errors24h > 0} onClick={() => navigate('/super/errors')} />
+          <Stat
+            label="Server"
+            value={health.database === 'connected' ? 'Healthy' : `DB ${health.database}`}
+            alert={health.database !== 'connected'}
+            note={`Up ${Math.round(health.uptimeSeconds / 3600)} h · ${health.memoryMb} MB`}
+          />
+        </div>
+      )}
+
+      <ErrorText>{loadError}</ErrorText>
+
+      <Card style={{ padding: 0, overflow: 'hidden' }}>
+        {loading ? (
+          <div style={{ padding: 24, color: C.muted, fontSize: 14 }}>Loading…</div>
+        ) : restaurants.length === 0 ? (
+          <div style={{ padding: 32, color: C.muted, fontSize: 14, textAlign: 'center' }}>No restaurants yet. Add your first one.</div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', minWidth: 900, borderCollapse: 'collapse', fontSize: 13.5 }}>
+            <thead>
+              <tr style={{ textAlign: 'left', color: C.muted, fontSize: 12 }}>
+                {['Restaurant', 'Status', 'Paid until', 'Tables', 'Orders today', 'Revenue today', 'Last order', 'Errors 24 h', ''].map((h) => (
+                  <th key={h} style={{ padding: '10px 14px', fontWeight: 600 }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {restaurants.map((r) => (
+                <tr key={r._id} style={{ borderTop: `1px solid ${C.line}`, color: C.ink }}>
+                  <td style={cell}>
+                    <div onClick={() => navigate(`/super/restaurants/${r._id}`)} style={{ fontWeight: 700, cursor: 'pointer' }}>{r.name}</div>
+                    <div style={{ fontSize: 12, color: C.muted }}>{[r.city, r.ownerName, r.ownerPhone].filter(Boolean).join(' · ') || '—'}</div>
+                  </td>
+                  <td style={cell}><StatusBadge blockReason={r.blockReason} /></td>
+                  <td style={cell}>{dateText(r.paidUntil)}</td>
+                  <td style={cell}>{r.stats.tables}</td>
+                  <td style={cell}>{r.stats.ordersToday}</td>
+                  <td style={cell}>{rupees(r.stats.revenueToday)}</td>
+                  <td style={cell}>{timeAgo(r.stats.lastOrderAt)}</td>
+                  <td style={{ ...cell, color: r.stats.errors24h ? C.accentInk : C.muted, fontWeight: r.stats.errors24h ? 700 : 400 }}>{r.stats.errors24h}</td>
+                  <td style={{ ...cell, whiteSpace: 'nowrap', textAlign: 'right' }}>
+                    <Btn onClick={() => navigate(`/super/restaurants/${r._id}`)} style={{ marginRight: 6 }}>Manage</Btn>
+                    <Btn kind={r.status === 'suspended' ? 'dark' : 'danger'} onClick={() => toggleSuspend(r)}>
+                      {r.status === 'suspended' ? 'Resume' : 'Suspend'}
+                    </Btn>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+        )}
+      </Card>
+
+      {adding && (
+        <AddRestaurant
+          onClose={() => setAdding(false)}
+          onCreated={(r) => {
+            setAdding(false);
+            navigate(`/super/restaurants/${r._id}`);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const cell = { padding: '12px 14px', verticalAlign: 'middle' };
+
+function Stat({ label, value, note, alert, onClick }) {
+  return (
+    <Card style={{ padding: 16, cursor: onClick ? 'pointer' : 'default', borderColor: alert ? C.accent : C.line }}>
+      <div style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>{label}</div>
+      <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 20, color: alert ? C.accentInk : C.ink, marginTop: 4 }} onClick={onClick}>
+        {value}
+      </div>
+      {note && <div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>{note}</div>}
+    </Card>
+  );
+}
+
+function AddRestaurant({ onClose, onCreated }) {
+  const [form, setForm] = useState(EMPTY);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  async function submit(e) {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      const restaurant = await superService.createRestaurant({
+        name: form.name,
+        city: form.city,
+        ownerName: form.ownerName,
+        ownerPhone: form.ownerPhone,
+        ownerEmail: form.ownerEmail,
+        paidUntil: form.paidUntil || null,
+        admin: { name: form.adminName || form.ownerName || 'Owner', email: form.adminEmail, password: form.adminPassword },
+      });
+      onCreated(restaurant);
+    } catch (err) {
+      setError(apiMessage(err, 'Could not create the restaurant'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal title="Add a restaurant" onClose={onClose} width={520}>
+      <form onSubmit={submit}>
+        <Field label="Restaurant name" value={form.name} onChange={set('name')} required autoFocus />
+        <div style={two}>
+          <Field label="City" value={form.city} onChange={set('city')} />
+          <Field label="Paid until" type="date" value={form.paidUntil} onChange={set('paidUntil')} hint="Leave empty for no expiry" />
+        </div>
+        <div style={two}>
+          <Field label="Owner name" value={form.ownerName} onChange={set('ownerName')} />
+          <Field label="Owner phone" value={form.ownerPhone} onChange={set('ownerPhone')} />
+        </div>
+        <Field label="Owner email (for your records)" type="email" value={form.ownerEmail} onChange={set('ownerEmail')} />
+
+        <div style={{ fontWeight: 800, fontSize: 14, color: C.ink, margin: '8px 0 12px', fontFamily: 'Manrope, sans-serif' }}>Their admin login</div>
+        <Field label="Name" value={form.adminName} onChange={set('adminName')} placeholder={form.ownerName || 'Owner'} />
+        <div style={two}>
+          <Field label="Login email" type="email" value={form.adminEmail} onChange={set('adminEmail')} required />
+          <Field label="Password" type="text" value={form.adminPassword} onChange={set('adminPassword')} required minLength={6} hint="Share this with the owner" />
+        </div>
+
+        <ErrorText>{error}</ErrorText>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <Btn onClick={onClose}>Cancel</Btn>
+          <Btn kind="primary" type="submit" disabled={saving}>{saving ? 'Creating…' : 'Create restaurant'}</Btn>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+const two = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 };

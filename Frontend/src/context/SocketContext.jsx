@@ -8,7 +8,7 @@ export function SocketProvider({ children }) {
   const [socket, setSocket] = useState(null);
 
   useEffect(() => {
-    const instance = io(import.meta.env.VITE_SOCKET_URL, { autoConnect: true });
+    const instance = io(import.meta.env.VITE_SOCKET_URL || undefined, { autoConnect: true });
     socketRef.current = instance;
     setSocket(instance);
 

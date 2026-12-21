@@ -2,7 +2,17 @@ const { Server } = require('socket.io');
 
 let io = null;
 
+// Each restaurant's kitchen screens share one room, so an order only ever rings
+// in the kitchen of the restaurant it was placed at.
+function kitchenRoom(restaurantId) {
+  return `kitchen:${restaurantId}`;
+}
+
 function initSocket(server) {
+  // Required lazily: the auth middleware pulls in models, which must not load
+  // before this module is first required by server.js.
+  const { userFromToken, accessBlock } = require('../middleware/authMiddleware');
+
   io = new Server(server, {
     cors: {
       // Reflects whatever origin connects, same policy as the REST API in app.js —
@@ -17,8 +27,12 @@ function initSocket(server) {
       socket.join(`table:${tableId}`);
     });
 
-    socket.on('join_kitchen', () => {
-      socket.join('kitchen');
+    // Staff screens send their login token; the room comes from the account's
+    // restaurant, never from the client, so nobody can listen to another kitchen.
+    socket.on('join_kitchen', async (token) => {
+      const user = token ? await userFromToken(token) : null;
+      if (!user || !user.restaurant || (await accessBlock(user))) return;
+      socket.join(kitchenRoom(user.restaurant));
     });
   });
 
@@ -32,4 +46,4 @@ function getIO() {
   return io;
 }
 
-module.exports = { initSocket, getIO };
+module.exports = { initSocket, getIO, kitchenRoom };

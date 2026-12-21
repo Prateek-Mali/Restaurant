@@ -12,11 +12,12 @@ const { protect, restrictTo } = require('../middleware/authMiddleware');
 const router = express.Router();
 
 router.get('/resolve/:tableId', resolveTable);
+// Waiters list tables to open a table's menu and order on the customer's behalf.
+router.get('/', protect, restrictTo('admin', 'waiter'), getAllTables);
 
 router.use(protect, restrictTo('admin'));
 
 router.post('/', createTable);
-router.get('/', getAllTables);
 router.get('/:id', getTableById);
 router.patch('/:id/regenerate-qr', regenerateQR);
 router.delete('/:id', deleteTable);

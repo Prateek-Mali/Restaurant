@@ -29,7 +29,7 @@ export function Payments() {
     if (!socket) return;
 
     function joinKitchen() {
-      socket.emit('join_kitchen');
+      socket.emit('join_kitchen', localStorage.getItem('token'));
       loadTabs();
     }
 

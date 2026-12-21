@@ -17,3 +17,12 @@ server.listen(PORT, () => {
 });
 
 connectDB();
+
+// Crashes outside a request (a failed background promise, a socket handler) never
+// reach the Express error handler. Record them too, so the super admin's Errors
+// page shows them instead of the server just restarting silently.
+const { recordError } = require('./src/middleware/errorHandler');
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled rejection:', reason);
+  recordError({ source: 'process', message: String(reason?.message || reason), stack: reason?.stack });
+});

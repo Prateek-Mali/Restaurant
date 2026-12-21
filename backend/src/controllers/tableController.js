@@ -1,6 +1,7 @@
 const { v4: uuidv4 } = require('uuid');
 const Table = require('../models/Table');
 const { generateTableQR } = require('../utils/generateQR');
+const { resolveTableContext } = require('../utils/tenant');
 
 // The QR image is derived from the table's current id + FRONTEND_URL, never stored.
 // Storing it meant every saved QR silently rotted the moment the site URL changed,
@@ -17,35 +18,41 @@ async function createTable(req, res) {
     return res.status(400).json({ success: false, message: 'tableNumber is required' });
   }
 
-  const existing = await Table.findOne({ tableNumber });
+  const existing = await Table.findOne({ restaurant: req.restaurantId, tableNumber });
   if (existing) {
     return res.status(409).json({ success: false, message: 'A table with this number already exists' });
   }
 
-  const table = await Table.create({ tableNumber, tableId: uuidv4() });
+  const table = await Table.create({ restaurant: req.restaurantId, tableNumber, tableId: uuidv4() });
 
   res.status(201).json({ success: true, table: await withFreshQR(table) });
 }
 
-// GET /api/tables/resolve/:tableId — public. Lets the customer menu page show its own table number.
+// GET /api/tables/resolve/:tableId — public. Lets the customer pages show their
+// table number and the restaurant's name. Refuses suspended/expired restaurants.
 async function resolveTable(req, res) {
-  const table = await Table.findOne({ tableId: req.params.tableId }).select('tableNumber tableId status');
-  if (!table) {
-    return res.status(404).json({ success: false, message: 'Table not found' });
-  }
-  res.json({ success: true, table });
+  const { table, restaurant } = await resolveTableContext(req.params.tableId);
+  res.json({
+    success: true,
+    table: {
+      tableNumber: table.tableNumber,
+      tableId: table.tableId,
+      status: table.status,
+      restaurantName: restaurant.name,
+    },
+  });
 }
 
 // GET /api/tables — admin-only
 async function getAllTables(req, res) {
-  const tables = await Table.find().sort({ tableNumber: 1 });
+  const tables = await Table.find({ restaurant: req.restaurantId }).sort({ tableNumber: 1 });
   const withQR = await Promise.all(tables.map(withFreshQR));
   res.json({ success: true, tables: withQR });
 }
 
 // GET /api/tables/:id — admin-only
 async function getTableById(req, res) {
-  const table = await Table.findById(req.params.id);
+  const table = await Table.findOne({ _id: req.params.id, restaurant: req.restaurantId });
   if (!table) {
     return res.status(404).json({ success: false, message: 'Table not found' });
   }
@@ -55,7 +62,7 @@ async function getTableById(req, res) {
 // PATCH /api/tables/:id/regenerate-qr — admin-only. Rotates the table's secret id,
 // which invalidates any previously printed QR (use if one is compromised).
 async function regenerateQR(req, res) {
-  const table = await Table.findById(req.params.id);
+  const table = await Table.findOne({ _id: req.params.id, restaurant: req.restaurantId });
   if (!table) {
     return res.status(404).json({ success: false, message: 'Table not found' });
   }
@@ -68,7 +75,7 @@ async function regenerateQR(req, res) {
 
 // DELETE /api/tables/:id — admin-only
 async function deleteTable(req, res) {
-  const table = await Table.findByIdAndDelete(req.params.id);
+  const table = await Table.findOneAndDelete({ _id: req.params.id, restaurant: req.restaurantId });
   if (!table) {
     return res.status(404).json({ success: false, message: 'Table not found' });
   }

@@ -1,0 +1,49 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import tableService from '../../services/tableService';
+
+// Waiter picks a table, then orders through that table's own customer menu —
+// same flow and same kitchen alert as a customer scanning the QR.
+export function TakeOrder() {
+  const navigate = useNavigate();
+  const [tables, setTables] = useState(null);
+
+  useEffect(() => {
+    tableService.getAllTables().then(setTables);
+  }, []);
+
+  return (
+    <div style={{ padding: 28, background: '#FAF6F0', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box' }}>
+      <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 22, color: '#2B2420' }}>Take an order</div>
+      <div style={{ fontSize: 13, color: '#8C8073', margin: '4px 0 20px' }}>Pick the table you're ordering for.</div>
+
+      {!tables ? (
+        <div style={{ color: '#8C8073', fontSize: 14 }}>Loading tables…</div>
+      ) : tables.length === 0 ? (
+        <div style={{ color: '#8C8073', fontSize: 14 }}>No tables yet. The admin adds them under Manage Tables.</div>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 12 }}>
+          {tables.map((t) => (
+            <button
+              key={t._id}
+              onClick={() => navigate(`/menu/${t.tableId}`)}
+              style={{
+                padding: '22px 12px',
+                borderRadius: 14,
+                border: `1.5px solid ${t.status === 'occupied' ? '#DE5B33' : '#E7DCCC'}`,
+                background: '#fff',
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+              }}
+            >
+              <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 22, color: '#2B2420' }}>Table {t.tableNumber}</div>
+              <div style={{ fontSize: 12, fontWeight: 600, marginTop: 4, color: t.status === 'occupied' ? '#C24A26' : '#3F8F5F' }}>
+                {t.status === 'occupied' ? 'Occupied' : 'Free'}
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

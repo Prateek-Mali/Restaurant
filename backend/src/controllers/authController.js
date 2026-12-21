@@ -1,5 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Restaurant = require('../models/Restaurant');
+const { accessBlock } = require('../middleware/authMiddleware');
 
 function signToken(user) {
   return jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
@@ -20,24 +22,33 @@ async function login(req, res) {
     return res.status(401).json({ success: false, message: 'Invalid email or password' });
   }
 
-  if (!user.active) {
-    return res.status(403).json({ success: false, message: 'This account has been deactivated' });
+  const block = await accessBlock(user);
+  if (block) {
+    return res.status(block.status).json({ success: false, message: block.message, code: block.code });
   }
 
   const token = signToken(user);
 
-  res.json({
-    success: true,
-    token,
-    user: { id: user._id, name: user.name, email: user.email, role: user.role },
-  });
+  res.json({ success: true, token, user: await publicUser(user) });
 }
 
-// POST /api/auth/register — admin-only, creates chef or admin accounts.
-// Exception: on a brand-new database with zero users, this bootstraps the very
-// first account as admin with no auth required — there's no admin yet to grant
-// permission, so this is the only way in. It locks itself out the moment any
-// user exists.
+// What the frontend gets to know about the signed-in account, including which
+// restaurant it belongs to so screens can show the right name.
+async function publicUser(user) {
+  let restaurant = null;
+  if (user.restaurant) {
+    const r = await Restaurant.findById(user.restaurant).select('name');
+    if (r) restaurant = { id: r._id, name: r.name };
+  }
+  return { id: user._id, name: user.name, email: user.email, role: user.role, restaurant };
+}
+
+// POST /api/auth/register — a restaurant admin adds chef or admin accounts to
+// their own restaurant. Exception: on a brand-new database with zero users, this
+// bootstraps the very first account as the platform's super admin with no auth
+// required — there's nobody yet to grant permission, so this is the only way in.
+// It locks itself out the moment any user exists. Restaurants and their first
+// admin are then created from the super admin panel.
 async function registerStaff(req, res) {
   const { name, email, password, role } = req.body;
 
@@ -57,9 +68,9 @@ async function registerStaff(req, res) {
     return res.status(400).json({ success: false, message: 'name, email, password and role are required' });
   }
 
-  const finalRole = isBootstrap ? 'admin' : role;
-  if (!['admin', 'chef'].includes(finalRole)) {
-    return res.status(400).json({ success: false, message: 'role must be admin or chef' });
+  const finalRole = isBootstrap ? 'superadmin' : role;
+  if (!isBootstrap && !User.STAFF_ROLES.includes(finalRole)) {
+    return res.status(400).json({ success: false, message: 'role must be one of: ' + User.STAFF_ROLES.join(', ') });
   }
 
   const existing = await User.findOne({ email: email.toLowerCase() });
@@ -67,7 +78,13 @@ async function registerStaff(req, res) {
     return res.status(409).json({ success: false, message: 'A user with this email already exists' });
   }
 
-  const user = await User.create({ name, email: email.toLowerCase(), password, role: finalRole });
+  const user = await User.create({
+    name,
+    email: email.toLowerCase(),
+    password,
+    role: finalRole,
+    restaurant: isBootstrap ? undefined : req.restaurantId,
+  });
 
   res.status(201).json({
     success: true,
@@ -78,26 +95,18 @@ async function registerStaff(req, res) {
 
 // GET /api/auth/me
 async function getMe(req, res) {
-  res.json({
-    success: true,
-    user: {
-      id: req.user._id,
-      name: req.user.name,
-      email: req.user.email,
-      role: req.user.role,
-    },
-  });
+  res.json({ success: true, user: await publicUser(req.user) });
 }
 
 // GET /api/auth/staff — admin-only
 async function getAllStaff(req, res) {
-  const staff = await User.find().sort({ createdAt: 1 });
+  const staff = await User.find({ restaurant: req.restaurantId }).sort({ createdAt: 1 });
   res.json({ success: true, staff });
 }
 
 // PATCH /api/auth/staff/:id/toggle-active — admin-only
 async function toggleStaffActive(req, res) {
-  const user = await User.findById(req.params.id);
+  const user = await User.findOne({ _id: req.params.id, restaurant: req.restaurantId });
   if (!user) {
     return res.status(404).json({ success: false, message: 'Staff member not found' });
   }
@@ -117,7 +126,7 @@ async function deleteStaff(req, res) {
     return res.status(400).json({ success: false, message: 'You cannot remove your own account' });
   }
 
-  const user = await User.findByIdAndDelete(req.params.id);
+  const user = await User.findOneAndDelete({ _id: req.params.id, restaurant: req.restaurantId });
   if (!user) {
     return res.status(404).json({ success: false, message: 'Staff member not found' });
   }

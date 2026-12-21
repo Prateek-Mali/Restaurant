@@ -1,0 +1,141 @@
+// Small building blocks for the super admin panel, in the app's existing palette.
+
+export const C = {
+  bg: '#FAF6F0',
+  card: '#FFFFFF',
+  line: '#E7DCCC',
+  ink: '#2B2420',
+  body: '#5A5148',
+  muted: '#8C8073',
+  accent: '#DE5B33',
+  accentSoft: '#FCE3D6',
+  accentInk: '#C24A26',
+  good: '#3F8F5F',
+  goodSoft: '#DFF3E7',
+  warnSoft: '#FFF1D6',
+  warnInk: '#9A6A00',
+};
+
+export function PageTitle({ title, subtitle, action }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, gap: 16 }}>
+      <div>
+        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 24, color: C.ink }}>{title}</div>
+        {subtitle && <div style={{ fontSize: 13, color: C.muted, marginTop: 4 }}>{subtitle}</div>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export function Card({ children, style }) {
+  return (
+    <div style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: 20, ...style }}>{children}</div>
+  );
+}
+
+const BTN = {
+  primary: { background: C.accent, color: '#fff', border: 'none' },
+  dark: { background: C.ink, color: '#fff', border: 'none' },
+  ghost: { background: '#fff', color: C.body, border: `1.5px solid ${C.line}` },
+  danger: { background: '#fff', color: C.accentInk, border: `1.5px solid ${C.accentSoft}` },
+};
+
+export function Btn({ kind = 'ghost', disabled, onClick, children, type = 'button', style }) {
+  return (
+    <button
+      type={type}
+      disabled={disabled}
+      onClick={onClick}
+      style={{
+        padding: '9px 16px',
+        borderRadius: 10,
+        fontWeight: 700,
+        fontSize: 13,
+        cursor: disabled ? 'default' : 'pointer',
+        opacity: disabled ? 0.55 : 1,
+        fontFamily: 'inherit',
+        ...BTN[kind],
+        ...style,
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function Field({ label, hint, ...inputProps }) {
+  return (
+    <label style={{ display: 'block', marginBottom: 14 }}>
+      <div style={{ fontSize: 12.5, fontWeight: 600, color: C.body, marginBottom: 6 }}>{label}</div>
+      <input
+        {...inputProps}
+        style={{
+          width: '100%',
+          boxSizing: 'border-box',
+          padding: '10px 12px',
+          borderRadius: 10,
+          border: `1.5px solid ${C.line}`,
+          fontSize: 14,
+          color: C.ink,
+          outline: 'none',
+          fontFamily: 'inherit',
+        }}
+      />
+      {hint && <div style={{ fontSize: 11.5, color: C.muted, marginTop: 4 }}>{hint}</div>}
+    </label>
+  );
+}
+
+// Active / Suspended / Expired, from the server's blockReason.
+export function StatusBadge({ blockReason }) {
+  const look = {
+    null: { label: 'Active', bg: C.goodSoft, fg: C.good },
+    suspended: { label: 'Suspended', bg: C.accentSoft, fg: C.accentInk },
+    expired: { label: 'Plan expired', bg: C.warnSoft, fg: C.warnInk },
+  }[blockReason ?? null];
+  return (
+    <span style={{ display: 'inline-block', padding: '3px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700, background: look.bg, color: look.fg }}>
+      {look.label}
+    </span>
+  );
+}
+
+export function Modal({ title, onClose, children, width = 460 }) {
+  return (
+    <div
+      onClick={onClose}
+      style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 20 }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{ background: '#fff', borderRadius: 16, padding: 24, width, maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', boxSizing: 'border-box' }}
+      >
+        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 18, color: C.ink, marginBottom: 18 }}>{title}</div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function ErrorText({ children }) {
+  if (!children) return null;
+  return <div style={{ color: C.accentInk, fontSize: 13, fontWeight: 600, margin: '4px 0 12px' }}>{children}</div>;
+}
+
+export const apiMessage = (err, fallback) => err.response?.data?.message || fallback;
+
+export const rupees = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+
+export function timeAgo(date) {
+  if (!date) return 'Never';
+  const mins = Math.round((Date.now() - new Date(date).getTime()) / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} days ago`;
+}
+
+export const dateInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
+export const dateText = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'No expiry');

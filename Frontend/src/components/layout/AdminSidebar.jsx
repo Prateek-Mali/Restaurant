@@ -9,7 +9,7 @@ const NAV_ITEMS = [
 ];
 
 export function AdminLayout() {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
 
   return (
     <div style={{ minHeight: '100vh', width: '100%', fontFamily: "'Public Sans', system-ui, sans-serif", background: '#FAF6F0', display: 'flex' }}>
@@ -27,7 +27,7 @@ export function AdminLayout() {
         }}
       >
         <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 17, color: '#2B2420', padding: '0 8px 4px' }}>
-          TMC
+          {user?.restaurant?.name || 'Restaurant'}
         </div>
         <div style={{ fontSize: 12, color: '#8C8073', padding: '0 8px 24px' }}>Owner Admin</div>
 

@@ -1,0 +1,329 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import superService from '../../services/superService';
+import { Btn, C, Card, ErrorText, Field, Modal, PageTitle, StatusBadge, apiMessage, dateInput, dateText, rupees } from './ui';
+import { ErrorList } from './Errors';
+import { STAFF_ROLES, roleLabel } from '../../utils/roles';
+
+const DETAIL_FIELDS = ['name', 'city', 'ownerName', 'ownerPhone', 'ownerEmail'];
+
+export function RestaurantDetail() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [data, setData] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [form, setForm] = useState({});
+  const [saveState, setSaveState] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [modal, setModal] = useState(null); // 'staff' | 'delete' | { password: user }
+
+  function load() {
+    return superService
+      .getRestaurant(id)
+      .then((d) => {
+        setData(d);
+        setForm({ ...Object.fromEntries(DETAIL_FIELDS.map((k) => [k, d.restaurant[k] || ''])), paidUntil: dateInput(d.restaurant.paidUntil) });
+      })
+      .catch((err) => setLoadError(apiMessage(err, 'Could not load this restaurant')));
+  }
+
+  useEffect(() => {
+    load();
+  }, [id]);
+
+  if (loadError) return <ErrorText>{loadError}</ErrorText>;
+  if (!data) return <div style={{ color: C.muted, fontSize: 14 }}>Loading…</div>;
+
+  const { restaurant, staff, stats, recentErrors } = data;
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  async function update(payload) {
+    setSaveError('');
+    try {
+      await superService.updateRestaurant(id, payload);
+      await load();
+      return true;
+    } catch (err) {
+      setSaveError(apiMessage(err, 'Could not save'));
+      return false;
+    }
+  }
+
+  async function saveDetails(e) {
+    e.preventDefault();
+    setSaveState('saving');
+    const ok = await update({ ...form, paidUntil: form.paidUntil || null });
+    setSaveState(ok ? 'saved' : '');
+    if (ok) setTimeout(() => setSaveState(''), 2000);
+  }
+
+  async function toggleSuspend() {
+    const suspending = restaurant.status !== 'suspended';
+    if (suspending && !window.confirm(`Suspend ${restaurant.name}? Their staff are signed out and customers can't order until you resume.`)) return;
+    update({ status: suspending ? 'suspended' : 'active' });
+  }
+
+  async function toggleStaff(user) {
+    await superService.updateStaff(id, user._id, { active: !user.active });
+    load();
+  }
+
+  async function removeStaff(user) {
+    if (!window.confirm(`Remove the login for ${user.name} (${user.email})?`)) return;
+    await superService.deleteStaff(id, user._id);
+    load();
+  }
+
+  return (
+    <div>
+      <div onClick={() => navigate('/super')} style={{ fontSize: 13, color: C.muted, cursor: 'pointer', marginBottom: 10, fontWeight: 600 }}>
+        ← All restaurants
+      </div>
+      <PageTitle
+        title={
+          <span>
+            {restaurant.name} <span style={{ marginLeft: 8, verticalAlign: 'middle' }}><StatusBadge blockReason={restaurant.blockReason} /></span>
+          </span>
+        }
+        subtitle={`Added ${dateText(restaurant.createdAt)}`}
+        action={
+          <Btn kind={restaurant.status === 'suspended' ? 'dark' : 'danger'} onClick={toggleSuspend}>
+            {restaurant.status === 'suspended' ? 'Resume restaurant' : 'Suspend restaurant'}
+          </Btn>
+        }
+      />
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 20 }}>
+        {[
+          ['Tables', stats.tables],
+          ['Menu items', stats.menuItems],
+          ['Paid orders (all time)', stats.paidOrders],
+          ['Revenue (all time)', rupees(stats.lifetimeRevenue)],
+        ].map(([label, value]) => (
+          <Card key={label} style={{ padding: 16 }}>
+            <div style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>{label}</div>
+            <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 20, color: C.ink, marginTop: 4 }}>{value}</div>
+          </Card>
+        ))}
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 20, alignItems: 'start' }}>
+        <Card>
+          <div style={{ fontSize: 14, color: C.body, marginBottom: 18 }}>
+            Paid until <b style={{ color: C.ink }}>{dateText(restaurant.paidUntil)}</b>. Access stops automatically after this date.
+          </div>
+
+          <SectionTitle>Details</SectionTitle>
+          <form onSubmit={saveDetails}>
+            <Field label="Restaurant name" value={form.name} onChange={set('name')} required />
+            <div style={two}>
+              <Field label="City" value={form.city} onChange={set('city')} />
+              <Field label="Paid until" type="date" value={form.paidUntil} onChange={set('paidUntil')} hint="Empty = no expiry" />
+            </div>
+            <div style={two}>
+              <Field label="Owner name" value={form.ownerName} onChange={set('ownerName')} />
+              <Field label="Owner phone" value={form.ownerPhone} onChange={set('ownerPhone')} />
+            </div>
+            <Field label="Owner email" type="email" value={form.ownerEmail} onChange={set('ownerEmail')} />
+            <ErrorText>{saveError}</ErrorText>
+            <Btn kind="dark" type="submit" disabled={saveState === 'saving'}>
+              {saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved ✓' : 'Save details'}
+            </Btn>
+          </form>
+        </Card>
+
+        <div style={{ display: 'grid', gap: 20 }}>
+          <Card>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <SectionTitle>Logins ({staff.length})</SectionTitle>
+              <Btn kind="primary" onClick={() => setModal('staff')}>+ Add login</Btn>
+            </div>
+            {staff.map((u) => (
+              <div key={u._id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: `1px solid ${C.line}` }}>
+                <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 14, color: u.active ? C.ink : C.muted }}>
+                    {u.name} <span style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>· {roleLabel(u.role)}{u.active ? '' : ' · off'}</span>
+                  </div>
+                  <div style={{ fontSize: 12.5, color: C.muted, overflow: 'hidden', textOverflow: 'ellipsis' }}>{u.email}</div>
+                </div>
+                <Btn onClick={() => setModal({ password: u })}>Reset password</Btn>
+                <Btn onClick={() => toggleStaff(u)}>{u.active ? 'Turn off' : 'Turn on'}</Btn>
+                <Btn kind="danger" onClick={() => removeStaff(u)}>Remove</Btn>
+              </div>
+            ))}
+          </Card>
+
+          <ShareLogin restaurant={restaurant} admin={staff.find((u) => u.role === 'admin')} />
+
+          <Card>
+            <SectionTitle>Recent errors</SectionTitle>
+            <ErrorList errors={recentErrors} showRestaurant={false} />
+          </Card>
+
+          <Card style={{ borderColor: C.accentSoft }}>
+            <SectionTitle>Delete restaurant</SectionTitle>
+            <div style={{ fontSize: 13, color: C.body, marginBottom: 12 }}>
+              Permanently deletes {restaurant.name} with all its tables, menu, orders, payments and logins. This can't be undone. To pause it instead, use Suspend.
+            </div>
+            <Btn kind="danger" onClick={() => setModal('delete')}>Delete permanently…</Btn>
+          </Card>
+        </div>
+      </div>
+
+      {modal === 'staff' && <AddLogin restaurantId={id} onClose={() => setModal(null)} onDone={() => { setModal(null); load(); }} />}
+      {modal?.password && <ResetPassword restaurantId={id} user={modal.password} onClose={() => setModal(null)} />}
+      {modal === 'delete' && <DeleteRestaurant restaurant={restaurant} onClose={() => setModal(null)} onDeleted={() => navigate('/super')} />}
+    </div>
+  );
+}
+
+const two = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 };
+
+// The link to hand the owner: opens the staff login with their email filled in.
+function ShareLogin({ restaurant, admin }) {
+  const [copied, setCopied] = useState(false);
+  const link = `${window.location.origin}/chef/login${admin ? `?email=${encodeURIComponent(admin.email)}` : ''}`;
+  const message = `Your ${restaurant.name} panel: ${link}${admin ? `\nLogin email: ${admin.email}` : ''}`;
+  const phone = (restaurant.ownerPhone || '').replace(/\D/g, '');
+
+  function copy() {
+    navigator.clipboard.writeText(message).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  return (
+    <Card>
+      <SectionTitle>Share login link with owner</SectionTitle>
+      <div style={{ fontSize: 13.5, color: C.ink, background: '#F6F1EA', borderRadius: 10, padding: '10px 12px', wordBreak: 'break-all', marginBottom: 12 }}>{link}</div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <Btn kind="dark" onClick={copy}>{copied ? 'Copied ✓' : 'Copy link + email'}</Btn>
+        {phone && (
+          <Btn onClick={() => window.open(`https://wa.me/${phone.length === 10 ? `91${phone}` : phone}?text=${encodeURIComponent(message)}`, '_blank')}>
+            Send on WhatsApp
+          </Btn>
+        )}
+      </div>
+      <div style={{ fontSize: 12, color: C.muted, marginTop: 10 }}>Send the password separately. Use Reset password above if they don't have it.</div>
+    </Card>
+  );
+}
+
+function SectionTitle({ children }) {
+  return <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 15, color: C.ink, marginBottom: 12 }}>{children}</div>;
+}
+
+function AddLogin({ restaurantId, onClose, onDone }) {
+  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'chef' });
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  async function submit(e) {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      await superService.addStaff(restaurantId, form);
+      onDone();
+    } catch (err) {
+      setError(apiMessage(err, 'Could not add the login'));
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal title="Add a login" onClose={onClose}>
+      <form onSubmit={submit}>
+        <Field label="Name" value={form.name} onChange={set('name')} required autoFocus />
+        <Field label="Email" type="email" value={form.email} onChange={set('email')} required />
+        <Field label="Password" type="text" value={form.password} onChange={set('password')} required minLength={6} />
+        <label style={{ display: 'block', marginBottom: 14 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 600, color: C.body, marginBottom: 6 }}>Role</div>
+          <select value={form.role} onChange={set('role')} style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${C.line}`, fontSize: 14, fontFamily: 'inherit' }}>
+            {STAFF_ROLES.map((r) => (
+              <option key={r.value} value={r.value}>{r.label} — {r.hint}</option>
+            ))}
+          </select>
+        </label>
+        <ErrorText>{error}</ErrorText>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <Btn onClick={onClose}>Cancel</Btn>
+          <Btn kind="primary" type="submit" disabled={saving}>{saving ? 'Adding…' : 'Add login'}</Btn>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function ResetPassword({ restaurantId, user, onClose }) {
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setError('');
+    try {
+      await superService.updateStaff(restaurantId, user._id, { password });
+      setDone(true);
+    } catch (err) {
+      setError(apiMessage(err, 'Could not reset the password'));
+    }
+  }
+
+  return (
+    <Modal title={`Reset password for ${user.name}`} onClose={onClose}>
+      {done ? (
+        <>
+          <div style={{ fontSize: 14, color: C.body, marginBottom: 16 }}>Password changed. Share the new one with {user.name}.</div>
+          <Btn kind="dark" onClick={onClose}>Done</Btn>
+        </>
+      ) : (
+        <form onSubmit={submit}>
+          <Field label="New password" type="text" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoFocus />
+          <ErrorText>{error}</ErrorText>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <Btn onClick={onClose}>Cancel</Btn>
+            <Btn kind="primary" type="submit">Set password</Btn>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+function DeleteRestaurant({ restaurant, onClose, onDeleted }) {
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setDeleting(true);
+    try {
+      await superService.deleteRestaurant(restaurant._id, typed);
+      onDeleted();
+    } catch (err) {
+      setError(apiMessage(err, 'Could not delete'));
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <Modal title={`Delete ${restaurant.name}?`} onClose={onClose}>
+      <form onSubmit={submit}>
+        <div style={{ fontSize: 13.5, color: C.body, marginBottom: 14 }}>
+          This permanently deletes every table, menu item, order, payment and login of this restaurant. Type <b>{restaurant.name}</b> to confirm.
+        </div>
+        <Field label="Restaurant name" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />
+        <ErrorText>{error}</ErrorText>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <Btn onClick={onClose}>Cancel</Btn>
+          <Btn kind="primary" type="submit" disabled={typed !== restaurant.name || deleting}>{deleting ? 'Deleting…' : 'Delete permanently'}</Btn>
+        </div>
+      </form>
+    </Modal>
+  );
+}

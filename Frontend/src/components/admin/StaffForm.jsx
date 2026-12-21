@@ -1,3 +1,4 @@
+import { STAFF_ROLES } from '../../utils/roles';
 export function StaffForm({ form, onChange, onCancel, onSave, saving, error }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.35)', display: 'flex', justifyContent: 'flex-end', zIndex: 50 }}>
@@ -20,8 +21,9 @@ export function StaffForm({ form, onChange, onCancel, onSave, saving, error }) {
           </Field>
           <Field label="Role">
             <select value={form.role} onChange={(e) => onChange({ ...form, role: e.target.value })} style={inputStyle}>
-              <option value="chef">Chef</option>
-              <option value="admin">Admin</option>
+              {STAFF_ROLES.map((r) => (
+                <option key={r.value} value={r.value}>{r.label} — {r.hint}</option>
+              ))}
             </select>
           </Field>
           <Field label="Password">

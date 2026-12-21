@@ -1,5 +1,6 @@
 const MenuItem = require('../models/MenuItem');
 const { MENU_TAXONOMY, categoryPath } = require('../config/menuTaxonomy');
+const { resolveTableContext, httpError } = require('../utils/tenant');
 
 // Sorting by the category path keeps a section's items together in a sensible order.
 const SORT = { section: 1, group: 1, subgroup: 1, name: 1 };
@@ -17,11 +18,14 @@ async function getTaxonomy(req, res) {
   res.json({ success: true, taxonomy: MENU_TAXONOMY });
 }
 
-// GET /api/menu — public. Optional ?section= &group= &subgroup= filters.
+// GET /api/menu?tableId= — public. The menu of the restaurant that owns the
+// scanned table. Optional ?section= &group= &subgroup= filters.
 async function getMenu(req, res) {
-  const { section, group, subgroup } = req.query;
+  const { tableId, section, group, subgroup } = req.query;
+  if (!tableId) throw httpError(400, 'tableId is required');
+  const { restaurant } = await resolveTableContext(tableId);
 
-  const filter = { isAvailable: true };
+  const filter = { restaurant: restaurant._id, isAvailable: true };
   if (section) filter.section = section;
   if (group) filter.group = group;
   if (subgroup) filter.subgroup = subgroup;
@@ -32,7 +36,7 @@ async function getMenu(req, res) {
 
 // GET /api/menu/all — admin-only. Includes unavailable items for menu management.
 async function getAllMenuItems(req, res) {
-  const items = await MenuItem.find().sort(SORT);
+  const items = await MenuItem.find({ restaurant: req.restaurantId }).sort(SORT);
   res.json({ success: true, items: items.map(withPath) });
 }
 
@@ -47,6 +51,7 @@ async function createMenuItem(req, res) {
   // The model's pre-validate hook checks that section/group/subgroup actually
   // exist together in the taxonomy.
   const item = await MenuItem.create({
+    restaurant: req.restaurantId,
     name,
     description,
     price,
@@ -62,7 +67,7 @@ async function createMenuItem(req, res) {
 
 // PUT /api/menu/:id — admin-only
 async function updateMenuItem(req, res) {
-  const item = await MenuItem.findById(req.params.id);
+  const item = await MenuItem.findOne({ _id: req.params.id, restaurant: req.restaurantId });
   if (!item) {
     return res.status(404).json({ success: false, message: 'Menu item not found' });
   }
@@ -83,7 +88,7 @@ async function updateMenuItem(req, res) {
 
 // DELETE /api/menu/:id — admin-only
 async function deleteMenuItem(req, res) {
-  const item = await MenuItem.findByIdAndDelete(req.params.id);
+  const item = await MenuItem.findOneAndDelete({ _id: req.params.id, restaurant: req.restaurantId });
   if (!item) {
     return res.status(404).json({ success: false, message: 'Menu item not found' });
   }
@@ -92,7 +97,7 @@ async function deleteMenuItem(req, res) {
 
 // PATCH /api/menu/:id/toggle-availability — admin or chef
 async function toggleAvailability(req, res) {
-  const item = await MenuItem.findById(req.params.id);
+  const item = await MenuItem.findOne({ _id: req.params.id, restaurant: req.restaurantId });
   if (!item) {
     return res.status(404).json({ success: false, message: 'Menu item not found' });
   }

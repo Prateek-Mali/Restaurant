@@ -2,8 +2,9 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 
 const TABS = [
-  { to: '/chef', label: 'Kitchen Display', end: true },
-  { to: '/chef/payments', label: 'Payments', end: false },
+  { to: '/chef', label: 'Kitchen Display', end: true, roles: ['admin', 'chef', 'waiter'] },
+  { to: '/chef/payments', label: 'Payments', end: false, roles: ['admin', 'chef', 'cashier'] },
+  { to: '/chef/tables', label: 'Take order', end: false, roles: ['admin', 'waiter'] },
 ];
 
 export function ChefLayout() {
@@ -28,10 +29,10 @@ export function ChefLayout() {
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
           <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 17, color: '#2B2420' }}>
-            TMC <span style={{ fontWeight: 600, color: '#8C8073', fontSize: 13, marginLeft: 6 }}>Staff Tools</span>
+            {user?.restaurant?.name || 'Kitchen'} <span style={{ fontWeight: 600, color: '#8C8073', fontSize: 13, marginLeft: 6 }}>Staff Tools</span>
           </div>
           <div style={{ display: 'flex', gap: 6, background: '#F2EAE0', padding: 4, borderRadius: 999 }}>
-            {TABS.map((tab) => (
+            {TABS.filter((tab) => tab.roles.includes(user?.role)).map((tab) => (
               <NavLink
                 key={tab.to}
                 to={tab.to}
