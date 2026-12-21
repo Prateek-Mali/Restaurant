@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useActiveOrder } from '../../hooks/useActiveOrder';
-import { CustomerHeader, StaffBackLink } from '../../components/layout/CustomerHeader';
+import { CustomerHeader } from '../../components/layout/CustomerHeader';
 import { OrderStatusTracker } from '../../components/customer/OrderStatusTracker';
 import { formatCurrency } from '../../utils/formatCurrency';
 
@@ -65,10 +65,7 @@ export function OrderStatus() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#FAF6F0', fontFamily: "'Public Sans', system-ui, sans-serif" }}>
-      <div style={{ padding: '24px 20px 0' }}>
-        <StaffBackLink />
-      </div>
-      <div style={{ padding: '0 20px 4px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
+      <div style={{ padding: '24px 20px 4px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
         <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 19, color: '#2B2420' }}>Order status</div>
         <div onClick={() => navigate(`/menu/${tableId}`)} style={{ fontSize: 12, color: '#B3ABA1', cursor: 'pointer' }}>
           Menu

@@ -14,7 +14,7 @@ import { ActiveOrderBanner } from '../../components/customer/ActiveOrderBanner';
 export function Menu() {
   const { tableId } = useParams();
   const navigate = useNavigate();
-  const { lines, totalQuantity, subtotal, addItem, incItem, decItem } = useCart();
+  const { lines, totalQuantity, subtotal, addItem, incItem, decItem, clearCart } = useCart();
   const { hasActiveOrder, latestStatus, total } = useActiveOrder(tableId);
   const { taxonomy, loading: taxonomyLoading } = useMenuTaxonomy();
 
@@ -25,6 +25,15 @@ export function Menu() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [vegOnly, setVegOnly] = useState(false);
+
+  // The cart is shared by the whole app: empty it when moving to another table, so a
+  // waiter's items for one table never show up on the next.
+  useEffect(() => {
+    if (sessionStorage.getItem('cartTable') !== tableId) {
+      clearCart();
+      sessionStorage.setItem('cartTable', tableId);
+    }
+  }, [tableId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     Promise.all([tableService.resolveTable(tableId), menuService.getMenu(tableId)])
