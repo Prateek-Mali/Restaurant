@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { SECTIONS, validateCategory } = require('../config/menuTaxonomy');
+const { SECTIONS, validateCategory, requiresSubgroup } = require('../config/menuTaxonomy');
 
 
 const menuItemSchema = new mongoose.Schema({
@@ -13,11 +13,16 @@ const menuItemSchema = new mongoose.Schema({
   subgroup: { type: String, default: null },
 
   imageUrl: { type: String },
+  // true = veg, false = non-veg, unset = not marked yet.
+  isVeg: { type: Boolean },
   isAvailable: { type: Boolean, default: true },
   createdAt: { type: Date, default: Date.now },
 });
 
 menuItemSchema.pre('validate', function validateTaxonomy(next) {
+  // Old data has stray subgroups on Starters etc.; drop them instead of failing every save.
+  if (!requiresSubgroup(this.section, this.group)) this.subgroup = null;
+
   const error = validateCategory({
     section: this.section,
     group: this.group,
