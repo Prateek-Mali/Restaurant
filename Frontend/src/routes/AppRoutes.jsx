@@ -72,6 +72,7 @@ export function AppRoutes() {
         <Route path="menu" element={<ManageMenu />} />
         <Route path="tables" element={<ManageTables />} />
         <Route path="staff" element={<ManageStaff />} />
+        <Route path="account" element={<Account />} />
       </Route>
 
       <Route
