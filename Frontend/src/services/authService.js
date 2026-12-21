@@ -10,6 +10,11 @@ async function getMe() {
   return data.user;
 }
 
+async function updateMe(payload) {
+  const { data } = await api.patch('/auth/me', payload);
+  return data.user;
+}
+
 async function getAllStaff() {
   const { data } = await api.get('/auth/staff');
   return data.staff;
@@ -29,4 +34,4 @@ async function deleteStaff(id) {
   await api.delete(`/auth/staff/${id}`);
 }
 
-export default { login, getMe, getAllStaff, registerStaff, toggleStaffActive, deleteStaff };
+export default { login, getMe, updateMe, getAllStaff, registerStaff, toggleStaffActive, deleteStaff };

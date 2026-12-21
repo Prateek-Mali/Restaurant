@@ -98,6 +98,32 @@ async function getMe(req, res) {
   res.json({ success: true, user: await publicUser(req.user) });
 }
 
+// PATCH /api/auth/me — change your own email and/or password. Needs the current
+// password, so a stolen session alone can't take over the account.
+async function updateMe(req, res) {
+  const { currentPassword, email, newPassword } = req.body;
+  const user = await User.findById(req.user._id).select('+password');
+
+  if (!currentPassword || !(await user.comparePassword(currentPassword))) {
+    return res.status(401).json({ success: false, message: 'Current password is wrong' });
+  }
+  if (newPassword !== undefined && newPassword !== '') {
+    if (newPassword.length < 8) {
+      return res.status(400).json({ success: false, message: 'New password must be at least 8 characters' });
+    }
+    user.password = newPassword;
+  }
+  if (email && email.toLowerCase() !== user.email) {
+    if (await User.exists({ email: email.toLowerCase() })) {
+      return res.status(409).json({ success: false, message: 'Another account already uses this email' });
+    }
+    user.email = email.toLowerCase();
+  }
+
+  await user.save();
+  res.json({ success: true, user: await publicUser(user) });
+}
+
 // GET /api/auth/staff — admin-only
 async function getAllStaff(req, res) {
   const staff = await User.find({ restaurant: req.restaurantId }).sort({ createdAt: 1 });
@@ -134,4 +160,4 @@ async function deleteStaff(req, res) {
   res.json({ success: true, message: 'Staff member removed' });
 }
 
-module.exports = { login, registerStaff, getMe, getAllStaff, toggleStaffActive, deleteStaff };
+module.exports = { login, registerStaff, getMe, updateMe, getAllStaff, toggleStaffActive, deleteStaff };

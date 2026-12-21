@@ -18,6 +18,7 @@ import { SuperLayout } from '../components/layout/SuperLayout';
 import { Restaurants } from '../pages/super/Restaurants';
 import { RestaurantDetail } from '../pages/super/RestaurantDetail';
 import { Errors } from '../pages/super/Errors';
+import { Account } from '../pages/super/Account';
 
 export function AppRoutes() {
   return (
@@ -84,6 +85,7 @@ export function AppRoutes() {
         <Route index element={<Restaurants />} />
         <Route path="restaurants/:id" element={<RestaurantDetail />} />
         <Route path="errors" element={<Errors />} />
+        <Route path="account" element={<Account />} />
       </Route>
 
       <Route path="/menu/:tableId" element={<Menu />} />

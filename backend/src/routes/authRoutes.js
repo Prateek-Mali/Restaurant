@@ -3,6 +3,7 @@ const {
   login,
   registerStaff,
   getMe,
+  updateMe,
   getAllStaff,
   toggleStaffActive,
   deleteStaff,
@@ -13,6 +14,7 @@ const router = express.Router();
 
 router.post('/login', login);
 router.get('/me', protect, getMe);
+router.patch('/me', protect, updateMe);
 
 // Auth handled inside the controller: requires an admin token normally, but
 // bootstraps the first admin with no token on an empty database.

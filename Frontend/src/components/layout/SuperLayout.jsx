@@ -4,6 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 const NAV_ITEMS = [
   { to: '/super', label: 'Restaurants', end: true },
   { to: '/super/errors', label: 'Errors' },
+  { to: '/super/account', label: 'My account' },
 ];
 
 // Shell for the platform owner's panel. Deliberately dark so it is never

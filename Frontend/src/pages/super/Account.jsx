@@ -1,0 +1,54 @@
+import { useState } from 'react';
+import authService from '../../services/authService';
+import { useAuth } from '../../hooks/useAuth';
+import { Btn, C, Card, ErrorText, Field, PageTitle, apiMessage } from './ui';
+
+// The super admin changes their own login email and password.
+export function Account() {
+  const { user } = useAuth();
+  const [form, setForm] = useState({ email: user?.email || '', newPassword: '', confirm: '', currentPassword: '' });
+  const [error, setError] = useState('');
+  const [done, setDone] = useState('');
+  const [saving, setSaving] = useState(false);
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  async function submit(e) {
+    e.preventDefault();
+    setError('');
+    setDone('');
+    if (form.newPassword !== form.confirm) return setError('The two new passwords do not match');
+
+    setSaving(true);
+    try {
+      const updated = await authService.updateMe({
+        email: form.email,
+        newPassword: form.newPassword,
+        currentPassword: form.currentPassword,
+      });
+      setForm({ email: updated.email, newPassword: '', confirm: '', currentPassword: '' });
+      setDone(`Saved. Your login email is now ${updated.email}.`);
+    } catch (err) {
+      setError(apiMessage(err, 'Could not save'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div style={{ maxWidth: 480 }}>
+      <PageTitle title="My account" subtitle="Change the email and password you sign in with" />
+      <Card>
+        <form onSubmit={submit}>
+          <Field label="Login email" type="email" value={form.email} onChange={set('email')} required />
+          <Field label="New password" type="password" value={form.newPassword} onChange={set('newPassword')} minLength={8} hint="At least 8 characters. Leave empty to keep your current password." autoComplete="new-password" />
+          <Field label="Type new password again" type="password" value={form.confirm} onChange={set('confirm')} autoComplete="new-password" />
+          <div style={{ borderTop: `1px solid ${C.line}`, margin: '6px 0 16px' }} />
+          <Field label="Current password" type="password" value={form.currentPassword} onChange={set('currentPassword')} required hint="Needed to confirm it's you" autoComplete="current-password" />
+          <ErrorText>{error}</ErrorText>
+          {done && <div style={{ color: C.good, fontSize: 13, fontWeight: 600, margin: '4px 0 12px' }}>{done}</div>}
+          <Btn kind="primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</Btn>
+        </form>
+      </Card>
+    </div>
+  );
+}
