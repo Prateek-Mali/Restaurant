@@ -21,6 +21,7 @@ export function Bill() {
   const [justPaid, setJustPaid] = useState(false);
   const [restaurantName, setRestaurantName] = useState('');
   const [upiId, setUpiId] = useState(null);
+  const [info, setInfo] = useState({}); // address, gstin, fssai for the printed bill
 
   useEffect(() => {
     tableService
@@ -28,6 +29,7 @@ export function Bill() {
       .then((t) => {
         setRestaurantName(t.restaurantName);
         setUpiId(t.upiId);
+        setInfo(t);
       })
       .catch(() => {});
   }, [tableId]);
@@ -134,12 +136,28 @@ export function Bill() {
   }
 
   const tableNumber = orders[0].table?.tableNumber;
+  // Menu prices include GST, so the total never changes; the bill only shows the split.
+  // ponytail: flat 5% (standard restaurant rate); add a per-restaurant rate if a client needs 18%.
+  const taxable = grandTotal / 1.05;
+  const halfTax = (grandTotal - taxable) / 2;
+  // ponytail: bill no. from the first order id, not a running serial; add a counter if a CA asks.
+  const billNo = `INV-${orders[0]._id.slice(-6).toUpperCase()}`;
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#FAF6F0', fontFamily: "'Public Sans', system-ui, sans-serif" }}>
       <CustomerHeader title="Your bill" onBack={() => navigate(`/menu/${tableId}/status`)} />
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '0 20px 12px', boxSizing: 'border-box' }}>
+        <style>{'@media print { .no-print { display: none !important; } }'}</style>
+        <div style={{ textAlign: 'center', padding: '4px 0 12px', borderBottom: '1px dashed #E7DCCC', marginBottom: 10, fontSize: 12, color: '#5C5148', lineHeight: 1.5 }}>
+          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 16, color: '#2B2420' }}>{restaurantName}</div>
+          {info.address && <div>{info.address}</div>}
+          {info.gstin && <div>GSTIN: {info.gstin}</div>}
+          {info.fssai && <div>FSSAI: {info.fssai}</div>}
+          <div>
+            {info.gstin ? 'Tax Invoice' : 'Bill'} {billNo} · {new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+          </div>
+        </div>
         <div style={{ fontSize: 12, color: '#8C8073', marginBottom: 8 }}>
           Table {tableNumber}{restaurantName ? ` · ${restaurantName}` : ''} · {orders.length} order{orders.length === 1 ? '' : 's'} this visit
         </div>
@@ -161,16 +179,27 @@ export function Bill() {
         ))}
 
         <div style={{ marginTop: 16, padding: 16, background: '#F2EAE0', borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {info.gstin && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12.5, color: '#5C5148' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Taxable value (SAC 996331)</span><span>{formatCurrency(taxable)}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>CGST 2.5%</span><span>{formatCurrency(halfTax)}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>SGST 2.5%</span><span>{formatCurrency(halfTax)}</span></div>
+            </div>
+          )}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 15, color: '#2B2420' }}>
-            <span>Total</span>
+            <span>Total{info.gstin ? ' (incl. GST)' : ''}</span>
             <span>{formatCurrency(grandTotal)}</span>
           </div>
+        </div>
+
+        <div className="no-print" onClick={() => window.print()} style={{ marginTop: 12, textAlign: 'center', padding: 11, borderRadius: 12, border: '1px solid #E7DCCC', fontSize: 13, fontWeight: 700, color: '#2B2420', cursor: 'pointer' }}>
+          Print / Save PDF
         </div>
 
         {error && <div style={{ marginTop: 14, fontSize: 13, color: '#C24A26', fontWeight: 600 }}>{error}</div>}
       </div>
 
-      <div style={{ flexShrink: 0, padding: '14px 20px 28px', boxSizing: 'border-box', background: '#FAF6F0', borderTop: '1px solid #E7DCCC' }}>
+      <div className="no-print" style={{ flexShrink: 0, padding: '14px 20px 28px', boxSizing: 'border-box', background: '#FAF6F0', borderTop: '1px solid #E7DCCC' }}>
         {upiId ? (
           // Free UPI deep link: opens GPay / PhonePe / Paytm with the amount filled in.
           // ponytail: no auto-confirm — the cashier marks it paid after seeing the money arrive.
