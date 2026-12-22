@@ -13,17 +13,34 @@ function signToken(user) {
 }
 
 // POST /api/auth/login — chef/admin only
+// Stops password guessing: 5 wrong tries on one email, or 20 from one internet address
+// (staff of one restaurant share the Wi-Fi), lock it for 15 minutes.
+// ponytail: kept in memory, so a server restart clears it; move to the database if that matters.
+const LOCK_MS = 15 * 60 * 1000;
+const loginFails = new Map(); // 'e:<email>' or 'ip:<address>' → times of wrong tries
+const recentFails = (key) => (loginFails.get(key) || []).filter((t) => Date.now() - t < LOCK_MS);
+
 async function login(req, res) {
   const { email, password } = req.body;
 
-  if (!email || !password) {
+  if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
     return res.status(400).json({ success: false, message: 'Email and password are required' });
   }
 
-  const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
+  const keys = [['e:' + email.trim().toLowerCase(), 5], ['ip:' + req.ip, 20]];
+  const locked = keys.find(([k, max]) => recentFails(k).length >= max);
+  if (locked) {
+    const mins = Math.ceil((recentFails(locked[0])[0] + LOCK_MS - Date.now()) / 60000);
+    return res.status(429).json({ success: false, code: 'TOO_MANY_LOGINS', message: `Too many wrong passwords. Please wait ${mins} minute${mins === 1 ? '' : 's'} and try again, or use Forgot password.` });
+  }
+
+  const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
   if (!user || !(await user.comparePassword(password))) {
+    if (loginFails.size > 10000) loginFails.clear(); // keep memory small under a flood
+    keys.forEach(([k]) => loginFails.set(k, [...recentFails(k), Date.now()]));
     return res.status(401).json({ success: false, message: 'Invalid email or password' });
   }
+  loginFails.delete(keys[0][0]); // right password: this email starts fresh
 
   const block = await accessBlock(user);
   if (block) {
