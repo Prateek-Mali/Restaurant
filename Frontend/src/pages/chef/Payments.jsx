@@ -108,7 +108,7 @@ export function Payments() {
 
   return (
     <div style={{ background: 'var(--bg, #F7F7F7)', minHeight: 'calc(100vh - 60px)', padding: '28px 32px 40px', boxSizing: 'border-box' }}>
-      <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 26, color: 'var(--text, #111111)', marginBottom: 4 }}>
+      <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 26, color: 'var(--text, #111111)', marginBottom: 4 }}>
         Payments
       </div>
       <ServerNote show={offline} />
@@ -142,7 +142,7 @@ export function Payments() {
             return (
               <div key={tab.table._id} style={{ background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, padding: 20 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                  <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 18, color: 'var(--text, #111111)' }}>
+                  <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 18, color: 'var(--text, #111111)' }}>
                     Table {tab.table.tableNumber}{tab.table.area ? ` · ${tab.table.area}` : ''}
                   </div>
                   <div style={{ fontSize: 11.5, color: 'var(--muted, #6B7280)', textAlign: 'right' }}>
@@ -189,7 +189,7 @@ export function Payments() {
                   </select>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 16, color: 'var(--text, #111111)', padding: '10px 0', borderTop: '1px solid var(--border, #E5E7EB)', marginBottom: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 16, color: 'var(--text, #111111)', padding: '10px 0', borderTop: '1px solid var(--border, #E5E7EB)', marginBottom: 12 }}>
                   <span>{b.off > 0 ? `Total (${formatCurrency(b.total)} − ${formatCurrency(b.off)})` : 'Total'}</span>
                   <span>{formatCurrency(b.payable)}</span>
                 </div>

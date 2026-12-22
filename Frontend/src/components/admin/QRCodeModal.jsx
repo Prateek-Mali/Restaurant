@@ -8,7 +8,7 @@ export function QRCodeModal({ table, onClose }) {
         onClick={(e) => e.stopPropagation()}
         style={{ background: '#FFFFFF', borderRadius: 16, padding: 28, width: 320, textAlign: 'center' }}
       >
-        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 700, fontSize: 17, color: 'var(--text, #1F2937)', marginBottom: 16 }}>
+        <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 700, fontSize: 17, color: 'var(--text, #1F2937)', marginBottom: 16 }}>
           Table {table.tableNumber} QR code
         </div>
         <img src={table.qrCodeUrl} alt={`QR code for table ${table.tableNumber}`} style={{ width: 220, height: 220, marginBottom: 16 }} />

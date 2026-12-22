@@ -33,7 +33,7 @@ export function ChefLayout() {
   ));
 
   return (
-    <div style={{ minHeight: '100vh', width: '100%', fontFamily: 'Inter, system-ui, sans-serif', paddingBottom: narrow ? 56 : 0, boxSizing: 'border-box' }}>
+    <div style={{ minHeight: '100vh', width: '100%', fontFamily: 'var(--font, Inter), system-ui, sans-serif', paddingBottom: narrow ? 56 : 0, boxSizing: 'border-box' }}>
       <div
         style={{
           height: narrow ? 50 : 60,

@@ -20,7 +20,7 @@ body,
 
 body {
   margin: 0;
-  font-family: 'Public Sans', system-ui, sans-serif;
+  font-family: var(--font, 'Public Sans'), system-ui, sans-serif;
   background: var(--color-bg);
   color: var(--color-ink);
 }

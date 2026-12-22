@@ -23,7 +23,7 @@ const PRESETS = [
 ];
 const MODES = ['cash', 'upi', 'card', 'online'];
 const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, padding: 20 };
-const title = { fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 600, fontSize: 15, color: 'var(--text, #1F2937)', marginBottom: 12 };
+const title = { fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 600, fontSize: 15, color: 'var(--text, #1F2937)', marginBottom: 12 };
 const row = { display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--soft, #F3F4F6)', fontSize: 13.5, color: 'var(--text, #1F2937)' };
 const input = { padding: '8px 10px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 13.5, background: '#FFFFFF' };
 
@@ -226,7 +226,7 @@ export function Reports() {
 
   return (
     <div>
-      <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)', marginBottom: 4 }}>Reports</div>
+      <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)', marginBottom: 4 }}>Reports</div>
       <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginBottom: 18 }}>Sales for any dates. Cancelled orders are left out. Profit = sales without GST minus raw material cost from recipes (rent and salaries not included).</div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 20 }}>

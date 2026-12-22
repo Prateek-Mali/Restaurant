@@ -48,7 +48,7 @@ export function OrderStatus() {
 
   if (!order) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: "Inter, system-ui, sans-serif" }}>
+      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
         <CustomerHeader title="Order status" onBack={() => navigate(`/menu/${tableId}`)} />
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40, textAlign: 'center', color: 'var(--muted, #6B6259)', fontSize: 13 }}>
           No active order for this table yet. Place an order from the menu to see live status here.
@@ -67,7 +67,7 @@ export function OrderStatus() {
   const btn = { flex: 1, height: 52, borderRadius: 12, fontSize: 16.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: "Inter, system-ui, sans-serif" }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
       <CustomerHeader title="Order status" tableNumber={order.table?.tableNumber} onBack={() => navigate(`/menu/${tableId}`)} />
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px 24px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 16 }}>

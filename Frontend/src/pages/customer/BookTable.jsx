@@ -39,7 +39,7 @@ export function BookTable() {
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const box = (children) => (
-    <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', fontFamily: "Inter, system-ui, sans-serif", color: 'var(--text, #1F1A17)', display: 'flex', justifyContent: 'center' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #1F1A17)', display: 'flex', justifyContent: 'center' }}>
       <div style={{ width: '100%', maxWidth: 460, padding: '28px 20px 40px', boxSizing: 'border-box' }}>{children}</div>
     </div>
   );
@@ -48,7 +48,7 @@ export function BookTable() {
   if (info.missing) return box(<div style={{ color: 'var(--muted, #6B6259)' }}>This booking link is not valid.</div>);
   const title = (
     <>
-      <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 700, fontSize: 24 }}>{info.name}</div>
+      <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 700, fontSize: 24 }}>{info.name}</div>
       <div style={{ fontSize: 14, color: 'var(--muted, #6B6259)', marginTop: 4 }}>Book a table</div>
     </>
   );

@@ -92,7 +92,7 @@ export function Ingredients() {
 
   return (
     <div>
-      <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)', marginBottom: 4 }}>Ingredients &amp; stock</div>
+      <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)', marginBottom: 4 }}>Ingredients &amp; stock</div>
       <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginBottom: 18 }}>
         Stock goes down by each dish's recipe when the kitchen taps "Start preparing". Track only your costly items.
       </div>
@@ -201,7 +201,7 @@ function StockHistory({ history, days, setDays }) {
   return (
     <div style={{ marginBottom: 26 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 700, fontSize: 18, color: 'var(--text, #1F2937)', marginRight: 'auto' }}>Purchase &amp; waste history</div>
+        <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 700, fontSize: 18, color: 'var(--text, #1F2937)', marginRight: 'auto' }}>Purchase &amp; waste history</div>
         {[7, 30, 90].map((d) => (
           <button key={d} onClick={() => setDays(d)} style={{ ...btn, background: d === days ? 'var(--text, #1F2937)' : '#FFFFFF', color: d === days ? '#FFFFFF' : 'var(--text, #1F2937)' }}>
             Last {d} days

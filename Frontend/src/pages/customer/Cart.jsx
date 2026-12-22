@@ -47,7 +47,7 @@ export function Cart() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: "Inter, system-ui, sans-serif" }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
       <CustomerHeader title="Your cart" onBack={() => navigate(`/menu/${tableId}`)} />
 
       {lineList.length === 0 ? (

@@ -36,7 +36,7 @@ export function MenuItemTable({ items, onToggle, onEdit, onDelete }) {
                 }}
               />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 600, fontSize: 14, color: 'var(--text, #1F2937)' }}>
+                <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 600, fontSize: 14, color: 'var(--text, #1F2937)' }}>
                   <VegMark isVeg={m.isVeg} />
                   {m.name}
                 </div>

@@ -20,7 +20,7 @@ export function PageTitle({ title, subtitle, action }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, gap: 16 }}>
       <div>
-        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 24, color: C.ink }}>{title}</div>
+        <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 24, color: C.ink }}>{title}</div>
         {subtitle && <div style={{ fontSize: 13, color: C.muted, marginTop: 4 }}>{subtitle}</div>}
       </div>
       {action}
@@ -111,7 +111,7 @@ export function Modal({ title, onClose, children, width = 460 }) {
         onClick={(e) => e.stopPropagation()}
         style={{ background: '#fff', borderRadius: 16, padding: 24, width, maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', boxSizing: 'border-box' }}
       >
-        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 18, color: C.ink, marginBottom: 18 }}>{title}</div>
+        <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 18, color: C.ink, marginBottom: 18 }}>{title}</div>
         {children}
       </div>
     </div>

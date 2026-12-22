@@ -5,7 +5,7 @@ import authService from '../../services/authService';
 // Forgot password (no token in the link): ask for the email.
 // Reset (opened from the email, ?token=…): set a new password.
 const field = { width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 12, border: '1.5px solid var(--border, #E5E7EB)', background: '#fff', fontSize: 15, color: 'var(--text, #111111)', fontFamily: 'inherit', marginTop: 6 };
-const button = (busy) => ({ marginTop: 20, width: '100%', padding: 14, borderRadius: 12, border: 'none', background: busy ? 'var(--border, #E5E7EB)' : 'var(--text, #111111)', color: busy ? 'var(--muted, #6B7280)' : '#fff', fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 15, cursor: busy ? 'default' : 'pointer' });
+const button = (busy) => ({ marginTop: 20, width: '100%', padding: 14, borderRadius: 12, border: 'none', background: busy ? 'var(--border, #E5E7EB)' : 'var(--text, #111111)', color: busy ? 'var(--muted, #6B7280)' : '#fff', fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 15, cursor: busy ? 'default' : 'pointer' });
 
 export function ResetPassword() {
   const [params] = useSearchParams();
@@ -31,9 +31,9 @@ export function ResetPassword() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg, #F7F7F7)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, fontFamily: "Inter, system-ui, sans-serif", color: 'var(--text, #111111)' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--bg, #F7F7F7)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
       <form onSubmit={submit} style={{ width: '100%', maxWidth: 380, background: '#fff', border: '1px solid var(--soft, #F3F4F6)', borderRadius: 18, padding: 28, boxSizing: 'border-box' }}>
-        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 22 }}>{token ? 'Set a new password' : 'Forgot password'}</div>
+        <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 22 }}>{token ? 'Set a new password' : 'Forgot password'}</div>
         <div style={{ fontSize: 13.5, color: 'var(--muted, #6B7280)', margin: '6px 0 18px' }}>
           {token ? 'At least 8 characters.' : "Enter your login email. We'll send a link to set a new password."}
         </div>

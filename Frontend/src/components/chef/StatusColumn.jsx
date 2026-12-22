@@ -5,7 +5,7 @@ export function StatusColumn({ label, color, orders, now, newOrderIds, onAdvance
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: hideHeader ? 'none' : 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ width: 10, height: 10, borderRadius: 999, background: color }} />
-        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 16, color: '#FFFFFF' }}>
+        <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 16, color: '#FFFFFF' }}>
           {label}
         </div>
         <div

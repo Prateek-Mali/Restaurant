@@ -16,7 +16,7 @@ const restaurantSchema = new mongoose.Schema(
     // Admin or waiter can pause customer QR ordering (e.g. in a rush). Staff can still order.
     qrOrdering: { type: Boolean, default: true },
     // Colour set for all screens of this restaurant; the admin can switch back any time.
-    theme: { type: String, enum: ['classic', 'chilli'], default: 'classic' },
+    theme: { type: String, enum: ['new', 'classic', 'chilli'], default: 'new' },
     // Admin turns on the public "Book a table" page (/book/<restaurant id>).
     onlineBooking: { type: Boolean, default: false },
     // Location check: customer QR orders are taken only within geoRadius metres of this spot.

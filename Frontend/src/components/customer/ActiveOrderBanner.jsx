@@ -66,7 +66,7 @@ export function ActiveOrderBanner({ tableId, status, total }) {
         }}
       >
         <div style={{ fontSize: 10.5, color: 'var(--muted, #6B6259)', fontWeight: 600 }}>Bill</div>
-        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13.5, fontWeight: 700, color: 'var(--text, #1F1A17)' }}>
+        <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontSize: 13.5, fontWeight: 700, color: 'var(--text, #1F1A17)' }}>
           {formatCurrency(total)}
         </div>
       </div>

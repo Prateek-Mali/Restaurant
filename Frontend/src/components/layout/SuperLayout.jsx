@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { applyTheme, themeName } from '../../utils/theme';
+import { ThemeSwitch } from './ThemeSwitch';
 
 const NAV_ITEMS = [
   { to: '/super', label: 'Restaurants', end: true },
@@ -12,9 +15,12 @@ const NAV_ITEMS = [
 // confused with a restaurant's own admin screens.
 export function SuperLayout() {
   const { user, logout } = useAuth();
+  // The super admin has no restaurant, so the look is kept on this device only.
+  const [theme, setTheme] = useState(() => themeName(localStorage.getItem('theme')));
+  const pick = (t) => { setTheme(t); applyTheme(t); };
 
   return (
-    <div style={{ minHeight: '100vh', width: '100%', fontFamily: "Inter, system-ui, sans-serif", background: 'var(--bg, #F7F7F7)', display: 'flex' }}>
+    <div style={{ minHeight: '100vh', width: '100%', fontFamily: 'var(--font, Inter), system-ui, sans-serif', background: 'var(--bg, #F7F7F7)', display: 'flex' }}>
       <div
         style={{
           width: 232,
@@ -27,7 +33,7 @@ export function SuperLayout() {
           height: '100vh',
         }}
       >
-        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 17, color: '#FFFFFF', padding: '0 8px 4px' }}>
+        <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 17, color: '#FFFFFF', padding: '0 8px 4px' }}>
           Super Admin
         </div>
         <div style={{ fontSize: 12, color: 'var(--faint, #9CA3AF)', padding: '0 8px 24px' }}>{user?.name}</div>
@@ -45,15 +51,18 @@ export function SuperLayout() {
               fontWeight: 700,
               fontSize: 14,
               textDecoration: 'none',
-              background: isActive ? 'var(--accent, #DC2626)' : 'transparent',
-              color: isActive ? '#FFFFFF' : '#D9D1C7',
+              background: isActive ? 'var(--side-on-bg, var(--accent, #DC2626))' : 'transparent',
+              color: isActive ? 'var(--side-on-text, #FFFFFF)' : '#D9D1C7',
             })}
           >
             {item.label}
           </NavLink>
         ))}
 
-        <div onClick={logout} style={{ marginTop: 24, padding: '11px 12px', fontWeight: 700, fontSize: 14, color: 'var(--muted, #6B7280)', cursor: 'pointer' }}>
+        <div style={{ marginTop: 24 }}>
+          <ThemeSwitch value={theme} onPick={pick} />
+        </div>
+        <div onClick={logout} style={{ marginTop: 8, padding: '11px 12px', fontWeight: 700, fontSize: 14, color: 'var(--muted, #6B7280)', cursor: 'pointer' }}>
           Sign out
         </div>
       </div>

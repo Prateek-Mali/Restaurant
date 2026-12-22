@@ -99,12 +99,12 @@ export function Menu() {
   }, [taxonomy, selection]);
 
   if (loading || taxonomyLoading || !selection) {
-    return <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', padding: 24, fontFamily: "Inter, system-ui, sans-serif", color: 'var(--muted, #6B6259)' }}>Loading menu…</div>;
+    return <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', padding: 24, fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--muted, #6B6259)' }}>Loading menu…</div>;
   }
 
   if (error) {
     return (
-      <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, fontFamily: "Inter, system-ui, sans-serif" }}>
+      <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
         <div style={{ textAlign: 'center', color: 'var(--text, #1F1A17)', fontSize: 14 }}>{error}</div>
       </div>
     );
@@ -126,7 +126,7 @@ export function Menu() {
   );
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: "Inter, system-ui, sans-serif" }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
       <CustomerHeader tableNumber={table.tableNumber} restaurantName={table.restaurantName} />
       {hasActiveOrder && !user?.restaurant && <ActiveOrderBanner tableId={tableId} status={latestStatus} total={total} />}
 

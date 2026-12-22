@@ -32,10 +32,10 @@ export function TokenScreen() {
 
   const col = (title, list, color) => (
     <div style={{ flex: 1, padding: 32 }}>
-      <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 40, color, marginBottom: 24 }}>{title}</div>
+      <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 40, color, marginBottom: 24 }}>{title}</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
         {list.map((o) => (
-          <div key={o._id} style={{ minWidth: 150, padding: '18px 26px', borderRadius: 20, background: color === '#4ADE80' ? '#123321' : 'var(--text, #111111)', color: '#FFFFFF', fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 72, textAlign: 'center' }}>
+          <div key={o._id} style={{ minWidth: 150, padding: '18px 26px', borderRadius: 20, background: color === '#4ADE80' ? '#123321' : 'var(--text, #111111)', color: '#FFFFFF', fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 72, textAlign: 'center' }}>
             {o.token}
           </div>
         ))}
@@ -45,7 +45,7 @@ export function TokenScreen() {
   );
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--text, #111111)', display: 'flex', fontFamily: "Inter, system-ui, sans-serif" }}>
+    <div style={{ minHeight: '100vh', background: 'var(--text, #111111)', display: 'flex', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
       {col('Preparing', orders.filter((o) => o.status !== 'ready'), '#F5C26B')}
       <div style={{ width: 2, background: '#2A2A2A' }} />
       {col('Ready to collect', orders.filter((o) => o.status === 'ready'), '#4ADE80')}
