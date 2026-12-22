@@ -34,12 +34,20 @@ function nextOfflineNo() {
 
 export function QuickBill() {
   const { user } = useAuth();
-  const rid = user?.restaurant?._id || user?.restaurant || 'x';
+  const rid = user?.restaurant?.id || 'x';
   const cacheKey = `qbMenu:${rid}`;
   const queueKey = `qbQueue:${rid}`;
 
   const [cache, setCache] = useState(() => load(cacheKey, null)); // { tables, tableId, menu, info, at }
-  const [queue, setQueue] = useState(() => load(queueKey, []));
+  const [queue, setQueue] = useState(() => {
+    // ponytail: first version saved bills under a wrong key; move them over. Remove after Feb 2027.
+    const old = load('qbQueue:[object Object]', []);
+    if (old.length) save(queueKey, [...load(queueKey, []), ...old]);
+    localStorage.removeItem('qbQueue:[object Object]');
+    localStorage.removeItem('qbMenu:[object Object]');
+    return load(queueKey, []);
+  });
+  const [payMode, setPayMode] = useState('cash');
   const [online, setOnline] = useState(navigator.onLine);
   const [lines, setLines] = useState([]);
   const [search, setSearch] = useState('');
@@ -146,6 +154,7 @@ export function QuickBill() {
       discount: value > 0 ? { type: disc.type, value: Math.min(value, disc.type === 'percent' ? 100 : total) } : undefined,
       madeAt: new Date().toISOString(),
       offlineNo: nextOfflineNo(),
+      payMode,
       lines: lines.map(({ name, price, quantity }) => ({ name, price, quantity })),
       tableNumber: table.tableNumber,
       area: table.area,
@@ -163,6 +172,7 @@ export function QuickBill() {
       totalAmount: total,
       discount: off,
       payable: total - off,
+      payMode,
     });
     setLines([]);
     setDisc({ type: 'amount', value: '' });
@@ -273,6 +283,17 @@ export function QuickBill() {
             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 16, borderTop: '1px solid #EFE6DA', paddingTop: 10, marginBottom: 12 }}>
               <span>{off > 0 ? `Total (${formatCurrency(total)} − ${formatCurrency(off)})` : 'Total'}</span>
               <span>{formatCurrency(total - off)}</span>
+            </div>
+            <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+              {[['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']].map(([mode, label]) => (
+                <div
+                  key={mode}
+                  onClick={() => setPayMode(mode)}
+                  style={{ flex: 1, textAlign: 'center', padding: 9, borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: 'pointer', border: `1.5px solid ${payMode === mode ? '#3F8F5F' : '#E7DCCC'}`, background: payMode === mode ? '#E6F4EA' : '#fff', color: payMode === mode ? '#1E7B3A' : '#8C8073' }}
+                >
+                  {label}
+                </div>
+              ))}
             </div>
             <div
               onClick={makeBill}

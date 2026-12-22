@@ -1,0 +1,68 @@
+import { useEffect, useState } from 'react';
+import reportService from '../../services/reportService';
+
+// Staff action log: who cancelled, gave a discount, changed a price or stock, and when.
+const KINDS = {
+  bill: 'Bills & payments',
+  order: 'Cancelled orders',
+  menu: 'Menu & prices',
+  stock: 'Stock',
+  table: 'Tables',
+  qr: 'QR ordering',
+  account: 'Logins',
+};
+const card = { background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 16, padding: 20 };
+const input = { padding: '8px 10px', border: '1px solid #E7DCCC', borderRadius: 10, fontSize: 13.5, background: '#FFFFFF' };
+
+export function Activity() {
+  const [logs, setLogs] = useState(null);
+  const [kind, setKind] = useState('');
+  const [who, setWho] = useState('');
+  const [q, setQ] = useState('');
+
+  useEffect(() => {
+    reportService.getActivity().then(setLogs).catch(() => setLogs([]));
+  }, []);
+
+  const people = [...new Set((logs || []).map((l) => l.name).filter(Boolean))];
+  const shown = (logs || []).filter(
+    (l) => (!kind || l.action.split('.')[0] === kind) && (!who || l.name === who) && (!q || `${l.details} ${l.name}`.toLowerCase().includes(q.toLowerCase()))
+  );
+
+  return (
+    <div>
+      <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 24, color: '#2B2420', marginBottom: 4 }}>Staff activity</div>
+      <div style={{ fontSize: 13, color: '#8C8073', marginBottom: 18 }}>Who cancelled an order, gave a discount, marked a bill paid, or changed prices and stock. Newest first, last 300 actions, kept for 1 year.</div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+        <select value={kind} onChange={(e) => setKind(e.target.value)} style={input}>
+          <option value="">All actions</option>
+          {Object.entries(KINDS).map(([k, label]) => (
+            <option key={k} value={k}>{label}</option>
+          ))}
+        </select>
+        <select value={who} onChange={(e) => setWho(e.target.value)} style={input}>
+          <option value="">Everyone</option>
+          {people.map((p) => (
+            <option key={p} value={p}>{p}</option>
+          ))}
+        </select>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search (table, dish, bill…)" style={{ ...input, flex: '1 1 200px' }} />
+      </div>
+
+      <div style={card}>
+        {logs === null && <div style={{ color: '#8C8073', fontSize: 14 }}>Loading…</div>}
+        {logs && !shown.length && <div style={{ color: '#8C8073', fontSize: 14 }}>Nothing yet</div>}
+        {shown.map((l) => (
+          <div key={l._id} style={{ display: 'flex', gap: 12, padding: '9px 0', borderBottom: '1px solid #F2EAE0', fontSize: 13.5, color: '#2B2420', flexWrap: 'wrap' }}>
+            <span style={{ width: 130, color: '#8C8073' }}>{new Date(l.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>
+            <span style={{ width: 150 }}>
+              <b>{l.name || '—'}</b> <span style={{ color: '#8C8073', fontSize: 12 }}>{l.role}</span>
+            </span>
+            <span style={{ flex: 1, minWidth: 220, color: l.action === 'order.cancel' ? '#C24A26' : '#2B2420' }}>{l.details}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

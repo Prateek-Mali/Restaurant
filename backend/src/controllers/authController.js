@@ -1,3 +1,4 @@
+const { logAction } = require('../utils/activity');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Restaurant = require('../models/Restaurant');
@@ -120,7 +121,9 @@ async function updateMe(req, res) {
     user.email = email.toLowerCase();
   }
 
+  const what = [user.isModified('password') && 'password', user.isModified('email') && 'login email'].filter(Boolean);
   await user.save();
+  if (what.length) await logAction(req, 'account', `Changed own ${what.join(' and ')}`);
   res.json({ success: true, user: await publicUser(user) });
 }
 

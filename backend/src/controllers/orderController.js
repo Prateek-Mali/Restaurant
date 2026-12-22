@@ -5,9 +5,12 @@ const MenuItem = require('../models/MenuItem');
 const { getIO, kitchenRoom } = require('../config/socket');
 const { resolveTableContext } = require('../utils/tenant');
 const { useIngredients } = require('../utils/inventory');
+const { logAction } = require('../utils/activity');
 const { NEW_ORDER, ORDER_STATUS_UPDATED, PAYMENT_UPDATED } = require('../sockets/orderEvents');
 
 const UNPAID_STATUSES = ['placed', 'preparing', 'ready', 'served'];
+const PAY_MODES = ['cash', 'upi', 'card'];
+const itemsText = (items) => items.map((i) => `${i.quantity}× ${i.name}`).join(', ');
 
 // One order line priced from the menu (size and add-ons come in as names only).
 // Returns the line, or an error message string.
@@ -178,8 +181,11 @@ async function updateOrderStatus(req, res) {
   }
 
   const cancelling = status === 'cancelled' && order.status !== 'cancelled';
+  const was = order.status;
   order.status = status;
   await order.save();
+  if (cancelling) await logAction(req, 'order.cancel', `Table ${order.table?.tableNumber}: ${itemsText(order.items)} (₹${order.totalAmount}), was ${was}`);
+  else if (status === 'paid') await logAction(req, 'order.paid', `Table ${order.table?.tableNumber}: ₹${order.totalAmount} marked paid from the kitchen screen (no bill number)`);
 
   // Cooking started (or later): take its ingredients out of stock, once. A cancel after
   // this keeps them out, because the food was already made (waste).
@@ -271,13 +277,15 @@ async function checkoutTable(req, res) {
 
   const discount = parseDiscount(req.body?.discount, totalAmount);
   if (typeof discount === 'string') return res.status(400).json({ success: false, message: discount });
+  const payMode = req.body?.payMode;
+  if (!PAY_MODES.includes(payMode)) return res.status(400).json({ success: false, message: 'Pick how the customer paid: Cash, UPI or Card' });
 
   const orderIds = orders.map((o) => o._id);
   await useIngredients(orderIds); // orders settled straight from "placed" were still cooked
   // Next bill number, taken atomically so two counters never get the same one.
   const restaurant = await Restaurant.findByIdAndUpdate(req.restaurantId, { $inc: { billSeq: 1 } }, { new: true });
   const billNo = restaurant.billSeq;
-  await Order.updateMany({ _id: { $in: orderIds }, status: { $in: UNPAID_STATUSES } }, { status: 'paid', billNo });
+  await Order.updateMany({ _id: { $in: orderIds }, status: { $in: UNPAID_STATUSES } }, { status: 'paid', billNo, payMode, settledBy: req.user._id, settledByName: req.user.name });
   if (discount) await Order.updateOne({ _id: orderIds[0] }, { discount });
 
   // Free the table only if nothing is left to pay.
@@ -287,13 +295,15 @@ async function checkoutTable(req, res) {
     await table.save();
   }
 
+  await logAction(req, 'bill.paid', `Bill ${billNo}, Table ${table.tableNumber}: ₹${totalAmount - discount} by ${payMode.toUpperCase()}${discount ? ` (discount ₹${discount} on ₹${totalAmount})` : ''}`);
+
   const io = getIO();
   io.to(kitchenRoom(req.restaurantId)).emit(PAYMENT_UPDATED, { table, totalAmount, orderIds });
   io.to(`table:${table.tableId}`).emit(PAYMENT_UPDATED, { table, totalAmount, orderIds });
 
   // Everything the cashier needs to print the bill.
   const { name, address, gstin, fssai, logoUrl } = restaurant;
-  const bill = { restaurant: { name, address, gstin, fssai, logoUrl }, billNo, date: new Date(), tableNumber: table.tableNumber, area: table.area, items: orders.flatMap((o) => o.items), totalAmount, discount, payable: totalAmount - discount };
+  const bill = { restaurant: { name, address, gstin, fssai, logoUrl }, billNo, date: new Date(), tableNumber: table.tableNumber, area: table.area, items: orders.flatMap((o) => o.items), totalAmount, discount, payable: totalAmount - discount, payMode };
   res.json({ success: true, table, paidOrderIds: orderIds, totalAmount, stillUnpaid, bill });
 }
 
@@ -315,6 +325,7 @@ async function moveTable(req, res) {
   src.status = 'available';
   dst.status = 'occupied';
   await Promise.all([src.save(), dst.save()]);
+  await logAction(req, 'table.move', `${moved.modifiedCount} open order(s) moved from Table ${src.tableNumber} to Table ${dst.tableNumber}`);
 
   // Cashier screens reload; the new table's phone sees the moved orders on its bill.
   const io = getIO();
@@ -367,11 +378,12 @@ async function uploadOfflineBills(req, res) {
     const madeAt = new Date(b.madeAt);
     const createdAt = madeAt > Date.now() - 7 * 864e5 && madeAt <= Date.now() ? madeAt : new Date();
     const offlineNo = typeof b.offlineNo === 'string' ? b.offlineNo.slice(0, 30) : null;
+    const payMode = PAY_MODES.includes(b.payMode) ? b.payMode : 'cash'; // bills saved before this field existed were cash
 
     const restaurant = await Restaurant.findByIdAndUpdate(req.restaurantId, { $inc: { billSeq: 1 } }, { new: true });
     let order;
     try {
-      order = await Order.create({ restaurant: req.restaurantId, table: table._id, items: lines, status: 'paid', billNo: restaurant.billSeq, discount, clientId, offlineNo, createdAt });
+      order = await Order.create({ restaurant: req.restaurantId, table: table._id, items: lines, status: 'paid', billNo: restaurant.billSeq, discount, clientId, offlineNo, createdAt, payMode, settledBy: req.user._id, settledByName: req.user.name });
     } catch (err) {
       if (err.code !== 11000) throw err; // the same bill arrived twice at once
       const again = await Order.findOne({ restaurant: req.restaurantId, clientId }).select('billNo');
@@ -382,6 +394,7 @@ async function uploadOfflineBills(req, res) {
     // Dish stock counts: take what was sold; at 0 the dish shows sold out.
     for (const l of lines) await MenuItem.updateOne({ _id: l.menuItem, stock: { $ne: null } }, { $inc: { stock: -l.quantity } });
     await MenuItem.updateMany({ _id: { $in: lines.map((l) => l.menuItem) }, stock: { $lte: 0 } }, { stock: 0, isAvailable: false });
+    await logAction(req, 'bill.quick', `Quick bill ${order.billNo}${offlineNo ? ` (${offlineNo})` : ''}, Table ${table.tableNumber}: ₹${total - discount} by ${payMode.toUpperCase()}${discount ? ` (discount ₹${discount})` : ''}`);
     results.push({ clientId, billNo: order.billNo });
   }
   if (results.some((r) => r.billNo)) getIO().to(kitchenRoom(req.restaurantId)).emit(PAYMENT_UPDATED, { offline: true });

@@ -1,3 +1,4 @@
+const { logAction } = require('../utils/activity');
 const Restaurant = require('../models/Restaurant');
 const { v4: uuidv4 } = require('uuid');
 const Table = require('../models/Table');
@@ -25,6 +26,7 @@ async function createTable(req, res) {
   }
 
   const table = await Table.create({ restaurant: req.restaurantId, tableNumber, tableId: uuidv4() });
+  await logAction(req, 'table.add', `Added Table ${table.tableNumber}`);
 
   res.status(201).json({ success: true, table: await withFreshQR(table) });
 }
@@ -59,6 +61,7 @@ async function getQrOrdering(req, res) {
 // PATCH /api/tables/qr-ordering { on } — admin or waiter
 async function setQrOrdering(req, res) {
   const restaurant = await Restaurant.findByIdAndUpdate(req.restaurantId, { qrOrdering: Boolean(req.body.on) }, { new: true });
+  await logAction(req, 'qr.ordering', `QR ordering turned ${restaurant.qrOrdering ? 'ON' : 'OFF'}`);
   res.json({ success: true, qrOrdering: restaurant.qrOrdering });
 }
 
@@ -88,6 +91,7 @@ async function regenerateQR(req, res) {
 
   table.tableId = uuidv4();
   await table.save();
+  await logAction(req, 'table.newqr', `New QR for Table ${table.tableNumber} (old QR stops working)`);
 
   res.json({ success: true, table: await withFreshQR(table) });
 }
@@ -97,8 +101,10 @@ async function setArea(req, res) {
   if (typeof req.body.area !== 'string') return res.status(400).json({ success: false, message: 'area must be text' });
   const table = await Table.findOne({ _id: req.params.id, restaurant: req.restaurantId });
   if (!table) return res.status(404).json({ success: false, message: 'Table not found' });
+  const oldArea = table.area;
   table.area = req.body.area;
   await table.save();
+  if (oldArea !== table.area) await logAction(req, 'table.area', `Table ${table.tableNumber}: area "${oldArea || '-'}" → "${table.area || '-'}"`);
   res.json({ success: true, table: await withFreshQR(table) });
 }
 
@@ -108,6 +114,7 @@ async function deleteTable(req, res) {
   if (!table) {
     return res.status(404).json({ success: false, message: 'Table not found' });
   }
+  await logAction(req, 'table.delete', `Deleted Table ${table.tableNumber}`);
   res.json({ success: true, message: 'Table deleted' });
 }
 
