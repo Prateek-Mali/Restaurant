@@ -3,86 +3,101 @@ import tableService from '../../services/tableService';
 import { TableCard } from '../../components/admin/TableCard';
 import { QRCodeModal } from '../../components/admin/QRCodeModal';
 import { LocationSetting } from '../../components/admin/LocationSetting';
+import { useAuth } from '../../hooks/useAuth';
+
+const field = { height: 42, padding: '0 12px', border: '1px solid #D1D5DB', borderRadius: 10, fontSize: 14, color: '#1F2937', background: '#FFFFFF', fontFamily: 'inherit', boxSizing: 'border-box' };
 
 export function ManageTables() {
+  const { user } = useAuth();
   const [tables, setTables] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewingTable, setViewingTable] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [number, setNumber] = useState('');
+  const [area, setArea] = useState('');
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    loadTables();
-  }, []);
-
-  function loadTables() {
-    setLoading(true);
-    return tableService
+    tableService
       .getAllTables()
       .then(setTables)
+      .catch(() => setError('Could not load tables. Refresh to try again.'))
       .finally(() => setLoading(false));
-  }
+  }, []);
 
-  async function handleAddTable() {
+  const nextNumber = tables.length === 0 ? 1 : Math.max(...tables.map((t) => t.tableNumber)) + 1;
+  const areas = [...new Set(tables.map((t) => t.area).filter(Boolean))];
+  const replace = (updated) => setTables((prev) => prev.map((t) => (t._id === updated._id ? updated : t)));
+
+  async function handleAddTable(e) {
+    e.preventDefault();
+    setError('');
     setAdding(true);
     try {
-      const nextNumber = tables.length === 0 ? 1 : Math.max(...tables.map((t) => t.tableNumber)) + 1;
-      const table = await tableService.createTable(nextNumber);
+      let table = await tableService.createTable(Number(number) || nextNumber);
+      if (area.trim()) table = await tableService.setArea(table._id, area.trim());
       setTables((prev) => [...prev, table].sort((a, b) => a.tableNumber - b.tableNumber));
+      setNumber('');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not add the table.');
     } finally {
       setAdding(false);
     }
   }
 
-  async function handleRegenerate(id) {
-    const updated = await tableService.regenerateQR(id);
-    setTables((prev) => prev.map((t) => (t._id === id ? updated : t)));
-  }
-
   async function handleArea(table) {
-    const area = window.prompt('Area for this table, e.g. AC hall or Rooftop (empty = normal prices)', table.area || '');
-    if (area === null) return;
-    const updated = await tableService.setArea(table._id, area.trim());
-    setTables((prev) => prev.map((t) => (t._id === table._id ? updated : t)));
+    const value = window.prompt('Area for this table, e.g. AC hall or Rooftop (empty = normal prices)', table.area || '');
+    if (value === null) return;
+    replace(await tableService.setArea(table._id, value.trim()));
   }
 
-  async function handleDelete(id) {
-    await tableService.deleteTable(id);
-    setTables((prev) => prev.filter((t) => t._id !== id));
+  async function handleDelete(table) {
+    if (!window.confirm(`Delete Table ${table.tableNumber}? Its printed QR will stop working.`)) return;
+    try {
+      await tableService.deleteTable(table._id);
+      setTables((prev) => prev.filter((t) => t._id !== table._id));
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not delete the table.');
+    }
   }
 
   const occupiedCount = tables.filter((t) => t.status === 'occupied').length;
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginBottom: 26, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#111111' }}>Tables</div>
-          <div style={{ fontSize: 13, color: '#6B7280', marginTop: 4 }}>
-            {tables.length} tables · {occupiedCount} occupied
+          <div style={{ fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#1F2937' }}>Tables & QR</div>
+          <div style={{ fontSize: 15, color: '#4B5563', marginTop: 4 }}>
+            Print a QR standee for every table · {tables.length} tables, {occupiedCount} in use
           </div>
         </div>
-        <div
-          onClick={adding ? undefined : handleAddTable}
-          style={{ padding: '11px 18px', background: adding ? '#E5E7EB' : '#DC2626', color: adding ? '#6B7280' : '#fff', borderRadius: 12, fontWeight: 700, fontSize: 13.5, cursor: adding ? 'default' : 'pointer' }}
-        >
-          {adding ? 'Adding…' : '+ Add table'}
-        </div>
+        <form onSubmit={handleAddTable} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <input type="number" min="1" placeholder={`Table # (${nextNumber})`} value={number} onChange={(e) => setNumber(e.target.value)} style={{ ...field, width: 130 }} />
+          <input list="table-areas" placeholder="Area (optional)" value={area} onChange={(e) => setArea(e.target.value)} style={{ ...field, width: 160 }} />
+          <datalist id="table-areas">
+            {areas.map((a) => (
+              <option key={a} value={a} />
+            ))}
+          </datalist>
+          <button disabled={adding} style={{ ...field, border: 0, background: adding ? '#E5E7EB' : '#DC2626', color: adding ? '#6B7280' : '#FFFFFF', fontWeight: 500, padding: '0 18px', cursor: adding ? 'default' : 'pointer' }}>
+            {adding ? 'Adding…' : '+ Add'}
+          </button>
+        </form>
       </div>
+
+      {error && <div style={{ background: '#FEF2F2', color: '#991B1B', borderRadius: 10, padding: '10px 14px', marginBottom: 16, fontSize: 14 }}>{error}</div>}
 
       <LocationSetting />
 
       {loading ? (
         <div style={{ color: '#6B7280', fontSize: 14 }}>Loading tables…</div>
+      ) : tables.length === 0 ? (
+        <div style={{ background: '#FFFFFF', border: '1px dashed #D1D5DB', borderRadius: 14, padding: 32, textAlign: 'center', color: '#6B7280' }}>No tables yet. Add your first table above.</div>
       ) : (
-        <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 16, overflow: 'hidden' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.4fr 2fr', padding: '12px 20px', background: '#F3F4F6', fontSize: 12, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', letterSpacing: 0.3 }}>
-            <div>Table</div>
-            <div>Status</div>
-            <div>QR code</div>
-            <div>Actions</div>
-          </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 20 }}>
           {tables.map((t) => (
-            <TableCard key={t._id} table={t} onView={setViewingTable} onRegenerate={handleRegenerate} onArea={handleArea} onDelete={handleDelete} />
+            <TableCard key={t._id} table={t} restaurantName={user?.restaurant?.name} onView={setViewingTable} onRegenerate={async (id) => replace(await tableService.regenerateQR(id))} onArea={handleArea} onDelete={handleDelete} />
           ))}
         </div>
       )}

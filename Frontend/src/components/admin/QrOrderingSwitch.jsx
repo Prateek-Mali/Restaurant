@@ -18,7 +18,7 @@ export function QrOrderingSwitch() {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, background: '#fff', border: '1px solid #E5E7EB', borderRadius: 14, padding: '14px 18px', marginBottom: 20 }}>
       <div>
-        <div style={{ fontWeight: 700, fontSize: 14, color: '#111111' }}>Customer QR ordering: {on ? 'ON' : 'PAUSED'}</div>
+        <div style={{ fontWeight: 600, fontSize: 14, color: '#1F2937' }}>Customer QR ordering: {on ? 'ON' : 'PAUSED'}</div>
         <div style={{ fontSize: 12.5, color: '#6B7280', marginTop: 2 }}>
           {on ? 'Customers can order from their phone.' : 'Customers see the menu but must ask a waiter. Staff can still order.'}
         </div>

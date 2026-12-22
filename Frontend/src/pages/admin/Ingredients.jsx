@@ -6,8 +6,8 @@ import { formatCurrency } from '../../utils/formatCurrency';
 const UNITS = ['g', 'kg', 'ml', 'L', 'pcs'];
 const EMPTY = { name: '', unit: 'g', stock: '', alertAt: '', cost: '', supplierName: '', supplierPhone: '' };
 const input = { padding: '9px 10px', border: '1px solid #E5E7EB', borderRadius: 10, fontSize: 13.5, background: '#FFFFFF', minWidth: 0 };
-const btn = { padding: '8px 12px', border: '1px solid #E5E7EB', borderRadius: 10, fontSize: 12.5, fontWeight: 700, background: '#FFFFFF', color: '#111111', cursor: 'pointer' };
-const cell = { padding: '12px 10px', borderTop: '1px solid #E5E7EB', fontSize: 13.5, color: '#111111', verticalAlign: 'middle' };
+const btn = { padding: '8px 12px', border: '1px solid #E5E7EB', borderRadius: 10, fontSize: 13, fontWeight: 500, background: '#FFFFFF', color: '#374151', cursor: 'pointer' };
+const cell = { padding: '12px 10px', borderTop: '1px solid #E5E7EB', fontSize: 13.5, color: '#1F2937', verticalAlign: 'middle' };
 
 export function Ingredients() {
   const { user } = useAuth();
@@ -92,14 +92,21 @@ export function Ingredients() {
 
   return (
     <div>
-      <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#111111', marginBottom: 4 }}>Ingredients &amp; stock</div>
+      <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#1F2937', marginBottom: 4 }}>Ingredients &amp; stock</div>
       <div style={{ fontSize: 13, color: '#6B7280', marginBottom: 18 }}>
         Stock goes down by each dish's recipe when the kitchen taps "Start preparing". Track only your costly items.
       </div>
 
       {low.length > 0 && (
-        <div style={{ background: '#FEECEC', borderRadius: 14, padding: 16, marginBottom: 18 }}>
-          <div style={{ fontWeight: 800, color: '#B91C1C', fontSize: 14, marginBottom: 8 }}>Low stock: {low.map((i) => `${i.name} ${qtyText(i.stock)} ${i.unit}`).join(', ')}</div>
+        <div style={{ background: '#FEF2F2', border: '1px solid #FEE2E2', borderRadius: 14, padding: 16, marginBottom: 18 }}>
+          <div style={{ fontWeight: 600, color: '#991B1B', fontSize: 14.5, marginBottom: 10 }}>Low stock · {low.length} items</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+            {low.map((i) => (
+              <span key={i._id} style={{ background: '#FFFFFF', border: '1px solid #FECACA', borderRadius: 999, padding: '4px 10px', fontSize: 13, color: '#374151' }}>
+                {i.name} <span style={{ color: i.stock < 0 ? '#DC2626' : '#6B7280' }}>· {qtyText(i.stock)} {i.unit}</span>
+              </span>
+            ))}
+          </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {Object.entries(bySupplier).map(([phone, s]) => (
               <a key={phone} href={whatsappLink(phone, s.name, s.items, user?.restaurant?.name)} target="_blank" rel="noreferrer" style={{ ...btn, background: '#25D366', color: '#FFFFFF', border: 0, textDecoration: 'none' }}>
@@ -111,7 +118,7 @@ export function Ingredients() {
       )}
 
       <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 16, padding: 16, marginBottom: 18 }}>
-        <div style={{ fontWeight: 700, fontSize: 14, color: '#111111', marginBottom: 10 }}>{editingId ? `Edit ${form.name}` : 'Add ingredient'}</div>
+        <div style={{ fontWeight: 600, fontSize: 14, color: '#1F2937', marginBottom: 10 }}>{editingId ? `Edit ${form.name}` : 'Add ingredient'}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8 }}>
           <input placeholder="Name (e.g. Paneer)" value={form.name} onChange={set('name')} style={input} />
           <select value={form.unit} onChange={set('unit')} style={input}>
@@ -143,7 +150,7 @@ export function Ingredients() {
           <thead>
             <tr style={{ textAlign: 'left', fontSize: 11.5, color: '#6B7280', textTransform: 'uppercase', letterSpacing: 0.4 }}>
               {['Ingredient', 'In stock', 'Alert at', 'Cost', 'Supplier', ''].map((h) => (
-                <th key={h} style={{ padding: '12px 10px', fontWeight: 700 }}>{h}</th>
+                <th key={h} style={{ padding: '12px 10px', fontWeight: 600 }}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -156,8 +163,8 @@ export function Ingredients() {
             )}
             {list.map((i) => (
               <tr key={i._id}>
-                <td style={{ ...cell, fontWeight: 700 }}>{i.name}</td>
-                <td style={{ ...cell, fontWeight: 700, color: isLow(i) ? '#B91C1C' : '#15803D' }}>{qtyText(i.stock)} {i.unit}</td>
+                <td style={{ ...cell, fontWeight: 600 }}>{i.name}</td>
+                <td style={{ ...cell, fontWeight: 600, color: isLow(i) ? '#B91C1C' : '#15803D' }}>{qtyText(i.stock)} {i.unit}</td>
                 <td style={cell}>{i.alertAt ? `${qtyText(i.alertAt)} ${i.unit}` : '—'}</td>
                 <td style={cell}>{i.cost ? `${formatCurrency(i.cost)} / ${i.unit}` : '—'}</td>
                 <td style={cell}>{i.supplierName || '—'}{i.supplierPhone ? <div style={{ fontSize: 12, color: '#6B7280' }}>{i.supplierPhone}</div> : null}</td>
@@ -193,9 +200,9 @@ function StockHistory({ history, days, setDays }) {
   return (
     <div style={{ marginTop: 22 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 18, color: '#111111', marginRight: 'auto' }}>Purchase &amp; waste history</div>
+        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 700, fontSize: 18, color: '#1F2937', marginRight: 'auto' }}>Purchase &amp; waste history</div>
         {[7, 30, 90].map((d) => (
-          <button key={d} onClick={() => setDays(d)} style={{ ...btn, background: d === days ? '#111111' : '#FFFFFF', color: d === days ? '#FFFFFF' : '#111111' }}>
+          <button key={d} onClick={() => setDays(d)} style={{ ...btn, background: d === days ? '#1F2937' : '#FFFFFF', color: d === days ? '#FFFFFF' : '#1F2937' }}>
             Last {d} days
           </button>
         ))}
@@ -204,7 +211,7 @@ function StockHistory({ history, days, setDays }) {
         {cards.map(([label, value, color]) => (
           <div key={label} style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 14, padding: 14 }}>
             <div style={{ fontSize: 12, color: '#6B7280' }}>{label}</div>
-            <div style={{ fontWeight: 800, fontSize: 20, color }}>{formatCurrency(value)}</div>
+            <div style={{ fontWeight: 700, fontSize: 20, color }}>{formatCurrency(value)}</div>
           </div>
         ))}
       </div>
@@ -213,7 +220,7 @@ function StockHistory({ history, days, setDays }) {
           <thead>
             <tr style={{ textAlign: 'left', fontSize: 11.5, color: '#6B7280', textTransform: 'uppercase', letterSpacing: 0.4 }}>
               {['When', 'Type', 'Ingredient', 'Qty', '₹', 'Note', 'By'].map((h) => (
-                <th key={h} style={{ padding: '12px 10px', fontWeight: 700 }}>{h}</th>
+                <th key={h} style={{ padding: '12px 10px', fontWeight: 600 }}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -224,7 +231,7 @@ function StockHistory({ history, days, setDays }) {
             {history.map((l) => (
               <tr key={l._id}>
                 <td style={{ ...cell, whiteSpace: 'nowrap' }}>{new Date(l.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
-                <td style={{ ...cell, fontWeight: 700, color: TYPE[l.type][1] }}>{TYPE[l.type][0]}</td>
+                <td style={{ ...cell, fontWeight: 600, color: TYPE[l.type][1] }}>{TYPE[l.type][0]}</td>
                 <td style={cell}>{l.name}</td>
                 <td style={cell}>{l.type === 'count' && l.qty > 0 ? '+' : l.type === 'received' ? '+' : '−'}{qtyText(Math.abs(l.qty))} {l.unit}</td>
                 <td style={cell}>{formatCurrency(money(l))}</td>

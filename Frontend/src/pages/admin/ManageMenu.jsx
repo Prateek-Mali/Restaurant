@@ -135,14 +135,14 @@ export function ManageMenu() {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <div>
-          <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#111111' }}>Menu items</div>
+          <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#1F2937' }}>Menu items</div>
           <div style={{ fontSize: 13, color: '#6B7280', marginTop: 4 }}>
             {items.length} items · {availableCount} available
           </div>
         </div>
         <div
           onClick={openAddForm}
-          style={{ padding: '11px 18px', background: '#DC2626', color: '#fff', borderRadius: 12, fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}
+          style={{ padding: '11px 18px', background: '#DC2626', color: '#fff', borderRadius: 12, fontWeight: 600, fontSize: 13.5, cursor: 'pointer' }}
         >
           + Add item
         </div>

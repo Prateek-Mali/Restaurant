@@ -42,12 +42,12 @@ export function AdminLayout() {
   const name = user?.restaurant?.name || 'Restaurant';
 
   return (
-    <div style={{ minHeight: '100vh', width: '100%', fontFamily: 'Inter, system-ui, sans-serif', background: '#F7F7F7', display: 'flex', color: '#111111' }}>
+    <div style={{ minHeight: '100vh', width: '100%', fontFamily: 'Inter, system-ui, sans-serif', background: '#F7F7F7', display: 'flex', color: '#1F2937' }}>
       <aside style={{ width: 268, flexShrink: 0, background: '#FFFFFF', borderRight: '1px solid #E5E7EB', boxSizing: 'border-box', position: 'sticky', top: 0, height: '100vh', display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 18px', borderBottom: '1px solid #EEEEEE' }}>
-          <div style={{ width: 38, height: 38, borderRadius: 10, background: '#DC2626', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 13, flexShrink: 0 }}>{initials(name)}</div>
+          <div style={{ width: 38, height: 38, borderRadius: 10, background: '#DC2626', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{initials(name)}</div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: 15.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
+            <div style={{ fontWeight: 600, fontSize: 15.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
             <div style={{ fontSize: 12.5, color: '#6B7280' }}>Admin console</div>
           </div>
         </div>
@@ -65,11 +65,11 @@ export function AdminLayout() {
                 padding: '11px 14px',
                 borderRadius: 10,
                 marginBottom: 4,
-                fontWeight: isActive ? 600 : 500,
+                fontWeight: isActive ? 600 : 400,
                 fontSize: 15,
                 textDecoration: 'none',
-                background: isActive ? '#FEECEC' : 'transparent',
-                color: isActive ? '#DC2626' : '#374151',
+                background: isActive ? '#FEF2F2' : 'transparent',
+                color: isActive ? '#B91C1C' : '#4B5563',
               })}
             >
               <Icon name={item.icon} />
@@ -79,7 +79,7 @@ export function AdminLayout() {
         </nav>
 
         <div style={{ padding: 12, borderTop: '1px solid #EEEEEE' }}>
-          <button onClick={logout} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '11px', border: 0, borderRadius: 10, background: '#F3F4F6', color: '#111111', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <button onClick={logout} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '11px', border: 0, borderRadius: 10, background: '#F3F4F6', color: '#1F2937', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
             <Icon name="logout" size={16} />
             Sign out
           </button>

@@ -10,7 +10,7 @@ export function MenuItemTable({ items, onToggle, onEdit, onDelete }) {
 
   return (
     <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 16, overflow: 'hidden' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '2.2fr 1.5fr 0.8fr 0.9fr 1fr', padding: '12px 20px', background: '#F3F4F6', fontSize: 12, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', letterSpacing: 0.3 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '2.2fr 1.5fr 0.8fr 0.9fr 1fr', padding: '12px 20px', background: '#F3F4F6', fontSize: 12, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase', letterSpacing: 0.3 }}>
         <div>Item</div>
         <div>Category</div>
         <div>Price</div>
@@ -36,7 +36,7 @@ export function MenuItemTable({ items, onToggle, onEdit, onDelete }) {
                 }}
               />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 700, fontSize: 14, color: '#111111' }}>
+                <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 600, fontSize: 14, color: '#1F2937' }}>
                   <VegMark isVeg={m.isVeg} />
                   {m.name}
                 </div>
@@ -47,10 +47,10 @@ export function MenuItemTable({ items, onToggle, onEdit, onDelete }) {
             </div>
             {/* categoryPath is built server-side from the taxonomy, e.g. "Main Menu · Veg · Rajasthani" */}
             <div style={{ fontSize: 12, color: '#6B7280', lineHeight: 1.35 }}>{m.categoryPath}</div>
-            <div style={{ fontSize: 13.5, fontWeight: 700, color: '#111111' }}>
+            <div style={{ fontSize: 13.5, fontWeight: 600, color: '#1F2937' }}>
               {formatCurrency(m.price)}
               {m.stock != null && (
-                <div style={{ fontSize: 11.5, fontWeight: 700, marginTop: 3, color: m.stock <= 5 ? '#B91C1C' : '#15803D' }}>
+                <div style={{ fontSize: 11.5, fontWeight: 600, marginTop: 3, color: m.stock <= 5 ? '#B91C1C' : '#15803D' }}>
                   {m.stock === 0 ? 'Sold out' : `${m.stock} left`}
                 </div>
               )}
@@ -80,20 +80,20 @@ export function MenuItemTable({ items, onToggle, onEdit, onDelete }) {
                     onDelete(m._id);
                     setConfirmDeleteId(null);
                   }}
-                  style={{ fontSize: 12, fontWeight: 800, color: '#fff', background: '#DC2626', padding: '5px 9px', borderRadius: 7, cursor: 'pointer' }}
+                  style={{ fontSize: 12, fontWeight: 700, color: '#fff', background: '#DC2626', padding: '5px 9px', borderRadius: 7, cursor: 'pointer' }}
                 >
                   Delete
                 </div>
-                <div onClick={() => setConfirmDeleteId(null)} style={{ fontSize: 12, fontWeight: 700, color: '#6B7280', cursor: 'pointer' }}>
+                <div onClick={() => setConfirmDeleteId(null)} style={{ fontSize: 12, fontWeight: 600, color: '#6B7280', cursor: 'pointer' }}>
                   Cancel
                 </div>
               </div>
             ) : (
               <div style={{ display: 'flex', gap: 14 }}>
-                <div onClick={() => onEdit(m)} style={{ fontSize: 12.5, fontWeight: 700, color: '#111111', cursor: 'pointer', textDecoration: 'underline' }}>
+                <div onClick={() => onEdit(m)} style={{ fontSize: 12.5, fontWeight: 600, color: '#1F2937', cursor: 'pointer', textDecoration: 'underline' }}>
                   Edit
                 </div>
-                <div onClick={() => setConfirmDeleteId(m._id)} style={{ fontSize: 12.5, fontWeight: 700, color: '#9CA3AF', cursor: 'pointer', textDecoration: 'underline' }}>
+                <div onClick={() => setConfirmDeleteId(m._id)} style={{ fontSize: 12.5, fontWeight: 600, color: '#9CA3AF', cursor: 'pointer', textDecoration: 'underline' }}>
                   Delete
                 </div>
               </div>

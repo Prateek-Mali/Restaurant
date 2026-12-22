@@ -24,7 +24,7 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.35)', display: 'flex', justifyContent: 'flex-end', zIndex: 50 }}>
       <div style={{ background: '#FFFFFF', height: '100vh', width: 440, maxWidth: '92vw', padding: 28, boxSizing: 'border-box', overflowY: 'auto', boxShadow: '-8px 0 30px rgba(0,0,0,0.12)' }}>
-        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 18, color: '#111111', marginBottom: 18 }}>
+        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 700, fontSize: 18, color: '#1F2937', marginBottom: 18 }}>
           {mode === 'add' ? 'Add menu item' : 'Edit menu item'}
         </div>
 
@@ -118,11 +118,11 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
                       </select>
                       <input type="number" min="0" step="any" value={r.qty} onChange={(e) => setRow({ qty: e.target.value })} placeholder="Qty" style={{ ...inputStyle, flex: 1 }} />
                       <span style={{ fontSize: 12.5, color: '#6B7280', width: 28 }}>{unit}</span>
-                      <span onClick={() => onChange({ ...form, recipe: form.recipe.filter((_, j) => j !== idx) })} style={{ cursor: 'pointer', color: '#B91C1C', fontWeight: 700, padding: '0 4px' }}>×</span>
+                      <span onClick={() => onChange({ ...form, recipe: form.recipe.filter((_, j) => j !== idx) })} style={{ cursor: 'pointer', color: '#B91C1C', fontWeight: 600, padding: '0 4px' }}>×</span>
                     </div>
                   );
                 })}
-                <span onClick={() => onChange({ ...form, recipe: [...(form.recipe || []), { ingredient: '', qty: '' }] })} style={{ fontSize: 13, fontWeight: 700, color: '#DC2626', cursor: 'pointer' }}>
+                <span onClick={() => onChange({ ...form, recipe: [...(form.recipe || []), { ingredient: '', qty: '' }] })} style={{ fontSize: 13, fontWeight: 600, color: '#DC2626', cursor: 'pointer' }}>
                   + Add ingredient
                 </span>
               </div>
@@ -229,7 +229,7 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
           </Field>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 2 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#111111' }}>Available on menu</div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: '#1F2937' }}>Available on menu</div>
             <div
               onClick={() => onChange({ ...form, isAvailable: !form.isAvailable })}
               style={{
@@ -255,7 +255,7 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
         <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
           <div
             onClick={onCancel}
-            style={{ flex: 1, textAlign: 'center', padding: 13, borderRadius: 12, border: '1px solid #E5E7EB', fontWeight: 700, fontSize: 14, color: '#111111', cursor: 'pointer' }}
+            style={{ flex: 1, textAlign: 'center', padding: 13, borderRadius: 12, border: '1px solid #E5E7EB', fontWeight: 600, fontSize: 14, color: '#1F2937', cursor: 'pointer' }}
           >
             Cancel
           </div>
@@ -268,7 +268,7 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
               borderRadius: 12,
               background: saving ? '#E5E7EB' : '#DC2626',
               color: saving ? '#6B7280' : '#fff',
-              fontWeight: 800,
+              fontWeight: 700,
               fontSize: 14,
               cursor: saving ? 'default' : 'pointer',
             }}
@@ -299,10 +299,10 @@ function OptionRows({ rows, cols, blank, addLabel, onRows }) {
               style={{ ...inputStyle, flex, minWidth: 0 }}
             />
           ))}
-          <span onClick={() => onRows(rows.filter((_, j) => j !== idx))} style={{ cursor: 'pointer', color: '#B91C1C', fontWeight: 700, padding: '0 4px' }}>×</span>
+          <span onClick={() => onRows(rows.filter((_, j) => j !== idx))} style={{ cursor: 'pointer', color: '#B91C1C', fontWeight: 600, padding: '0 4px' }}>×</span>
         </div>
       ))}
-      <span onClick={() => onRows([...rows, blank])} style={{ fontSize: 13, fontWeight: 700, color: '#DC2626', cursor: 'pointer' }}>
+      <span onClick={() => onRows([...rows, blank])} style={{ fontSize: 13, fontWeight: 600, color: '#DC2626', cursor: 'pointer' }}>
         {addLabel}
       </span>
     </div>
@@ -312,7 +312,7 @@ function OptionRows({ rows, cols, blank, addLabel, onRows }) {
 function Field({ label, children }) {
   return (
     <div>
-      <div style={{ fontSize: 12, fontWeight: 700, color: '#6B7280', marginBottom: 6 }}>{label}</div>
+      <div style={{ fontSize: 12, fontWeight: 600, color: '#6B7280', marginBottom: 6 }}>{label}</div>
       {children}
     </div>
   );
@@ -326,5 +326,5 @@ const inputStyle = {
   border: '1px solid #E5E7EB',
   fontSize: 14,
   fontFamily: "'Public Sans', sans-serif",
-  color: '#111111',
+  color: '#1F2937',
 };

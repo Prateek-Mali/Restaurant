@@ -3,7 +3,7 @@ export function StaffForm({ form, onChange, onCancel, onSave, saving, error }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.35)', display: 'flex', justifyContent: 'flex-end', zIndex: 50 }}>
       <div style={{ background: '#FFFFFF', height: '100vh', width: 400, maxWidth: '92vw', padding: 28, boxSizing: 'border-box', overflowY: 'auto', boxShadow: '-8px 0 30px rgba(0,0,0,0.12)' }}>
-        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 18, color: '#111111', marginBottom: 18 }}>
+        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 700, fontSize: 18, color: '#1F2937', marginBottom: 18 }}>
           Add staff member
         </div>
 
@@ -41,7 +41,7 @@ export function StaffForm({ form, onChange, onCancel, onSave, saving, error }) {
         <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
           <div
             onClick={onCancel}
-            style={{ flex: 1, textAlign: 'center', padding: 13, borderRadius: 12, border: '1px solid #E5E7EB', fontWeight: 700, fontSize: 14, color: '#111111', cursor: 'pointer' }}
+            style={{ flex: 1, textAlign: 'center', padding: 13, borderRadius: 12, border: '1px solid #E5E7EB', fontWeight: 600, fontSize: 14, color: '#1F2937', cursor: 'pointer' }}
           >
             Cancel
           </div>
@@ -54,7 +54,7 @@ export function StaffForm({ form, onChange, onCancel, onSave, saving, error }) {
               borderRadius: 12,
               background: saving ? '#E5E7EB' : '#DC2626',
               color: saving ? '#6B7280' : '#fff',
-              fontWeight: 800,
+              fontWeight: 700,
               fontSize: 14,
               cursor: saving ? 'default' : 'pointer',
             }}
@@ -70,7 +70,7 @@ export function StaffForm({ form, onChange, onCancel, onSave, saving, error }) {
 function Field({ label, children }) {
   return (
     <div>
-      <div style={{ fontSize: 12, fontWeight: 700, color: '#6B7280', marginBottom: 6 }}>{label}</div>
+      <div style={{ fontSize: 12, fontWeight: 600, color: '#6B7280', marginBottom: 6 }}>{label}</div>
       {children}
     </div>
   );
@@ -84,5 +84,5 @@ const inputStyle = {
   border: '1px solid #E5E7EB',
   fontSize: 14,
   fontFamily: "'Public Sans', sans-serif",
-  color: '#111111',
+  color: '#1F2937',
 };

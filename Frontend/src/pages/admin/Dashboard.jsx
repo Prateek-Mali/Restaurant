@@ -128,15 +128,15 @@ export function Dashboard() {
   });
 
   const card = { background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 14, padding: '22px 24px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' };
-  const cardTitle = { fontWeight: 600, fontSize: 19, color: '#111111' };
-  const outlineBtn = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 16px', border: '1px solid #D1D5DB', borderRadius: 10, background: '#FFFFFF', color: '#111111', fontWeight: 600, fontSize: 14, cursor: 'pointer', textDecoration: 'none', fontFamily: 'inherit' };
+  const cardTitle = { fontWeight: 600, fontSize: 19, color: '#1F2937' };
+  const outlineBtn = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 16px', border: '1px solid #D1D5DB', borderRadius: 10, background: '#FFFFFF', color: '#1F2937', fontWeight: 600, fontSize: 14, cursor: 'pointer', textDecoration: 'none', fontFamily: 'inherit' };
   const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px 0', borderBottom: '1px solid #F0F0F0' };
 
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 26, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#111111' }}>Dashboard</div>
+          <div style={{ fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#1F2937' }}>Dashboard</div>
           <div style={{ fontSize: 15, color: '#4B5563', marginTop: 4 }}>
             Today · {new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })} · This week {formatCurrency(thisWeek)} · This month {formatCurrency(thisMonth)}
           </div>
@@ -192,7 +192,7 @@ export function Dashboard() {
                   <span style={{ fontSize: 15.5, fontWeight: 500 }}>{d.name}</span>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontWeight: 700, fontSize: 16 }}>{formatCurrency(d.sales)}</div>
+                  <div style={{ fontWeight: 600, fontSize: 16 }}>{formatCurrency(d.sales)}</div>
                   <div style={{ fontSize: 13, color: '#6B7280' }}>{d.qty} sold</div>
                 </div>
               </div>
@@ -243,7 +243,7 @@ export function Dashboard() {
                   <div style={{ fontSize: 13, color: '#6B7280' }}>{ro.summary} · {ro.timeLabel}</div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div style={{ fontSize: 15, fontWeight: 700 }}>{ro.total}</div>
+                  <div style={{ fontSize: 15, fontWeight: 600 }}>{ro.total}</div>
                   <div style={{ fontSize: 12, fontWeight: 600, padding: '3px 9px', borderRadius: 999, background: ro.statusBg, color: ro.statusColor }}>{ro.statusLabel}</div>
                 </div>
               </div>

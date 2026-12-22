@@ -31,7 +31,7 @@ export function Activity() {
 
   return (
     <div>
-      <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#111111', marginBottom: 4 }}>Staff activity</div>
+      <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#1F2937', marginBottom: 4 }}>Staff activity</div>
       <div style={{ fontSize: 13, color: '#6B7280', marginBottom: 18 }}>Who cancelled an order, gave a discount, marked a bill paid, or changed prices and stock. Newest first, last 300 actions, kept for 1 year.</div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
@@ -54,12 +54,12 @@ export function Activity() {
         {logs === null && <div style={{ color: '#6B7280', fontSize: 14 }}>Loading…</div>}
         {logs && !shown.length && <div style={{ color: '#6B7280', fontSize: 14 }}>Nothing yet</div>}
         {shown.map((l) => (
-          <div key={l._id} style={{ display: 'flex', gap: 12, padding: '9px 0', borderBottom: '1px solid #F3F4F6', fontSize: 13.5, color: '#111111', flexWrap: 'wrap' }}>
+          <div key={l._id} style={{ display: 'flex', gap: 12, padding: '9px 0', borderBottom: '1px solid #F3F4F6', fontSize: 13.5, color: '#1F2937', flexWrap: 'wrap' }}>
             <span style={{ width: 130, color: '#6B7280' }}>{new Date(l.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>
             <span style={{ width: 150 }}>
               <b>{l.name || '—'}</b> <span style={{ color: '#6B7280', fontSize: 12 }}>{l.role}</span>
             </span>
-            <span style={{ flex: 1, minWidth: 220, color: l.action === 'order.cancel' ? '#B91C1C' : '#111111' }}>{l.details}</span>
+            <span style={{ flex: 1, minWidth: 220, color: l.action === 'order.cancel' ? '#B91C1C' : '#1F2937' }}>{l.details}</span>
           </div>
         ))}
       </div>
