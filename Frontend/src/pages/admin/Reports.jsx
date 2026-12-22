@@ -19,20 +19,80 @@ const title = { fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15
 const row = { display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid #F2EAE0', fontSize: 13.5, color: '#2B2420' };
 const input = { padding: '8px 10px', border: '1px solid #E7DCCC', borderRadius: 10, fontSize: 13.5, background: '#FFFFFF' };
 
-function downloadCsv(orders, from, to) {
-  const cell = (v) => `"${String(v).replace(/"/g, '""')}"`;
-  const lines = [['Date', 'Time', 'Table', 'Items', 'Amount', 'Status']];
-  orders.forEach((o) => {
-    const t = new Date(o.createdAt);
-    lines.push([
-      day(t),
-      t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      o.table?.tableNumber ?? '',
-      o.items.map((i) => `${i.quantity}x ${i.name}`).join('; '),
-      o.totalAmount.toFixed(2),
-      o.status,
-    ]);
+// Totals used by the Reports page and the Excel file. Cancelled orders must already be removed.
+export function summarize(list) {
+  const sales = list.reduce((s, o) => s + o.totalAmount, 0);
+  const paid = list.filter((o) => o.status === 'paid').reduce((s, o) => s + o.totalAmount, 0);
+  const gst = sales - sales / 1.05; // menu prices include 5% GST
+  const byDay = {};
+  const byDish = {};
+  const byTable = {};
+  list.forEach((o) => {
+    const d = day(new Date(o.createdAt));
+    byDay[d] = byDay[d] || { orders: 0, amount: 0 };
+    byDay[d].orders += 1;
+    byDay[d].amount += o.totalAmount;
+    const t = o.table?.tableNumber ?? '—';
+    byTable[t] = byTable[t] || { orders: 0, amount: 0 };
+    byTable[t].orders += 1;
+    byTable[t].amount += o.totalAmount;
+    o.items.forEach((i) => {
+      byDish[i.name] = byDish[i.name] || { qty: 0, amount: 0 };
+      byDish[i.name].qty += i.quantity;
+      byDish[i.name].amount += i.price * i.quantity;
+    });
   });
+  return {
+    sales,
+    paid,
+    gst,
+    days: Object.entries(byDay).sort((a, b) => b[0].localeCompare(a[0])),
+    dishes: Object.entries(byDish).sort((a, b) => b[1].amount - a[1].amount),
+    tables: Object.entries(byTable).sort((a, b) => b[1].amount - a[1].amount),
+  };
+}
+
+// One file that opens in Excel: summary, table-wise, dish-wise, day-wise, then every order.
+// ponytail: CSV, so one sheet and no formulas; switch to real .xlsx if owners need tabs.
+export function downloadExcel(list, from, to) {
+  const { sales, paid, gst, days, dishes, tables } = summarize(list);
+  const money = (n) => n.toFixed(2);
+  const lines = [
+    [`Sales report ${from} to ${to}`],
+    [],
+    ['SUMMARY'],
+    ['Total sales (incl. GST)', money(sales)],
+    ['GST 5% inside sales (CGST 2.5% + SGST 2.5%)', money(gst)],
+    ['Sales without GST', money(sales - gst)],
+    ['Orders', list.length],
+    ['Average order', money(list.length ? sales / list.length : 0)],
+    ['Paid', money(paid)],
+    ['Not paid yet', money(sales - paid)],
+    [],
+    ['TABLE-WISE', 'Orders', 'Amount'],
+    ...tables.map(([t, v]) => [`Table ${t}`, v.orders, money(v.amount)]),
+    [],
+    ['DISH-WISE', 'Qty sold', 'Amount'],
+    ...dishes.map(([name, v]) => [name, v.qty, money(v.amount)]),
+    [],
+    ['DAY BY DAY', 'Orders', 'Amount'],
+    ...days.map(([d, v]) => [d, v.orders, money(v.amount)]),
+    [],
+    ['ALL ORDERS'],
+    ['Date', 'Time', 'Table', 'Items', 'Amount', 'Status'],
+    ...list.map((o) => {
+      const t = new Date(o.createdAt);
+      return [
+        day(t),
+        t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        o.table?.tableNumber ?? '',
+        o.items.map((i) => `${i.quantity}x ${i.name}`).join('; '),
+        money(o.totalAmount),
+        o.status,
+      ];
+    }),
+  ];
+  const cell = (v) => `"${String(v).replace(/"/g, '""')}"`;
   const blob = new Blob(['\uFEFF' + lines.map((l) => l.map(cell).join(',')).join('\n')], { type: 'text/csv' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -56,29 +116,7 @@ export function Reports() {
   }, [from, to]);
 
   const list = orders || [];
-  const sales = list.reduce((s, o) => s + o.totalAmount, 0);
-  const paid = list.filter((o) => o.status === 'paid').reduce((s, o) => s + o.totalAmount, 0);
-  const gst = sales - sales / 1.05; // menu prices include 5% GST
-
-  const byDay = {};
-  const byDish = {};
-  const byTable = {};
-  list.forEach((o) => {
-    const d = day(new Date(o.createdAt));
-    byDay[d] = byDay[d] || { orders: 0, amount: 0 };
-    byDay[d].orders += 1;
-    byDay[d].amount += o.totalAmount;
-    const t = o.table?.tableNumber ?? '—';
-    byTable[t] = (byTable[t] || 0) + o.totalAmount;
-    o.items.forEach((i) => {
-      byDish[i.name] = byDish[i.name] || { qty: 0, amount: 0 };
-      byDish[i.name].qty += i.quantity;
-      byDish[i.name].amount += i.price * i.quantity;
-    });
-  });
-  const days = Object.entries(byDay).sort((a, b) => b[0].localeCompare(a[0]));
-  const dishes = Object.entries(byDish).sort((a, b) => b[1].amount - a[1].amount);
-  const tables = Object.entries(byTable).sort((a, b) => b[1] - a[1]);
+  const { sales, paid, gst, days, dishes, tables } = summarize(list);
 
   const cards = [
     { label: 'Total sales', value: formatCurrency(sales) },
@@ -114,7 +152,7 @@ export function Reports() {
         <span style={{ color: '#8C8073', fontSize: 13 }}>to</span>
         <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} style={input} />
         <button
-          onClick={() => downloadCsv(list, from, to)}
+          onClick={() => downloadExcel(list, from, to)}
           disabled={!list.length}
           style={{ ...input, marginLeft: 'auto', cursor: list.length ? 'pointer' : 'default', fontWeight: 700, background: '#DE5B33', color: '#FFFFFF', border: 0, opacity: list.length ? 1 : 0.5 }}
         >
@@ -160,10 +198,11 @@ export function Reports() {
             <div style={card}>
               <div style={title}>Table-wise sales</div>
               {tables.length === 0 && <div style={{ fontSize: 13, color: '#8C8073' }}>No orders in these dates</div>}
-              {tables.map(([t, amount]) => (
+              {tables.map(([t, v]) => (
                 <div key={t} style={row}>
                   <span>Table {t}</span>
-                  <b>{formatCurrency(amount)}</b>
+                  <span style={{ color: '#8C8073' }}>{v.orders} order{v.orders === 1 ? '' : 's'}</span>
+                  <b>{formatCurrency(v.amount)}</b>
                 </div>
               ))}
             </div>
