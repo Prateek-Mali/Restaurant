@@ -1,4 +1,5 @@
 import { formatCurrency } from '../../utils/formatCurrency';
+import { WaveChart, ChartStyle, useChartStyle } from './WaveChart';
 
 // Simple charts for Reports, drawn with plain divs (no chart library).
 const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, padding: 20 };
@@ -22,6 +23,7 @@ function Dot({ color, label, value }) {
 
 // days: [['YYYY-MM-DD', { amount, cost }]], dishes: [[name, { amount, profit }]]
 export function ReportCharts({ sales, gst, rawCost, profit, days, dishes }) {
+  const [style, setStyle] = useChartStyle('reportChart', 'bars');
   if (!sales) return null;
   const parts = [
     { label: 'Raw material', value: rawCost, color: COST },
@@ -52,8 +54,21 @@ export function ReportCharts({ sales, gst, rawCost, profit, days, dishes }) {
       </div>
 
       <div style={card}>
-        <div style={title}>Sales and profit by day</div>
-        <div style={sub}>Full bar = sales · green part = profit</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+          <div style={title}>Sales and profit by day</div>
+          <ChartStyle value={style} options={[['bars', 'Bars'], ['wave', 'Wave']]} onChange={setStyle} />
+        </div>
+        <div style={sub}>{style === 'wave' ? 'Light wave = sales · dark wave = profit · tap to see a day' : 'Full bar = sales · green part = profit'}</div>
+        {style === 'wave' ? (
+          <WaveChart
+            labels={daily.map(([d]) => new Date(`${d}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' }))}
+            series={[
+              { name: 'Sales', colour: '#5DB39A', values: daily.map(([, v]) => v.amount) },
+              { name: 'Profit', colour: '#3F8F75', values: daily.map(([, v]) => Math.max(0, v.amount / 1.05 - v.cost)) },
+            ]}
+            format={formatCurrency}
+          />
+        ) : (<>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 150 }}>
           {daily.map(([d, v]) => {
             const p = v.amount / 1.05 - v.cost;
@@ -71,6 +86,7 @@ export function ReportCharts({ sales, gst, rawCost, profit, days, dishes }) {
             </div>
           ))}
         </div>
+        </>)}
       </div>
 
       <div style={card}>
