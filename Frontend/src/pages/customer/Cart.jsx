@@ -7,6 +7,7 @@ import { CustomerHeader } from '../../components/layout/CustomerHeader';
 import { CartLineItem } from '../../components/customer/CartLineItem';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { getBestLocation } from '../../utils/location';
 
 export function Cart() {
   const { tableId } = useParams();
@@ -24,14 +25,7 @@ export function Cart() {
       const { table } = await tableService.resolveTable(tableId).then((t) => ({ table: t })).catch(() => ({ table: null }));
       let location;
       if (table?.needsLocation) {
-        location = await new Promise((resolve) => {
-          if (!navigator.geolocation) return resolve(undefined);
-          navigator.geolocation.getCurrentPosition(
-            (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
-            () => resolve(undefined),
-            { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
-          );
-        });
+        location = await getBestLocation().catch(() => undefined);
       }
       const order = await orderService.placeOrder({
         tableId,
@@ -100,7 +94,7 @@ export function Cart() {
                 cursor: placing ? 'default' : 'pointer',
               }}
             >
-              {placing ? 'Placing order…' : `Place order · ${formatCurrency(subtotal)}`}
+              {placing ? 'Checking location & placing order…' : `Place order · ${formatCurrency(subtotal)}`}
             </div>
           </div>
         </>
