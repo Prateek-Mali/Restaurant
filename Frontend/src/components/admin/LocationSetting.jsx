@@ -41,9 +41,13 @@ export function LocationSetting() {
         await save({ lat: p.coords.latitude, lng: p.coords.longitude, radius: Number(radius) });
         setMsg(p.coords.accuracy > 100 ? `Saved, but the phone's GPS was rough (±${Math.round(p.coords.accuracy)} m). Try again near a window or outside the door for a better spot.` : `Saved (±${Math.round(p.coords.accuracy)} m).`);
       },
-      () => {
+      (err) => {
         setBusy(false);
-        setMsg('Location permission was refused. Allow location for this site and try again.');
+        setMsg(
+          err.code === 1
+            ? 'Location permission was refused. Allow location for this site (lock icon next to the address) and try again.'
+            : "Couldn't get your location. Turn on location on this device and try again. In Brave, also turn on Settings → Privacy → \"Use Google services for location\", or do this from your phone."
+        );
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
@@ -68,7 +72,7 @@ export function LocationSetting() {
           <span style={{ fontSize: 12.5, fontWeight: 500, borderRadius: 999, padding: '2px 9px', background: on ? 'var(--green-bg, #DCFCE7)' : 'var(--soft, #F3F4F6)', color: on ? 'var(--green, #15803D)' : 'var(--muted, #6B7280)' }}>{on ? 'ON' : 'OFF'}</span>
         </div>
         <div style={{ fontSize: 14.5, color: 'var(--muted, #4B5563)', lineHeight: 1.55, margin: '6px 0 16px' }}>
-          {on ? 'Customers can order from the QR only when their phone is within this distance. Staff are never checked. ' : 'Stop orders from people who are not in the restaurant. Stand inside the restaurant with your phone and press the button. '}
+          {on ? 'Customers can order from the QR only when their phone is within this distance. Signed-in staff are not checked, so test it on a phone that is not signed in (or a private window). ' : 'Stop orders from people who are not in the restaurant. Stand inside the restaurant with your phone and press the button. '}
           {on && (
             <a href={`https://maps.google.com/?q=${loc.lat},${loc.lng}`} target="_blank" rel="noreferrer" style={{ color: 'var(--accent, #DC2626)' }}>
               See saved spot on map

@@ -106,6 +106,12 @@ export function Menu() {
       <CustomerHeader tableNumber={table.tableNumber} restaurantName={table.restaurantName} />
       {hasActiveOrder && <ActiveOrderBanner tableId={tableId} status={latestStatus} total={total} />}
 
+      {table.needsLocation && user?.restaurant && (
+        <div style={{ margin: '8px 18px 0', padding: '10px 14px', borderRadius: 12, background: 'var(--amber-bg, #FEF3C7)', color: 'var(--amber, #B45309)', fontSize: 13.5, lineHeight: 1.45 }}>
+          Location check is ON, but it is skipped for you because you are signed in as staff. To test it as a customer, open this QR on a phone that is not signed in (or in a private window).
+        </div>
+      )}
+
       {paused && (
         <div style={{ margin: '8px 20px 0', padding: '12px 14px', borderRadius: 12, background: 'var(--accent-light, #FEF2F2)', color: 'var(--accent-dark, #B91C1C)', fontSize: 13, fontWeight: 600 }}>
           Ordering from the phone is turned off right now. You can still see the menu, but you can't order. Please ask a waiter to take your order.
