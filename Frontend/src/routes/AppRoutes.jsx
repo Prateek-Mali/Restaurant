@@ -9,6 +9,7 @@ import { TakeOrder } from '../pages/chef/TakeOrder';
 import { QuickBill } from '../pages/chef/QuickBill';
 import { Bookings } from '../pages/chef/Bookings';
 import { TokenScreen } from '../pages/chef/TokenScreen';
+import { BookTable } from '../pages/customer/BookTable';
 import { Dashboard } from '../pages/admin/Dashboard';
 import { ManageMenu } from '../pages/admin/ManageMenu';
 import { ManageTables } from '../pages/admin/ManageTables';
@@ -124,6 +125,7 @@ export function AppRoutes() {
       </Route>
 
       <Route path="/menu/:tableId" element={<Menu />} />
+      <Route path="/book/:restaurantId" element={<BookTable />} />
       <Route path="/menu/:tableId/cart" element={<Cart />} />
       <Route path="/menu/:tableId/status" element={<OrderStatus />} />
       <Route path="/menu/:tableId/bill" element={<Bill />} />
