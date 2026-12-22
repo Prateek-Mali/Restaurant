@@ -5,6 +5,7 @@ const NAV_ITEMS = [
   { to: '/admin', label: 'Dashboard', end: true },
   { to: '/admin/menu', label: 'Manage Menu' },
   { to: '/admin/tables', label: 'Manage Tables' },
+  { to: '/admin/bookings', label: 'Table bookings' },
   { to: '/admin/staff', label: 'Manage Staff' },
   { to: '/admin/ingredients', label: 'Ingredients & Stock' },
   { to: '/admin/reports', label: 'Reports' },

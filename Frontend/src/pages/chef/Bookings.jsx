@@ -133,6 +133,7 @@ export function Bookings() {
 
   useEffect(() => {
     if (!socket) return undefined;
+    socket.emit('join_kitchen', localStorage.getItem('token'));
     socket.on('booking_request', load);
     return () => socket.off('booking_request', load);
   }, [socket, key]); // eslint-disable-line react-hooks/exhaustive-deps
