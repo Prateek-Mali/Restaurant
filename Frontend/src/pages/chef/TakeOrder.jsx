@@ -30,6 +30,7 @@ const since = (d) => {
   const m = Math.max(0, Math.floor((Date.now() - new Date(d)) / 60000));
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} m`;
 };
+const ORDER_STEP = { placed: ['New', '#DC2626'], preparing: ['Preparing', '#1F5FA8'], ready: ['Ready to serve', '#15803D'], served: ['Served', '#6B7280'] };
 const rupees = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const iconBtn = { width: 34, height: 34, borderRadius: 999, border: '1px solid var(--border, #E5E7EB)', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.12)', cursor: 'pointer', fontSize: 15, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 };
 
@@ -89,9 +90,10 @@ export function TakeOrder() {
   const counts = { free: 0, kitchen: 0, ready: 0, eating: 0 };
   (tables || []).forEach((t) => counts[stateOf(tabs[t._id])]++);
   const viewTab = view && tabs[view._id];
+  const viewBooking = view && booked[view._id];
 
   return (
-    <div style={{ padding: 24, background: 'var(--bg, #F7F7F7)', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: "Inter, system-ui, sans-serif", color: 'var(--text, #111111)' }}>
+    <div style={{ padding: 'clamp(14px, 4vw, 24px)', background: 'var(--bg, #F7F7F7)', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: "Inter, system-ui, sans-serif", color: 'var(--text, #111111)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <div style={{ flex: '1 1 auto' }}>
           <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 22 }}>Tables</div>
@@ -133,11 +135,11 @@ export function TakeOrder() {
                 const st = STATES[stateOf(tab)];
                 const b = booked[t._id];
                 return (
-                  <div key={t._id} style={{ position: 'relative', paddingBottom: tab ? 16 : 0 }}>
+                  <div key={t._id}>
                     <button
-                      onClick={() => navigate(`/menu/${t.tableId}`)}
-                      title={tab ? `${st.label} · add items` : 'Take an order'}
-                      style={{ width: '100%', minHeight: 104, borderRadius: 14, border: st.border, outline: b ? '2px solid var(--purple, #8B5CF6)' : 'none', outlineOffset: 2, background: st.bg, color: st.text, cursor: 'pointer', fontFamily: 'inherit', padding: '10px 8px 18px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 }}
+                      onClick={() => (tab || b ? setView(t) : navigate(`/menu/${t.tableId}`))}
+                      title={tab || b ? 'See orders and booking' : 'Take an order'}
+                      style={{ width: '100%', minHeight: 104, borderRadius: 14, border: st.border, outline: b ? '2px solid var(--purple, #8B5CF6)' : 'none', outlineOffset: 2, background: st.bg, color: st.text, cursor: 'pointer', fontFamily: 'inherit', padding: '10px 8px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 }}
                     >
                       <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 17, color: 'var(--text, #111111)' }}>Table {t.tableNumber}</div>
                       {tab ? (
@@ -156,18 +158,6 @@ export function TakeOrder() {
                         </div>
                       )}
                     </button>
-                    {tab && (
-                      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'center', gap: 8 }}>
-                        <button aria-label={`See orders of table ${t.tableNumber}`} title="See orders" onClick={() => setView(t)} style={iconBtn}>
-                          👁
-                        </button>
-                        {canBill && (
-                          <button aria-label={`Bill table ${t.tableNumber}`} title="Bill this table" onClick={() => navigate('/chef/payments')} style={{ ...iconBtn, fontWeight: 800, color: 'var(--text, #111111)' }}>
-                            ₹
-                          </button>
-                        )}
-                      </div>
-                    )}
                   </div>
                 );
               })}
@@ -186,6 +176,20 @@ export function TakeOrder() {
               </div>
               {viewTab && <div style={{ fontWeight: 800 }}>{rupees(viewTab.totalAmount)}</div>}
             </div>
+            {viewBooking && (
+              <div style={{ background: '#fff', border: '1.5px solid var(--purple, #8B5CF6)', borderRadius: 12, padding: '10px 12px', marginBottom: 10, fontSize: 14 }}>
+                <div style={{ fontWeight: 700, color: 'var(--purple, #6D28D9)' }}>
+                  Booked for {new Date(viewBooking.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · {viewBooking.people} {viewBooking.people === 1 ? 'person' : 'people'}
+                </div>
+                <div style={{ marginTop: 2 }}>{viewBooking.name}</div>
+                {viewBooking.phone && (
+                  <a href={`tel:${viewBooking.phone}`} style={{ display: 'inline-block', marginTop: 4, fontWeight: 700, color: 'var(--text, #111111)' }}>
+                    📞 {viewBooking.phone}
+                  </a>
+                )}
+                {viewBooking.note && <div style={{ marginTop: 4, color: 'var(--muted, #6B7280)', fontSize: 13 }}>{viewBooking.note}</div>}
+              </div>
+            )}
             {!viewTab ? (
               <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>No open orders. The table is free.</div>
             ) : (
@@ -196,7 +200,7 @@ export function TakeOrder() {
                       {new Date(o.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                       {o.token ? ` · Token ${o.token}` : ''}
                     </span>
-                    <b style={{ textTransform: 'capitalize', color: 'var(--text, #111111)' }}>{o.status}</b>
+                    <b style={{ color: (ORDER_STEP[o.status] || [])[1] || 'var(--text, #111111)' }}>{(ORDER_STEP[o.status] || [o.status])[0]}</b>
                   </div>
                   {o.items.map((it, i) => (
                     <div key={i} style={{ fontSize: 13.5 }}>
@@ -207,16 +211,16 @@ export function TakeOrder() {
               ))
             )}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
-              <button onClick={() => setView(null)} style={{ ...iconBtn, width: 'auto', borderRadius: 10, padding: '8px 14px', fontSize: 13.5, fontWeight: 700 }}>
+              <button onClick={() => setView(null)} style={{ ...iconBtn, width: 'auto', borderRadius: 10, padding: '12px 16px', fontSize: 14.5, fontWeight: 700 }}>
                 Close
               </button>
               {canBill && viewTab && (
-                <button onClick={() => navigate('/chef/payments')} style={{ ...iconBtn, width: 'auto', borderRadius: 10, padding: '8px 14px', fontSize: 13.5, fontWeight: 700 }}>
+                <button onClick={() => navigate('/chef/payments')} style={{ ...iconBtn, width: 'auto', borderRadius: 10, padding: '12px 16px', fontSize: 14.5, fontWeight: 700 }}>
                   ₹ Bill
                 </button>
               )}
-              <button onClick={() => navigate(`/menu/${view.tableId}`)} style={{ border: 0, borderRadius: 10, padding: '8px 14px', background: 'var(--text, #111111)', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
-                + Add items
+              <button onClick={() => navigate(`/menu/${view.tableId}`)} style={{ border: 0, borderRadius: 10, padding: '12px 18px', background: 'var(--text, #111111)', color: '#fff', fontWeight: 800, fontSize: 14.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+                {viewTab ? '+ Add items' : 'Take order'}
               </button>
             </div>
           </div>
