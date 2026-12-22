@@ -23,7 +23,7 @@ async function getTaxonomy(req, res) {
 async function getMenu(req, res) {
   const { tableId, section, group, subgroup } = req.query;
   if (!tableId) throw httpError(400, 'tableId is required');
-  const { restaurant } = await resolveTableContext(tableId);
+  const { restaurant, table } = await resolveTableContext(tableId);
 
   const filter = { restaurant: restaurant._id, isAvailable: true };
   if (section) filter.section = section;
@@ -31,7 +31,14 @@ async function getMenu(req, res) {
   if (subgroup) filter.subgroup = subgroup;
 
   const items = await MenuItem.find(filter).select('-recipe').sort(SORT); // recipes are the owner's business
-  res.json({ success: true, items: items.map(withPath) });
+  // Each customer sees the price for their table's area; the area list itself stays private.
+  const priced = items.map((i) => {
+    const out = withPath(i);
+    out.price = i.priceIn(table.area);
+    delete out.areaPrices;
+    return out;
+  });
+  res.json({ success: true, items: priced });
 }
 
 // GET /api/menu/all — admin-only. Includes unavailable items for menu management.
@@ -47,7 +54,7 @@ function cleanRecipe(recipe) {
 
 // POST /api/menu — admin-only
 async function createMenuItem(req, res) {
-  const { name, description, price, section, group, subgroup, imageUrl, isAvailable, isVeg, nameHi, descriptionHi, stock, recipe, variants, addons } = req.body;
+  const { name, description, price, section, group, subgroup, imageUrl, isAvailable, isVeg, nameHi, descriptionHi, stock, recipe, variants, addons, areaPrices } = req.body;
 
   if (!name || price === undefined || !section || !group) {
     return res.status(400).json({ success: false, message: 'name, price, section and group are required' });
@@ -72,6 +79,7 @@ async function createMenuItem(req, res) {
     recipe: cleanRecipe(recipe),
     variants,
     addons,
+    areaPrices,
   });
 
   res.status(201).json({ success: true, item: withPath(item) });
@@ -87,7 +95,7 @@ async function updateMenuItem(req, res) {
   // Loaded and saved rather than findByIdAndUpdate: document pre('validate') hooks
   // don't run on update queries, so the taxonomy check would be skipped entirely and
   // an edit could park an item in a category that doesn't exist.
-  const fields = ['name', 'description', 'price', 'section', 'group', 'subgroup', 'imageUrl', 'isAvailable', 'isVeg', 'nameHi', 'descriptionHi', 'stock', 'variants', 'addons'];
+  const fields = ['name', 'description', 'price', 'section', 'group', 'subgroup', 'imageUrl', 'isAvailable', 'isVeg', 'nameHi', 'descriptionHi', 'stock', 'variants', 'addons', 'areaPrices'];
   for (const field of fields) {
     if (req.body[field] !== undefined) item[field] = req.body[field];
   }

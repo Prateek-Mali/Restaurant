@@ -64,6 +64,19 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
             />
           </Field>
 
+          <Field label="Price per area (optional): tables in this area pay this instead">
+            <OptionRows
+              rows={form.areaPrices || []}
+              cols={[['area', 'AC hall', 'text', 2], ['price', '₹', 'number', 1]]}
+              blank={{ area: '', price: '' }}
+              addLabel="+ Add area price"
+              onRows={(areaPrices) => onChange({ ...form, areaPrices })}
+            />
+            {(form.areaPrices || []).length > 0 && (form.variants || []).length > 0 && (
+              <div style={{ fontSize: 11.5, color: '#8C8073', marginTop: 4 }}>Sizes keep their own prices in every area.</div>
+            )}
+          </Field>
+
           <Field label="Sizes (optional): customer must pick one, its price replaces the price above">
             <OptionRows
               rows={form.variants || []}

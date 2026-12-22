@@ -91,6 +91,16 @@ async function regenerateQR(req, res) {
   res.json({ success: true, table: await withFreshQR(table) });
 }
 
+// PATCH /api/tables/:id/area — admin-only. Sets the table's area (empty = normal prices).
+async function setArea(req, res) {
+  if (typeof req.body.area !== 'string') return res.status(400).json({ success: false, message: 'area must be text' });
+  const table = await Table.findOne({ _id: req.params.id, restaurant: req.restaurantId });
+  if (!table) return res.status(404).json({ success: false, message: 'Table not found' });
+  table.area = req.body.area;
+  await table.save();
+  res.json({ success: true, table: await withFreshQR(table) });
+}
+
 // DELETE /api/tables/:id — admin-only
 async function deleteTable(req, res) {
   const table = await Table.findOneAndDelete({ _id: req.params.id, restaurant: req.restaurantId });
@@ -100,4 +110,4 @@ async function deleteTable(req, res) {
   res.json({ success: true, message: 'Table deleted' });
 }
 
-module.exports = { getQrOrdering, setQrOrdering, createTable, getAllTables, getTableById, resolveTable, regenerateQR, deleteTable };
+module.exports = { getQrOrdering, setQrOrdering, createTable, getAllTables, getTableById, resolveTable, regenerateQR, setArea, deleteTable };

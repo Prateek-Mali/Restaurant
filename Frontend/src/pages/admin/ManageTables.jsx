@@ -37,6 +37,13 @@ export function ManageTables() {
     setTables((prev) => prev.map((t) => (t._id === id ? updated : t)));
   }
 
+  async function handleArea(table) {
+    const area = window.prompt('Area for this table, e.g. AC hall or Rooftop (empty = normal prices)', table.area || '');
+    if (area === null) return;
+    const updated = await tableService.setArea(table._id, area.trim());
+    setTables((prev) => prev.map((t) => (t._id === table._id ? updated : t)));
+  }
+
   async function handleDelete(id) {
     await tableService.deleteTable(id);
     setTables((prev) => prev.filter((t) => t._id !== id));
@@ -72,7 +79,7 @@ export function ManageTables() {
             <div>Actions</div>
           </div>
           {tables.map((t) => (
-            <TableCard key={t._id} table={t} onView={setViewingTable} onRegenerate={handleRegenerate} onDelete={handleDelete} />
+            <TableCard key={t._id} table={t} onView={setViewingTable} onRegenerate={handleRegenerate} onArea={handleArea} onDelete={handleDelete} />
           ))}
         </div>
       )}

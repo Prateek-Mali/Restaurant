@@ -7,6 +7,7 @@ const {
   getTableById,
   resolveTable,
   regenerateQR,
+  setArea,
   deleteTable,
 } = require('../controllers/tableController');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
@@ -24,6 +25,7 @@ router.use(protect, restrictTo('admin'));
 router.post('/', createTable);
 router.get('/:id', getTableById);
 router.patch('/:id/regenerate-qr', regenerateQR);
+router.patch('/:id/area', setArea);
 router.delete('/:id', deleteTable);
 
 module.exports = router;
