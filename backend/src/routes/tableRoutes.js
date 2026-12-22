@@ -15,8 +15,8 @@ const { protect, restrictTo } = require('../middleware/authMiddleware');
 const router = express.Router();
 
 router.get('/resolve/:tableId', resolveTable);
-// Waiters list tables to open a table's menu and order on the customer's behalf.
-router.get('/', protect, restrictTo('admin', 'waiter'), getAllTables);
+// Waiters (and the cashier, for counter / takeaway orders) list tables to order on a customer's behalf.
+router.get('/', protect, restrictTo('admin', 'waiter', 'cashier'), getAllTables);
 router.get('/qr-ordering', protect, restrictTo('admin', 'waiter'), getQrOrdering);
 router.patch('/qr-ordering', protect, restrictTo('admin', 'waiter'), setQrOrdering);
 

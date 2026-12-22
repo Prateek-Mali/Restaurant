@@ -45,6 +45,7 @@ async function resolveTable(req, res) {
       address: restaurant.address || null,
       gstin: restaurant.gstin || null,
       fssai: restaurant.fssai || null,
+      logoUrl: restaurant.logoUrl || null,
     },
   });
 }

@@ -47,7 +47,7 @@ export function OrderCard({ order, now, isNew, onAdvance }) {
             </div>
           )}
           <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 26, color: '#FDFBF8' }}>
-            Table {order.table?.tableNumber ?? '—'}
+            Table {order.table?.tableNumber ?? '—'}{order.table?.area ? ` · ${order.table.area}` : ''}
           </div>
         </div>
         <div

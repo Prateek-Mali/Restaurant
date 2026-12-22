@@ -1,5 +1,6 @@
 const Order = require('../models/Order');
 const Table = require('../models/Table');
+const Restaurant = require('../models/Restaurant');
 const MenuItem = require('../models/MenuItem');
 const { getIO, kitchenRoom } = require('../config/socket');
 const { resolveTableContext } = require('../utils/tenant');
@@ -108,7 +109,7 @@ async function placeOrder(req, res) {
   table.status = 'occupied';
   await table.save();
 
-  const populatedOrder = await order.populate('table', 'tableNumber tableId');
+  const populatedOrder = await order.populate('table', 'tableNumber tableId area');
 
   const io = getIO();
   io.to(kitchenRoom(restaurant._id)).emit(NEW_ORDER, populatedOrder);
@@ -122,7 +123,7 @@ async function getOrdersByTable(req, res) {
   const { table } = await resolveTableContext(req.params.tableId);
 
   const orders = await Order.find({ table: table._id })
-    .populate('table', 'tableNumber tableId')
+    .populate('table', 'tableNumber tableId area')
     .sort({ createdAt: -1 });
   res.json({ success: true, orders });
 }
@@ -130,7 +131,7 @@ async function getOrdersByTable(req, res) {
 // GET /api/orders/kitchen — chef/admin only. Active orders, oldest first.
 async function getKitchenOrders(req, res) {
   const orders = await Order.find({ restaurant: req.restaurantId, status: { $in: ['placed', 'preparing', 'ready'] } })
-    .populate('table', 'tableNumber tableId')
+    .populate('table', 'tableNumber tableId area')
     .sort({ createdAt: 1 });
 
   res.json({ success: true, orders });
@@ -196,7 +197,7 @@ async function getAllOrders(req, res) {
   }
 
   const orders = await Order.find(filter)
-    .populate('table', 'tableNumber tableId')
+    .populate('table', 'tableNumber tableId area')
     .sort({ createdAt: -1 });
 
   res.json({ success: true, orders });
@@ -205,7 +206,7 @@ async function getAllOrders(req, res) {
 // GET /api/orders/open-tabs — chef/admin only. Every table with unpaid orders, combined into one running bill.
 async function getOpenTabs(req, res) {
   const orders = await Order.find({ restaurant: req.restaurantId, status: { $in: UNPAID_STATUSES } })
-    .populate('table', 'tableNumber tableId')
+    .populate('table', 'tableNumber tableId area')
     .sort({ createdAt: 1 });
 
   const tabsByTable = new Map();
@@ -246,14 +247,33 @@ async function checkoutTable(req, res) {
     }
     filter._id = { $in: seen };
   }
-  const orders = await Order.find(filter);
+  const orders = await Order.find(filter).sort({ createdAt: 1 });
   if (orders.length === 0) {
     return res.status(400).json({ success: false, message: 'This table has no unpaid orders' });
+  }
+  const totalAmount = orders.reduce((sum, o) => sum + o.totalAmount, 0);
+
+  // Optional discount on the whole bill: { type: 'amount' | 'percent', value }.
+  let discount = 0;
+  const d = req.body?.discount;
+  if (d !== undefined && d !== null) {
+    const value = Number(d.value);
+    if (!['amount', 'percent'].includes(d.type) || typeof d.value !== 'number' || !Number.isFinite(value) || value < 0 || (d.type === 'percent' && value > 100)) {
+      return res.status(400).json({ success: false, message: 'Discount must be a ₹ amount or a % from 0 to 100' });
+    }
+    discount = Math.round((d.type === 'percent' ? (totalAmount * value) / 100 : value) * 100) / 100;
+    if (discount > totalAmount) {
+      return res.status(400).json({ success: false, message: 'Discount is more than the bill' });
+    }
   }
 
   const orderIds = orders.map((o) => o._id);
   await useIngredients(orderIds); // orders settled straight from "placed" were still cooked
-  await Order.updateMany({ _id: { $in: orderIds }, status: { $in: UNPAID_STATUSES } }, { status: 'paid' });
+  // Next bill number, taken atomically so two counters never get the same one.
+  const restaurant = await Restaurant.findByIdAndUpdate(req.restaurantId, { $inc: { billSeq: 1 } }, { new: true });
+  const billNo = restaurant.billSeq;
+  await Order.updateMany({ _id: { $in: orderIds }, status: { $in: UNPAID_STATUSES } }, { status: 'paid', billNo });
+  if (discount) await Order.updateOne({ _id: orderIds[0] }, { discount });
 
   // Free the table only if nothing is left to pay.
   const stillUnpaid = await Order.countDocuments({ table: table._id, status: { $in: UNPAID_STATUSES } });
@@ -262,13 +282,14 @@ async function checkoutTable(req, res) {
     await table.save();
   }
 
-  const totalAmount = orders.reduce((sum, o) => sum + o.totalAmount, 0);
-
   const io = getIO();
   io.to(kitchenRoom(req.restaurantId)).emit(PAYMENT_UPDATED, { table, totalAmount, orderIds });
   io.to(`table:${table.tableId}`).emit(PAYMENT_UPDATED, { table, totalAmount, orderIds });
 
-  res.json({ success: true, table, paidOrderIds: orderIds, totalAmount, stillUnpaid });
+  // Everything the cashier needs to print the bill.
+  const { name, address, gstin, fssai, logoUrl } = restaurant;
+  const bill = { restaurant: { name, address, gstin, fssai, logoUrl }, billNo, date: new Date(), tableNumber: table.tableNumber, area: table.area, items: orders.flatMap((o) => o.items), totalAmount, discount, payable: totalAmount - discount };
+  res.json({ success: true, table, paidOrderIds: orderIds, totalAmount, stillUnpaid, bill });
 }
 
 module.exports = {

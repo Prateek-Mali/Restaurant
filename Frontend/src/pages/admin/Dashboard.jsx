@@ -80,7 +80,7 @@ export function Dashboard() {
   // ponytail: counts all orders on the client; move to an API sum if a restaurant has many thousands.
   const todayStr = new Date().toDateString();
   const todayOrders = allOrders.filter((o) => o.status !== 'cancelled' && new Date(o.createdAt).toDateString() === todayStr);
-  const todaySales = todayOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+  const todaySales = todayOrders.reduce((sum, o) => sum + o.totalAmount - (o.discount || 0), 0);
   const busyTables = tables.filter((t) => t.status === 'occupied').length;
   const todayCards = [
     { label: 'Orders today', value: String(todayOrders.length) },
@@ -90,7 +90,7 @@ export function Dashboard() {
 
   // Sales by hour today, shown from the first to the last busy hour (at least 10 AM–10 PM).
   const byHour = Array(24).fill(0);
-  todayOrders.forEach((o) => (byHour[new Date(o.createdAt).getHours()] += o.totalAmount));
+  todayOrders.forEach((o) => (byHour[new Date(o.createdAt).getHours()] += o.totalAmount - (o.discount || 0)));
   const busyHours = byHour.map((v, h) => (v ? h : null)).filter((h) => h !== null);
   const fromHour = Math.min(10, ...busyHours);
   const toHour = Math.max(22, ...busyHours);

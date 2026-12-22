@@ -25,6 +25,11 @@ const orderSchema = new mongoose.Schema(
     totalAmount: { type: Number, required: true, min: 0 },
     // true once its ingredients were taken from stock (cooking started), so it happens once
     stockUsed: { type: Boolean, default: false },
+    // Set when the cashier settles the bill. All orders of one bill share the number.
+    billNo: { type: Number, default: null },
+    // ₹ off the whole bill, saved on the bill's first order only, so summing it over
+    // orders gives the right total. Sales = totalAmount − discount.
+    discount: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true }
 );

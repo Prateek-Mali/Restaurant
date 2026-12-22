@@ -21,6 +21,10 @@ const restaurantSchema = new mongoose.Schema(
     fssai: { type: String, trim: true, default: null, match: [/^\d{14}$/, 'FSSAI number must be 14 digits'] },
     // Restaurant's UPI ID (e.g. tmc@okaxis). Shows a "Pay with UPI" button on the bill.
     upiId: { type: String, trim: true, default: null, match: [/^[\w.-]{2,}@[a-zA-Z]{2,}$/, 'UPI ID looks wrong (example: name@okaxis)'] },
+    // Link to the restaurant's logo image, shown on top of the bill.
+    logoUrl: { type: String, trim: true, default: null, match: [/^https?:\/\/\S+$/, 'Logo must be a web link (https://…)'] },
+    // Last bill number given out. Each settled bill takes the next one (1, 2, 3…).
+    billSeq: { type: Number, default: 0 },
   },
   { timestamps: true }
 );
