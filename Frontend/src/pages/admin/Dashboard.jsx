@@ -136,7 +136,7 @@ export function Dashboard() {
     <div>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 26, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Dashboard</div>
+          <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Dashboard</div>
           <div style={{ fontSize: 15, color: 'var(--muted, #4B5563)', marginTop: 4 }}>
             Today · {new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })} · This week {formatCurrency(thisWeek)} · This month {formatCurrency(thisMonth)}
           </div>

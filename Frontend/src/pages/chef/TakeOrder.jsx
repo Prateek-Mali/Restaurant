@@ -93,10 +93,10 @@ export function TakeOrder() {
   const viewBooking = view && booked[view._id];
 
   return (
-    <div style={{ padding: 'clamp(14px, 4vw, 24px)', background: 'var(--bg, #F7F7F7)', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: "Inter, system-ui, sans-serif", color: 'var(--text, #111111)' }}>
+    <div style={{ padding: 'clamp(14px, 4vw, 24px)', background: 'var(--bg, #F7F7F7)', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <div style={{ flex: '1 1 auto' }}>
-          <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 22 }}>Tables</div>
+          <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 22 }}>Tables</div>
           <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginTop: 2 }}>Tap a table to take an order.</div>
         </div>
         <button onClick={() => navigate('/chef/bookings')} style={{ border: 0, borderRadius: 10, padding: '10px 14px', background: 'var(--accent, #DC2626)', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -128,7 +128,7 @@ export function TakeOrder() {
       ) : (
         Object.entries(areas).map(([area, list]) => (
           <div key={area} style={{ marginBottom: 22 }}>
-            <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 16, margin: '0 0 10px' }}>{area}</div>
+            <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 16, margin: '0 0 10px' }}>{area}</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(118px, 1fr))', gap: '14px 12px' }}>
               {list.map((t) => {
                 const tab = tabs[t._id];
@@ -141,7 +141,7 @@ export function TakeOrder() {
                       title={tab || b ? 'See orders and booking' : 'Take an order'}
                       style={{ width: '100%', minHeight: 104, borderRadius: 14, border: st.border, outline: b ? '2px solid var(--purple, #8B5CF6)' : 'none', outlineOffset: 2, background: st.bg, color: st.text, cursor: 'pointer', fontFamily: 'inherit', padding: '10px 8px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 }}
                     >
-                      <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 17, color: 'var(--text, #111111)' }}>Table {t.tableNumber}</div>
+                      <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 17, color: 'var(--text, #111111)' }}>Table {t.tableNumber}</div>
                       {tab ? (
                         <>
                           <div style={{ fontWeight: 800, fontSize: 14 }}>{rupees(tab.totalAmount)}</div>
@@ -170,7 +170,7 @@ export function TakeOrder() {
         <div onClick={() => setView(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.4)', zIndex: 70, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 420, maxHeight: '85vh', overflowY: 'auto', background: 'var(--bg, #F7F7F7)', borderRadius: 18, padding: 20, boxSizing: 'border-box' }}>
             <div style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}>
-              <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 18, flex: 1 }}>
+              <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 18, flex: 1 }}>
                 Table {view.tableNumber}
                 {view.area ? ` · ${view.area}` : ''}
               </div>

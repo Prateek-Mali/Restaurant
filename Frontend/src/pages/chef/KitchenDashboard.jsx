@@ -139,12 +139,12 @@ export function KitchenDashboard() {
   }));
 
   return (
-    <div style={{ width: '100%', fontFamily: "Inter, system-ui, sans-serif" }}>
+    <div style={{ width: '100%', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
       <div style={{ background: 'var(--text, #111111)', minHeight: narrow ? 'calc(100vh - 106px)' : 'calc(100vh - 60px)', padding: narrow ? '16px 14px 24px' : '28px 32px 40px', boxSizing: 'border-box' }}>
         <ServerNote show={offline} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
           <div>
-            <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: narrow ? 20 : 26, color: '#FFFFFF' }}>
+            <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: narrow ? 20 : 26, color: '#FFFFFF' }}>
               {narrow ? 'Kitchen' : 'Kitchen Display'}
             </div>
             {!narrow && (

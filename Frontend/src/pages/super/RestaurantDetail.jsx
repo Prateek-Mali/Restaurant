@@ -102,7 +102,7 @@ export function RestaurantDetail() {
         ].map(([label, value]) => (
           <Card key={label} style={{ padding: 16 }}>
             <div style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>{label}</div>
-            <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 20, color: C.ink, marginTop: 4 }}>{value}</div>
+            <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 20, color: C.ink, marginTop: 4 }}>{value}</div>
           </Card>
         ))}
       </div>
@@ -220,7 +220,7 @@ function ShareLogin({ restaurant, admin }) {
 }
 
 function SectionTitle({ children }) {
-  return <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 15, color: C.ink, marginBottom: 12 }}>{children}</div>;
+  return <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 15, color: C.ink, marginBottom: 12 }}>{children}</div>;
 }
 
 function AddLogin({ restaurantId, onClose, onDone }) {

@@ -86,7 +86,7 @@ async function resolveTable(req, res) {
       gstin: restaurant.gstin || null,
       fssai: restaurant.fssai || null,
       logoUrl: restaurant.logoUrl || null,
-      theme: restaurant.theme || 'classic',
+      theme: restaurant.theme || 'new',
     },
   });
 }
@@ -112,9 +112,9 @@ async function setQrOrdering(req, res) {
   res.json({ success: true, qrOrdering: restaurant.qrOrdering });
 }
 
-// PATCH /api/tables/theme { theme: 'classic' | 'chilli' } — admin
+// PATCH /api/tables/theme { theme: 'new' | 'classic' | 'chilli' } — admin
 async function setTheme(req, res) {
-  const theme = req.body.theme === 'chilli' ? 'chilli' : 'classic';
+  const theme = ['classic', 'chilli'].includes(req.body.theme) ? req.body.theme : 'new';
   await Restaurant.findByIdAndUpdate(req.restaurantId, { theme });
   await logAction(req, 'theme', `Colours set to ${theme}`);
   res.json({ success: true, theme });

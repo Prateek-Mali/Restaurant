@@ -19,7 +19,7 @@ export function AuthProvider({ children }) {
       .getMe()
       .then((me) => {
         // Staff screens use their restaurant's colours (super admin: always classic).
-        applyTheme(me.restaurant?.theme);
+        if (me.restaurant) applyTheme(me.restaurant.theme);
         setUser(me);
         localStorage.setItem('user', JSON.stringify(me));
       })
@@ -37,7 +37,7 @@ export function AuthProvider({ children }) {
     const { token, user: loggedInUser } = await authService.login(email, password);
     localStorage.setItem('token', token);
     localStorage.setItem('user', JSON.stringify(loggedInUser));
-    applyTheme(loggedInUser.restaurant?.theme);
+    if (loggedInUser.restaurant) applyTheme(loggedInUser.restaurant.theme);
     setUser(loggedInUser);
     return loggedInUser;
   }

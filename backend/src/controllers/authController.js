@@ -108,7 +108,7 @@ async function publicUser(user) {
   let restaurant = null;
   if (user.restaurant) {
     const r = await Restaurant.findById(user.restaurant).select('name theme');
-    if (r) restaurant = { id: r._id, name: r.name, theme: r.theme || 'classic' };
+    if (r) restaurant = { id: r._id, name: r.name, theme: r.theme || 'new' };
   }
   return { id: user._id, name: user.name, email: user.email, role: user.role, restaurant };
 }

@@ -2,7 +2,8 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import tableService from '../../services/tableService';
-import { applyTheme } from '../../utils/theme';
+import { applyTheme, themeName } from '../../utils/theme';
+import { ThemeSwitch } from './ThemeSwitch';
 
 // Small line icons (24x24 paths), so the menu needs no icon library.
 const ICONS = {
@@ -42,7 +43,7 @@ const initials = (name = '') => { const w = name.split(/\s+/).filter(Boolean); r
 
 export function AdminLayout() {
   const { user, logout } = useAuth();
-  const [theme, setThemeState] = useState(() => localStorage.getItem('theme') || 'classic');
+  const [theme, setThemeState] = useState(() => themeName(localStorage.getItem('theme')));
   async function pickTheme(next) {
     if (next === theme) return;
     const before = theme;
@@ -60,13 +61,13 @@ export function AdminLayout() {
   const name = user?.restaurant?.name || 'Restaurant';
 
   return (
-    <div style={{ minHeight: '100vh', width: '100%', fontFamily: 'Inter, system-ui, sans-serif', background: 'var(--bg, #F7F7F7)', display: 'flex', color: 'var(--text, #1F2937)' }}>
-      <aside style={{ width: 268, flexShrink: 0, background: '#FFFFFF', borderRight: '1px solid var(--border, #E5E7EB)', boxSizing: 'border-box', position: 'sticky', top: 0, height: '100vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 18px', borderBottom: '1px solid var(--border, #EEEEEE)' }}>
-          <div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--accent, #DC2626)', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{initials(name)}</div>
+    <div style={{ minHeight: '100vh', width: '100%', fontFamily: 'var(--font, Inter), system-ui, sans-serif', background: 'var(--bg, #F7F7F7)', display: 'flex', color: 'var(--text, #1F2937)' }}>
+      <aside style={{ width: 268, flexShrink: 0, background: 'var(--side-bg, #FFFFFF)', color: 'var(--side-text, inherit)', borderRight: '1px solid var(--side-line, var(--border, #E5E7EB))', boxSizing: 'border-box', position: 'sticky', top: 0, height: '100vh', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 18px', borderBottom: '1px solid var(--side-line, var(--border, #EEEEEE))' }}>
+          <div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--side-on-bg, var(--accent, #DC2626))', color: 'var(--side-on-text, #fff)', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{initials(name)}</div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 600, fontSize: 15.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
-            <div style={{ fontSize: 12.5, color: 'var(--muted, #6B7280)' }}>Admin console</div>
+            <div style={{ fontSize: 12.5, color: 'var(--side-muted, var(--muted, #6B7280))' }}>Admin console</div>
           </div>
         </div>
 
@@ -86,8 +87,8 @@ export function AdminLayout() {
                 fontWeight: isActive ? 600 : 400,
                 fontSize: 15,
                 textDecoration: 'none',
-                background: isActive ? 'var(--accent-light, #FEF2F2)' : 'transparent',
-                color: isActive ? 'var(--accent-dark, #B91C1C)' : 'var(--muted, #4B5563)',
+                background: isActive ? 'var(--side-on-bg, var(--accent-light, #FEF2F2))' : 'transparent',
+                color: isActive ? 'var(--side-on-text, var(--accent-dark, #B91C1C))' : 'var(--side-muted, var(--muted, #4B5563))',
               })}
             >
               <Icon name={item.icon} />
@@ -96,20 +97,10 @@ export function AdminLayout() {
           ))}
         </nav>
 
-        <div style={{ padding: 12, borderTop: '1px solid var(--border, #EEEEEE)' }}>
-          {/* Colours for every screen of this restaurant (admin, staff, customer phones). */}
-          <div style={{ fontSize: 12.5, color: 'var(--muted, #6B7280)', margin: '0 2px 6px' }}>Colours</div>
-          <div style={{ display: 'flex', gap: 4, padding: 3, borderRadius: 10, background: 'var(--soft, #F3F4F6)', marginBottom: 10 }}>
-            {[['classic', 'Classic'], ['chilli', 'Chilli']].map(([key, label]) => {
-              const on = theme === key;
-              return (
-                <button key={key} onClick={() => pickTheme(key)} style={{ flex: 1, padding: '7px 0', border: 0, borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13.5, fontWeight: on ? 600 : 400, background: on ? '#FFFFFF' : 'transparent', color: on ? 'var(--text, #1F2937)' : 'var(--muted, #6B7280)', boxShadow: on ? '0 1px 2px rgba(0,0,0,0.08)' : 'none' }}>
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-          <button onClick={logout} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '11px', border: 0, borderRadius: 10, background: 'var(--soft, #F3F4F6)', color: 'var(--text, #1F2937)', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
+        <div style={{ padding: 12, borderTop: '1px solid var(--side-line, var(--border, #EEEEEE))' }}>
+          {/* Look for every screen of this restaurant (admin, staff, customer phones). */}
+          <ThemeSwitch value={theme} onPick={pickTheme} />
+          <button onClick={logout} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '11px', border: 0, borderRadius: 10, background: 'var(--side-soft, var(--soft, #F3F4F6))', color: 'var(--side-text, var(--text, #1F2937))', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
             <Icon name="logout" size={16} />
             Sign out
           </button>

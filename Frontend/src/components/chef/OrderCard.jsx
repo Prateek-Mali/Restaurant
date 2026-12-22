@@ -46,7 +46,7 @@ export function OrderCard({ order, now, isNew, onAdvance, station }) {
               NEW
             </div>
           )}
-          <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 26, color: '#FFFFFF' }}>
+          <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 26, color: '#FFFFFF' }}>
             {order.token ? `Token ${order.token} · ` : ''}Table {order.table?.tableNumber ?? '—'}{order.table?.area ? ` · ${order.table.area}` : ''}
           </div>
         </div>
@@ -88,7 +88,7 @@ export function OrderCard({ order, now, isNew, onAdvance, station }) {
             textAlign: 'center',
             padding: 15,
             borderRadius: 12,
-            fontFamily: 'Inter, system-ui, sans-serif',
+            fontFamily: 'var(--font, Inter), system-ui, sans-serif',
             fontWeight: 800,
             fontSize: 15,
             cursor: 'pointer',

@@ -19,7 +19,7 @@ export function OptionPicker({ item, lang, onAdd, onClose, initial, buttonLabel 
 
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(31,26,23,0.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 50 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, maxHeight: '88vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', borderRadius: '22px 22px 0 0', boxSizing: 'border-box', fontFamily: 'Inter, system-ui, sans-serif' }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, maxHeight: '88vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', borderRadius: '22px 22px 0 0', boxSizing: 'border-box', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
         <div style={{ width: 40, height: 4, borderRadius: 4, background: 'var(--border-strong, #D6CCBF)', margin: '10px auto 0' }} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 20px' }}>
           <div style={{ fontWeight: 600, fontSize: 19, color: 'var(--text, #1F1A17)' }}>Customise</div>

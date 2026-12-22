@@ -134,7 +134,7 @@ function Stat({ label, value, note, alert, onClick }) {
   return (
     <Card style={{ padding: 16, cursor: onClick ? 'pointer' : 'default', borderColor: alert ? C.accent : C.line }}>
       <div style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>{label}</div>
-      <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 20, color: alert ? C.accentInk : C.ink, marginTop: 4 }} onClick={onClick}>
+      <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 20, color: alert ? C.accentInk : C.ink, marginTop: 4 }} onClick={onClick}>
         {value}
       </div>
       {note && <div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>{note}</div>}
@@ -184,7 +184,7 @@ function AddRestaurant({ onClose, onCreated }) {
         </div>
         <Field label="Owner email (for your records)" type="email" value={form.ownerEmail} onChange={set('ownerEmail')} />
 
-        <div style={{ fontWeight: 800, fontSize: 14, color: C.ink, margin: '8px 0 12px', fontFamily: 'Inter, system-ui, sans-serif' }}>Their admin login</div>
+        <div style={{ fontWeight: 800, fontSize: 14, color: C.ink, margin: '8px 0 12px', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>Their admin login</div>
         <Field label="Name" value={form.adminName} onChange={set('adminName')} placeholder={form.ownerName || 'Owner'} />
         <div style={two}>
           <Field label="Login email" type="email" value={form.adminEmail} onChange={set('adminEmail')} required />

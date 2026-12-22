@@ -180,7 +180,7 @@ export function Bookings() {
   }
 
   return (
-    <div style={{ padding: '20px 24px', background: 'var(--bg, #F7F7F7)', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: "Inter, system-ui, sans-serif", color: 'var(--text, #111111)' }}>
+    <div style={{ padding: '20px 24px', background: 'var(--bg, #F7F7F7)', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
       {user?.role === 'admin' && user.restaurant && <OnlineSwitch restaurantId={user.restaurant.id} />}
 
       {requests.length > 0 && (
@@ -206,7 +206,7 @@ export function Bookings() {
 
       {/* Toolbar */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontSize: 26, flex: '1 1 auto' }}>
+        <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontSize: 26, flex: '1 1 auto' }}>
           <b>{day.toLocaleDateString([], { month: 'long' })}</b> {day.getFullYear()}
           {view === 'day' && <span style={{ fontSize: 15, color: 'var(--muted, #6B7280)', marginLeft: 10 }}>{day.toLocaleDateString([], { weekday: 'long', day: 'numeric' })}</span>}
         </div>
@@ -355,7 +355,7 @@ function Panel({ panel, tables, error, onClose, onSave }) {
             }}
             style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
           >
-            <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 18 }}>New booking</div>
+            <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 18 }}>New booking</div>
             <input required autoFocus maxLength={60} placeholder="Name" value={form.name} onChange={set('name')} style={input} />
             <input type="tel" maxLength={20} placeholder="Phone" value={form.phone} onChange={set('phone')} style={input} />
             <div style={{ display: 'flex', gap: 8 }}>
@@ -374,7 +374,7 @@ function Panel({ panel, tables, error, onClose, onSave }) {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 18, flex: 1 }}>{r.name}</div>
+              <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 18, flex: 1 }}>{r.name}</div>
               <span style={{ fontSize: 12, fontWeight: 800, color: COLORS[r.status].edge }}>{COLORS[r.status].label}</span>
             </div>
             <div style={{ fontSize: 14 }}>

@@ -135,7 +135,7 @@ export function ManageMenu() {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <div>
-          <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Menu items</div>
+          <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Menu items</div>
           <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginTop: 4 }}>
             {items.length} items · {availableCount} available
           </div>

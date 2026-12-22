@@ -65,7 +65,7 @@ export function ManageStaff() {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <div>
-          <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Staff</div>
+          <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Staff</div>
           <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginTop: 4 }}>
             {staff.length} accounts · {activeCount} active
           </div>
@@ -98,7 +98,7 @@ export function ManageStaff() {
                 key={p._id}
                 style={{ display: 'grid', gridTemplateColumns: '1.6fr 1.8fr 0.8fr 0.9fr 1.2fr', padding: '14px 20px', borderTop: '1px solid var(--border, #E5E7EB)', alignItems: 'center' }}
               >
-                <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 600, fontSize: 14, color: 'var(--text, #1F2937)' }}>{p.name}</div>
+                <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 600, fontSize: 14, color: 'var(--text, #1F2937)' }}>{p.name}</div>
                 <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)' }}>{p.email}</div>
                 <div
                   style={{

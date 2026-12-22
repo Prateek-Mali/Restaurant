@@ -60,7 +60,7 @@ export function ChefLogin() {
           padding: 32,
         }}
       >
-        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 20, color: 'var(--text, #111111)' }}>
+        <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 20, color: 'var(--text, #111111)' }}>
           Sign in
         </div>
         <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginBottom: 24 }}>Restaurant staff and owners</div>
@@ -102,7 +102,7 @@ export function ChefLogin() {
             border: 'none',
             background: submitting ? 'var(--border, #E5E7EB)' : 'var(--text, #111111)',
             color: submitting ? 'var(--muted, #6B7280)' : '#FFFFFF',
-            fontFamily: 'Inter, system-ui, sans-serif',
+            fontFamily: 'var(--font, Inter), system-ui, sans-serif',
             fontWeight: 800,
             fontSize: 15,
             cursor: submitting ? 'default' : 'pointer',

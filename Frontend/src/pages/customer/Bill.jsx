@@ -107,11 +107,11 @@ export function Bill() {
 
   if (justPaid) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: '0 36px', textAlign: 'center', background: 'var(--bg, #FFFBF5)', fontFamily: "Inter, system-ui, sans-serif" }}>
+      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: '0 36px', textAlign: 'center', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
         <div style={{ width: 76, height: 76, borderRadius: 999, background: 'var(--green-bg, #DCFCE7)', color: 'var(--green, #15803D)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 36, fontWeight: 700 }}>
           ✓
         </div>
-        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 700, fontSize: 22, color: 'var(--text, #1F1A17)' }}>Thank you!</div>
+        <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 700, fontSize: 22, color: 'var(--text, #1F1A17)' }}>Thank you!</div>
         <div style={{ fontSize: 14, color: 'var(--muted, #6B6259)', lineHeight: 1.5 }}>
           Your bill has been paid.
           <br />
@@ -132,7 +132,7 @@ export function Bill() {
 
   if (orders.length === 0) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: "Inter, system-ui, sans-serif" }}>
+      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
         <CustomerHeader title="Your bill" onBack={() => navigate(`/menu/${tableId}`)} />
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40, textAlign: 'center', color: 'var(--muted, #6B6259)', fontSize: 13 }}>
           You don't have an open bill yet. Order something from the menu to get started.
@@ -149,7 +149,7 @@ export function Bill() {
   const taxable = grandTotal - 2 * halfTax;
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: "Inter, system-ui, sans-serif" }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
       <CustomerHeader title="Your bill" onBack={() => navigate(`/menu/${tableId}/status`)} />
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px 12px', boxSizing: 'border-box' }}>

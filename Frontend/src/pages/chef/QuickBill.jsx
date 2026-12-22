@@ -185,10 +185,10 @@ export function QuickBill() {
   const box = { background: '#fff', border: '1px solid var(--soft, #F3F4F6)', borderRadius: 16, padding: 16 };
 
   return (
-    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 20px 40px', fontFamily: "Inter, system-ui, sans-serif", color: 'var(--text, #111111)' }}>
+    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 20px 40px', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
         <div>
-          <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 26 }}>Quick bill</div>
+          <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 26 }}>Quick bill</div>
           <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)' }}>Works without internet. Bills upload by themselves when it is back.</div>
         </div>
         <div style={{ fontSize: 13, fontWeight: 700, padding: '6px 12px', borderRadius: 999, background: online ? 'var(--green-bg, #E6F4EA)' : '#FDE8E1', color: online ? 'var(--green, #1E7B3A)' : 'var(--accent-dark, #B91C1C)' }}>
