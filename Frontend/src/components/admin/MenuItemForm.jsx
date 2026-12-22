@@ -1,6 +1,6 @@
 import { useMenuTaxonomy, getSections, getGroups, getSubgroups, needsSubgroup } from '../../hooks/useMenuTaxonomy';
 
-export function MenuItemForm({ mode, form, onChange, onCancel, onSave, saving, error }) {
+export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel, onSave, saving, error }) {
   const { taxonomy, loading } = useMenuTaxonomy();
 
   const sections = getSections(taxonomy);
@@ -62,6 +62,35 @@ export function MenuItemForm({ mode, form, onChange, onCancel, onSave, saving, e
               onChange={(e) => onChange({ ...form, price: e.target.value })}
               style={inputStyle}
             />
+          </Field>
+
+          <Field label="Recipe for 1 plate (optional, uses Ingredients & Stock)">
+            {ingredients.length === 0 ? (
+              <div style={{ fontSize: 12.5, color: '#8C8073' }}>Add ingredients first on the Ingredients &amp; Stock page.</div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {(form.recipe || []).map((r, idx) => {
+                  const setRow = (patch) => onChange({ ...form, recipe: form.recipe.map((x, j) => (j === idx ? { ...x, ...patch } : x)) });
+                  const unit = ingredients.find((i) => i._id === r.ingredient)?.unit || '';
+                  return (
+                    <div key={idx} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <select value={r.ingredient} onChange={(e) => setRow({ ingredient: e.target.value })} style={{ ...inputStyle, flex: 2 }}>
+                        <option value="">Pick ingredient</option>
+                        {ingredients.map((i) => (
+                          <option key={i._id} value={i._id}>{i.name}</option>
+                        ))}
+                      </select>
+                      <input type="number" min="0" step="any" value={r.qty} onChange={(e) => setRow({ qty: e.target.value })} placeholder="Qty" style={{ ...inputStyle, flex: 1 }} />
+                      <span style={{ fontSize: 12.5, color: '#8C8073', width: 28 }}>{unit}</span>
+                      <span onClick={() => onChange({ ...form, recipe: form.recipe.filter((_, j) => j !== idx) })} style={{ cursor: 'pointer', color: '#C24A26', fontWeight: 700, padding: '0 4px' }}>×</span>
+                    </div>
+                  );
+                })}
+                <span onClick={() => onChange({ ...form, recipe: [...(form.recipe || []), { ingredient: '', qty: '' }] })} style={{ fontSize: 13, fontWeight: 700, color: '#DE5B33', cursor: 'pointer' }}>
+                  + Add ingredient
+                </span>
+              </div>
+            )}
           </Field>
 
           <Field label="Stock left (leave empty = no limit)">

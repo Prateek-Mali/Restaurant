@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import menuService from '../../services/menuService';
 import { MenuItemTable } from '../../components/admin/MenuItemTable';
 import { MenuItemForm } from '../../components/admin/MenuItemForm';
+import ingredientService from '../../services/ingredientService';
 
 // Category is a path now: section → group → (subgroup, for Mains only).
 const EMPTY_FORM = {
@@ -17,6 +18,7 @@ const EMPTY_FORM = {
   isAvailable: true,
   isVeg: true,
   stock: '',
+  recipe: [],
 };
 
 export function ManageMenu() {
@@ -29,8 +31,11 @@ export function ManageMenu() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
 
+  const [ingredients, setIngredients] = useState([]);
+
   useEffect(() => {
     loadItems();
+    ingredientService.getAll().then(setIngredients).catch(() => {});
   }, []);
 
   function loadItems() {
@@ -64,6 +69,7 @@ export function ManageMenu() {
       isAvailable: item.isAvailable,
       isVeg: item.isVeg,
       stock: item.stock ?? '',
+      recipe: (item.recipe || []).map((r) => ({ ingredient: String(r.ingredient), qty: r.qty })),
     });
     setEditingId(item._id);
     setFormError('');
@@ -138,6 +144,7 @@ export function ManageMenu() {
         <MenuItemForm
           mode={formMode}
           form={form}
+          ingredients={ingredients}
           onChange={setForm}
           onCancel={() => setFormOpen(false)}
           onSave={handleSave}

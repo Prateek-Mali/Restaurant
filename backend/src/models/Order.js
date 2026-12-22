@@ -21,6 +21,8 @@ const orderSchema = new mongoose.Schema(
       default: 'placed',
     },
     totalAmount: { type: Number, required: true, min: 0 },
+    // true once its ingredients were taken from stock (cooking started), so it happens once
+    stockUsed: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

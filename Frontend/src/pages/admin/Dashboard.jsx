@@ -4,6 +4,8 @@ import paymentService from '../../services/paymentService';
 import orderService from '../../services/orderService';
 import tableService from '../../services/tableService';
 import { downloadExcel } from './Reports';
+import { Link } from 'react-router-dom';
+import ingredientService, { qtyText, isLow } from '../../services/ingredientService';
 import { StatCard } from '../../components/admin/StatCard';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getElapsedMinutes } from '../../utils/formatElapsedTime';
@@ -42,8 +44,10 @@ export function Dashboard() {
   const [allOrders, setAllOrders] = useState([]);
   const [tables, setTables] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [lowStock, setLowStock] = useState([]);
 
   useEffect(() => {
+    ingredientService.getAll().then((list) => setLowStock(list.filter(isLow))).catch(() => {});
     Promise.all([paymentService.getRevenueSummary(), orderService.getAllOrders(), tableService.getAllTables()])
       .then(([revenueData, all, tableList]) => {
         setRevenue(revenueData);
@@ -147,6 +151,12 @@ export function Dashboard() {
       </div>
 
       <QrOrderingSwitch />
+
+      {lowStock.length > 0 && (
+        <Link to="/admin/ingredients" style={{ display: 'block', textDecoration: 'none', background: '#FCE3D6', color: '#C24A26', borderRadius: 14, padding: '12px 16px', marginBottom: 16, fontSize: 13.5, fontWeight: 700 }}>
+          🔴 Low stock: {lowStock.map((i) => `${i.name} ${qtyText(i.stock)} ${i.unit}`).join(', ')} → order now
+        </Link>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 16 }}>
         {todayCards.map((stat) => (

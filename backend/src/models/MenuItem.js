@@ -21,6 +21,14 @@ const menuItemSchema = new mongoose.Schema({
   isAvailable: { type: Boolean, default: true },
   // Portions left. null = not tracked (no limit). Orders lower it; at 0 the dish goes sold out.
   stock: { type: Number, min: 0, default: null },
+  // Raw material for ONE plate, e.g. [{ ingredient: paneer, qty: 100 }] in the ingredient's unit.
+  recipe: [
+    {
+      _id: false,
+      ingredient: { type: mongoose.Schema.Types.ObjectId, ref: 'Ingredient', required: true },
+      qty: { type: Number, required: true, min: 0 },
+    },
+  ],
   createdAt: { type: Date, default: Date.now },
 });
 
