@@ -4,6 +4,9 @@ import { useAuth } from '../../hooks/useAuth';
 import tableService from '../../services/tableService';
 import { applyTheme, themeName } from '../../utils/theme';
 import { ThemeSwitch } from './ThemeSwitch';
+import { useIsNew } from '../../hooks/useLook';
+import { BarLogo } from '../tmc/Staff';
+import { TmcIcon } from '../tmc/TmcIcon';
 
 // Small line icons (24x24 paths), so the menu needs no icon library.
 const ICONS = {
@@ -39,6 +42,9 @@ const NAV_ITEMS = [
   { to: '/admin/activity', label: 'Activity', icon: 'activity' },
 ];
 
+// The design's icon for each menu row (New look).
+const NEW_ICON = { floor: 'take-order', tables: 'qr-code', bookings: 'booking', staff: 'people', activity: 'open-list', logout: 'sign-out' };
+
 const initials = (name = '') => { const w = name.split(/\s+/).filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join('') : w[0] || 'R').slice(0, 3).toUpperCase(); };
 
 export function AdminLayout() {
@@ -59,14 +65,15 @@ export function AdminLayout() {
     }
   }
   const name = user?.restaurant?.name || 'Restaurant';
+  const isNew = useIsNew();
 
   return (
     <div style={{ minHeight: '100vh', width: '100%', fontFamily: 'var(--font, Inter), system-ui, sans-serif', background: 'var(--bg, #F7F7F7)', display: 'flex', color: 'var(--text, #1F2937)' }}>
       <aside style={{ width: 268, flexShrink: 0, background: 'var(--side-bg, #FFFFFF)', color: 'var(--side-text, inherit)', borderRight: '1px solid var(--side-line, var(--border, #E5E7EB))', boxSizing: 'border-box', position: 'sticky', top: 0, height: '100vh', display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 18px', borderBottom: '1px solid var(--side-line, var(--border, #EEEEEE))' }}>
-          <div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--side-on-bg, var(--accent, #DC2626))', color: 'var(--side-on-text, #fff)', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{initials(name)}</div>
+          {isNew ? <BarLogo name={name} /> : <div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--side-on-bg, var(--accent, #DC2626))', color: 'var(--side-on-text, #fff)', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{initials(name)}</div>}
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 15.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
+            <div style={{ fontWeight: isNew ? 500 : 600, fontFamily: isNew ? 'var(--font-head, serif)' : 'inherit', fontSize: isNew ? 17 : 15.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
             <div style={{ fontSize: 12.5, color: 'var(--side-muted, var(--muted, #6B7280))' }}>Admin console</div>
           </div>
         </div>
@@ -91,7 +98,7 @@ export function AdminLayout() {
                 color: isActive ? 'var(--side-on-text, var(--accent-dark, #B91C1C))' : 'var(--side-muted, var(--muted, #4B5563))',
               })}
             >
-              <Icon name={item.icon} />
+              {isNew ? <TmcIcon name={NEW_ICON[item.icon] || item.icon} size={21} /> : <Icon name={item.icon} />}
               {item.label}
             </NavLink>
           ))}

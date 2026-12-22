@@ -1,4 +1,6 @@
 import { formatCurrency } from '../../utils/formatCurrency';
+import { useIsNew } from '../../hooks/useLook';
+import { DishCard, VegMarkNew } from '../tmc/Customer';
 
 const stripeOn = 'repeating-linear-gradient(135deg,#EFE6D8 0px,#EFE6D8 8px,#E4D6C2 8px,#E4D6C2 16px)';
 const stripeOff = 'repeating-linear-gradient(135deg,#ECECEC 0px,#ECECEC 8px,#E0E0E0 8px,#E0E0E0 16px)';
@@ -7,7 +9,7 @@ const stripeOff = 'repeating-linear-gradient(135deg,#ECECEC 0px,#ECECEC 8px,#E0E
 export const thumb = (url) => (url?.includes('Special:FilePath') && !url.includes('?') ? `${url}?width=200` : url);
 
 // Indian-standard food mark: green dot = veg, red = non-veg.
-export function VegMark({ isVeg }) {
+function OldVegMark({ isVeg }) {
   if (isVeg !== true && isVeg !== false) return null;
   const c = isVeg ? 'var(--green, #15803D)' : 'var(--nonveg, #C62828)';
   return (
@@ -19,7 +21,7 @@ export function VegMark({ isVeg }) {
 
 const stepBtn = { width: 36, height: 40, border: 0, background: 'transparent', color: 'var(--accent, #DC2626)', fontSize: 20, cursor: 'pointer', fontFamily: 'inherit' };
 
-export function MenuItemCard({ item, quantity, onAdd, onInc, onDec, lang }) {
+function OldMenuItemCard({ item, quantity, onAdd, onInc, onDec, lang }) {
   const hi = lang === 'hi';
   const available = item.isAvailable;
   const hasOptions = item.variants?.length > 0 || item.addons?.length > 0;
@@ -70,5 +72,20 @@ export function MenuItemCard({ item, quantity, onAdd, onInc, onDec, lang }) {
         </div>
       </div>
     </div>
+  );
+}
+
+
+export function MenuItemCard(props) {
+  return useIsNew() ? <DishCard {...props} /> : <OldMenuItemCard {...props} />;
+}
+
+export function VegMark(props) {
+  return useIsNew() ? (
+    <span style={{ display: 'inline-flex', marginRight: 6, verticalAlign: 'middle' }}>
+      <VegMarkNew isVeg={props.isVeg} />
+    </span>
+  ) : (
+    <OldVegMark {...props} />
   );
 }

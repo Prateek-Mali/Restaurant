@@ -15,6 +15,7 @@ const NEW = {
   font: "'Hanken Grotesk', Mukta", 'font-head': "Newsreader, Georgia, serif", 'head-weight': '500',
   'side-bg': '#1B1A17', 'side-text': '#F5F3EE', 'side-muted': '#C9C4B8', 'side-line': '#35332D', 'side-soft': '#2F2C25',
   'side-on-bg': '#F2A625', 'side-on-text': '#1B1A17',
+  brass: '#F2A625', 'brass-light': '#F9E7C3', linen: '#EFECE5',
 };
 
 const SETS = { chilli: CHILLI, new: NEW };
@@ -24,11 +25,22 @@ export const THEMES = [['new', 'New'], ['classic', 'Classic'], ['chilli', 'Chill
 // Anything not 'classic' or 'chilli' (no choice saved yet) gets the new look.
 export const themeName = (name) => (name === 'classic' || name === 'chilli' ? name : 'new');
 
+// Which look is on right now, so a part can draw its New design or its old one (see hooks/useLook).
+let look = 'new';
+const listeners = new Set();
+export const getLook = () => look;
+export const subscribeLook = (fn) => (listeners.add(fn), () => listeners.delete(fn));
+
 export function applyTheme(name) {
   const pick = themeName(name);
+  if (pick !== look) {
+    look = pick;
+    listeners.forEach((fn) => fn());
+  }
   const root = document.documentElement.style;
   KEYS.forEach((k) => root.removeProperty(`--${k}`));
   Object.entries(SETS[pick] || {}).forEach(([k, v]) => root.setProperty(`--${k}`, v));
+  document.documentElement.dataset.look = pick; // lets tmc.css style fields only in the New look
   localStorage.setItem('theme', pick);
 }
 

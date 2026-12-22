@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import reservationService from '../../services/reservationService';
+import { useIsNew } from '../../hooks/useLook';
+import { MainButton, PeoplePicker } from '../../components/tmc/Customer';
 
 // Public "Book a table" page. The customer sends a request; staff confirm it on their Bookings screen.
 const field = { width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 12, border: '1.5px solid var(--border, #EDE6DC)', background: '#fff', fontSize: 15, color: 'var(--text, #1F1A17)', fontFamily: 'inherit' };
@@ -13,6 +15,7 @@ export function BookTable() {
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
+  const isNew = useIsNew();
 
   useEffect(() => {
     reservationService.publicInfo(restaurantId).then(setInfo).catch(() => setInfo({ missing: true }));
@@ -87,13 +90,13 @@ export function BookTable() {
         </div>
       </div>
       <div style={label}>People</div>
-      <input required type="number" min={1} max={50} value={form.people} onChange={set('people')} style={field} />
+      {isNew ? <PeoplePicker value={form.people} onPick={(n) => setForm({ ...form, people: n })} /> : <input required type="number" min={1} max={50} value={form.people} onChange={set('people')} style={field} />}
       <div style={label}>Note (optional)</div>
       <input maxLength={200} placeholder="Birthday, high chair, window seat…" value={form.note} onChange={set('note')} style={field} />
       {error && <div style={{ color: 'var(--accent-dark, #B91C1C)', fontSize: 13.5, fontWeight: 600, marginTop: 12 }}>{error}</div>}
-      <button type="submit" disabled={sending} style={{ ...field, marginTop: 20, background: 'var(--accent, #DC2626)', border: 0, color: '#fff', fontWeight: 700, fontSize: 16, cursor: 'pointer', opacity: sending ? 0.6 : 1 }}>
+      {isNew ? <MainButton type="submit" disabled={sending} style={{ marginTop: 20 }}>{sending ? 'Sending…' : 'Request booking'}</MainButton> : <button type="submit" disabled={sending} style={{ ...field, marginTop: 20, background: 'var(--accent, #DC2626)', border: 0, color: '#fff', fontWeight: 700, fontSize: 16, cursor: 'pointer', opacity: sending ? 0.6 : 1 }}>
         {sending ? 'Sending…' : 'Request booking'}
-      </button>
+      </button>}
       <div style={{ fontSize: 12, color: 'var(--faint, #A8A29E)', textAlign: 'center', marginTop: 10 }}>The restaurant confirms your table by phone.</div>
     </form>
   );

@@ -10,6 +10,10 @@ import { useAuth } from '../../hooks/useAuth';
 import { StatCard } from '../../components/admin/StatCard';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getElapsedMinutes } from '../../utils/formatElapsedTime';
+import { useIsNew } from '../../hooks/useLook';
+import { RankBar } from '../../components/tmc/Staff';
+import menuService from '../../services/menuService';
+import { thumb } from '../../components/customer/MenuItemCard';
 
 const STATUS_META = {
   placed: ['var(--amber-bg, #FDF0DC)', 'var(--amber, #B8862C)'],
@@ -33,16 +37,19 @@ function sumRange(revenueByDate, startOffset, endOffset) {
 }
 
 export function Dashboard() {
+  const isNew = useIsNew();
   const [revenue, setRevenue] = useState(null);
   const [orders, setOrders] = useState([]);
   const [allOrders, setAllOrders] = useState([]);
   const [tables, setTables] = useState([]);
   const [loading, setLoading] = useState(true);
   const [lowStock, setLowStock] = useState([]);
+  const [photoOf, setPhotoOf] = useState({}); // dish name -> photo, for the top dishes bars (New look)
   const { user } = useAuth();
 
   useEffect(() => {
     ingredientService.getAll().then((list) => setLowStock(list.filter(isLow))).catch(() => {});
+    menuService.getAllMenuItems().then((list) => setPhotoOf(Object.fromEntries(list.filter((m) => m.imageUrl).map((m) => [m.name, thumb(m.imageUrl)])))).catch(() => {});
     Promise.all([paymentService.getRevenueSummary(), orderService.getAllOrders(), tableService.getAllTables()])
       .then(([revenueData, all, tableList]) => {
         setRevenue(revenueData);
@@ -82,11 +89,11 @@ export function Dashboard() {
   };
   const busyTables = tables.filter((t) => t.status === 'occupied').length;
   const cards = [
-    { label: 'Today sales', value: formatCurrency(todaySales), ...vsYesterday(todaySales, ySales) },
-    { label: 'Orders', value: String(todayOrders.length), ...vsYesterday(todayOrders.length, yOrders.length) },
-    { label: 'Avg bill', value: formatCurrency(avg(todayOrders, todaySales)), ...vsYesterday(avg(todayOrders, todaySales), avg(yOrders, ySales)) },
-    { label: 'Tables busy', value: `${busyTables}/${tables.length}`, delta: 'Live occupancy', tone: 'good' },
-    { label: 'Low stock', value: String(lowStock.length), delta: lowStock.length ? 'Needs reorder' : 'All stocked', tone: lowStock.length ? 'bad' : 'good' },
+    { icon: 'money', label: 'Today sales', value: formatCurrency(todaySales), ...vsYesterday(todaySales, ySales) },
+    { icon: 'bill', label: 'Orders', value: String(todayOrders.length), ...vsYesterday(todayOrders.length, yOrders.length) },
+    { icon: 'reports', label: 'Avg bill', value: formatCurrency(avg(todayOrders, todaySales)), ...vsYesterday(avg(todayOrders, todaySales), avg(yOrders, ySales)) },
+    { icon: 'table', label: 'Tables busy', value: `${busyTables}/${tables.length}`, delta: 'Live occupancy', tone: 'good' },
+    { icon: 'stock', label: 'Low stock', value: String(lowStock.length), delta: lowStock.length ? 'Needs reorder' : 'All stocked', tone: lowStock.length ? 'bad' : 'good' },
   ];
 
   // Sales by hour today, from the first to the last busy hour (at least 11 AM–10 PM). Peak hour in red.
@@ -127,7 +134,7 @@ export function Dashboard() {
     };
   });
 
-  const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 14, padding: '22px 24px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' };
+  const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: isNew ? 18 : 14, padding: '22px 24px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' };
   const cardTitle = { fontWeight: 600, fontSize: 19, color: 'var(--text, #1F2937)' };
   const outlineBtn = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 16px', border: '1px solid var(--border-strong, #D1D5DB)', borderRadius: 10, background: '#FFFFFF', color: 'var(--text, #1F2937)', fontWeight: 600, fontSize: 14, cursor: 'pointer', textDecoration: 'none', fontFamily: 'inherit' };
   const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px 0', borderBottom: '1px solid #F0F0F0' };
@@ -172,7 +179,7 @@ export function Dashboard() {
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, height: 200 }}>
           {hourBars.map((b) => (
             <div key={b.hour} title={`${hourLong(b.hour)}: ${formatCurrency(b.value)}`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
-              <div style={{ width: '100%', height: b.pct, minHeight: 6, background: b.hour === peakHour ? 'var(--accent, #DC2626)' : 'var(--border, #E5E7EB)', borderRadius: '6px 6px 2px 2px' }} />
+              <div style={{ width: '100%', height: b.pct, minHeight: 6, background: isNew ? (b.hour === peakHour ? '#F2A625' : '#1B1A17') : b.hour === peakHour ? 'var(--accent, #DC2626)' : 'var(--border, #E5E7EB)', borderRadius: isNew ? '6px 6px 0 0' : '6px 6px 2px 2px', ...(isNew && !b.value ? { background: 'var(--soft, #F5F3EE)' } : null) }} />
               <div style={{ fontSize: 12, color: 'var(--muted, #6B7280)', marginTop: 8 }}>{hourLabel(b.hour)}</div>
             </div>
           ))}
@@ -185,7 +192,13 @@ export function Dashboard() {
           {topDishes.length === 0 ? (
             <div style={{ fontSize: 14, color: 'var(--muted, #6B7280)', padding: '14px 0' }}>No orders yet today</div>
           ) : (
-            topDishes.map((d, i) => (
+            isNew ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 10 }}>
+                {topDishes.map((d) => (
+                  <RankBar key={d.name} photo={photoOf[d.name]} name={d.name} right={`${d.qty} sold · ${formatCurrency(d.sales)}`} share={(d.sales / topDishes[0].sales) * 100} />
+                ))}
+              </div>
+            ) : topDishes.map((d, i) => (
               <div key={d.name} style={row}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 18, minWidth: 0 }}>
                   <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 14, color: 'var(--muted, #6B7280)' }}>{i + 1}.</span>

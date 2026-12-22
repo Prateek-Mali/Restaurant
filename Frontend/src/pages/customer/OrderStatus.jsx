@@ -4,6 +4,8 @@ import { useActiveOrder } from '../../hooks/useActiveOrder';
 import { CustomerHeader } from '../../components/layout/CustomerHeader';
 import { OrderStatusTracker } from '../../components/customer/OrderStatusTracker';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { useIsNew } from '../../hooks/useLook';
+import { BillLines, MainButton, Progress, SecondButton, WaitPicture } from '../../components/tmc/Customer';
 
 const STAGE_INDEX = { placed: 0, preparing: 1, ready: 2, served: 3, paid: 3 };
 const STAGE_COPY = {
@@ -18,6 +20,7 @@ export function OrderStatus() {
   const { tableId } = useParams();
   const navigate = useNavigate();
   const [now, setNow] = useState(Date.now());
+  const isNew = useIsNew();
 
   // Shares one source of truth with the menu's ActiveOrderBanner. Previously this
   // page located the order via localStorage, which could disagree with the banner
@@ -62,6 +65,37 @@ export function OrderStatus() {
   const elapsedSec = Math.max(0, Math.floor((now - new Date(order.createdAt).getTime()) / 1000));
   const elapsedLabel = elapsedSec < 60 ? `${elapsedSec}s ago` : `${Math.floor(elapsedSec / 60)} min ago`;
   const placedAtLabel = new Date(order.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+  if (isNew) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FAF9F6)', color: 'var(--text, #1B1A17)' }}>
+        <CustomerHeader title="Your order" tableNumber={order.table?.tableNumber} onBack={() => navigate(`/menu/${tableId}`)} />
+        <div style={{ flex: 1, overflowY: 'auto', padding: '8px 18px 24px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <WaitPicture stage={stageIndex} />
+          <div>
+            {order.token ? (
+              <>
+                <div style={{ color: 'var(--muted, #66625A)' }}>Your token</div>
+                <div style={{ fontWeight: 700, fontSize: 56, lineHeight: 1.05 }}>#{order.token}</div>
+                <div style={{ color: 'var(--muted, #66625A)' }}>Collect at the counter when this number is called · {copy.headline}</div>
+              </>
+            ) : (
+              <>
+                <div style={{ fontFamily: 'var(--font-head, inherit)', fontWeight: 500, fontSize: 30, lineHeight: 1.15 }}>{copy.headline}</div>
+                <div style={{ color: 'var(--muted, #66625A)', marginTop: 4 }}>{copy.sub} Placed {placedAtLabel}, {elapsedLabel}.</div>
+              </>
+            )}
+          </div>
+          <Progress stage={stageIndex} />
+          <BillLines rows={order.items.map((it) => [`${it.quantity} × ${it.name}`, formatCurrency(it.price * it.quantity)])} total={order.totalAmount} totalLabel="This order" />
+        </div>
+        <div style={{ flexShrink: 0, display: 'flex', gap: 12, padding: '12px 18px 22px', borderTop: '1px solid var(--border, #E9E6DF)' }}>
+          <SecondButton onClick={() => navigate(`/menu/${tableId}`)}>Order more</SecondButton>
+          <MainButton onClick={() => navigate(`/menu/${tableId}/bill`)} style={{ minHeight: 54 }}>View bill</MainButton>
+        </div>
+      </div>
+    );
+  }
 
   const card = { background: '#FFFFFF', border: '1px solid var(--border, #EDE6DC)', borderRadius: 16 };
   const btn = { flex: 1, height: 52, borderRadius: 12, fontSize: 16.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' };

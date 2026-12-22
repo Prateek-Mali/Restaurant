@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { VegMark, thumb } from './MenuItemCard';
+import { useIsNew } from '../../hooks/useLook';
+import { OptionSheet } from '../tmc/Customer';
 
 // Bottom sheet for a dish with sizes and/or add-ons: pick one size, tick any add-ons.
 // From the menu it also has a quantity stepper; editing a cart line (initial given) doesn't.
-export function OptionPicker({ item, lang, onAdd, onClose, initial, buttonLabel = 'Add' }) {
+function OldOptionPicker({ item, lang, onAdd, onClose, initial, buttonLabel = 'Add' }) {
   const variants = item.variants || [];
   const addons = item.addons || [];
   const [variant, setVariant] = useState(initial?.variant ?? variants[variants.length - 1]?.name);
@@ -89,4 +91,9 @@ export function OptionPicker({ item, lang, onAdd, onClose, initial, buttonLabel 
       </div>
     </div>
   );
+}
+
+
+export function OptionPicker(props) {
+  return useIsNew() ? <OptionSheet {...props} /> : <OldOptionPicker {...props} />;
 }

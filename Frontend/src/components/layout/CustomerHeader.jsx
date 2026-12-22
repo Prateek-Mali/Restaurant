@@ -1,10 +1,13 @@
+import { useIsNew } from '../../hooks/useLook';
+import { HeaderNew } from '../tmc/Customer';
+
 export const initials = (name = '') => {
   const w = name.trim().split(/\s+/).filter(Boolean);
   return (w.length > 1 ? w.map((x) => x[0]).join('') : name.slice(0, 3)).slice(0, 3).toUpperCase();
 };
 const pill = { padding: '6px 12px', borderRadius: 999, background: 'var(--soft, #F5EFE7)', color: 'var(--text, #1F1A17)', fontSize: 13, fontWeight: 500, flexShrink: 0 };
 
-export function CustomerHeader({ tableNumber, restaurantName, title, onBack }) {
+function OldCustomerHeader({ tableNumber, restaurantName, title, onBack }) {
   return (
     <div style={{ padding: '16px 18px 12px', boxSizing: 'border-box', background: 'var(--bg, #FFFBF5)', borderBottom: onBack ? '1px solid var(--border, #EDE6DC)' : 0, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
       {onBack ? (
@@ -24,4 +27,8 @@ export function CustomerHeader({ tableNumber, restaurantName, title, onBack }) {
       )}
     </div>
   );
+}
+
+export function CustomerHeader(props) {
+  return useIsNew() ? <HeaderNew {...props} /> : <OldCustomerHeader {...props} />;
 }

@@ -7,6 +7,8 @@ import orderService from '../../services/orderService';
 import reservationService from '../../services/reservationService';
 import { useAuth } from '../../hooks/useAuth';
 import { useSocket } from '../../hooks/useSocket';
+import { useIsNew } from '../../hooks/useLook';
+import { FloorTable, StaffButton } from '../../components/tmc/Staff';
 
 // Floor view: every table grouped by area and coloured by what is happening there.
 // Tap a table to order for it; 👁 shows its orders; ₹ opens Payments to bill it.
@@ -17,6 +19,8 @@ const STATES = {
   ready: { label: 'Food ready', bg: '#FFD9C2', border: '1.5px solid var(--accent, #DC2626)', text: '#9A3412' },
   eating: { label: 'Eating', bg: 'var(--blue-bg, #CFE8FF)', border: '1.5px solid #5AA6E8', text: 'var(--blue, #1E4E79)' },
 };
+
+const NEW_DOT = { free: '#FFFFFF', kitchen: '#F2A625', ready: '#1E6B41', eating: '#1B1A17' };
 
 // What is happening at a table, from its unpaid orders.
 function stateOf(tab) {
@@ -35,6 +39,7 @@ const rupees = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const iconBtn = { width: 34, height: 34, borderRadius: 999, border: '1px solid var(--border, #E5E7EB)', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.12)', cursor: 'pointer', fontSize: 15, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 };
 
 export function TakeOrder() {
+  const isNew = useIsNew();
   const navigate = useNavigate();
   const { user } = useAuth();
   const socket = useSocket();
@@ -96,24 +101,24 @@ export function TakeOrder() {
     <div style={{ padding: 'clamp(14px, 4vw, 24px)', background: 'var(--bg, #F7F7F7)', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <div style={{ flex: '1 1 auto' }}>
-          <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 22 }}>Tables</div>
+          <div style={isNew ? { fontFamily: 'var(--font-head, serif)', fontWeight: 500, fontSize: 30, lineHeight: 1.15 } : { fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 22 }}>Tables</div>
           <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginTop: 2 }}>Tap a table to take an order.</div>
         </div>
-        <button onClick={() => navigate('/chef/bookings')} style={{ border: 0, borderRadius: 10, padding: '10px 14px', background: 'var(--accent, #DC2626)', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+        {isNew ? <StaffButton icon="booking" onClick={() => navigate('/chef/bookings')}>Table booking</StaffButton> : <button onClick={() => navigate('/chef/bookings')} style={{ border: 0, borderRadius: 10, padding: '10px 14px', background: 'var(--accent, #DC2626)', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
           + Table booking
-        </button>
+        </button>}
       </div>
 
       {/* Legend with live counts */}
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 16, fontSize: 12.5, color: 'var(--muted, #4B5563)' }}>
         {Object.entries(STATES).map(([k, s]) => (
           <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 14, height: 14, borderRadius: 4, background: s.bg, border: s.border, boxSizing: 'border-box' }} />
+            <span style={{ width: 14, height: 14, borderRadius: 4, background: isNew ? NEW_DOT[k] : s.bg, border: isNew ? (k === 'free' ? '1.5px solid #8C877B' : 0) : s.border, boxSizing: 'border-box' }} />
             {s.label} <b>{counts[k]}</b>
           </span>
         ))}
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ width: 14, height: 14, borderRadius: 4, border: '2px solid var(--purple, #8B5CF6)', boxSizing: 'border-box' }} />
+          <span style={{ width: 14, height: 14, borderRadius: 4, border: isNew ? '1.5px solid #66625A' : '2px solid var(--purple, #8B5CF6)', background: isNew ? '#EFECE5' : 'transparent', boxSizing: 'border-box' }} />
           Reserved
         </span>
       </div>
@@ -128,12 +133,24 @@ export function TakeOrder() {
       ) : (
         Object.entries(areas).map(([area, list]) => (
           <div key={area} style={{ marginBottom: 22 }}>
-            <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 16, margin: '0 0 10px' }}>{area}</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(118px, 1fr))', gap: '14px 12px' }}>
+            <div style={isNew ? { fontFamily: 'var(--font-head, serif)', fontWeight: 500, fontSize: 22, margin: '0 0 12px' } : { fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 16, margin: '0 0 10px' }}>{area}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: isNew ? 'repeat(auto-fill, minmax(150px, 1fr))' : 'repeat(auto-fill, minmax(118px, 1fr))', gap: '14px 12px' }}>
               {list.map((t) => {
                 const tab = tabs[t._id];
                 const st = STATES[stateOf(tab)];
                 const b = booked[t._id];
+                if (isNew)
+                  return (
+                    <FloorTable
+                      key={t._id}
+                      state={!tab && b ? 'reserved' : stateOf(tab)}
+                      number={`T${t.tableNumber}`}
+                      big={tab ? rupees(tab.totalAmount) : b ? new Date(b.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Free'}
+                      small={tab ? `${st.label} · ${since(tab.orders[0].createdAt)}${b ? ' · booked' : ''}` : b ? (b.people ? `Reserved, ${b.people} people` : 'Reserved') : 'Tap to order'}
+                      ring={tab && b}
+                      onClick={() => (tab || b ? setView(t) : navigate(`/menu/${t.tableId}`))}
+                    />
+                  );
                 return (
                   <div key={t._id}>
                     <button

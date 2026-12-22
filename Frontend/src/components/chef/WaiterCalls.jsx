@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useSocket } from '../../hooks/useSocket';
 import { playNewOrderChime } from '../../utils/playNotificationSound';
+import { useIsNew } from '../../hooks/useLook';
+import { CallStrip } from '../tmc/Staff';
 
 // "Call waiter" alerts from customers' phones, shown on every staff screen.
 // ponytail: "Done" clears it on this screen only; calls also clear themselves after 15 min.
@@ -8,6 +10,7 @@ export function WaiterCalls() {
   const socket = useSocket();
   const [calls, setCalls] = useState([]);
   const [, tick] = useState(0);
+  const isNew = useIsNew();
 
   useEffect(() => {
     if (!socket) return undefined;
@@ -35,9 +38,19 @@ export function WaiterCalls() {
 
   if (!calls.length) return null;
   return (
-    <div style={{ position: 'fixed', top: 70, right: 16, zIndex: 60, display: 'flex', flexDirection: 'column', gap: 8, width: 280 }}>
+    <div style={{ position: 'fixed', top: 70, right: 16, zIndex: 60, display: 'flex', flexDirection: 'column', gap: 8, width: isNew ? 330 : 280, maxWidth: 'calc(100vw - 32px)' }}>
       {calls.map((c) => {
         const min = Math.floor((Date.now() - new Date(c.at)) / 60000);
+        if (isNew)
+          return (
+            <CallStrip
+              key={c.id}
+              icon={c.title ? 'booking' : 'call-waiter'}
+              title={c.title || `Table ${c.tableNumber}${c.area ? ` · ${c.area}` : ''}: ${c.reason}`}
+              sub={c.title ? c.reason : min ? `${min} min ago` : 'just now'}
+              onDone={() => setCalls((list) => list.filter((x) => x.id !== c.id))}
+            />
+          );
         return (
           <div key={c.id} role="alert" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 14, background: 'var(--accent, #DC2626)', color: '#fff', boxShadow: '0 6px 20px rgba(0,0,0,0.18)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
             <div style={{ fontSize: 22 }}>{c.title ? '📅' : '🔔'}</div>
