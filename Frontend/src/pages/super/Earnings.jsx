@@ -1,0 +1,250 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import superService from '../../services/superService';
+import { C, Card, PageTitle, ErrorText, apiMessage, rupees } from './ui';
+
+// Earnings of every restaurant: filters on top, the key numbers, one line per restaurant, then a table.
+// Line colours: fixed order, one per restaurant (by when it joined), so a colour never jumps.
+const SERIES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+const OTHER = '#8c8c8c';
+const day = (d) => d.toLocaleDateString('en-CA'); // local YYYY-MM-DD
+const ago = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return day(d); };
+const PRESETS = [
+  ['Last 7 days', () => [ago(6), ago(0)]],
+  ['Last 30 days', () => [ago(29), ago(0)]],
+  ['This month', () => { const d = new Date(); return [day(new Date(d.getFullYear(), d.getMonth(), 1)), ago(0)]; }],
+  ['Last month', () => { const d = new Date(); return [day(new Date(d.getFullYear(), d.getMonth() - 1, 1)), day(new Date(d.getFullYear(), d.getMonth(), 0))]; }],
+  ['Last 12 months', () => { const d = new Date(); return [day(new Date(d.getFullYear() - 1, d.getMonth(), d.getDate() + 1)), ago(0)]; }],
+];
+const short = (n) => (n >= 1e7 ? `₹${(n / 1e7).toFixed(1)}Cr` : n >= 1e5 ? `₹${(n / 1e5).toFixed(1)}L` : n >= 1e3 ? `₹${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}k` : `₹${Math.round(n)}`);
+const dayLabel = (d, withYear) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
+const input = { padding: '9px 10px', border: `1px solid ${C.line}`, borderRadius: 10, fontSize: 14, background: '#fff', fontFamily: 'inherit', color: C.ink };
+
+export function Earnings() {
+  const [[from, to], setRange] = useState(PRESETS[1][1]());
+  const [only, setOnly] = useState(''); // '' = all restaurants
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setError('');
+    superService
+      .getEarnings(from, to)
+      .then(setData)
+      .catch((err) => setError(apiMessage(err, 'Could not load earnings')));
+  }, [from, to]);
+
+  const all = data?.restaurants || [];
+  const colour = Object.fromEntries(all.map((r, i) => [r.id, SERIES[i] || OTHER]));
+  const shown = only ? all.filter((r) => r.id === only) : all;
+  const sum = (k) => shown.reduce((t, r) => t + r[k], 0);
+  const sales = sum('sales');
+  const prev = sum('prevSales');
+  const profit = sum('profit');
+  const rawCost = sum('rawCost');
+  const change = sales - prev;
+  const pct = prev ? Math.round((change / prev) * 100) : null;
+  const preset = PRESETS.find(([, f]) => { const [a, b] = f(); return a === from && b === to; })?.[0];
+  const period = preset ? preset.toLowerCase() : `${dayLabel(from)} – ${dayLabel(to)}`;
+
+  // Lines: each restaurant in its own colour; past 8, the rest add up into "Other restaurants".
+  const lines = shown.slice(0, 8).map((r) => ({ id: r.id, name: r.name, colour: colour[r.id], values: r.byDay }));
+  if (shown.length > 8) {
+    const rest = shown.slice(8);
+    lines.push({ id: 'other', name: `Other restaurants (${rest.length})`, colour: OTHER, values: data.days.map((_, i) => rest.reduce((t, r) => t + r.byDay[i], 0)) });
+  }
+
+  return (
+    <div>
+      <PageTitle title="Earnings" subtitle="Money made by every restaurant. Earned = what customers paid (GST included, after discounts); cancelled orders are left out." />
+
+      {/* Filters sit above everything they change. */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 18 }}>
+        {PRESETS.map(([label, f]) => {
+          const on = preset === label;
+          return (
+            <button key={label} onClick={() => setRange(f())} style={{ ...input, cursor: 'pointer', fontWeight: 600, background: on ? C.ink : '#fff', color: on ? '#fff' : C.ink, border: on ? `1px solid ${C.ink}` : input.border }}>
+              {label}
+            </button>
+          );
+        })}
+        <input type="date" aria-label="From" value={from} max={to} onChange={(e) => e.target.value && setRange([e.target.value, to])} style={input} />
+        <span style={{ color: C.muted, fontSize: 13 }}>to</span>
+        <input type="date" aria-label="To" value={to} min={from} max={ago(0)} onChange={(e) => e.target.value && setRange([from, e.target.value])} style={input} />
+        <select aria-label="Restaurant" value={only} onChange={(e) => setOnly(e.target.value)} style={{ ...input, marginLeft: 'auto', minWidth: 190 }}>
+          <option value="">All restaurants ({all.length})</option>
+          {all.map((r) => (
+            <option key={r.id} value={r.id}>{r.name}</option>
+          ))}
+        </select>
+      </div>
+
+      {error && <ErrorText>{error}</ErrorText>}
+      {!data && !error && <div style={{ color: C.muted, fontSize: 14 }}>Loading earnings…</div>}
+
+      {data && (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 14, marginBottom: 16 }}>
+            <Card style={{ gridColumn: 'span 2', minWidth: 0 }}>
+              <div style={{ fontSize: 13, color: C.muted }}>Total earned · {period}</div>
+              <div style={{ fontSize: 40, fontWeight: 800, color: C.ink, lineHeight: 1.1, margin: '6px 0' }}>{rupees(sales)}</div>
+              <Change change={change} pct={pct} prevFrom={data.prevFrom} />
+            </Card>
+            <Stat label="Profit after raw material" value={rupees(profit)} note={sales ? `Raw material ${rupees(rawCost)} · food cost ${Math.round((rawCost / (sales / 1.05)) * 100)}%` : 'No sales'} warn={profit < 0} />
+            <Stat label="Orders" value={sum('orders').toLocaleString('en-IN')} note={sum('orders') ? `Average ${rupees(sales / sum('orders'))} per order` : 'No orders'} />
+            <Stat label="Stock in hand now" value={rupees(sum('stockValue'))} note={`Bought ${rupees(sum('bought'))} · wasted ${rupees(sum('wasted'))} in this period`} />
+          </div>
+
+          <Card style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 17, fontWeight: 700, color: C.ink }}>{sales ? `${rupees(sales)} earned, ${period}` : `No earnings, ${period}`}</div>
+            <div style={{ fontSize: 13, color: C.muted, margin: '2px 0 12px' }}>Earned per day{lines.length > 1 ? ', one line per restaurant' : ''}. Point at a day to see the amounts.</div>
+            {lines.length > 1 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginBottom: 10 }}>
+                {lines.map((l) => (
+                  <span key={l.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: C.ink }}>
+                    <span style={{ width: 14, height: 3, borderRadius: 2, background: l.colour }} />
+                    {l.name}
+                  </span>
+                ))}
+              </div>
+            )}
+            <LineChart days={data.days} lines={lines} />
+          </Card>
+
+          <Card style={{ padding: 0, overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 760 }}>
+              <thead>
+                <tr style={{ background: C.bg, textAlign: 'right', color: C.muted, fontSize: 12.5 }}>
+                  {['Restaurant', 'Earned', 'Change vs before', 'Profit', 'Orders', 'Stock in hand', 'Bought', 'Wasted'].map((h, i) => (
+                    <th key={h} style={{ padding: '11px 14px', fontWeight: 600, textAlign: i ? 'right' : 'left' }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {[...shown].sort((a, b) => b.sales - a.sales).map((r) => {
+                  const ch = r.sales - r.prevSales;
+                  const cell = { padding: '11px 14px', textAlign: 'right', borderTop: `1px solid ${C.line}`, whiteSpace: 'nowrap' };
+                  return (
+                    <tr key={r.id}>
+                      <td style={{ ...cell, textAlign: 'left' }}>
+                        <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: colour[r.id], marginRight: 8 }} />
+                        <Link to={`/super/restaurants/${r.id}`} style={{ color: C.ink, fontWeight: 600, textDecoration: 'none' }}>{r.name}</Link>
+                        {r.status === 'suspended' && <span style={{ fontSize: 12, color: C.muted }}> · suspended</span>}
+                      </td>
+                      <td style={{ ...cell, fontWeight: 700 }}>{rupees(r.sales)}</td>
+                      <td style={{ ...cell, color: ch < 0 ? C.accentInk : ch > 0 ? C.good : C.muted }}>
+                        {ch === 0 ? '—' : `${ch > 0 ? '▲' : '▼'} ${rupees(Math.abs(ch))}${r.prevSales ? ` (${Math.round((Math.abs(ch) / r.prevSales) * 100)}%)` : ''}`}
+                      </td>
+                      <td style={{ ...cell, color: r.profit < 0 ? C.accentInk : C.ink }}>{rupees(r.profit)}</td>
+                      <td style={cell}>{r.orders}</td>
+                      <td style={cell}>{rupees(r.stockValue)}</td>
+                      <td style={cell}>{rupees(r.bought)}</td>
+                      <td style={cell}>{rupees(r.wasted)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Card>
+          <div style={{ fontSize: 12.5, color: C.muted, marginTop: 10 }}>
+            "Before" is the same number of days just before the dates you picked. Profit = earned without 5% GST minus raw material from each dish's recipe (rent and salaries not included). Stock in hand = today's stock × cost.
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value, note, warn }) {
+  return (
+    <Card style={{ minWidth: 0 }}>
+      <div style={{ fontSize: 13, color: C.muted }}>{label}</div>
+      <div style={{ fontSize: 26, fontWeight: 800, color: warn ? C.accentInk : C.ink, margin: '6px 0 4px' }}>{value}</div>
+      <div style={{ fontSize: 12.5, color: C.muted }}>{note}</div>
+    </Card>
+  );
+}
+
+function Change({ change, pct, prevFrom }) {
+  if (!change) return <div style={{ fontSize: 14, color: C.muted }}>Same as the period before</div>;
+  const up = change > 0;
+  return (
+    <div style={{ fontSize: 14, fontWeight: 600, color: up ? C.good : C.accentInk }}>
+      {up ? '▲' : '▼'} {rupees(Math.abs(change))} {up ? 'more' : 'less'} than before{pct !== null ? ` (${up ? '+' : '−'}${Math.abs(pct)}%)` : ''}
+      <span style={{ fontWeight: 400, color: C.muted }}> · from {dayLabel(prevFrom)}</span>
+    </div>
+  );
+}
+
+// Line chart drawn in SVG at the card's width. A crosshair snaps to the nearest day and
+// one tooltip lists every line's amount for that day.
+function LineChart({ days, lines }) {
+  const box = useRef(null);
+  const [w, setW] = useState(600);
+  const [hover, setHover] = useState(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const H = 280;
+  const pad = { l: 52, r: 12, t: 10, b: 28 };
+  const max = Math.max(1, ...lines.flatMap((l) => l.values));
+  // Top of the scale: 4 even steps of 1, 2, 2.5 or 5 × a power of ten.
+  const p10 = 10 ** Math.floor(Math.log10(max / 4));
+  const nice = 4 * [1, 2, 2.5, 5, 10].map((m) => m * p10).find((s) => s * 4 >= max);
+  const x = (i) => pad.l + (days.length === 1 ? (w - pad.l - pad.r) / 2 : (i * (w - pad.l - pad.r)) / (days.length - 1));
+  const y = (v) => pad.t + (1 - v / nice) * (H - pad.t - pad.b);
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * nice);
+  const every = Math.max(1, Math.ceil(days.length / Math.max(2, Math.floor((w - pad.l) / 70))));
+  const withYear = days[0]?.slice(0, 4) !== days[days.length - 1]?.slice(0, 4);
+
+  function move(e) {
+    const r = e.currentTarget.getBoundingClientRect();
+    const i = days.length === 1 ? 0 : Math.round(((e.clientX - r.left - pad.l) / (w - pad.l - pad.r)) * (days.length - 1));
+    setHover(Math.min(days.length - 1, Math.max(0, i)));
+  }
+
+  return (
+    <div ref={box} style={{ position: 'relative' }}>
+      <svg width={w} height={H} role="img" aria-label="Earned per day" onPointerMove={move} onPointerLeave={() => setHover(null)} style={{ display: 'block', touchAction: 'pan-y' }}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} stroke={t ? '#e7e7e7' : '#c2c2c2'} />
+            <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11.5" fill="#6B7280">{short(t)}</text>
+          </g>
+        ))}
+        {days.map((d, i) => (i % every === 0 || i === days.length - 1) && (i === days.length - 1 || days.length - 1 - i >= every / 2) && (
+          <text key={d} x={x(i)} y={H - 8} textAnchor={i === days.length - 1 && days.length > 1 ? 'end' : i === 0 && days.length > 1 ? 'start' : 'middle'} fontSize="11.5" fill="#6B7280">{dayLabel(d, withYear && i === 0)}</text>
+        ))}
+        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={H - pad.b} stroke="#9CA3AF" strokeDasharray="3 3" />}
+        {lines.map((l) => (
+          <g key={l.id}>
+            <polyline fill="none" stroke={l.colour} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" points={l.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />
+            {(days.length === 1 || hover !== null) && <circle cx={x(hover ?? 0)} cy={y(l.values[hover ?? 0])} r="4.5" fill={l.colour} stroke="#fff" strokeWidth="2" />}
+          </g>
+        ))}
+      </svg>
+      {hover !== null && (
+        <div style={{ position: 'absolute', top: 8, left: Math.min(Math.max(x(hover) + 12, 0), w - 220), width: 208, background: '#fff', border: `1px solid ${C.line}`, borderRadius: 10, boxShadow: '0 6px 18px rgba(0,0,0,0.12)', padding: '9px 11px', fontSize: 13, pointerEvents: 'none' }}>
+          <div style={{ fontWeight: 700, marginBottom: 4, color: C.ink }}>{dayLabel(days[hover], true)}</div>
+          {[...lines].sort((a, b) => b.values[hover] - a.values[hover]).map((l) => (
+            <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.ink }}>
+              <span style={{ width: 8, height: 8, borderRadius: 2, background: l.colour, flexShrink: 0 }} />
+              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.name}</span>
+              <b>{rupees(l.values[hover])}</b>
+            </div>
+          ))}
+          {lines.length > 1 && (
+            <div style={{ display: 'flex', borderTop: `1px solid ${C.line}`, marginTop: 4, paddingTop: 4, color: C.ink }}>
+              <span style={{ flex: 1 }}>All</span>
+              <b>{rupees(lines.reduce((t, l) => t + l.values[hover], 0))}</b>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

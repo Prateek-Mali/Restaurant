@@ -19,6 +19,7 @@ router.post('/restaurants/:id/staff', c.addStaff);
 router.patch('/restaurants/:id/staff/:userId', c.updateStaff);
 router.delete('/restaurants/:id/staff/:userId', c.deleteStaff);
 
+router.get('/earnings', c.getEarnings);
 router.get('/errors', c.listErrors);
 
 module.exports = router;

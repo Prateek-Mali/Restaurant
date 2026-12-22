@@ -15,9 +15,11 @@ const updateStaff = (id, userId, payload) =>
   api.patch(`/super/restaurants/${id}/staff/${userId}`, payload).then((r) => r.data.user);
 const deleteStaff = (id, userId) => api.delete(`/super/restaurants/${id}/staff/${userId}`);
 
+const getEarnings = (from, to) => api.get('/super/earnings', { params: { from, to } }).then((r) => r.data);
 const listErrors = () => api.get('/super/errors').then((r) => r.data.errors);
 
 export default {
+  getEarnings,
   getHealth,
   listRestaurants,
   createRestaurant,

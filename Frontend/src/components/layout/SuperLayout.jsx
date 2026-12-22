@@ -3,6 +3,7 @@ import { useAuth } from '../../hooks/useAuth';
 
 const NAV_ITEMS = [
   { to: '/super', label: 'Restaurants', end: true },
+  { to: '/super/earnings', label: 'Earnings' },
   { to: '/super/errors', label: 'Errors' },
   { to: '/super/account', label: 'My account' },
 ];
