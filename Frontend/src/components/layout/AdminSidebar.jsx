@@ -3,6 +3,7 @@ import { useAuth } from '../../hooks/useAuth';
 
 const NAV_ITEMS = [
   { to: '/admin', label: 'Dashboard', end: true },
+  { to: '/admin/floor', label: 'Live tables' },
   { to: '/admin/menu', label: 'Manage Menu' },
   { to: '/admin/tables', label: 'Manage Tables' },
   { to: '/admin/bookings', label: 'Table bookings' },

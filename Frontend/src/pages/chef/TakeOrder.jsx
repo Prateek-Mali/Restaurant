@@ -73,6 +73,7 @@ export function TakeOrder() {
   // Live: new orders, kitchen status changes and payments repaint the floor at once.
   useEffect(() => {
     if (!socket) return undefined;
+    socket.emit('join_kitchen', localStorage.getItem('token'));
     const events = ['new_order', 'order_status_updated', 'payment_updated'];
     events.forEach((e) => socket.on(e, loadTabs));
     return () => events.forEach((e) => socket.off(e, loadTabs));
