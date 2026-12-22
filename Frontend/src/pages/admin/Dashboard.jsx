@@ -12,12 +12,12 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { getElapsedMinutes } from '../../utils/formatElapsedTime';
 
 const STATUS_META = {
-  placed: ['#FDF0DC', '#B8862C'],
-  preparing: ['#FDF0DC', '#B8862C'],
-  ready: ['#DCFCE7', '#15803D'],
-  served: ['#F3F4F6', '#6B7280'],
-  paid: ['#F3F4F6', '#6B7280'],
-  cancelled: ['#F3F4F6', '#6B7280'],
+  placed: ['var(--amber-bg, #FDF0DC)', 'var(--amber, #B8862C)'],
+  preparing: ['var(--amber-bg, #FDF0DC)', 'var(--amber, #B8862C)'],
+  ready: ['var(--green-bg, #DCFCE7)', 'var(--green, #15803D)'],
+  served: ['var(--soft, #F3F4F6)', 'var(--muted, #6B7280)'],
+  paid: ['var(--soft, #F3F4F6)', 'var(--muted, #6B7280)'],
+  cancelled: ['var(--soft, #F3F4F6)', 'var(--muted, #6B7280)'],
 };
 
 function dateKey(offsetDays) {
@@ -54,7 +54,7 @@ export function Dashboard() {
   }, []);
 
   if (loading) {
-    return <div style={{ color: '#6B7280', fontSize: 14 }}>Loading dashboard…</div>;
+    return <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>Loading dashboard…</div>;
   }
 
   const revenueByDate = revenue.revenueByDate;
@@ -127,17 +127,17 @@ export function Dashboard() {
     };
   });
 
-  const card = { background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 14, padding: '22px 24px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' };
-  const cardTitle = { fontWeight: 600, fontSize: 19, color: '#1F2937' };
-  const outlineBtn = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 16px', border: '1px solid #D1D5DB', borderRadius: 10, background: '#FFFFFF', color: '#1F2937', fontWeight: 600, fontSize: 14, cursor: 'pointer', textDecoration: 'none', fontFamily: 'inherit' };
+  const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 14, padding: '22px 24px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' };
+  const cardTitle = { fontWeight: 600, fontSize: 19, color: 'var(--text, #1F2937)' };
+  const outlineBtn = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 16px', border: '1px solid var(--border-strong, #D1D5DB)', borderRadius: 10, background: '#FFFFFF', color: 'var(--text, #1F2937)', fontWeight: 600, fontSize: 14, cursor: 'pointer', textDecoration: 'none', fontFamily: 'inherit' };
   const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px 0', borderBottom: '1px solid #F0F0F0' };
 
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 26, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#1F2937' }}>Dashboard</div>
-          <div style={{ fontSize: 15, color: '#4B5563', marginTop: 4 }}>
+          <div style={{ fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Dashboard</div>
+          <div style={{ fontSize: 15, color: 'var(--muted, #4B5563)', marginTop: 4 }}>
             Today · {new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })} · This week {formatCurrency(thisWeek)} · This month {formatCurrency(thisMonth)}
           </div>
         </div>
@@ -167,13 +167,13 @@ export function Dashboard() {
       <div style={{ ...card, marginBottom: 24 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 20 }}>
           <div style={cardTitle}>Sales by hour</div>
-          <div style={{ fontSize: 14, color: '#4B5563' }}>{peakHour >= 0 ? `Peak: ${hourLong(peakHour)} (${formatCurrency(byHour[peakHour])})` : 'No sales yet today'}</div>
+          <div style={{ fontSize: 14, color: 'var(--muted, #4B5563)' }}>{peakHour >= 0 ? `Peak: ${hourLong(peakHour)} (${formatCurrency(byHour[peakHour])})` : 'No sales yet today'}</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, height: 200 }}>
           {hourBars.map((b) => (
             <div key={b.hour} title={`${hourLong(b.hour)}: ${formatCurrency(b.value)}`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
-              <div style={{ width: '100%', height: b.pct, minHeight: 6, background: b.hour === peakHour ? '#DC2626' : '#E5E7EB', borderRadius: '6px 6px 2px 2px' }} />
-              <div style={{ fontSize: 12, color: '#6B7280', marginTop: 8 }}>{hourLabel(b.hour)}</div>
+              <div style={{ width: '100%', height: b.pct, minHeight: 6, background: b.hour === peakHour ? 'var(--accent, #DC2626)' : 'var(--border, #E5E7EB)', borderRadius: '6px 6px 2px 2px' }} />
+              <div style={{ fontSize: 12, color: 'var(--muted, #6B7280)', marginTop: 8 }}>{hourLabel(b.hour)}</div>
             </div>
           ))}
         </div>
@@ -183,17 +183,17 @@ export function Dashboard() {
         <div style={card}>
           <div style={{ ...cardTitle, marginBottom: 6 }}>Top dishes today</div>
           {topDishes.length === 0 ? (
-            <div style={{ fontSize: 14, color: '#6B7280', padding: '14px 0' }}>No orders yet today</div>
+            <div style={{ fontSize: 14, color: 'var(--muted, #6B7280)', padding: '14px 0' }}>No orders yet today</div>
           ) : (
             topDishes.map((d, i) => (
               <div key={d.name} style={row}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 18, minWidth: 0 }}>
-                  <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 14, color: '#6B7280' }}>{i + 1}.</span>
+                  <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 14, color: 'var(--muted, #6B7280)' }}>{i + 1}.</span>
                   <span style={{ fontSize: 15.5, fontWeight: 500 }}>{d.name}</span>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontWeight: 600, fontSize: 16 }}>{formatCurrency(d.sales)}</div>
-                  <div style={{ fontSize: 13, color: '#6B7280' }}>{d.qty} sold</div>
+                  <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)' }}>{d.qty} sold</div>
                 </div>
               </div>
             ))
@@ -203,24 +203,24 @@ export function Dashboard() {
         <div style={card}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
             <div style={cardTitle}>Low stock alerts</div>
-            <Link to="/admin/ingredients" style={{ color: '#DC2626', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>Manage stock</Link>
+            <Link to="/admin/ingredients" style={{ color: 'var(--accent, #DC2626)', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>Manage stock</Link>
           </div>
           {lowStock.length === 0 ? (
-            <div style={{ fontSize: 14, color: '#6B7280', padding: '14px 0' }}>Everything is stocked.</div>
+            <div style={{ fontSize: 14, color: 'var(--muted, #6B7280)', padding: '14px 0' }}>Everything is stocked.</div>
           ) : (
             lowStock.slice(0, 6).map((i) => (
               <div key={i._id} style={row}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 15.5, fontWeight: 500 }}>{i.name}</span>
-                    <span style={{ fontSize: 12.5, fontWeight: 500, color: '#DC2626', border: '1px solid #FCA5A5', background: '#FEF2F2', borderRadius: 999, padding: '2px 9px' }}>⚠ Low</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--accent, #DC2626)', border: '1px solid var(--border, #FCA5A5)', background: 'var(--accent-light, #FEF2F2)', borderRadius: 999, padding: '2px 9px' }}>⚠ Low</span>
                   </div>
-                  <div style={{ fontSize: 13, color: '#6B7280', marginTop: 3 }}>
+                  <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginTop: 3 }}>
                     {qtyText(i.stock)} {i.unit} left (min {qtyText(i.alertAt)} {i.unit})
                   </div>
                 </div>
                 {i.supplierPhone && (
-                  <a href={whatsappLink(i.supplierPhone, i.supplierName, [i], user?.restaurant?.name)} target="_blank" rel="noreferrer" style={{ flexShrink: 0, padding: '9px 14px', borderRadius: 10, border: '1px solid #86EFAC', background: '#F0FDF4', color: '#15803D', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>
+                  <a href={whatsappLink(i.supplierPhone, i.supplierName, [i], user?.restaurant?.name)} target="_blank" rel="noreferrer" style={{ flexShrink: 0, padding: '9px 14px', borderRadius: 10, border: '1px solid #86EFAC', background: 'var(--green-bg, #F0FDF4)', color: 'var(--green, #15803D)', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>
                     WhatsApp
                   </a>
                 )}
@@ -234,13 +234,13 @@ export function Dashboard() {
         <div style={card}>
           <div style={{ ...cardTitle, marginBottom: 6 }}>Recent orders</div>
           {recentOrders.length === 0 ? (
-            <div style={{ fontSize: 14, color: '#6B7280', padding: '14px 0' }}>No orders yet</div>
+            <div style={{ fontSize: 14, color: 'var(--muted, #6B7280)', padding: '14px 0' }}>No orders yet</div>
           ) : (
             recentOrders.map((ro) => (
               <div key={ro.id} style={row}>
                 <div>
                   <div style={{ fontSize: 15, fontWeight: 600 }}>{ro.tableLabel}</div>
-                  <div style={{ fontSize: 13, color: '#6B7280' }}>{ro.summary} · {ro.timeLabel}</div>
+                  <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)' }}>{ro.summary} · {ro.timeLabel}</div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <div style={{ fontSize: 15, fontWeight: 600 }}>{ro.total}</div>

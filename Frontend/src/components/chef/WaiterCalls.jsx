@@ -39,7 +39,7 @@ export function WaiterCalls() {
       {calls.map((c) => {
         const min = Math.floor((Date.now() - new Date(c.at)) / 60000);
         return (
-          <div key={c.id} role="alert" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 14, background: '#DC2626', color: '#fff', boxShadow: '0 6px 20px rgba(0,0,0,0.18)', fontFamily: "Inter, system-ui, sans-serif" }}>
+          <div key={c.id} role="alert" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 14, background: 'var(--accent, #DC2626)', color: '#fff', boxShadow: '0 6px 20px rgba(0,0,0,0.18)', fontFamily: "Inter, system-ui, sans-serif" }}>
             <div style={{ fontSize: 22 }}>{c.title ? '📅' : '🔔'}</div>
             <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 800, fontSize: 15 }}>
@@ -49,7 +49,7 @@ export function WaiterCalls() {
                 {c.reason} · {min ? `${min} min ago` : 'just now'}
               </div>
             </div>
-            <button onClick={() => setCalls((list) => list.filter((x) => x.id !== c.id))} style={{ border: 0, borderRadius: 10, padding: '8px 12px', background: '#fff', color: '#DC2626', fontWeight: 800, cursor: 'pointer' }}>
+            <button onClick={() => setCalls((list) => list.filter((x) => x.id !== c.id))} style={{ border: 0, borderRadius: 10, padding: '8px 12px', background: '#fff', color: 'var(--accent, #DC2626)', fontWeight: 800, cursor: 'pointer' }}>
               Done
             </button>
           </div>

@@ -86,6 +86,7 @@ async function resolveTable(req, res) {
       gstin: restaurant.gstin || null,
       fssai: restaurant.fssai || null,
       logoUrl: restaurant.logoUrl || null,
+      theme: restaurant.theme || 'classic',
     },
   });
 }
@@ -101,6 +102,14 @@ async function setQrOrdering(req, res) {
   const restaurant = await Restaurant.findByIdAndUpdate(req.restaurantId, { qrOrdering: Boolean(req.body.on) }, { new: true });
   await logAction(req, 'qr.ordering', `QR ordering turned ${restaurant.qrOrdering ? 'ON' : 'OFF'}`);
   res.json({ success: true, qrOrdering: restaurant.qrOrdering });
+}
+
+// PATCH /api/tables/theme { theme: 'classic' | 'chilli' } — admin
+async function setTheme(req, res) {
+  const theme = req.body.theme === 'chilli' ? 'chilli' : 'classic';
+  await Restaurant.findByIdAndUpdate(req.restaurantId, { theme });
+  await logAction(req, 'theme', `Colours set to ${theme}`);
+  res.json({ success: true, theme });
 }
 
 // GET /api/tables — admin-only
@@ -156,4 +165,4 @@ async function deleteTable(req, res) {
   res.json({ success: true, message: 'Table deleted' });
 }
 
-module.exports = { getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, createTable, getAllTables, getTableById, resolveTable, regenerateQR, setArea, deleteTable };
+module.exports = { setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, createTable, getAllTables, getTableById, resolveTable, regenerateQR, setArea, deleteTable };

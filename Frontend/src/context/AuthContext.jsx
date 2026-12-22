@@ -1,5 +1,6 @@
 import { createContext, useEffect, useState } from 'react';
 import authService from '../services/authService';
+import { applyTheme } from '../utils/theme';
 
 export const AuthContext = createContext(null);
 
@@ -17,6 +18,8 @@ export function AuthProvider({ children }) {
     authService
       .getMe()
       .then((me) => {
+        // Staff screens use their restaurant's colours (super admin: always classic).
+        applyTheme(me.restaurant?.theme);
         setUser(me);
         localStorage.setItem('user', JSON.stringify(me));
       })
@@ -34,6 +37,7 @@ export function AuthProvider({ children }) {
     const { token, user: loggedInUser } = await authService.login(email, password);
     localStorage.setItem('token', token);
     localStorage.setItem('user', JSON.stringify(loggedInUser));
+    applyTheme(loggedInUser.restaurant?.theme);
     setUser(loggedInUser);
     return loggedInUser;
   }

@@ -5,7 +5,7 @@ import { QRCodeModal } from '../../components/admin/QRCodeModal';
 import { LocationSetting } from '../../components/admin/LocationSetting';
 import { useAuth } from '../../hooks/useAuth';
 
-const field = { height: 42, padding: '0 12px', border: '1px solid #D1D5DB', borderRadius: 10, fontSize: 14, color: '#1F2937', background: '#FFFFFF', fontFamily: 'inherit', boxSizing: 'border-box' };
+const field = { height: 42, padding: '0 12px', border: '1px solid var(--border-strong, #D1D5DB)', borderRadius: 10, fontSize: 14, color: 'var(--text, #1F2937)', background: '#FFFFFF', fontFamily: 'inherit', boxSizing: 'border-box' };
 
 export function ManageTables() {
   const { user } = useAuth();
@@ -67,8 +67,8 @@ export function ManageTables() {
     <div>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginBottom: 26, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#1F2937' }}>Tables & QR</div>
-          <div style={{ fontSize: 15, color: '#4B5563', marginTop: 4 }}>
+          <div style={{ fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Tables & QR</div>
+          <div style={{ fontSize: 15, color: 'var(--muted, #4B5563)', marginTop: 4 }}>
             Print a QR standee for every table · {tables.length} tables, {occupiedCount} in use
           </div>
         </div>
@@ -80,20 +80,20 @@ export function ManageTables() {
               <option key={a} value={a} />
             ))}
           </datalist>
-          <button disabled={adding} style={{ ...field, border: 0, background: adding ? '#E5E7EB' : '#DC2626', color: adding ? '#6B7280' : '#FFFFFF', fontWeight: 500, padding: '0 18px', cursor: adding ? 'default' : 'pointer' }}>
+          <button disabled={adding} style={{ ...field, border: 0, background: adding ? 'var(--border, #E5E7EB)' : 'var(--accent, #DC2626)', color: adding ? 'var(--muted, #6B7280)' : '#FFFFFF', fontWeight: 500, padding: '0 18px', cursor: adding ? 'default' : 'pointer' }}>
             {adding ? 'Adding…' : '+ Add'}
           </button>
         </form>
       </div>
 
-      {error && <div style={{ background: '#FEF2F2', color: '#991B1B', borderRadius: 10, padding: '10px 14px', marginBottom: 16, fontSize: 14 }}>{error}</div>}
+      {error && <div style={{ background: 'var(--accent-light, #FEF2F2)', color: 'var(--accent-dark, #991B1B)', borderRadius: 10, padding: '10px 14px', marginBottom: 16, fontSize: 14 }}>{error}</div>}
 
       <LocationSetting />
 
       {loading ? (
-        <div style={{ color: '#6B7280', fontSize: 14 }}>Loading tables…</div>
+        <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>Loading tables…</div>
       ) : tables.length === 0 ? (
-        <div style={{ background: '#FFFFFF', border: '1px dashed #D1D5DB', borderRadius: 14, padding: 32, textAlign: 'center', color: '#6B7280' }}>No tables yet. Add your first table above.</div>
+        <div style={{ background: '#FFFFFF', border: '1px dashed var(--border-strong, #D1D5DB)', borderRadius: 14, padding: 32, textAlign: 'center', color: 'var(--muted, #6B7280)' }}>No tables yet. Add your first table above.</div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 20 }}>
           {tables.map((t) => (
