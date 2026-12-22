@@ -23,7 +23,7 @@ async function placeOrder(req, res) {
     return res.status(403).json({
       success: false,
       code: 'ORDERING_PAUSED',
-      message: 'Ordering from the phone is turned off right now. You can still see the menu, but you can't order. Please ask a waiter to take your order.',
+      message: "Ordering from the phone is turned off right now. You can still see the menu, but you can't order. Please ask a waiter to take your order.",
     });
   }
 
