@@ -9,6 +9,48 @@ const { NEW_ORDER, ORDER_STATUS_UPDATED, PAYMENT_UPDATED } = require('../sockets
 
 const UNPAID_STATUSES = ['placed', 'preparing', 'ready', 'served'];
 
+// One order line priced from the menu (size and add-ons come in as names only).
+// Returns the line, or an error message string.
+function buildLine(menuItem, requested, area) {
+  const quantity = Number(requested.quantity) || 1;
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
+    return 'Quantity must be between 1 and 50';
+  }
+  // Size and add-ons come in as names only; prices are always taken from the menu.
+  let name = menuItem.name;
+  let price = menuItem.priceIn(area);
+  let portion = 1;
+  if (menuItem.variants?.length) {
+    const v = menuItem.variants.find((x) => x.name === requested.variant);
+    if (!v) return `Please pick a size for ${menuItem.name}`;
+    name += ` (${v.name})`;
+    price = v.price;
+    portion = v.portion ?? 1;
+  }
+  const addonNames = requested.addons === undefined ? [] : requested.addons;
+  if (!Array.isArray(addonNames) || new Set(addonNames).size !== addonNames.length) {
+    return 'Invalid add-ons';
+  }
+  for (const n of addonNames) {
+    const a = (menuItem.addons || []).find((x) => x.name === n);
+    if (!a) return `An add-on for ${menuItem.name} is no longer available`;
+    price += a.price;
+  }
+  if (addonNames.length) name += ` + ${addonNames.join(', ')}`;
+  return { menuItem: menuItem._id, name, price, quantity, portion, station: menuItem.station || '' };
+}
+
+// Optional discount on a whole bill: { type: 'amount' | 'percent', value }. Returns ₹ off, or an error string.
+function parseDiscount(d, totalAmount) {
+  if (d === undefined || d === null) return 0;
+  const value = Number(d.value);
+  if (!['amount', 'percent'].includes(d.type) || typeof d.value !== 'number' || !Number.isFinite(value) || value < 0 || (d.type === 'percent' && value > 100)) {
+    return 'Discount must be a ₹ amount or a % from 0 to 100';
+  }
+  const discount = Math.round((d.type === 'percent' ? (totalAmount * value) / 100 : value) * 100) / 100;
+  return discount > totalAmount ? 'Discount is more than the bill' : discount;
+}
+
 // POST /api/orders — public, called by the customer using their tableId
 async function placeOrder(req, res) {
   const { tableId, items } = req.body;
@@ -48,41 +90,15 @@ async function placeOrder(req, res) {
   const orderItems = [];
   for (const requested of items) {
     const menuItem = menuItemMap.get(requested.menuItem);
-
     if (!menuItem || !menuItem.isAvailable) {
       return res.status(400).json({
         success: false,
         message: menuItem ? `${menuItem.name} is sold out right now` : 'A dish in your cart is no longer on the menu',
       });
     }
-
-    const quantity = Number(requested.quantity) || 1;
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
-      return res.status(400).json({ success: false, message: 'Quantity must be between 1 and 50' });
-    }
-    // Size and add-ons come in as names only; prices are always taken from the menu.
-    let name = menuItem.name;
-    let price = menuItem.priceIn(table.area);
-    let portion = 1;
-    if (menuItem.variants?.length) {
-      const v = menuItem.variants.find((x) => x.name === requested.variant);
-      if (!v) return res.status(400).json({ success: false, message: `Please pick a size for ${menuItem.name}` });
-      name += ` (${v.name})`;
-      price = v.price;
-      portion = v.portion ?? 1;
-    }
-    const addonNames = requested.addons === undefined ? [] : requested.addons;
-    if (!Array.isArray(addonNames) || new Set(addonNames).size !== addonNames.length) {
-      return res.status(400).json({ success: false, message: 'Invalid add-ons' });
-    }
-    for (const n of addonNames) {
-      const a = (menuItem.addons || []).find((x) => x.name === n);
-      if (!a) return res.status(400).json({ success: false, message: `An add-on for ${menuItem.name} is no longer available` });
-      price += a.price;
-    }
-    if (addonNames.length) name += ` + ${addonNames.join(', ')}`;
-
-    orderItems.push({ menuItem: menuItem._id, name, price, quantity, portion, station: menuItem.station || '' });
+    const line = buildLine(menuItem, requested, table.area);
+    if (typeof line === 'string') return res.status(400).json({ success: false, message: line });
+    orderItems.push(line);
   }
 
   // Stock: take each dish's portions atomically, so two phones can't both get the last one.
@@ -253,19 +269,8 @@ async function checkoutTable(req, res) {
   }
   const totalAmount = orders.reduce((sum, o) => sum + o.totalAmount, 0);
 
-  // Optional discount on the whole bill: { type: 'amount' | 'percent', value }.
-  let discount = 0;
-  const d = req.body?.discount;
-  if (d !== undefined && d !== null) {
-    const value = Number(d.value);
-    if (!['amount', 'percent'].includes(d.type) || typeof d.value !== 'number' || !Number.isFinite(value) || value < 0 || (d.type === 'percent' && value > 100)) {
-      return res.status(400).json({ success: false, message: 'Discount must be a ₹ amount or a % from 0 to 100' });
-    }
-    discount = Math.round((d.type === 'percent' ? (totalAmount * value) / 100 : value) * 100) / 100;
-    if (discount > totalAmount) {
-      return res.status(400).json({ success: false, message: 'Discount is more than the bill' });
-    }
-  }
+  const discount = parseDiscount(req.body?.discount, totalAmount);
+  if (typeof discount === 'string') return res.status(400).json({ success: false, message: discount });
 
   const orderIds = orders.map((o) => o._id);
   await useIngredients(orderIds); // orders settled straight from "placed" were still cooked
@@ -318,6 +323,71 @@ async function moveTable(req, res) {
   res.json({ success: true, moved: moved.modifiedCount });
 }
 
+// POST /api/orders/offline-bills — admin, chef, cashier. Bills the cashier made on the
+// Quick bill screen (maybe with no internet), uploaded later. Each bill is saved once
+// (clientId), priced from the menu, marked paid with the next bill number, and stock is cut.
+// The food was already sold, so a dish that is sold out now is still accepted.
+async function uploadOfflineBills(req, res) {
+  const bills = req.body?.bills;
+  if (!Array.isArray(bills) || bills.length > 50) {
+    return res.status(400).json({ success: false, message: 'bills must be a list of at most 50' });
+  }
+  const results = [];
+  for (const b of bills) {
+    const clientId = b?.clientId;
+    if (typeof clientId !== 'string' || !/^[\w-]{8,64}$/.test(clientId)) {
+      results.push({ clientId, error: 'Bad bill id' });
+      continue;
+    }
+    const fail = (error) => results.push({ clientId, error });
+
+    const done = await Order.findOne({ restaurant: req.restaurantId, clientId }).select('billNo');
+    if (done) { results.push({ clientId, billNo: done.billNo }); continue; } // sent before: skip
+
+    if (typeof b.tableId !== 'string' || !Array.isArray(b.items) || !b.items.length || b.items.length > 100) { fail('Bad bill'); continue; }
+    const table = await Table.findOne({ _id: b.tableId, restaurant: req.restaurantId }).catch(() => null);
+    if (!table) { fail('Table not found'); continue; }
+
+    const menuItems = await MenuItem.find({ _id: { $in: b.items.map((i) => String(i?.menuItem)) }, restaurant: req.restaurantId }).catch(() => []);
+    const map = new Map(menuItems.map((m) => [String(m._id), m]));
+    const lines = [];
+    for (const requested of b.items) {
+      const m = map.get(String(requested?.menuItem));
+      const line = m ? buildLine(m, requested, table.area) : 'A dish on this bill was deleted from the menu';
+      if (typeof line === 'string') { lines.length = 0; fail(line); break; }
+      lines.push(line);
+    }
+    if (!lines.length) continue;
+
+    const total = lines.reduce((s, l) => s + l.price * l.quantity, 0);
+    const discount = parseDiscount(b.discount, total);
+    if (typeof discount === 'string') { fail(discount); continue; }
+
+    // Keep the time the bill was really made (at most 7 days back, never in the future).
+    const madeAt = new Date(b.madeAt);
+    const createdAt = madeAt > Date.now() - 7 * 864e5 && madeAt <= Date.now() ? madeAt : new Date();
+    const offlineNo = typeof b.offlineNo === 'string' ? b.offlineNo.slice(0, 30) : null;
+
+    const restaurant = await Restaurant.findByIdAndUpdate(req.restaurantId, { $inc: { billSeq: 1 } }, { new: true });
+    let order;
+    try {
+      order = await Order.create({ restaurant: req.restaurantId, table: table._id, items: lines, status: 'paid', billNo: restaurant.billSeq, discount, clientId, offlineNo, createdAt });
+    } catch (err) {
+      if (err.code !== 11000) throw err; // the same bill arrived twice at once
+      const again = await Order.findOne({ restaurant: req.restaurantId, clientId }).select('billNo');
+      results.push({ clientId, billNo: again?.billNo });
+      continue;
+    }
+    await useIngredients([order._id]);
+    // Dish stock counts: take what was sold; at 0 the dish shows sold out.
+    for (const l of lines) await MenuItem.updateOne({ _id: l.menuItem, stock: { $ne: null } }, { $inc: { stock: -l.quantity } });
+    await MenuItem.updateMany({ _id: { $in: lines.map((l) => l.menuItem) }, stock: { $lte: 0 } }, { stock: 0, isAvailable: false });
+    results.push({ clientId, billNo: order.billNo });
+  }
+  if (results.some((r) => r.billNo)) getIO().to(kitchenRoom(req.restaurantId)).emit(PAYMENT_UPDATED, { offline: true });
+  res.json({ success: true, results });
+}
+
 module.exports = {
   placeOrder,
   getOrdersByTable,
@@ -327,4 +397,5 @@ module.exports = {
   updateOrderStatus,
   getAllOrders,
   moveTable,
+  uploadOfflineBills,
 };

@@ -1,0 +1,320 @@
+import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '../../hooks/useAuth';
+import orderService from '../../services/orderService';
+import menuService from '../../services/menuService';
+import tableService from '../../services/tableService';
+import { formatCurrency } from '../../utils/formatCurrency';
+import { BillPrint } from '../../components/BillPrint';
+import { OptionPicker } from '../../components/customer/OptionPicker';
+
+// Quick bill: the cashier taps dishes and prints a bill, with or without internet.
+// The menu is saved on this device; each bill goes into a waiting list on the device
+// and is uploaded by itself whenever the internet is there (the server skips repeats).
+const load = (key, fallback) => {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
+
+// Offline bill numbers: this device's own series, e.g. OFF-K7Q-0004.
+function nextOfflineNo() {
+  let device = localStorage.getItem('qbDevice');
+  if (!device) {
+    device = Math.random().toString(36).slice(2, 5).toUpperCase();
+    localStorage.setItem('qbDevice', device);
+  }
+  const n = Number(localStorage.getItem('qbSeq') || 0) + 1;
+  localStorage.setItem('qbSeq', String(n));
+  return `OFF-${device}-${String(n).padStart(4, '0')}`;
+}
+
+export function QuickBill() {
+  const { user } = useAuth();
+  const rid = user?.restaurant?._id || user?.restaurant || 'x';
+  const cacheKey = `qbMenu:${rid}`;
+  const queueKey = `qbQueue:${rid}`;
+
+  const [cache, setCache] = useState(() => load(cacheKey, null)); // { tables, tableId, menu, info, at }
+  const [queue, setQueue] = useState(() => load(queueKey, []));
+  const [online, setOnline] = useState(navigator.onLine);
+  const [lines, setLines] = useState([]);
+  const [search, setSearch] = useState('');
+  const [picking, setPicking] = useState(null);
+  const [disc, setDisc] = useState({ type: 'amount', value: '' });
+  const [bill, setBill] = useState(null);
+  const [error, setError] = useState('');
+  const syncing = useRef(false);
+
+  // The device's storage is the real list: write it at once, so an upload started right
+  // after a new bill already sees it.
+  const setQueueSaved = (fn) => {
+    const next = fn(load(queueKey, []));
+    save(queueKey, next);
+    setQueue(next);
+  };
+
+  // Fresh menu for the chosen table (its area's prices) whenever the internet is there.
+  async function refreshMenu(tableId) {
+    try {
+      const tables = await tableService.getAllTables();
+      const table = tables.find((t) => t._id === tableId) || tables.find((t) => /takeaway|counter|parcel/i.test(t.area || '')) || tables[0];
+      if (!table) return setError('Make a table first (for example one with area "Takeaway").');
+      const [menu, info] = await Promise.all([menuService.getMenu(table.tableId), tableService.resolveTable(table.tableId)]);
+      const next = {
+        tables: tables.map(({ _id, tableNumber, tableId: tid, area }) => ({ _id, tableNumber, tableId: tid, area })),
+        tableId: table._id,
+        menu,
+        info,
+        at: Date.now(),
+      };
+      save(cacheKey, next);
+      setCache(next);
+    } catch {
+      /* offline: keep the saved menu */
+    }
+  }
+
+  // Upload waiting bills. Returns { clientId: billNo } for the ones the server saved.
+  async function sync() {
+    const waiting = load(queueKey, []).filter((b) => !b.error);
+    if (syncing.current || !waiting.length || !navigator.onLine) return {};
+    syncing.current = true;
+    try {
+      const { results } = await orderService.uploadOfflineBills(waiting.map(({ lines: _l, tableNumber: _t, area: _a, ...b }) => b));
+      const saved = Object.fromEntries(results.filter((r) => r.billNo).map((r) => [r.clientId, r.billNo]));
+      const failed = Object.fromEntries(results.filter((r) => r.error).map((r) => [r.clientId, r.error]));
+      setQueueSaved((q) => q.filter((b) => !saved[b.clientId]).map((b) => (failed[b.clientId] ? { ...b, error: failed[b.clientId] } : b)));
+      return saved;
+    } catch {
+      return {}; // no internet or server asleep: try again later
+    } finally {
+      syncing.current = false;
+    }
+  }
+
+  useEffect(() => {
+    refreshMenu(cache?.tableId);
+    sync();
+    const goOnline = () => {
+      setOnline(true);
+      sync();
+      refreshMenu(load(cacheKey, null)?.tableId);
+    };
+    const goOffline = () => setOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    const timer = setInterval(sync, 30000); // in case the "online" signal is missed
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const table = cache?.tables.find((t) => t._id === cache.tableId);
+
+  function addLine(item, choice = {}) {
+    const variant = item.variants?.length ? item.variants.find((v) => v.name === choice.variant) : null;
+    const addons = (item.addons || []).filter((a) => (choice.addons || []).includes(a.name));
+    const price = (variant ? variant.price : item.price) + addons.reduce((s, a) => s + a.price, 0);
+    const name = item.name + (variant ? ` (${variant.name})` : '') + (addons.length ? ` + ${addons.map((a) => a.name).join(', ')}` : '');
+    const key = [item._id, variant?.name, ...addons.map((a) => a.name)].join('|');
+    setLines((ls) =>
+      ls.some((l) => l.key === key)
+        ? ls.map((l) => (l.key === key ? { ...l, quantity: l.quantity + 1 } : l))
+        : [...ls, { key, menuItem: item._id, variant: variant?.name, addons: addons.map((a) => a.name), name, price, quantity: 1 }]
+    );
+  }
+  const changeQty = (key, d) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, quantity: l.quantity + d } : l)).filter((l) => l.quantity > 0));
+
+  const total = lines.reduce((s, l) => s + l.price * l.quantity, 0);
+  const value = Number(disc.value) || 0;
+  const off = Math.min(total, Math.round((disc.type === 'percent' ? (total * Math.min(value, 100)) / 100 : value) * 100) / 100);
+
+  async function makeBill() {
+    if (!lines.length || !table) return;
+    setError('');
+    const entry = {
+      clientId: newId(),
+      tableId: table._id,
+      items: lines.map(({ menuItem, quantity, variant, addons }) => ({ menuItem, quantity, variant, addons })),
+      discount: value > 0 ? { type: disc.type, value: Math.min(value, disc.type === 'percent' ? 100 : total) } : undefined,
+      madeAt: new Date().toISOString(),
+      offlineNo: nextOfflineNo(),
+      lines: lines.map(({ name, price, quantity }) => ({ name, price, quantity })),
+      tableNumber: table.tableNumber,
+      area: table.area,
+    };
+    setQueueSaved((q) => [...q, entry]); // saved on the phone first, so it is never lost
+    const saved = await sync();
+    const info = cache.info || {};
+    setBill({
+      restaurant: { name: info.restaurantName, address: info.address, gstin: info.gstin, fssai: info.fssai, logoUrl: info.logoUrl },
+      billNo: saved[entry.clientId] || entry.offlineNo,
+      date: entry.madeAt,
+      tableNumber: table.tableNumber,
+      area: table.area,
+      items: entry.lines,
+      totalAmount: total,
+      discount: off,
+      payable: total - off,
+    });
+    setLines([]);
+    setDisc({ type: 'amount', value: '' });
+  }
+
+  const waiting = queue.filter((b) => !b.error);
+  const failed = queue.filter((b) => b.error);
+  const q = search.trim().toLowerCase();
+  const dishes = (cache?.menu || []).filter((m) => !q || m.name.toLowerCase().includes(q) || (m.nameHi || '').includes(q));
+  const box = { background: '#fff', border: '1px solid #EFE6DA', borderRadius: 16, padding: 16 };
+
+  return (
+    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 20px 40px', fontFamily: "'Public Sans', system-ui, sans-serif", color: '#2B2420' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+        <div>
+          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 26 }}>Quick bill</div>
+          <div style={{ fontSize: 13, color: '#8C8073' }}>Works without internet. Bills upload by themselves when it is back.</div>
+        </div>
+        <div style={{ fontSize: 13, fontWeight: 700, padding: '6px 12px', borderRadius: 999, background: online ? '#E6F4EA' : '#FDE8E1', color: online ? '#1E7B3A' : '#C24A26' }}>
+          {online ? '● Online' : '● No internet'} ·{' '}
+          {waiting.length ? `${waiting.length} bill${waiting.length > 1 ? 's' : ''} waiting to upload` : '✓ All bills uploaded'}
+        </div>
+      </div>
+
+      {failed.length > 0 && (
+        <div style={{ ...box, borderColor: '#F3C1B0', background: '#FDF3EF', marginBottom: 14, fontSize: 13 }}>
+          <b>These bills could not be uploaded.</b> Note them down, then remove them.
+          {failed.map((b) => (
+            <div key={b.clientId} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 8 }}>
+              <span>
+                {b.offlineNo} · {b.lines.map((l) => `${l.quantity}× ${l.name}`).join(', ')} — <i>{b.error}</i>
+              </span>
+              <span onClick={() => setQueueSaved((qq) => qq.filter((x) => x.clientId !== b.clientId))} style={{ color: '#C24A26', fontWeight: 700, cursor: 'pointer' }}>
+                Remove
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!cache ? (
+        <div style={box}>{online ? 'Loading the menu…' : 'Open this screen once with internet, so the menu is saved on this device.'}</div>
+      ) : (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
+          <div style={{ ...box, flex: '1 1 420px', minWidth: 0 }}>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search dish" style={{ flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid #E7DCCC', fontSize: 14 }} />
+              <select
+                value={cache.tableId}
+                onChange={(e) => {
+                  const next = { ...cache, tableId: e.target.value };
+                  setCache(next);
+                  save(cacheKey, next);
+                  setLines([]);
+                  refreshMenu(e.target.value);
+                }}
+                title="Bill on this table"
+                style={{ padding: '8px', borderRadius: 10, border: '1px solid #E7DCCC', fontSize: 13 }}
+              >
+                {cache.tables.map((t) => (
+                  <option key={t._id} value={t._id}>
+                    Table {t.tableNumber}
+                    {t.area ? ` · ${t.area}` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, maxHeight: '65vh', overflowY: 'auto' }}>
+              {dishes.map((m) => (
+                <div
+                  key={m._id}
+                  onClick={() => (m.variants?.length || m.addons?.length ? setPicking(m) : addLine(m))}
+                  style={{ border: '1px solid #EFE6DA', borderRadius: 12, padding: '10px 12px', cursor: 'pointer', background: '#FDFBF8' }}
+                >
+                  <div style={{ fontSize: 13.5, fontWeight: 700 }}>{m.name}</div>
+                  <div style={{ fontSize: 12.5, color: '#8C8073' }}>
+                    {m.variants?.length ? m.variants.map((v) => `${v.name} ${formatCurrency(v.price)}`).join(' · ') : formatCurrency(m.price)}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div style={{ fontSize: 11.5, color: '#B3ABA1', marginTop: 10 }}>Menu saved {new Date(cache.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</div>
+          </div>
+
+          <div style={{ ...box, flex: '1 1 300px', maxWidth: 420 }}>
+            <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 8 }}>
+              Bill · Table {table?.tableNumber}
+              {table?.area ? ` · ${table.area}` : ''}
+            </div>
+            {!lines.length && <div style={{ fontSize: 13, color: '#8C8073', padding: '8px 0' }}>Tap dishes to add them.</div>}
+            {lines.map((l) => (
+              <div key={l.key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, padding: '5px 0' }}>
+                <span style={{ flex: 1 }}>{l.name}</span>
+                <span onClick={() => changeQty(l.key, -1)} style={{ cursor: 'pointer', padding: '0 6px', fontWeight: 800 }}>−</span>
+                <span>{l.quantity}</span>
+                <span onClick={() => changeQty(l.key, 1)} style={{ cursor: 'pointer', padding: '0 6px', fontWeight: 800 }}>+</span>
+                <span style={{ width: 70, textAlign: 'right' }}>{formatCurrency(l.price * l.quantity)}</span>
+              </div>
+            ))}
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '12px 0 10px', fontSize: 13, color: '#8C8073' }}>
+              <span style={{ flex: 1 }}>Discount</span>
+              <input type="number" min="0" step="any" value={disc.value} placeholder="0" onChange={(e) => setDisc({ ...disc, value: e.target.value })} style={{ width: 70, padding: '6px 8px', borderRadius: 8, border: '1px solid #E7DCCC', fontSize: 13 }} />
+              <select value={disc.type} onChange={(e) => setDisc({ ...disc, type: e.target.value })} style={{ padding: '6px 4px', borderRadius: 8, border: '1px solid #E7DCCC', fontSize: 13 }}>
+                <option value="amount">₹</option>
+                <option value="percent">%</option>
+              </select>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 16, borderTop: '1px solid #EFE6DA', paddingTop: 10, marginBottom: 12 }}>
+              <span>{off > 0 ? `Total (${formatCurrency(total)} − ${formatCurrency(off)})` : 'Total'}</span>
+              <span>{formatCurrency(total - off)}</span>
+            </div>
+            <div
+              onClick={makeBill}
+              style={{ textAlign: 'center', padding: 13, borderRadius: 12, background: lines.length ? '#2B2420' : '#CFC6BB', color: '#fff', fontWeight: 800, fontSize: 14, cursor: lines.length ? 'pointer' : 'default' }}
+            >
+              Paid · Make bill
+            </div>
+            {error && <div style={{ marginTop: 10, fontSize: 13, color: '#C24A26', fontWeight: 600 }}>{error}</div>}
+          </div>
+        </div>
+      )}
+
+      {picking && (
+        <OptionPicker
+          item={picking}
+          buttonLabel="Add to bill"
+          onClose={() => setPicking(null)}
+          onAdd={(item, choice) => {
+            addLine(item, choice);
+            setPicking(null);
+          }}
+        />
+      )}
+
+      {bill && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
+          <style>{'@media print { body * { visibility: hidden; } .bill-print, .bill-print * { visibility: visible; } .bill-print { position: absolute; left: 0; top: 0; width: 80mm; } }'}</style>
+          <div style={{ background: '#fff', borderRadius: 16, padding: 20, width: 340, maxHeight: '90vh', overflowY: 'auto' }}>
+            <div className="bill-print">
+              <BillPrint bill={bill} />
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+              <div onClick={() => window.print()} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: '#2B2420', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer' }}>
+                Print bill
+              </div>
+              <div onClick={() => setBill(null)} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, border: '1px solid #E7DCCC', color: '#8C8073', fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}>
+                Done
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

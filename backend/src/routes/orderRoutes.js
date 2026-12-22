@@ -8,6 +8,7 @@ const {
   updateOrderStatus,
   getAllOrders,
   moveTable,
+  uploadOfflineBills,
 } = require('../controllers/orderController');
 const { protect, restrictTo, optionalAuth } = require('../middleware/authMiddleware');
 
@@ -24,6 +25,7 @@ router.patch('/:id/status', protect, restrictTo('admin', 'chef', 'waiter'), upda
 // Bills: cashier / reception settles them.
 router.get('/open-tabs', protect, restrictTo('admin', 'chef', 'cashier'), getOpenTabs);
 router.patch('/checkout/:tableId', protect, restrictTo('admin', 'chef', 'cashier'), checkoutTable);
+router.post('/offline-bills', protect, restrictTo('admin', 'chef', 'cashier'), uploadOfflineBills);
 router.patch('/move-table', protect, restrictTo('admin', 'cashier', 'waiter'), moveTable);
 
 // Admin only

@@ -41,7 +41,13 @@ async function moveTable(from, to) {
   return data;
 }
 
+async function uploadOfflineBills(bills) {
+  const { data } = await api.post('/orders/offline-bills', { bills });
+  return data;
+}
+
 export default {
+  uploadOfflineBills,
   moveTable,
   getKitchenOrders,
   updateOrderStatus,
