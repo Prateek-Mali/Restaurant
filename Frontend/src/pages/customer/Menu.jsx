@@ -33,6 +33,7 @@ export function Menu() {
   const [vegOnly, setVegOnly] = useState(false);
   const [calling, setCalling] = useState(false); // "Call waiter" sheet open
   const [callMsg, setCallMsg] = useState('');
+  const [where, setWhere] = useState(null); // location warning: null = fine / not checked
   const [lang, setLang] = useState(() => localStorage.getItem('menuLang') || 'en');
   function switchLang(next) {
     setLang(next);
@@ -64,6 +65,29 @@ export function Menu() {
       )
       .finally(() => setLoading(false));
   }, [tableId]);
+
+  // Location check is ON: look at the phone's spot as soon as the menu opens, so a
+  // far-away customer is told now, not after filling the cart. The server checks again on order.
+  function checkWhere() {
+    if (!navigator.geolocation) return setWhere({ code: 'LOCATION_NEEDED', message: 'This browser cannot share location, so ordering from the phone will not work here. Please ask a waiter.' });
+    setWhere({ code: 'CHECKING', message: 'Checking that you are at the restaurant…' });
+    navigator.geolocation.getCurrentPosition(
+      (p) =>
+        tableService
+          .checkNear(tableId, { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy })
+          .then((r) => setWhere(r.ok ? null : r))
+          .catch(() => setWhere(null)),
+      (err) =>
+        setWhere({
+          code: 'LOCATION_NEEDED',
+          message: err.code === 1 ? 'Please allow location to order. Orders are taken only from inside the restaurant.' : "Couldn't find your location. Turn on location (GPS) on your phone to order.",
+        }),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+    );
+  }
+  useEffect(() => {
+    if (table?.needsLocation && !user?.restaurant) checkWhere();
+  }, [table?.needsLocation, user?.restaurant]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Land on the first section/group once the taxonomy arrives, rather than hardcoding
   // a starting point that could stop existing if the menu structure changes.
@@ -105,6 +129,23 @@ export function Menu() {
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: "Inter, system-ui, sans-serif" }}>
       <CustomerHeader tableNumber={table.tableNumber} restaurantName={table.restaurantName} />
       {hasActiveOrder && <ActiveOrderBanner tableId={tableId} status={latestStatus} total={total} />}
+
+      {where && (
+        <div role="status" style={{ margin: '8px 18px 0', padding: '12px 14px', borderRadius: 12, fontSize: 14, lineHeight: 1.45, background: where.code === 'CHECKING' ? 'var(--soft, #F5EFE7)' : 'var(--accent-light, #FEF2F2)', color: where.code === 'CHECKING' ? 'var(--muted, #57534E)' : 'var(--accent-dark, #B91C1C)' }}>
+          {where.code === 'TOO_FAR' ? (
+            <>
+              <b style={{ fontWeight: 600 }}>You're too far away to order.</b> You seem to be about {where.away} m from the restaurant. You can see the menu, but orders are taken only from inside. If you are inside, please ask a waiter.
+            </>
+          ) : (
+            where.message
+          )}
+          {where.code !== 'CHECKING' && (
+            <button onClick={checkWhere} style={{ display: 'block', marginTop: 8, padding: '7px 12px', border: '1px solid currentColor', borderRadius: 8, background: 'transparent', color: 'inherit', fontSize: 13.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>
+              Check again
+            </button>
+          )}
+        </div>
+      )}
 
       {table.needsLocation && user?.restaurant && (
         <div style={{ margin: '8px 18px 0', padding: '10px 14px', borderRadius: 12, background: 'var(--amber-bg, #FEF3C7)', color: 'var(--amber, #B45309)', fontSize: 13.5, lineHeight: 1.45 }}>
