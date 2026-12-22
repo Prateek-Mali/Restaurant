@@ -30,8 +30,9 @@ async function getOpenTabs() {
   return data.tabs;
 }
 
-async function checkoutTable(tableId) {
-  const { data } = await api.patch(`/orders/checkout/${tableId}`);
+// orderIds: the orders shown on screen, so only those get marked paid.
+async function checkoutTable(tableId, orderIds) {
+  const { data } = await api.patch(`/orders/checkout/${tableId}`, { orderIds });
   return data;
 }
 

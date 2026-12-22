@@ -138,6 +138,10 @@ async function updateOrderStatus(req, res) {
   if (!order) {
     return res.status(404).json({ success: false, message: 'Order not found' });
   }
+  // Paid and cancelled are final: undoing them would hide cash from sales or bill a customer twice.
+  if (['paid', 'cancelled'].includes(order.status)) {
+    return res.status(400).json({ success: false, message: `This order is already ${order.status} and can't be changed` });
+  }
 
   const cancelling = status === 'cancelled' && order.status !== 'cancelled';
   order.status = status;
@@ -215,17 +219,31 @@ async function checkoutTable(req, res) {
     return res.status(404).json({ success: false, message: 'Table not found' });
   }
 
-  const orders = await Order.find({ table: table._id, status: { $in: UNPAID_STATUSES } });
+  // Only the orders the cashier's screen showed (orderIds), so an order placed while the
+  // customer was paying stays unpaid instead of being marked paid without the money.
+  const filter = { table: table._id, status: { $in: UNPAID_STATUSES } };
+  const seen = req.body?.orderIds;
+  if (seen !== undefined) {
+    if (!Array.isArray(seen) || !seen.every((id) => typeof id === 'string')) {
+      return res.status(400).json({ success: false, message: 'orderIds must be a list of order ids' });
+    }
+    filter._id = { $in: seen };
+  }
+  const orders = await Order.find(filter);
   if (orders.length === 0) {
     return res.status(400).json({ success: false, message: 'This table has no unpaid orders' });
   }
 
   const orderIds = orders.map((o) => o._id);
   await useIngredients(orderIds); // orders settled straight from "placed" were still cooked
-  await Order.updateMany({ _id: { $in: orderIds } }, { status: 'paid' });
+  await Order.updateMany({ _id: { $in: orderIds }, status: { $in: UNPAID_STATUSES } }, { status: 'paid' });
 
-  table.status = 'available';
-  await table.save();
+  // Free the table only if nothing is left to pay.
+  const stillUnpaid = await Order.countDocuments({ table: table._id, status: { $in: UNPAID_STATUSES } });
+  if (!stillUnpaid) {
+    table.status = 'available';
+    await table.save();
+  }
 
   const totalAmount = orders.reduce((sum, o) => sum + o.totalAmount, 0);
 
@@ -233,7 +251,7 @@ async function checkoutTable(req, res) {
   io.to(kitchenRoom(req.restaurantId)).emit(PAYMENT_UPDATED, { table, totalAmount, orderIds });
   io.to(`table:${table.tableId}`).emit(PAYMENT_UPDATED, { table, totalAmount, orderIds });
 
-  res.json({ success: true, table, paidOrderIds: orderIds, totalAmount });
+  res.json({ success: true, table, paidOrderIds: orderIds, totalAmount, stillUnpaid });
 }
 
 module.exports = {

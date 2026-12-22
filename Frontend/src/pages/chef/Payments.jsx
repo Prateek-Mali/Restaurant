@@ -47,11 +47,16 @@ export function Payments() {
     };
   }, [socket]);
 
-  async function handleCheckout(tableMongoId) {
+  async function handleCheckout(tab) {
+    const tableMongoId = tab.table._id;
     setCheckingOutId(tableMongoId);
     try {
-      await orderService.checkoutTable(tableMongoId);
+      const result = await orderService.checkoutTable(tableMongoId, tab.orders.map((o) => o._id));
       setTabs((prev) => prev.filter((t) => t.table._id !== tableMongoId));
+      if (result.stillUnpaid) {
+        alert(`A new order came in for Table ${tab.table.tableNumber} while paying. It is still unpaid.`);
+        loadTabs();
+      }
     } finally {
       setCheckingOutId(null);
       setConfirmingTableId(null);
@@ -118,7 +123,7 @@ export function Payments() {
                 {confirming ? (
                   <div style={{ display: 'flex', gap: 8 }}>
                     <div
-                      onClick={() => handleCheckout(tab.table._id)}
+                      onClick={() => handleCheckout(tab)}
                       style={{
                         flex: 1,
                         textAlign: 'center',
