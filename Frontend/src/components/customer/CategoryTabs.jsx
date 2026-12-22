@@ -62,7 +62,7 @@ export function CategoryTabs({ taxonomy, section, group, subgroup, onChange }) {
 
 function Strip({ children }) {
   return (
-    <div style={{ display: 'flex', gap: 8, padding: '6px 20px', overflowX: 'auto', boxSizing: 'border-box' }}>
+    <div style={{ display: 'flex', gap: 8, padding: '6px 18px', overflowX: 'auto', scrollbarWidth: 'none', boxSizing: 'border-box' }}>
       {children}
     </div>
   );
@@ -71,9 +71,9 @@ function Strip({ children }) {
 // Each level is visually quieter than the one above it, so the hierarchy reads at a
 // glance instead of looking like three identical rows of buttons.
 const VARIANTS = {
-  section: { on: { bg: '#DE5B33', fg: '#fff' }, off: { bg: '#F2EAE0', fg: '#8C8073' }, size: 13, weight: 700 },
-  group: { on: { bg: '#2B2420', fg: '#fff' }, off: { bg: '#FFFFFF', fg: '#5A5148' }, size: 12.5, weight: 600 },
-  sub: { on: { bg: '#FCE3D6', fg: '#C24A26' }, off: { bg: 'transparent', fg: '#8C8073' }, size: 12, weight: 600 },
+  section: { on: { bg: '#1F1A17', fg: '#fff', bd: '#1F1A17' }, off: { bg: '#FFFFFF', fg: '#1F1A17', bd: '#E2D9CD' }, size: 15, weight: 500, pad: '10px 16px' },
+  group: { on: { bg: '#FEF2F2', fg: '#B91C1C', bd: '#FECACA' }, off: { bg: 'transparent', fg: '#57534E', bd: '#EDE6DC' }, size: 14, weight: 500, pad: '7px 13px' },
+  sub: { on: { bg: '#F5EFE7', fg: '#1F1A17', bd: 'transparent' }, off: { bg: 'transparent', fg: '#6B6259', bd: 'transparent' }, size: 13.5, weight: 400, pad: '5px 10px' },
 };
 
 function Chip({ active, onClick, children, variant }) {
@@ -84,16 +84,16 @@ function Chip({ active, onClick, children, variant }) {
     <div
       onClick={onClick}
       style={{
-        padding: variant === 'sub' ? '5px 10px' : '8px 14px',
+        padding: v.pad,
         borderRadius: 999,
         fontSize: v.size,
-        fontWeight: v.weight,
+        fontWeight: active ? Math.max(v.weight, 500) : v.weight,
         whiteSpace: 'nowrap',
         cursor: 'pointer',
         flexShrink: 0,
         background: state.bg,
         color: state.fg,
-        border: variant === 'group' && !active ? '1px solid #E7DCCC' : '1px solid transparent',
+        border: `1px solid ${state.bd}`,
       }}
     >
       {children}

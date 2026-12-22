@@ -1,38 +1,33 @@
-const STAGES = ['Placed', 'Preparing', 'Ready', 'Served'];
+const STAGES = [
+  ['Order placed', 'Sent straight to the kitchen'],
+  ['Preparing', 'Chefs are cooking your dishes'],
+  ['Ready', 'Fresh off the pass'],
+  ['Served', 'Enjoy your meal'],
+];
 
-export function OrderStatusTracker({ stageIndex }) {
+// Vertical stepper: done = green tick, current = red, coming = grey.
+export function OrderStatusTracker({ stageIndex, placedAt }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', marginTop: 24, padding: '0 4px' }}>
-      {STAGES.map((label, i) => {
-        const reached = i <= stageIndex;
-        const circleBg = reached ? '#DE5B33' : '#fff';
-        const circleBorder = reached ? '#DE5B33' : '#E7DCCC';
-        const circleColor = reached ? '#fff' : '#B3ABA1';
-        const lineBg = i < stageIndex ? '#DE5B33' : '#E7DCCC';
-
+    <div style={{ padding: '18px 18px 4px', background: '#FFFFFF', border: '1px solid #EDE6DC', borderRadius: 16 }}>
+      {STAGES.map(([label, sub], i) => {
+        const done = i < stageIndex || stageIndex === STAGES.length - 1;
+        const now = i === stageIndex && !done;
+        const color = done ? '#15803D' : now ? '#DC2626' : '#D6CCBF';
         return (
-          <div key={label} style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, width: 64, flexShrink: 0 }}>
-              <div
-                style={{
-                  width: 26,
-                  height: 26,
-                  borderRadius: 999,
-                  background: circleBg,
-                  border: `2px solid ${circleBorder}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  color: circleColor,
-                }}
-              >
-                {i < stageIndex ? '✓' : i + 1}
+          <div key={label} style={{ display: 'flex', gap: 14 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <div style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, background: done || now ? color : '#FFFFFF', border: `2px solid ${color}`, boxSizing: 'border-box', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 14 }}>
+                {done ? '✓' : now ? <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#fff', animation: 'livePulse 1.4s ease-in-out infinite' }} /> : ''}
               </div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#2B2420', textAlign: 'center' }}>{label}</div>
+              {i < STAGES.length - 1 && <div style={{ width: 2, flex: 1, minHeight: 26, background: i < stageIndex ? '#15803D' : '#EDE6DC' }} />}
             </div>
-            {i < STAGES.length - 1 && <div style={{ flex: 1, height: 2, background: lineBg, marginBottom: 20 }} />}
+            <div style={{ flex: 1, paddingBottom: 18 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                <div style={{ fontWeight: 600, fontSize: 16.5, color: done || now ? '#1F1A17' : '#A8A29E' }}>{label}</div>
+                {i === 0 && placedAt && <div style={{ fontSize: 13.5, color: '#6B6259' }}>{placedAt}</div>}
+              </div>
+              <div style={{ fontSize: 14, color: done || now ? '#57534E' : '#A8A29E', marginTop: 2 }}>{sub}</div>
+            </div>
           </div>
         );
       })}

@@ -11,10 +11,10 @@ const STATUS_LABEL = {
 };
 
 const STATUS_COLOR = {
-  placed: '#DE5B33',
+  placed: '#DC2626',
   preparing: '#B8862C',
-  ready: '#3F8F5F',
-  served: '#8C8073',
+  ready: '#15803D',
+  served: '#6B6259',
 };
 
 // Shown on the menu once a table has an open order, so a customer browsing for
@@ -22,7 +22,7 @@ const STATUS_COLOR = {
 // there's nothing to navigate to yet.
 export function ActiveOrderBanner({ tableId, status, total }) {
   const navigate = useNavigate();
-  const color = STATUS_COLOR[status] || '#8C8073';
+  const color = STATUS_COLOR[status] || '#6B6259';
 
   return (
     <div style={{ display: 'flex', gap: 8, padding: '0 20px 10px', boxSizing: 'border-box', flexShrink: 0 }}>
@@ -43,12 +43,12 @@ export function ActiveOrderBanner({ tableId, status, total }) {
       >
         <div style={{ width: 8, height: 8, borderRadius: 999, background: color, flexShrink: 0, animation: 'livePulse 1.4s ease-in-out infinite' }} />
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: '#2B2420', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#1F1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {STATUS_LABEL[status] || 'Order in progress'}
           </div>
-          <div style={{ fontSize: 11, color: '#8C8073' }}>Tap to track</div>
+          <div style={{ fontSize: 11, color: '#6B6259' }}>Tap to track</div>
         </div>
-        <div style={{ fontSize: 14, color: '#B3ABA1', flexShrink: 0 }}>›</div>
+        <div style={{ fontSize: 14, color: '#A8A29E', flexShrink: 0 }}>›</div>
       </div>
 
       <div
@@ -58,15 +58,15 @@ export function ActiveOrderBanner({ tableId, status, total }) {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#F2EAE0',
+          background: '#F5EFE7',
           borderRadius: 12,
           padding: '10px 14px',
           cursor: 'pointer',
           flexShrink: 0,
         }}
       >
-        <div style={{ fontSize: 10.5, color: '#8C8073', fontWeight: 600 }}>Bill</div>
-        <div style={{ fontFamily: 'Manrope, sans-serif', fontSize: 13.5, fontWeight: 800, color: '#2B2420' }}>
+        <div style={{ fontSize: 10.5, color: '#6B6259', fontWeight: 600 }}>Bill</div>
+        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13.5, fontWeight: 700, color: '#1F1A17' }}>
           {formatCurrency(total)}
         </div>
       </div>

@@ -10,7 +10,7 @@ export function CartSummaryBar({ totalQuantity, subtotal, onClick }) {
         right: 16,
         bottom: 16,
         margin: '0 16px 16px',
-        background: '#2B2420',
+        background: '#1F1A17',
         borderRadius: 16,
         padding: '14px 18px',
         display: 'flex',
@@ -23,7 +23,7 @@ export function CartSummaryBar({ totalQuantity, subtotal, onClick }) {
       <div style={{ color: '#fff', fontSize: 13, fontWeight: 600 }}>
         {totalQuantity} {totalQuantity === 1 ? 'item' : 'items'}
       </div>
-      <div style={{ color: '#fff', fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15 }}>
+      <div style={{ color: '#fff', fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 700, fontSize: 15 }}>
         {formatCurrency(subtotal)} →
       </div>
     </div>
