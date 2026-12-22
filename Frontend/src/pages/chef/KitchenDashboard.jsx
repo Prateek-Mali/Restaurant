@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ServerNote } from '../../components/chef/ServerNote';
 import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
 import { StatusColumn } from '../../components/chef/StatusColumn';
@@ -22,6 +23,17 @@ export function KitchenDashboard() {
   const [now, setNow] = useState(Date.now());
   const [newOrderIds, setNewOrderIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
+
+  function loadOrders() {
+    return orderService
+      .getKitchenOrders()
+      .then((list) => {
+        setOrders(list);
+        setOffline(false);
+      })
+      .catch(() => setOffline(true));
+  }
   const newOrderTimers = useRef([]);
   const { user } = useAuth();
   // Per device: only the kitchen screen next to the printer should auto-print.
@@ -37,10 +49,7 @@ export function KitchenDashboard() {
   nameRef.current = restaurantName;
 
   useEffect(() => {
-    orderService
-      .getKitchenOrders()
-      .then(setOrders)
-      .finally(() => setLoading(false));
+    loadOrders().finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -52,9 +61,7 @@ export function KitchenDashboard() {
     // Safety net: resync from the API periodically in case a socket event is
     // ever missed (e.g. a dropped connection), so the display self-heals
     // instead of silently drifting from reality.
-    const resync = setInterval(() => {
-      orderService.getKitchenOrders().then(setOrders);
-    }, 15000);
+    const resync = setInterval(loadOrders, 15000);
     return () => clearInterval(resync);
   }, []);
 
@@ -68,7 +75,7 @@ export function KitchenDashboard() {
     function joinKitchen() {
       socket.emit('join_kitchen', localStorage.getItem('token'));
       // Resync in case orders changed while disconnected (e.g. a server restart).
-      orderService.getKitchenOrders().then(setOrders);
+      loadOrders();
     }
 
     joinKitchen();
@@ -130,6 +137,7 @@ export function KitchenDashboard() {
   return (
     <div style={{ width: '100%', fontFamily: "'Public Sans', system-ui, sans-serif" }}>
       <div style={{ background: '#1E1812', minHeight: 'calc(100vh - 60px)', padding: '28px 32px 40px', boxSizing: 'border-box' }}>
+        <ServerNote show={offline} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
           <div>
             <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 26, color: '#FDFBF8' }}>

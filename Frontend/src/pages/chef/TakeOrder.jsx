@@ -1,5 +1,6 @@
 import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
 import { useEffect, useState } from 'react';
+import { ServerNote } from '../../components/chef/ServerNote';
 import { useNavigate } from 'react-router-dom';
 import tableService from '../../services/tableService';
 import orderService from '../../services/orderService';
@@ -41,19 +42,22 @@ export function TakeOrder() {
   const [booked, setBooked] = useState({}); // table id → today's next booking
   const [view, setView] = useState(null); // table whose orders are shown
   const [, tick] = useState(0);
+  const [offline, setOffline] = useState(false);
   const canBill = ['admin', 'chef', 'cashier'].includes(user?.role);
 
   async function loadTabs() {
     try {
       const list = await orderService.getOpenTabs();
       setTabs(Object.fromEntries(list.map((t) => [t.table._id, t])));
+      setOffline(false);
     } catch {
-      /* keep the last picture */
+      setOffline(true); // keep the last picture, but say it may be old
     }
   }
 
   useEffect(() => {
-    tableService.getAllTables().then(setTables);
+    const loadTables = () => tableService.getAllTables().then(setTables).catch(() => setOffline(true));
+    loadTables();
     loadTabs();
     reservationService
       .getForDay(new Date().toLocaleDateString('en-CA'))
@@ -64,6 +68,7 @@ export function TakeOrder() {
       })
       .catch(() => {});
     const t = setInterval(() => {
+      loadTables();
       loadTabs();
       tick((n) => n + 1);
     }, 30000);
@@ -113,6 +118,7 @@ export function TakeOrder() {
 
       <QrOrderingSwitch />
 
+      <ServerNote show={offline} />
       {!tables ? (
         <div style={{ color: '#8C8073', fontSize: 14 }}>Loading tables…</div>
       ) : tables.length === 0 ? (

@@ -28,7 +28,7 @@ const input = { padding: '8px 10px', border: '1px solid #E7DCCC', borderRadius: 
 
 // Raw cost of 1 plate of each dish (menu item id → ₹), from its recipe and today's ingredient costs.
 // ponytail: uses today's costs for old orders too; save the cost on each order if prices swing a lot.
-export async function loadPlateCost() {
+async function loadPlateCost() {
   const [menu, ingredients] = await Promise.all([menuService.getAllMenuItems(), ingredientService.getAll()]);
   const cost = Object.fromEntries(ingredients.map((i) => [i._id, i.cost || 0]));
   return Object.fromEntries(menu.map((d) => [d._id, (d.recipe || []).reduce((s, r) => s + r.qty * (cost[r.ingredient] || 0), 0)]));
@@ -39,7 +39,7 @@ const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
 // Totals used by the Reports page and the Excel file. Cancelled orders must already be removed.
 // plateCost (from loadPlateCost) adds raw cost and profit; profit = sales without GST − raw cost.
-export function summarize(list, plateCost = {}) {
+function summarize(list, plateCost = {}) {
   const amt = (o) => o.totalAmount - (o.discount || 0); // what the customer really paid
   const sales = list.reduce((s, o) => s + amt(o), 0);
   const discounts = list.reduce((s, o) => s + (o.discount || 0), 0);
