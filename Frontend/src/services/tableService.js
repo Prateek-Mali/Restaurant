@@ -5,6 +5,11 @@ async function getAllTables() {
   return data.tables;
 }
 
+async function callWaiter(tableId, reason) {
+  const { data } = await api.post(`/tables/call/${tableId}`, { reason });
+  return data;
+}
+
 async function resolveTable(tableId) {
   const { data } = await api.get(`/tables/resolve/${tableId}`);
   return data.table;
@@ -39,4 +44,4 @@ async function setQrOrdering(on) {
   return data.qrOrdering;
 }
 
-export default { getQrOrdering, setQrOrdering, getAllTables, resolveTable, createTable, regenerateQR, setArea, deleteTable };
+export default { callWaiter, getQrOrdering, setQrOrdering, getAllTables, resolveTable, createTable, regenerateQR, setArea, deleteTable };

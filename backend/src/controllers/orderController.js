@@ -10,6 +10,19 @@ const { NEW_ORDER, ORDER_STATUS_UPDATED, PAYMENT_UPDATED } = require('../sockets
 
 const UNPAID_STATUSES = ['placed', 'preparing', 'ready', 'served'];
 const PAY_MODES = ['cash', 'upi', 'card'];
+const TOKEN_AREA = /takeaway|take away|parcel|counter|pickup/i; // tables whose orders get a pickup token
+
+// Next pickup token for today, atomic: today's count + 1, or 1 on a new day.
+async function nextToken(restaurantId) {
+  const today = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+  for (let i = 0; i < 3; i++) {
+    const r =
+      (await Restaurant.findOneAndUpdate({ _id: restaurantId, tokenDay: today }, { $inc: { tokenSeq: 1 } }, { new: true })) ||
+      (await Restaurant.findOneAndUpdate({ _id: restaurantId, tokenDay: { $ne: today } }, { tokenDay: today, tokenSeq: 1 }, { new: true }));
+    if (r) return r.tokenSeq;
+  }
+  return undefined;
+}
 const itemsText = (items) => items.map((i) => `${i.quantity}× ${i.name}`).join(', ');
 
 // One order line priced from the menu (size and add-ons come in as names only).
@@ -123,7 +136,8 @@ async function placeOrder(req, res) {
     await MenuItem.updateMany({ _id: { $in: taken.map(([id]) => id) }, stock: 0 }, { isAvailable: false });
   }
 
-  const order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed' });
+  const token = TOKEN_AREA.test(table.area || '') ? await nextToken(restaurant._id) : undefined;
+  const order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token });
 
   table.status = 'occupied';
   await table.save();

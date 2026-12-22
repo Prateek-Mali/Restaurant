@@ -2,15 +2,25 @@ import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import tableService from '../../services/tableService';
+import reservationService from '../../services/reservationService';
 
 // Waiter picks a table, then orders through that table's own customer menu —
 // same flow and same kitchen alert as a customer scanning the QR.
 export function TakeOrder() {
   const navigate = useNavigate();
   const [tables, setTables] = useState(null);
+  const [booked, setBooked] = useState({}); // table id → today's next booking
 
   useEffect(() => {
     tableService.getAllTables().then(setTables);
+    reservationService
+      .getForDay(new Date().toLocaleDateString('en-CA'))
+      .then((list) => {
+        const next = {};
+        list.filter((r) => r.status === 'booked' && r.table).forEach((r) => (next[r.table._id] = next[r.table._id] || r));
+        setBooked(next);
+      })
+      .catch(() => {});
   }, []);
 
   return (
@@ -43,6 +53,11 @@ export function TakeOrder() {
               <div style={{ fontSize: 12, fontWeight: 600, marginTop: 4, color: t.status === 'occupied' ? '#C24A26' : '#3F8F5F' }}>
                 {t.status === 'occupied' ? 'Occupied' : 'Free'}
               </div>
+              {booked[t._id] && (
+                <div style={{ fontSize: 11.5, fontWeight: 700, marginTop: 4, color: '#B7791F' }}>
+                  Reserved {new Date(booked[t._id].at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · {booked[t._id].name}
+                </div>
+              )}
             </button>
           ))}
         </div>

@@ -29,6 +29,8 @@ const orderSchema = new mongoose.Schema(
     stockUsed: { type: Boolean, default: false },
     // Set when the cashier settles the bill. All orders of one bill share the number.
     billNo: { type: Number, default: null },
+    // Pickup token for orders on a takeaway / counter table (shown on the token screen).
+    token: { type: Number, default: undefined },
     // ₹ off the whole bill, saved on the bill's first order only, so summing it over
     // orders gives the right total. Sales = totalAmount − discount.
     discount: { type: Number, default: 0, min: 0 },

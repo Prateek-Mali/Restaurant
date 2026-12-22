@@ -80,6 +80,13 @@ export function OrderStatus() {
             Table {order.table?.tableNumber} · Placed at {placedAtLabel} · {elapsedLabel}
           </div>
         </div>
+        {order.token && (
+          <div style={{ margin: '14px 0 4px', padding: '14px 16px', borderRadius: 16, background: '#2B2420', color: '#FDFBF8', textAlign: 'center' }}>
+            <div style={{ fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', color: '#D8CFC4' }}>Your token</div>
+            <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 48, lineHeight: 1.1 }}>{order.token}</div>
+            <div style={{ fontSize: 12.5, color: '#D8CFC4' }}>Collect at the counter when this number shows as ready</div>
+          </div>
+        )}
 
         <div style={{ marginTop: 22, padding: 18, background: '#F2EAE0', borderRadius: 16 }}>
           <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 17, color: '#2B2420' }}>{copy.headline}</div>
