@@ -97,6 +97,8 @@ export function Ingredients() {
         Stock goes down by each dish's recipe when the kitchen taps "Start preparing". Track only your costly items.
       </div>
 
+      <StockHistory history={history} days={days} setDays={(d) => { setDays(d); loadHistory(d); }} />
+
       {low.length > 0 && (
         <div style={{ background: 'var(--accent-light, #FEF2F2)', border: '1px solid var(--accent-light, #FEE2E2)', borderRadius: 14, padding: 16, marginBottom: 18 }}>
           <div style={{ fontWeight: 600, color: 'var(--accent-dark, #991B1B)', fontSize: 14.5, marginBottom: 10 }}>Low stock · {low.length} items</div>
@@ -181,7 +183,6 @@ export function Ingredients() {
         </table>
       </div>
 
-      <StockHistory history={history} days={days} setDays={(d) => { setDays(d); loadHistory(d); }} />
     </div>
   );
 }
@@ -198,7 +199,7 @@ function StockHistory({ history, days, setDays }) {
     ['Missing at count', sum((l) => l.type === 'count' && l.qty < 0), 'var(--accent-dark, #B91C1C)'],
   ];
   return (
-    <div style={{ marginTop: 22 }}>
+    <div style={{ marginBottom: 26 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
         <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 700, fontSize: 18, color: 'var(--text, #1F2937)', marginRight: 'auto' }}>Purchase &amp; waste history</div>
         {[7, 30, 90].map((d) => (
