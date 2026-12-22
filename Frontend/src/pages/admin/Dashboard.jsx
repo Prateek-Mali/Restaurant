@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import paymentService from '../../services/paymentService';
 import orderService from '../../services/orderService';
 import tableService from '../../services/tableService';
+import { downloadExcel } from './Reports';
 import { StatCard } from '../../components/admin/StatCard';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getElapsedMinutes } from '../../utils/formatElapsedTime';
@@ -127,8 +128,22 @@ export function Dashboard() {
       <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 24, color: '#2B2420', marginBottom: 4 }}>
         Dashboard
       </div>
-      <div style={{ fontSize: 13, color: '#8C8073', marginBottom: 22 }}>
-        Overview for {new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 22, flexWrap: 'wrap' }}>
+        <div style={{ fontSize: 13, color: '#8C8073' }}>
+          Overview for {new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}
+        </div>
+        <button
+          onClick={() => {
+            const since = new Date();
+            since.setDate(since.getDate() - 29);
+            since.setHours(0, 0, 0, 0);
+            const last30 = allOrders.filter((o) => o.status !== 'cancelled' && new Date(o.createdAt) >= since);
+            downloadExcel(last30, since.toLocaleDateString('en-CA'), new Date().toLocaleDateString('en-CA'));
+          }}
+          style={{ padding: '9px 14px', border: 0, borderRadius: 10, background: '#DE5B33', color: '#FFFFFF', fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}
+        >
+          Download Excel (last 30 days)
+        </button>
       </div>
 
       <QrOrderingSwitch />
