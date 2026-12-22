@@ -10,6 +10,8 @@ const {
   setArea,
   deleteTable,
   callWaiter,
+  getLocation,
+  setLocation,
 } = require('../controllers/tableController');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
 
@@ -21,6 +23,8 @@ router.post('/call/:tableId', callWaiter);
 router.get('/', protect, restrictTo('admin', 'waiter', 'cashier'), getAllTables);
 router.get('/qr-ordering', protect, restrictTo('admin', 'waiter'), getQrOrdering);
 router.patch('/qr-ordering', protect, restrictTo('admin', 'waiter'), setQrOrdering);
+router.get('/location', protect, restrictTo('admin'), getLocation);
+router.patch('/location', protect, restrictTo('admin'), setLocation);
 
 router.use(protect, restrictTo('admin'));
 

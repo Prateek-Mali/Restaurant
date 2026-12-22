@@ -44,4 +44,13 @@ async function setQrOrdering(on) {
   return data.qrOrdering;
 }
 
-export default { callWaiter, getQrOrdering, setQrOrdering, getAllTables, resolveTable, createTable, regenerateQR, setArea, deleteTable };
+async function getLocation() {
+  const { data } = await api.get('/tables/location');
+  return data;
+}
+async function setLocation(body) {
+  const { data } = await api.patch('/tables/location', body);
+  return data;
+}
+
+export default { getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, getAllTables, resolveTable, createTable, regenerateQR, setArea, deleteTable };

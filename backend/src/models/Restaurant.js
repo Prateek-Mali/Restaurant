@@ -17,6 +17,11 @@ const restaurantSchema = new mongoose.Schema(
     qrOrdering: { type: Boolean, default: true },
     // Admin turns on the public "Book a table" page (/book/<restaurant id>).
     onlineBooking: { type: Boolean, default: false },
+    // Location check: customer QR orders are taken only within geoRadius metres of this spot.
+    // Not set = no check (works as before). Staff are never checked.
+    geoLat: { type: Number, default: null, min: -90, max: 90 },
+    geoLng: { type: Number, default: null, min: -180, max: 180 },
+    geoRadius: { type: Number, default: 100, min: 30, max: 1000 },
     // Printed on the customer's bill. GSTIN set = bill shows the GST breakup.
     address: { type: String, trim: true, default: null },
     gstin: { type: String, trim: true, uppercase: true, default: null, match: [/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'GSTIN looks wrong (15 characters, e.g. 08ABCDE1234F1Z5)'] },

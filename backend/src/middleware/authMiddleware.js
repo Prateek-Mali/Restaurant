@@ -7,7 +7,9 @@ const { BLOCK_MESSAGES } = require('../utils/tenant');
 async function userFromToken(token) {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    return await User.findById(decoded.id);
+    const user = await User.findById(decoded.id);
+    if (user?.passwordChangedAt && decoded.iat * 1000 < user.passwordChangedAt.getTime() - 1000) return null; // logged in before a reset
+    return user;
   } catch {
     return null;
   }

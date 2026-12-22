@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { homeFor } from '../../utils/roles';
 
@@ -110,6 +110,9 @@ export function ChefLogin() {
         >
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
+        <div style={{ textAlign: 'center', marginTop: 14 }}>
+          <Link to="/forgot-password" style={{ color: '#DE5B33', fontWeight: 700, fontSize: 13.5 }}>Forgot password?</Link>
+        </div>
       </form>
     </div>
   );

@@ -1,0 +1,24 @@
+# Keeps the free Render server awake and warns when it is down.
+# Every 10 minutes GitHub opens /api/health. If it fails 3 times in a row
+# (about 3 minutes), this run fails and GitHub emails the repo owner.
+# ponytail: GitHub may start scheduled runs a few minutes late, and pauses them after
+# 60 days with no commits; add UptimeRobot (free) if you need stronger cover.
+name: Keep server awake
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check /api/health
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 75 https://restaurant-t2vj.onrender.com/api/health; then exit 0; fi
+            echo "Try $i failed, waiting 30 s"; sleep 30
+          done
+          echo "::error::Server is DOWN: https://restaurant-t2vj.onrender.com/api/health did not answer 3 times"
+          exit 1

@@ -1,5 +1,7 @@
 const { logAction } = require('../utils/activity');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+const { sendMail } = require('../utils/dailySummary');
 const User = require('../models/User');
 const Restaurant = require('../models/Restaurant');
 const { accessBlock } = require('../middleware/authMiddleware');
@@ -31,6 +33,56 @@ async function login(req, res) {
   const token = signToken(user);
 
   res.json({ success: true, token, user: await publicUser(user) });
+}
+
+// ---- Forgot password ----
+const sha256 = (t) => crypto.createHash('sha256').update(t).digest('hex');
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// ponytail: per-visitor limit kept in memory (resets on restart): 5 asks an hour.
+const resetAsks = new Map();
+
+// POST /api/auth/forgot { email } — emails a one-time link that works for 30 minutes.
+// Same answer whether or not the email has an account, so nobody can test which emails exist.
+async function forgotPassword(req, res) {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  if (!email) return res.status(400).json({ success: false, message: 'Enter your email' });
+  if (!process.env.BREVO_API_KEY || !process.env.MAIL_FROM) {
+    return res.status(503).json({ success: false, message: 'Password reset by email is not set up yet. Ask your restaurant admin or the super admin to change it for you.' });
+  }
+  const now = Date.now();
+  const mine = (resetAsks.get(req.ip) || []).filter((t) => now - t < 3600 * 1000);
+  if (mine.length >= 5) return res.status(429).json({ success: false, message: 'Too many tries. Please wait an hour and try again.' });
+  resetAsks.set(req.ip, [...mine, now]);
+
+  const done = { success: true, message: 'If this email has an account, a reset link is on its way. Check your inbox and spam folder.' };
+  const user = await User.findOne({ email, active: true });
+  if (!user) return res.json(done);
+
+  const token = crypto.randomBytes(32).toString('hex');
+  await User.updateOne({ _id: user._id }, { resetHash: sha256(token), resetUntil: new Date(now + 30 * 60 * 1000) });
+  const link = `${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/reset-password?token=${token}`;
+  const sent = await sendMail(
+    [user.email],
+    'Reset your password',
+    `<p>Hi ${esc(user.name)},</p><p>Someone asked to reset the password for this login. Click below to set a new one. The link works once, for 30 minutes.</p><p><a href="${link}" style="background:#DE5B33;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Set a new password</a></p><p>If it wasn't you, ignore this email. Your password stays the same.</p>`
+  ).catch((e) => ({ sent: false, reason: e.message }));
+  if (!sent.sent) console.error('Reset email failed:', sent.reason);
+  res.json(done);
+}
+
+// POST /api/auth/reset { token, password }
+async function resetPassword(req, res) {
+  const { token, password } = req.body || {};
+  if (typeof token !== 'string' || typeof password !== 'string') return res.status(400).json({ success: false, message: 'Bad request' });
+  if (password.length < 8) return res.status(400).json({ success: false, message: 'New password must be at least 8 characters' });
+  const user = await User.findOne({ resetHash: sha256(token), resetUntil: { $gt: new Date() } }).select('+password');
+  if (!user) return res.status(400).json({ success: false, message: 'This reset link is wrong, used, or expired. Ask for a new one.' });
+  user.password = password;
+  user.resetHash = undefined;
+  user.resetUntil = undefined;
+  user.passwordChangedAt = new Date();
+  await user.save();
+  res.json({ success: true, message: 'Password changed. You can sign in now.' });
 }
 
 // What the frontend gets to know about the signed-in account, including which
@@ -163,4 +215,4 @@ async function deleteStaff(req, res) {
   res.json({ success: true, message: 'Staff member removed' });
 }
 
-module.exports = { login, registerStaff, getMe, updateMe, getAllStaff, toggleStaffActive, deleteStaff };
+module.exports = { forgotPassword, resetPassword, login, registerStaff, getMe, updateMe, getAllStaff, toggleStaffActive, deleteStaff };
