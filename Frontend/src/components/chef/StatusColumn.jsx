@@ -1,9 +1,9 @@
 import { OrderCard } from './OrderCard';
 
-export function StatusColumn({ label, color, orders, now, newOrderIds, onAdvance, station }) {
+export function StatusColumn({ label, color, orders, now, newOrderIds, onAdvance, station, hideHeader }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div style={{ display: hideHeader ? 'none' : 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ width: 10, height: 10, borderRadius: 999, background: color }} />
         <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 16, color: '#FFFFFF' }}>
           {label}

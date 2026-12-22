@@ -6,6 +6,7 @@ import { StatusColumn } from '../../components/chef/StatusColumn';
 import { playNewOrderChime } from '../../utils/playNotificationSound';
 import { printKot, stationOf } from '../../utils/printKot';
 import { useAuth } from '../../hooks/useAuth';
+import { useNarrow } from '../../hooks/useNarrow';
 import '../../styles/chef.css';
 
 const COLUMN_DEFS = [
@@ -36,6 +37,9 @@ export function KitchenDashboard() {
   }
   const newOrderTimers = useRef([]);
   const { user } = useAuth();
+  const narrow = useNarrow();
+  // On a phone one column fits: the waiter starts on Ready (food to serve), the kitchen on New.
+  const [showCol, setShowCol] = useState(user?.role === 'waiter' ? 'ready' : 'placed');
   // Per device: only the kitchen screen next to the printer should auto-print.
   const [autoKot, setAutoKot] = useState(() => localStorage.getItem('autoKot') === '1');
   // '' = all stations. A bar tablet picks "Bar" and sees and prints only bar dishes.
@@ -136,18 +140,21 @@ export function KitchenDashboard() {
 
   return (
     <div style={{ width: '100%', fontFamily: "Inter, system-ui, sans-serif" }}>
-      <div style={{ background: 'var(--text, #111111)', minHeight: 'calc(100vh - 60px)', padding: '28px 32px 40px', boxSizing: 'border-box' }}>
+      <div style={{ background: 'var(--text, #111111)', minHeight: narrow ? 'calc(100vh - 106px)' : 'calc(100vh - 60px)', padding: narrow ? '16px 14px 24px' : '28px 32px 40px', boxSizing: 'border-box' }}>
         <ServerNote show={offline} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
           <div>
-            <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 26, color: '#FFFFFF' }}>
-              Kitchen Display
+            <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: narrow ? 20 : 26, color: '#FFFFFF' }}>
+              {narrow ? 'Kitchen' : 'Kitchen Display'}
             </div>
-            <div style={{ fontSize: 13, color: '#A3A3A3', marginTop: 2 }}>
-              Oldest orders float to the top of each column
-            </div>
+            {!narrow && (
+              <div style={{ fontSize: 13, color: '#A3A3A3', marginTop: 2 }}>
+                Oldest orders float to the top of each column
+              </div>
+            )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {!narrow && (<>
             <select
               value={station}
               onChange={(e) => {
@@ -173,6 +180,7 @@ export function KitchenDashboard() {
               />
               Auto-print KOT
             </label>
+            </>)}
             <div
               style={{
                 width: 7,
@@ -191,8 +199,17 @@ export function KitchenDashboard() {
         {loading ? (
           <div style={{ color: '#A3A3A3', fontSize: 14 }}>Loading orders…</div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 20 }}>
-            {columns.map((col) => (
+          <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : 'repeat(3, 1fr)', gap: 20 }}>
+            {narrow && (
+              <div style={{ display: 'flex', background: '#1C1C1C', borderRadius: 12, padding: 4 }}>
+                {columns.map((col) => (
+                  <button key={col.key} onClick={() => setShowCol(col.key)} style={{ flex: 1, border: 0, borderRadius: 9, padding: '10px 4px', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: showCol === col.key ? '#FFFFFF' : 'transparent', color: showCol === col.key ? '#111111' : '#A3A3A3' }}>
+                    {col.label} <span style={{ color: col.color }}>{col.orders.length}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {columns.filter((col) => !narrow || col.key === showCol).map((col) => (
               <StatusColumn
                 key={col.key}
                 label={col.label}
@@ -202,6 +219,7 @@ export function KitchenDashboard() {
                 newOrderIds={newOrderIds}
                 onAdvance={handleAdvance}
                 station={station || undefined}
+                hideHeader={narrow}
               />
             ))}
           </div>

@@ -8,6 +8,7 @@ import { CartLineItem } from '../../components/customer/CartLineItem';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getBestLocation } from '../../utils/location';
+import { useAuth } from '../../hooks/useAuth';
 
 export function Cart() {
   const { tableId } = useParams();
@@ -16,6 +17,8 @@ export function Cart() {
   const [editing, setEditing] = useState(null); // cart line whose size/add-ons are being changed
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
+  const { user } = useAuth();
+  const staff = Boolean(user?.restaurant); // a waiter ordering for a table
 
   async function handlePlaceOrder() {
     setPlacing(true);
@@ -24,7 +27,7 @@ export function Cart() {
       // Only for restaurants that turned on the location check (staff are not checked by the server).
       const { table } = await tableService.resolveTable(tableId).then((t) => ({ table: t })).catch(() => ({ table: null }));
       let location;
-      if (table?.needsLocation) {
+      if (table?.needsLocation && !staff) {
         location = await getBestLocation().catch(() => undefined);
       }
       const order = await orderService.placeOrder({
@@ -32,8 +35,9 @@ export function Cart() {
         location,
         items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons })),
       });
-      localStorage.setItem(`order:${tableId}`, order._id);
       clearCart();
+      if (staff) return navigate('/chef/tables'); // sent to the kitchen; back to the floor
+      localStorage.setItem(`order:${tableId}`, order._id);
       navigate(`/menu/${tableId}/status`);
     } catch (err) {
       setError(err.response?.data?.message || 'Could not place order. Please try again.');
@@ -94,7 +98,7 @@ export function Cart() {
                 cursor: placing ? 'default' : 'pointer',
               }}
             >
-              {placing ? 'Checking location & placing order…' : `Place order · ${formatCurrency(subtotal)}`}
+              {placing ? (staff ? 'Sending…' : 'Checking location & placing order…') : `${staff ? 'Send to kitchen' : 'Place order'} · ${formatCurrency(subtotal)}`}
             </div>
           </div>
         </>

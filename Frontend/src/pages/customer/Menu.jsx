@@ -128,7 +128,7 @@ export function Menu() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: "Inter, system-ui, sans-serif" }}>
       <CustomerHeader tableNumber={table.tableNumber} restaurantName={table.restaurantName} />
-      {hasActiveOrder && <ActiveOrderBanner tableId={tableId} status={latestStatus} total={total} />}
+      {hasActiveOrder && !user?.restaurant && <ActiveOrderBanner tableId={tableId} status={latestStatus} total={total} />}
 
       {where && (
         <div role="status" style={{ margin: '8px 18px 0', padding: '12px 14px', borderRadius: 12, fontSize: 14, lineHeight: 1.45, background: where.code === 'CHECKING' ? 'var(--soft, #F5EFE7)' : 'var(--accent-light, #FEF2F2)', color: where.code === 'CHECKING' ? 'var(--muted, #57534E)' : 'var(--accent-dark, #B91C1C)' }}>
@@ -147,13 +147,16 @@ export function Menu() {
         </div>
       )}
 
-      {table.needsLocation && user?.restaurant && (
-        <div style={{ margin: '8px 18px 0', padding: '10px 14px', borderRadius: 12, background: 'var(--amber-bg, #FEF3C7)', color: 'var(--amber, #B45309)', fontSize: 13.5, lineHeight: 1.45 }}>
-          Location check is ON, but it is skipped for you because you are signed in as staff. To test it as a customer, open this QR on a phone that is not signed in (or in a private window).
-        </div>
+      {/* Staff (waiter) taking an order: one slim bar back to the tables; customer extras are hidden. */}
+      {user?.restaurant && (
+        <button onClick={() => navigate('/chef/tables')} style={{ display: 'flex', alignItems: 'center', gap: 8, width: 'calc(100% - 36px)', margin: '8px 18px 0', padding: '10px 14px', border: 0, borderRadius: 12, background: 'var(--text, #1F1A17)', color: '#fff', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
+          <span aria-hidden="true">←</span>
+          <span style={{ flex: 1 }}>Tables</span>
+          <span style={{ fontWeight: 500, opacity: 0.8 }}>Ordering for Table {table.tableNumber}</span>
+        </button>
       )}
 
-      {paused && (
+      {paused && !user?.restaurant && (
         <div style={{ margin: '8px 20px 0', padding: '12px 14px', borderRadius: 12, background: 'var(--accent-light, #FEF2F2)', color: 'var(--accent-dark, #B91C1C)', fontSize: 13, fontWeight: 600 }}>
           Ordering from the phone is turned off right now. You can still see the menu, but you can't order. Please ask a waiter to take your order.
         </div>
@@ -234,14 +237,14 @@ export function Menu() {
       )}
 
       {/* Call waiter: rings on the staff screens. */}
-      <button
+      {!user?.restaurant && <button
         onClick={() => setCalling(true)}
         aria-label="Call waiter"
         style={{ position: 'fixed', right: 16, bottom: totalQuantity > 0 ? 92 : 20, zIndex: 40, border: 0, borderRadius: 999, height: 48, display: 'flex', alignItems: 'center', gap: 8, padding: '0 18px', background: 'var(--text, #1F1A17)', color: '#fff', fontWeight: 500, fontSize: 15, boxShadow: '0 6px 18px rgba(0,0,0,0.2)', cursor: 'pointer', fontFamily: 'inherit' }}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></svg>
         Call waiter
-      </button>
+      </button>}
       {callMsg && (
         <div role="status" style={{ position: 'fixed', left: 16, right: 16, bottom: totalQuantity > 0 ? 150 : 78, zIndex: 40, padding: '12px 14px', borderRadius: 12, background: '#FFFFFF', border: '1px solid var(--border, #EDE6DC)', color: 'var(--text, #1F1A17)', fontSize: 14.5, fontWeight: 500, textAlign: 'center', boxShadow: '0 6px 18px rgba(0,0,0,0.12)' }}>
           {callMsg}
