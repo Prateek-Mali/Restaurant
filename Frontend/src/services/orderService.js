@@ -36,7 +36,13 @@ async function checkoutTable(tableId, orderIds, discount) {
   return data;
 }
 
+async function moveTable(from, to) {
+  const { data } = await api.patch('/orders/move-table', { from, to });
+  return data;
+}
+
 export default {
+  moveTable,
   getKitchenOrders,
   updateOrderStatus,
   placeOrder,

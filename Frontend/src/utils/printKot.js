@@ -4,9 +4,13 @@
 // open the kitchen screen in Chrome started with --kiosk-printing.
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-export function printKot(order, restaurantName = '') {
+// station: print only that station's lines (e.g. 'Bar'); '' = Kitchen; undefined = all.
+export const stationOf = (it) => it.station || 'Kitchen';
+export function printKot(order, restaurantName = '', station) {
+  const lines = station ? order.items.filter((it) => stationOf(it) === station) : order.items;
+  if (!lines.length) return; // nothing for this station
   const time = new Date(order.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const items = order.items.map((it) => `<tr><td class="q">${it.quantity} ×</td><td>${esc(it.name)}</td></tr>`).join('');
+  const items = lines.map((it) => `<tr><td class="q">${it.quantity} ×</td><td>${esc(it.name)}</td></tr>`).join('');
 
   const html = `<!doctype html><html><head><style>
     @page { size: 80mm auto; margin: 3mm; }
@@ -17,7 +21,7 @@ export function printKot(order, restaurantName = '') {
     table { width: 100%; border-collapse: collapse; font-size: 15px; }
     td { padding: 2px 0; vertical-align: top; } .q { width: 38px; font-weight: bold; }
   </style></head><body>
-    <h1>KOT${restaurantName ? ` · ${esc(restaurantName)}` : ''}</h1>
+    <h1>KOT${station ? ` · ${esc(station)}` : ''}${restaurantName ? ` · ${esc(restaurantName)}` : ''}</h1>
     <div class="row"><span>Table ${esc(order.table?.tableNumber ?? '-')}${order.table?.area ? ` · ${esc(order.table.area)}` : ''}</span><span>${time}</span></div>
     <div>#${esc(order._id.slice(-6).toUpperCase())}</div>
     <hr /><table>${items}</table><hr />

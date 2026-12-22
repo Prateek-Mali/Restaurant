@@ -7,6 +7,7 @@ const {
   checkoutTable,
   updateOrderStatus,
   getAllOrders,
+  moveTable,
 } = require('../controllers/orderController');
 const { protect, restrictTo, optionalAuth } = require('../middleware/authMiddleware');
 
@@ -23,6 +24,7 @@ router.patch('/:id/status', protect, restrictTo('admin', 'chef', 'waiter'), upda
 // Bills: cashier / reception settles them.
 router.get('/open-tabs', protect, restrictTo('admin', 'chef', 'cashier'), getOpenTabs);
 router.patch('/checkout/:tableId', protect, restrictTo('admin', 'chef', 'cashier'), checkoutTable);
+router.patch('/move-table', protect, restrictTo('admin', 'cashier', 'waiter'), moveTable);
 
 // Admin only
 router.get('/', protect, restrictTo('admin'), getAllOrders);

@@ -8,6 +8,8 @@ const orderItemSchema = new mongoose.Schema(
     quantity: { type: Number, required: true, min: 1 },
     // Share of the recipe one plate uses (Half = 0.5). Used for stock and profit.
     portion: { type: Number, default: 1 },
+    // Copied from the dish: which station's screen and KOT shows this line.
+    station: { type: String, default: '' },
   },
   { _id: false }
 );

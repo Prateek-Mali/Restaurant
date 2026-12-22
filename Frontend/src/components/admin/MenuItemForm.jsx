@@ -129,6 +129,15 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
             )}
           </Field>
 
+          <Field label="Station (who makes it; empty = Kitchen)">
+            <input list="stations" value={form.station || ''} onChange={(e) => onChange({ ...form, station: e.target.value })} placeholder="Kitchen" style={inputStyle} />
+            <datalist id="stations">
+              <option value="Kitchen" />
+              <option value="Bar" />
+              <option value="Tandoor" />
+            </datalist>
+          </Field>
+
           <Field label="Stock left (leave empty = no limit)">
             <input
               type="number"
