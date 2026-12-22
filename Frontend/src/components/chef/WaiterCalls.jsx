@@ -16,9 +16,11 @@ export function WaiterCalls() {
       setCalls((list) => [...list, c]);
       playNewOrderChime();
     };
+    const onBooking = (b) => onCall({ id: b.id, at: new Date(), title: 'New booking request', reason: `${b.name} · ${b.people} people · ${new Date(b.at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` });
     join();
     socket.on('connect', join);
     socket.on('waiter_call', onCall);
+    socket.on('booking_request', onBooking);
     const timer = setInterval(() => {
       setCalls((list) => list.filter((c) => Date.now() - new Date(c.at) < 15 * 60000));
       tick((n) => n + 1);
@@ -26,6 +28,7 @@ export function WaiterCalls() {
     return () => {
       socket.off('connect', join);
       socket.off('waiter_call', onCall);
+      socket.off('booking_request', onBooking);
       clearInterval(timer);
     };
   }, [socket]);
@@ -37,11 +40,10 @@ export function WaiterCalls() {
         const min = Math.floor((Date.now() - new Date(c.at)) / 60000);
         return (
           <div key={c.id} role="alert" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 14, background: '#DE5B33', color: '#fff', boxShadow: '0 6px 20px rgba(0,0,0,0.18)', fontFamily: "'Public Sans', system-ui, sans-serif" }}>
-            <div style={{ fontSize: 22 }}>🔔</div>
+            <div style={{ fontSize: 22 }}>{c.title ? '📅' : '🔔'}</div>
             <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 800, fontSize: 15 }}>
-                Table {c.tableNumber}
-                {c.area ? ` · ${c.area}` : ''}
+                {c.title || `Table ${c.tableNumber}${c.area ? ` · ${c.area}` : ''}`}
               </div>
               <div style={{ fontSize: 13 }}>
                 {c.reason} · {min ? `${min} min ago` : 'just now'}

@@ -15,6 +15,7 @@ const reservationRoutes = require('./routes/reservationRoutes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
+app.set('trust proxy', 1); // Render/Vercel proxy: req.ip is the visitor's address
 
 // Reflects whatever origin the request came from. Safe here since auth uses a
 // Bearer token in headers, not cookies — there's no session to leak cross-origin.

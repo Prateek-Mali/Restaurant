@@ -15,6 +15,8 @@ const restaurantSchema = new mongoose.Schema(
     paidUntil: { type: Date, default: null },
     // Admin or waiter can pause customer QR ordering (e.g. in a rush). Staff can still order.
     qrOrdering: { type: Boolean, default: true },
+    // Admin turns on the public "Book a table" page (/book/<restaurant id>).
+    onlineBooking: { type: Boolean, default: false },
     // Printed on the customer's bill. GSTIN set = bill shows the GST breakup.
     address: { type: String, trim: true, default: null },
     gstin: { type: String, trim: true, uppercase: true, default: null, match: [/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'GSTIN looks wrong (15 characters, e.g. 08ABCDE1234F1Z5)'] },

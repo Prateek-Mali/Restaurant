@@ -10,7 +10,9 @@ const reservationSchema = new mongoose.Schema(
     at: { type: Date, required: true },
     table: { type: mongoose.Schema.Types.ObjectId, ref: 'Table', default: null },
     note: { type: String, trim: true, maxlength: [200, 'Note is too long (200 letters max)'], default: '' },
-    status: { type: String, enum: ['booked', 'seated', 'cancelled', 'noshow'], default: 'booked' },
+    // requested = sent by a customer online, waiting for staff to confirm.
+    status: { type: String, enum: ['requested', 'booked', 'seated', 'cancelled', 'noshow'], default: 'booked' },
+    source: { type: String, enum: ['staff', 'online'], default: 'staff' },
     by: { type: String, default: '' },
   },
   { timestamps: true }
