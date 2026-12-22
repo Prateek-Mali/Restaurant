@@ -2,8 +2,8 @@ import { formatCurrency } from '../../utils/formatCurrency';
 
 // Simple charts for Reports, drawn with plain divs (no chart library).
 const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, padding: 20 };
-const title = { fontWeight: 600, fontSize: 15, color: 'var(--text, #1F2937)', marginBottom: 4 };
-const sub = { fontSize: 12.5, color: 'var(--muted, #6B7280)', marginBottom: 14 };
+const title = { fontWeight: 600, fontSize: 'var(--fs-15, 15px)', color: 'var(--text, #1F2937)', marginBottom: 4 };
+const sub = { fontSize: 'var(--fs-12-5, 12.5px)', color: 'var(--muted, #6B7280)', marginBottom: 14 };
 const COST = 'var(--amber, #B45309)';
 const GST = 'var(--blue, #2563EB)';
 const PROFIT = 'var(--green, #15803D)';
@@ -12,7 +12,7 @@ const share = (part, whole) => (whole > 0 ? Math.max(0, (part / whole) * 100) : 
 
 function Dot({ color, label, value }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--text, #1F2937)' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--fs-13-5, 13.5px)', color: 'var(--text, #1F2937)' }}>
       <span style={{ width: 10, height: 10, borderRadius: 3, background: color, flexShrink: 0 }} />
       <span style={{ flex: 1 }}>{label}</span>
       <b style={{ fontWeight: 600 }}>{value}</b>
@@ -66,7 +66,7 @@ export function ReportCharts({ sales, gst, rawCost, profit, days, dishes }) {
         </div>
         <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
           {daily.map(([d]) => (
-            <div key={d} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: 11, color: 'var(--muted, #6B7280)', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+            <div key={d} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: 'var(--fs-11, 11px)', color: 'var(--muted, #6B7280)', overflow: 'hidden', whiteSpace: 'nowrap' }}>
               {daily.length <= 10 ? new Date(`${d}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' }) : Number(d.slice(8))}
             </div>
           ))}
@@ -79,7 +79,7 @@ export function ReportCharts({ sales, gst, rawCost, profit, days, dishes }) {
         <div style={{ display: 'grid', gap: 10 }}>
           {best.map(([name, v]) => (
             <div key={name}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, color: 'var(--text, #1F2937)', marginBottom: 4 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--fs-13-5, 13.5px)', color: 'var(--text, #1F2937)', marginBottom: 4 }}>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
                 <b style={{ fontWeight: 600, color: v.profit >= 0 ? PROFIT : LOSS }}>{formatCurrency(v.profit)}</b>
               </div>

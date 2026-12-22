@@ -5,9 +5,9 @@ import { formatCurrency } from '../../utils/formatCurrency';
 
 const UNITS = ['g', 'kg', 'ml', 'L', 'pcs'];
 const EMPTY = { name: '', unit: 'g', stock: '', alertAt: '', cost: '', supplierName: '', supplierPhone: '' };
-const input = { padding: '9px 10px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 13.5, background: '#FFFFFF', minWidth: 0 };
-const btn = { padding: '8px 12px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 13, fontWeight: 500, background: '#FFFFFF', color: 'var(--muted, #374151)', cursor: 'pointer' };
-const cell = { padding: '12px 10px', borderTop: '1px solid var(--border, #E5E7EB)', fontSize: 13.5, color: 'var(--text, #1F2937)', verticalAlign: 'middle' };
+const input = { padding: '9px 10px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 'var(--fs-13-5, 13.5px)', background: '#FFFFFF', minWidth: 0 };
+const btn = { padding: '8px 12px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 'var(--fs-13, 13px)', fontWeight: 500, background: '#FFFFFF', color: 'var(--muted, #374151)', cursor: 'pointer' };
+const cell = { padding: '12px 10px', borderTop: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-13-5, 13.5px)', color: 'var(--text, #1F2937)', verticalAlign: 'middle' };
 
 export function Ingredients() {
   const { user } = useAuth();
@@ -93,7 +93,7 @@ export function Ingredients() {
   return (
     <div>
       <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)', marginBottom: 4 }}>Ingredients &amp; stock</div>
-      <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginBottom: 18 }}>
+      <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginBottom: 18 }}>
         Stock goes down by each dish's recipe when the kitchen taps "Start preparing". Track only your costly items.
       </div>
 
@@ -101,10 +101,10 @@ export function Ingredients() {
 
       {low.length > 0 && (
         <div style={{ background: 'var(--accent-light, #FEF2F2)', border: '1px solid var(--accent-light, #FEE2E2)', borderRadius: 14, padding: 16, marginBottom: 18 }}>
-          <div style={{ fontWeight: 600, color: 'var(--accent-dark, #991B1B)', fontSize: 14.5, marginBottom: 10 }}>Low stock · {low.length} items</div>
+          <div style={{ fontWeight: 600, color: 'var(--accent-dark, #991B1B)', fontSize: 'var(--fs-14-5, 14.5px)', marginBottom: 10 }}>Low stock · {low.length} items</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
             {low.map((i) => (
-              <span key={i._id} style={{ background: '#FFFFFF', border: '1px solid var(--border, #FECACA)', borderRadius: 999, padding: '4px 10px', fontSize: 13, color: 'var(--muted, #374151)' }}>
+              <span key={i._id} style={{ background: '#FFFFFF', border: '1px solid var(--border, #FECACA)', borderRadius: 999, padding: '4px 10px', fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #374151)' }}>
                 {i.name} <span style={{ color: i.stock < 0 ? 'var(--accent, #DC2626)' : 'var(--muted, #6B7280)' }}>· {qtyText(i.stock)} {i.unit}</span>
               </span>
             ))}
@@ -120,7 +120,7 @@ export function Ingredients() {
       )}
 
       <div style={{ background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, padding: 16, marginBottom: 18 }}>
-        <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text, #1F2937)', marginBottom: 10 }}>{editingId ? `Edit ${form.name}` : 'Add ingredient'}</div>
+        <div style={{ fontWeight: 600, fontSize: 'var(--fs-14, 14px)', color: 'var(--text, #1F2937)', marginBottom: 10 }}>{editingId ? `Edit ${form.name}` : 'Add ingredient'}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8 }}>
           <input placeholder="Name (e.g. Paneer)" value={form.name} onChange={set('name')} style={input} />
           <select value={form.unit} onChange={set('unit')} style={input}>
@@ -134,7 +134,7 @@ export function Ingredients() {
           <input placeholder="Supplier name" value={form.supplierName} onChange={set('supplierName')} style={input} />
           <input placeholder="Supplier WhatsApp no." value={form.supplierPhone} onChange={set('supplierPhone')} style={input} />
         </div>
-        {error && <div style={{ color: 'var(--accent-dark, #B91C1C)', fontSize: 13, marginTop: 8 }}>{error}</div>}
+        {error && <div style={{ color: 'var(--accent-dark, #B91C1C)', fontSize: 'var(--fs-13, 13px)', marginTop: 8 }}>{error}</div>}
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <button onClick={save} disabled={!form.name} style={{ ...btn, background: 'var(--accent, #DC2626)', color: '#FFFFFF', border: 0, opacity: form.name ? 1 : 0.5 }}>
             {editingId ? 'Save' : 'Add'}
@@ -150,7 +150,7 @@ export function Ingredients() {
       <div style={{ background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ textAlign: 'left', fontSize: 11.5, color: 'var(--muted, #6B7280)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+            <tr style={{ textAlign: 'left', fontSize: 'var(--fs-11-5, 11.5px)', color: 'var(--muted, #6B7280)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
               {['Ingredient', 'In stock', 'Alert at', 'Cost', 'Supplier', ''].map((h) => (
                 <th key={h} style={{ padding: '12px 10px', fontWeight: 600 }}>{h}</th>
               ))}
@@ -169,7 +169,7 @@ export function Ingredients() {
                 <td style={{ ...cell, fontWeight: 600, color: isLow(i) ? 'var(--accent-dark, #B91C1C)' : 'var(--green, #15803D)' }}>{qtyText(i.stock)} {i.unit}</td>
                 <td style={cell}>{i.alertAt ? `${qtyText(i.alertAt)} ${i.unit}` : '—'}</td>
                 <td style={cell}>{i.cost ? `${formatCurrency(i.cost)} / ${i.unit}` : '—'}</td>
-                <td style={cell}>{i.supplierName || '—'}{i.supplierPhone ? <div style={{ fontSize: 12, color: 'var(--muted, #6B7280)' }}>{i.supplierPhone}</div> : null}</td>
+                <td style={cell}>{i.supplierName || '—'}{i.supplierPhone ? <div style={{ fontSize: 'var(--fs-12, 12px)', color: 'var(--muted, #6B7280)' }}>{i.supplierPhone}</div> : null}</td>
                 <td style={{ ...cell, whiteSpace: 'nowrap' }}>
                   <button onClick={() => received(i)} style={btn}>+ Received</button>{' '}
                   <button onClick={() => waste(i)} style={btn}>Waste</button>{' '}
@@ -211,7 +211,7 @@ function StockHistory({ history, days, setDays }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, marginBottom: 12 }}>
         {cards.map(([label, value, color]) => (
           <div key={label} style={{ background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 14, padding: 14 }}>
-            <div style={{ fontSize: 12, color: 'var(--muted, #6B7280)' }}>{label}</div>
+            <div style={{ fontSize: 'var(--fs-12, 12px)', color: 'var(--muted, #6B7280)' }}>{label}</div>
             <div style={{ fontWeight: 700, fontSize: 20, color }}>{formatCurrency(value)}</div>
           </div>
         ))}
@@ -219,7 +219,7 @@ function StockHistory({ history, days, setDays }) {
       <div style={{ background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ textAlign: 'left', fontSize: 11.5, color: 'var(--muted, #6B7280)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+            <tr style={{ textAlign: 'left', fontSize: 'var(--fs-11-5, 11.5px)', color: 'var(--muted, #6B7280)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
               {['When', 'Type', 'Ingredient', 'Qty', '₹', 'Note', 'By'].map((h) => (
                 <th key={h} style={{ padding: '12px 10px', fontWeight: 600 }}>{h}</th>
               ))}

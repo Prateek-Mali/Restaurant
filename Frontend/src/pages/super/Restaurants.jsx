@@ -74,14 +74,14 @@ export function Restaurants() {
 
       <Card style={{ padding: 0, overflow: 'hidden' }}>
         {loading ? (
-          <div style={{ padding: 24, color: C.muted, fontSize: 14 }}>Loading…</div>
+          <div style={{ padding: 24, color: C.muted, fontSize: 'var(--fs-14, 14px)' }}>Loading…</div>
         ) : restaurants.length === 0 ? (
-          <div style={{ padding: 32, color: C.muted, fontSize: 14, textAlign: 'center' }}>No restaurants yet. Add your first one.</div>
+          <div style={{ padding: 32, color: C.muted, fontSize: 'var(--fs-14, 14px)', textAlign: 'center' }}>No restaurants yet. Add your first one.</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', minWidth: 900, borderCollapse: 'collapse', fontSize: 13.5 }}>
+          <table style={{ width: '100%', minWidth: 900, borderCollapse: 'collapse', fontSize: 'var(--fs-13-5, 13.5px)' }}>
             <thead>
-              <tr style={{ textAlign: 'left', color: C.muted, fontSize: 12 }}>
+              <tr style={{ textAlign: 'left', color: C.muted, fontSize: 'var(--fs-12, 12px)' }}>
                 {['Restaurant', 'Status', 'Paid until', 'Tables', 'Orders today', 'Revenue today', 'Last order', 'Errors 24 h', ''].map((h) => (
                   <th key={h} style={{ padding: '10px 14px', fontWeight: 600 }}>{h}</th>
                 ))}
@@ -92,7 +92,7 @@ export function Restaurants() {
                 <tr key={r._id} style={{ borderTop: `1px solid ${C.line}`, color: C.ink }}>
                   <td style={cell}>
                     <div onClick={() => navigate(`/super/restaurants/${r._id}`)} style={{ fontWeight: 700, cursor: 'pointer' }}>{r.name}</div>
-                    <div style={{ fontSize: 12, color: C.muted }}>{[r.city, r.ownerName, r.ownerPhone].filter(Boolean).join(' · ') || '—'}</div>
+                    <div style={{ fontSize: 'var(--fs-12, 12px)', color: C.muted }}>{[r.city, r.ownerName, r.ownerPhone].filter(Boolean).join(' · ') || '—'}</div>
                   </td>
                   <td style={cell}><StatusBadge blockReason={r.blockReason} /></td>
                   <td style={cell}>{dateText(r.paidUntil)}</td>
@@ -133,11 +133,11 @@ const cell = { padding: '12px 14px', verticalAlign: 'middle' };
 function Stat({ label, value, note, alert, onClick }) {
   return (
     <Card style={{ padding: 16, cursor: onClick ? 'pointer' : 'default', borderColor: alert ? C.accent : C.line }}>
-      <div style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>{label}</div>
+      <div style={{ fontSize: 'var(--fs-12, 12px)', color: C.muted, fontWeight: 600 }}>{label}</div>
       <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 20, color: alert ? C.accentInk : C.ink, marginTop: 4 }} onClick={onClick}>
         {value}
       </div>
-      {note && <div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>{note}</div>}
+      {note && <div style={{ fontSize: 'var(--fs-11-5, 11.5px)', color: C.muted, marginTop: 2 }}>{note}</div>}
     </Card>
   );
 }
@@ -184,7 +184,7 @@ function AddRestaurant({ onClose, onCreated }) {
         </div>
         <Field label="Owner email (for your records)" type="email" value={form.ownerEmail} onChange={set('ownerEmail')} />
 
-        <div style={{ fontWeight: 800, fontSize: 14, color: C.ink, margin: '8px 0 12px', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>Their admin login</div>
+        <div style={{ fontWeight: 800, fontSize: 'var(--fs-14, 14px)', color: C.ink, margin: '8px 0 12px', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>Their admin login</div>
         <Field label="Name" value={form.adminName} onChange={set('adminName')} placeholder={form.ownerName || 'Owner'} />
         <div style={two}>
           <Field label="Login email" type="email" value={form.adminEmail} onChange={set('adminEmail')} required />

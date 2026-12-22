@@ -29,9 +29,9 @@ export function TableCard({ table, restaurantName, onView, onRegenerate, onArea,
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
         <div style={{ fontWeight: 600, fontSize: 18, color: 'var(--text, #1F2937)' }}>
           Table {table.tableNumber}
-          {busy && <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 500, color: 'var(--amber, #B45309)', background: 'var(--amber-bg, #FEF3C7)', borderRadius: 999, padding: '2px 8px', verticalAlign: 'middle' }}>In use</span>}
+          {busy && <span style={{ marginLeft: 8, fontSize: 'var(--fs-12, 12px)', fontWeight: 500, color: 'var(--amber, #B45309)', background: 'var(--amber-bg, #FEF3C7)', borderRadius: 999, padding: '2px 8px', verticalAlign: 'middle' }}>In use</span>}
         </div>
-        <div onClick={() => onArea(table)} title="Change area" style={{ fontSize: 13, color: table.area ? 'var(--muted, #4B5563)' : 'var(--faint, #9CA3AF)', cursor: 'pointer' }}>
+        <div onClick={() => onArea(table)} title="Change area" style={{ fontSize: 'var(--fs-13, 13px)', color: table.area ? 'var(--muted, #4B5563)' : 'var(--faint, #9CA3AF)', cursor: 'pointer' }}>
           {table.area || '+ Area'}
         </div>
       </div>
@@ -41,7 +41,7 @@ export function TableCard({ table, restaurantName, onView, onRegenerate, onArea,
       </div>
 
       {confirmingRegen ? (
-        <div style={{ background: 'var(--accent-light, #FEF2F2)', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: 'var(--accent-dark, #991B1B)' }}>
+        <div style={{ background: 'var(--accent-light, #FEF2F2)', borderRadius: 10, padding: '10px 12px', fontSize: 'var(--fs-13, 13px)', color: 'var(--accent-dark, #991B1B)' }}>
           The old printed QR will stop working.
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
             <button onClick={() => { onRegenerate(table._id); setConfirmingRegen(false); }} style={{ flex: 1, padding: 8, border: 0, borderRadius: 8, background: 'var(--accent, #DC2626)', color: '#fff', fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -54,7 +54,7 @@ export function TableCard({ table, restaurantName, onView, onRegenerate, onArea,
         </div>
       ) : (
         <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
-          <button onClick={() => printQr(table, restaurantName)} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 40, border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, background: '#FFFFFF', color: 'var(--muted, #374151)', fontWeight: 500, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <button onClick={() => printQr(table, restaurantName)} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 40, border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, background: '#FFFFFF', color: 'var(--muted, #374151)', fontWeight: 500, fontSize: 'var(--fs-14, 14px)', cursor: 'pointer', fontFamily: 'inherit' }}>
             {svg('M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z', 'var(--muted, #374151)')}
             Print
           </button>

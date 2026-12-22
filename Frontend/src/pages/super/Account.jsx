@@ -45,7 +45,7 @@ export function Account() {
           <div style={{ borderTop: `1px solid ${C.line}`, margin: '6px 0 16px' }} />
           <Field label="Current password" type="password" value={form.currentPassword} onChange={set('currentPassword')} required hint="Needed to confirm it's you" autoComplete="current-password" />
           <ErrorText>{error}</ErrorText>
-          {done && <div style={{ color: C.good, fontSize: 13, fontWeight: 600, margin: '4px 0 12px' }}>{done}</div>}
+          {done && <div style={{ color: C.good, fontSize: 'var(--fs-13, 13px)', fontWeight: 600, margin: '4px 0 12px' }}>{done}</div>}
           <Btn kind="primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</Btn>
         </form>
       </Card>

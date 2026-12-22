@@ -61,7 +61,7 @@ export function Dashboard() {
   }, []);
 
   if (loading) {
-    return <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>Loading dashboard…</div>;
+    return <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Loading dashboard…</div>;
   }
 
   const revenueByDate = revenue.revenueByDate;
@@ -136,7 +136,7 @@ export function Dashboard() {
 
   const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: isNew ? 18 : 14, padding: '22px 24px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' };
   const cardTitle = { fontWeight: 600, fontSize: 19, color: 'var(--text, #1F2937)' };
-  const outlineBtn = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 16px', border: '1px solid var(--border-strong, #D1D5DB)', borderRadius: 10, background: '#FFFFFF', color: 'var(--text, #1F2937)', fontWeight: 600, fontSize: 14, cursor: 'pointer', textDecoration: 'none', fontFamily: 'inherit' };
+  const outlineBtn = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 16px', border: '1px solid var(--border-strong, #D1D5DB)', borderRadius: 10, background: '#FFFFFF', color: 'var(--text, #1F2937)', fontWeight: 600, fontSize: 'var(--fs-14, 14px)', cursor: 'pointer', textDecoration: 'none', fontFamily: 'inherit' };
   const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px 0', borderBottom: '1px solid #F0F0F0' };
 
   return (
@@ -144,7 +144,7 @@ export function Dashboard() {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 26, flexWrap: 'wrap' }}>
         <div>
           <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Dashboard</div>
-          <div style={{ fontSize: 15, color: 'var(--muted, #4B5563)', marginTop: 4 }}>
+          <div style={{ fontSize: 'var(--fs-15, 15px)', color: 'var(--muted, #4B5563)', marginTop: 4 }}>
             Today · {new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })} · This week {formatCurrency(thisWeek)} · This month {formatCurrency(thisMonth)}
           </div>
         </div>
@@ -174,13 +174,13 @@ export function Dashboard() {
       <div style={{ ...card, marginBottom: 24 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 20 }}>
           <div style={cardTitle}>Sales by hour</div>
-          <div style={{ fontSize: 14, color: 'var(--muted, #4B5563)' }}>{peakHour >= 0 ? `Peak: ${hourLong(peakHour)} (${formatCurrency(byHour[peakHour])})` : 'No sales yet today'}</div>
+          <div style={{ fontSize: 'var(--fs-14, 14px)', color: 'var(--muted, #4B5563)' }}>{peakHour >= 0 ? `Peak: ${hourLong(peakHour)} (${formatCurrency(byHour[peakHour])})` : 'No sales yet today'}</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, height: 200 }}>
           {hourBars.map((b) => (
             <div key={b.hour} title={`${hourLong(b.hour)}: ${formatCurrency(b.value)}`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
-              <div style={{ width: '100%', height: b.pct, minHeight: 6, background: isNew ? (b.hour === peakHour ? '#F2A625' : '#1B1A17') : b.hour === peakHour ? 'var(--accent, #DC2626)' : 'var(--border, #E5E7EB)', borderRadius: isNew ? '6px 6px 0 0' : '6px 6px 2px 2px', ...(isNew && !b.value ? { background: 'var(--soft, #F5F3EE)' } : null) }} />
-              <div style={{ fontSize: 12, color: 'var(--muted, #6B7280)', marginTop: 8 }}>{hourLabel(b.hour)}</div>
+              <div style={{ width: '100%', height: b.pct, minHeight: 6, background: isNew ? (b.hour === peakHour ? 'var(--brass, #F2A625)' : 'var(--accent, #1B1A17)') : b.hour === peakHour ? 'var(--accent, #DC2626)' : 'var(--border, #E5E7EB)', borderRadius: isNew ? '6px 6px 0 0' : '6px 6px 2px 2px', ...(isNew && !b.value ? { background: 'var(--soft, #F5F3EE)' } : null) }} />
+              <div style={{ fontSize: 'var(--fs-12, 12px)', color: 'var(--muted, #6B7280)', marginTop: 8 }}>{hourLabel(b.hour)}</div>
             </div>
           ))}
         </div>
@@ -190,7 +190,7 @@ export function Dashboard() {
         <div style={card}>
           <div style={{ ...cardTitle, marginBottom: 6 }}>Top dishes today</div>
           {topDishes.length === 0 ? (
-            <div style={{ fontSize: 14, color: 'var(--muted, #6B7280)', padding: '14px 0' }}>No orders yet today</div>
+            <div style={{ fontSize: 'var(--fs-14, 14px)', color: 'var(--muted, #6B7280)', padding: '14px 0' }}>No orders yet today</div>
           ) : (
             isNew ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 10 }}>
@@ -201,12 +201,12 @@ export function Dashboard() {
             ) : topDishes.map((d, i) => (
               <div key={d.name} style={row}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 18, minWidth: 0 }}>
-                  <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 14, color: 'var(--muted, #6B7280)' }}>{i + 1}.</span>
-                  <span style={{ fontSize: 15.5, fontWeight: 500 }}>{d.name}</span>
+                  <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 'var(--fs-14, 14px)', color: 'var(--muted, #6B7280)' }}>{i + 1}.</span>
+                  <span style={{ fontSize: 'var(--fs-15-5, 15.5px)', fontWeight: 500 }}>{d.name}</span>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontWeight: 600, fontSize: 16 }}>{formatCurrency(d.sales)}</div>
-                  <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)' }}>{d.qty} sold</div>
+                  <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>{d.qty} sold</div>
                 </div>
               </div>
             ))
@@ -216,24 +216,24 @@ export function Dashboard() {
         <div style={card}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
             <div style={cardTitle}>Low stock alerts</div>
-            <Link to="/admin/ingredients" style={{ color: 'var(--accent, #DC2626)', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>Manage stock</Link>
+            <Link to="/admin/ingredients" style={{ color: 'var(--accent, #DC2626)', fontWeight: 600, fontSize: 'var(--fs-14, 14px)', textDecoration: 'none' }}>Manage stock</Link>
           </div>
           {lowStock.length === 0 ? (
-            <div style={{ fontSize: 14, color: 'var(--muted, #6B7280)', padding: '14px 0' }}>Everything is stocked.</div>
+            <div style={{ fontSize: 'var(--fs-14, 14px)', color: 'var(--muted, #6B7280)', padding: '14px 0' }}>Everything is stocked.</div>
           ) : (
             lowStock.slice(0, 6).map((i) => (
               <div key={i._id} style={row}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 15.5, fontWeight: 500 }}>{i.name}</span>
-                    <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--accent, #DC2626)', border: '1px solid var(--border, #FCA5A5)', background: 'var(--accent-light, #FEF2F2)', borderRadius: 999, padding: '2px 9px' }}>⚠ Low</span>
+                    <span style={{ fontSize: 'var(--fs-15-5, 15.5px)', fontWeight: 500 }}>{i.name}</span>
+                    <span style={{ fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 500, color: 'var(--accent, #DC2626)', border: '1px solid var(--border, #FCA5A5)', background: 'var(--accent-light, #FEF2F2)', borderRadius: 999, padding: '2px 9px' }}>⚠ Low</span>
                   </div>
-                  <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginTop: 3 }}>
+                  <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginTop: 3 }}>
                     {qtyText(i.stock)} {i.unit} left (min {qtyText(i.alertAt)} {i.unit})
                   </div>
                 </div>
                 {i.supplierPhone && (
-                  <a href={whatsappLink(i.supplierPhone, i.supplierName, [i], user?.restaurant?.name)} target="_blank" rel="noreferrer" style={{ flexShrink: 0, padding: '9px 14px', borderRadius: 10, border: '1px solid #86EFAC', background: 'var(--green-bg, #F0FDF4)', color: 'var(--green, #15803D)', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>
+                  <a href={whatsappLink(i.supplierPhone, i.supplierName, [i], user?.restaurant?.name)} target="_blank" rel="noreferrer" style={{ flexShrink: 0, padding: '9px 14px', borderRadius: 10, border: '1px solid #86EFAC', background: 'var(--green-bg, #F0FDF4)', color: 'var(--green, #15803D)', fontWeight: 600, fontSize: 'var(--fs-14, 14px)', textDecoration: 'none' }}>
                     WhatsApp
                   </a>
                 )}
@@ -247,17 +247,17 @@ export function Dashboard() {
         <div style={card}>
           <div style={{ ...cardTitle, marginBottom: 6 }}>Recent orders</div>
           {recentOrders.length === 0 ? (
-            <div style={{ fontSize: 14, color: 'var(--muted, #6B7280)', padding: '14px 0' }}>No orders yet</div>
+            <div style={{ fontSize: 'var(--fs-14, 14px)', color: 'var(--muted, #6B7280)', padding: '14px 0' }}>No orders yet</div>
           ) : (
             recentOrders.map((ro) => (
               <div key={ro.id} style={row}>
                 <div>
-                  <div style={{ fontSize: 15, fontWeight: 600 }}>{ro.tableLabel}</div>
-                  <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)' }}>{ro.summary} · {ro.timeLabel}</div>
+                  <div style={{ fontSize: 'var(--fs-15, 15px)', fontWeight: 600 }}>{ro.tableLabel}</div>
+                  <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>{ro.summary} · {ro.timeLabel}</div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div style={{ fontSize: 15, fontWeight: 600 }}>{ro.total}</div>
-                  <div style={{ fontSize: 12, fontWeight: 600, padding: '3px 9px', borderRadius: 999, background: ro.statusBg, color: ro.statusColor }}>{ro.statusLabel}</div>
+                  <div style={{ fontSize: 'var(--fs-15, 15px)', fontWeight: 600 }}>{ro.total}</div>
+                  <div style={{ fontSize: 'var(--fs-12, 12px)', fontWeight: 600, padding: '3px 9px', borderRadius: 999, background: ro.statusBg, color: ro.statusColor }}>{ro.statusLabel}</div>
                 </div>
               </div>
             ))

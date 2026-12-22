@@ -7,7 +7,7 @@ import { useSocket } from '../../hooks/useSocket';
 import { CustomerHeader, initials } from '../../components/layout/CustomerHeader';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
-import { BillLines, MainButton } from '../../components/tmc/Customer';
+import { MainButton } from '../../components/tmc/Customer';
 
 const UNPAID_STATUSES = new Set(['placed', 'preparing', 'ready', 'served']);
 
@@ -153,44 +153,54 @@ export function Bill() {
 
   const upiLink = upiId && `upi://pay?pa=${upiId}&pn=${encodeURIComponent(restaurantName || 'Restaurant')}&am=${grandTotal.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Table ${tableNumber} bill`)}`;
   if (isNew) {
-    const mut = 'var(--muted, #66625A)';
+    const mut = 'var(--muted, #57534B)';
+    const rule = '1px solid #DDD9D0';
+    const row = (l, r, i) => (
+      <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '4px 0' }}><span>{l}</span><span style={{ whiteSpace: 'nowrap' }}>{r}</span></div>
+    );
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FAF9F6)', color: 'var(--text, #1B1A17)' }}>
+      <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: '#FFFFFF', color: 'var(--text, #1B1A17)' }}>
         <style>{'@media print { .no-print { display: none !important; } }'}</style>
-        <CustomerHeader title="Your bill" tableNumber={tableNumber} onBack={() => navigate(`/menu/${tableId}/status`)} />
-        <div style={{ flex: 1, overflowY: 'auto', padding: '8px 18px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ textAlign: 'center', color: mut, lineHeight: 1.5 }}>
-            {info.logoUrl && <img src={info.logoUrl} alt="" style={{ maxHeight: 52, maxWidth: 140, objectFit: 'contain' }} onError={(e) => (e.currentTarget.style.display = 'none')} />}
-            <div style={{ fontFamily: 'var(--font-head, inherit)', fontWeight: 500, fontSize: 26, color: 'var(--text, #1B1A17)' }}>{restaurantName}</div>
-            {info.address && <div>{info.address}</div>}
-            {info.gstin && <div style={{ fontSize: 14 }}>GSTIN {info.gstin}</div>}
-            {info.fssai && <div style={{ fontSize: 14 }}>FSSAI {info.fssai}</div>}
-            <div style={{ fontSize: 14 }}>Table {tableNumber} · not paid yet · {new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>
+        <CustomerHeader title="Bill" tableNumber={tableNumber} onBack={() => navigate(`/menu/${tableId}/status`)} />
+        <div style={{ flex: 1, overflowY: 'auto', padding: '8px 18px 18px' }}>
+          <div style={{ background: 'var(--soft, #F5F3EE)', borderRadius: 16, padding: '20px 18px' }}>
+            <div style={{ textAlign: 'center', color: mut, fontSize: 16 }}>
+              {info.logoUrl && <img src={info.logoUrl} alt="" style={{ maxHeight: 52, maxWidth: 140, objectFit: 'contain', display: 'block', margin: '0 auto 6px' }} onError={(e) => (e.currentTarget.style.display = 'none')} />}
+              <strong style={{ display: 'block', fontWeight: 700, letterSpacing: '-.01em', fontSize: 23, lineHeight: 1.2, color: 'var(--text, #1B1A17)' }}>{restaurantName}</strong>
+              {info.address && <div>{info.address}</div>}
+              {info.gstin && <div>GSTIN {info.gstin}</div>}
+              {info.fssai && <div>FSSAI {info.fssai}</div>}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, color: mut, fontSize: 16, padding: '14px 0 10px', borderBottom: rule }}>
+              <span>Table {tableNumber}, not paid yet</span>
+              <span>{new Date().toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
+            </div>
+            <div style={{ padding: '10px 0', borderBottom: rule }}>
+              {orders.flatMap((o) => o.items).map((it, i) => row(`${it.quantity} × ${it.name}`, formatCurrency(it.price * it.quantity), i))}
+            </div>
+            <div style={{ padding: '10px 0', color: mut }}>
+              {row('Taxable value (SAC 996331)', formatCurrency(taxable), 't')}
+              {row('CGST 2.5%', formatCurrency(halfTax), 'c')}
+              {row('SGST 2.5%', formatCurrency(halfTax), 's')}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <span style={{ fontWeight: 600, fontSize: 18 }}>Total</span>
+              <strong style={{ fontSize: 28, lineHeight: 1.2 }}>{formatCurrency(grandTotal)}</strong>
+            </div>
           </div>
-          <BillLines
-            rows={[
-              ...orders.flatMap((o) => o.items.map((it) => [`${it.quantity} × ${it.name}`, formatCurrency(it.price * it.quantity)])),
-              ['Taxable value (SAC 996331)', formatCurrency(taxable), true],
-              ['CGST 2.5%', formatCurrency(halfTax), true],
-              ['SGST 2.5%', formatCurrency(halfTax), true],
-            ]}
-            total={grandTotal}
-          />
-          <div style={{ fontSize: 14, color: mut }}>GST is included in the menu prices.</div>
-          <button className="no-print" onClick={() => window.print()} style={{ alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '0 16px', border: 0, borderRadius: 12, background: 'var(--soft, #F5F3EE)', color: 'var(--text, #1B1A17)', fontWeight: 600, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit' }}>
-            Print bill
-          </button>
-          {error && <div style={{ fontSize: 14, color: 'var(--accent-dark, #A3341F)', fontWeight: 600 }}>{error}</div>}
+          <p style={{ margin: '14px 4px 0', color: mut }}>After paying, show the screen to the staff.</p>
+          {error && <p style={{ margin: '10px 4px 0', color: '#A3341F', fontWeight: 600 }}>{error}</p>}
         </div>
-        <div className="no-print" style={{ flexShrink: 0, padding: '12px 18px 22px', borderTop: '1px solid var(--border, #E9E6DF)' }}>
+        <div className="no-print" style={{ flexShrink: 0, padding: '12px 18px 16px', borderTop: '1px solid var(--border, #E9E6DF)', display: 'flex', flexDirection: 'column', gap: 6 }}>
           {upiId ? (
             <>
               <MainButton price={grandTotal} onClick={() => (window.location.href = upiLink)}>Pay with UPI</MainButton>
-              <div style={{ marginTop: 8, fontSize: 14, color: mut, textAlign: 'center' }}>Opens GPay, PhonePe or Paytm. UPI ID: <b>{upiId}</b>. After paying, show it to the staff.</div>
+              <span style={{ textAlign: 'center', color: mut, fontSize: 16 }}>Opens GPay, PhonePe or Paytm</span>
             </>
           ) : (
             <MainButton price={paying ? null : grandTotal} disabled={paying} onClick={handlePay}>{paying ? 'Processing…' : 'Pay now'}</MainButton>
           )}
+          <button onClick={() => window.print()} style={{ font: 'inherit', fontWeight: 600, minHeight: 44, border: 0, background: 'transparent', color: 'var(--text, #1B1A17)', cursor: 'pointer' }}>Print bill</button>
         </div>
       </div>
     );

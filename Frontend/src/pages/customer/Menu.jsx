@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import menuService from '../../services/menuService';
 import tableService from '../../services/tableService';
 import { useCart } from '../../hooks/useCart';
@@ -36,8 +36,10 @@ export function Menu() {
   const [search, setSearch] = useState('');
   const [picking, setPicking] = useState(null); // dish whose size/add-on sheet is open
   const [vegOnly, setVegOnly] = useState(false);
-  const [calling, setCalling] = useState(false); // "Call waiter" sheet open
+  const location = useLocation();
+  const [calling, setCalling] = useState(Boolean(location.state?.call)); // "Call waiter" sheet open (also from the order screen)
   const [callMsg, setCallMsg] = useState('');
+  const [callPicked, setCallPicked] = useState(null); // TMC look: the tile the customer tapped
   const [where, setWhere] = useState(null); // location warning: null = fine / not checked
   const [lang, setLang] = useState(() => localStorage.getItem('menuLang') || 'en');
   function switchLang(next) {
@@ -94,10 +96,11 @@ export function Menu() {
   }, [table?.needsLocation, user?.restaurant]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function callWaiter(reason) {
-    setCalling(false);
+    if (isNew) setCallPicked(reason);
+    else setCalling(false);
     try {
       await tableService.callWaiter(tableId, reason);
-      setCallMsg('Waiter called 👍 Someone is coming.');
+      setCallMsg(isNew ? 'Done. A waiter is coming to your table.' : 'Waiter called 👍 Someone is coming.');
     } catch (err) {
       setCallMsg(err.response?.data?.message || 'Could not call the waiter. Please wave to the staff.');
     }
@@ -140,8 +143,36 @@ export function Menu() {
           (!selection.subgroup || i.subgroup === selection.subgroup))
   );
 
+
+  // Categories: in the TMC look a sticky white strip of photo circles, then the group chips.
+  const catTabs = q ? null : (
+    <div style={isNew ? { position: 'sticky', top: 0, zIndex: 20, background: '#FFFFFF' } : undefined}>
+      {isNew && (
+        <div style={{ display: 'flex', gap: 2, padding: '4px 10px 0', overflowX: 'auto', scrollbarWidth: 'none', background: '#FFFFFF', borderBottom: `1px solid ${D.line}` }}>
+          {getSections(taxonomy).map((sec) => (
+            <PhotoCategory
+              key={sec.key}
+              label={sec.label}
+              photo={items.find((i) => i.section === sec.key && i.imageUrl)?.imageUrl}
+              on={sec.key === selection.section}
+              onClick={() => setSelection({ section: sec.key, group: getGroups(taxonomy, sec.key)[0]?.key ?? '', subgroup: null })}
+            />
+          ))}
+        </div>
+      )}
+      <CategoryTabs
+        hideSections={isNew}
+        taxonomy={taxonomy}
+        section={selection.section}
+        group={selection.group}
+        subgroup={selection.subgroup}
+        onChange={setSelection}
+      />
+    </div>
+  );
+
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: isNew ? '#FFFFFF' : 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
       <CustomerHeader tableNumber={table.tableNumber} restaurantName={table.restaurantName} right={isNew && !user?.restaurant ? <CallWaiterButton onClick={() => setCalling(true)} /> : null} />
       {hasActiveOrder && !user?.restaurant && <ActiveOrderBanner tableId={tableId} status={latestStatus} total={total} />}
 
@@ -177,27 +208,7 @@ export function Menu() {
         </div>
       )}
 
-      {!q && isNew && (
-        <div style={{ display: 'flex', gap: 4, padding: '4px 14px 0', overflowX: 'auto', scrollbarWidth: 'none' }}>
-          {getSections(taxonomy).map((sec) => (
-            <PhotoCategory
-              key={sec.key}
-              label={sec.label}
-              photo={items.find((i) => i.section === sec.key && i.imageUrl)?.imageUrl}
-              on={sec.key === selection.section}
-              onClick={() => setSelection({ section: sec.key, group: getGroups(taxonomy, sec.key)[0]?.key ?? '', subgroup: null })}
-            />
-          ))}
-        </div>
-      )}
-      {!q && <CategoryTabs
-        hideSections={isNew}
-        taxonomy={taxonomy}
-        section={selection.section}
-        group={selection.group}
-        subgroup={selection.subgroup}
-        onChange={setSelection}
-      />}
+      {!isNew && catTabs}
 
       {isNew ? (
         <div style={{ display: 'flex', gap: 8, padding: '10px 18px 6px', alignItems: 'center' }}>
@@ -241,16 +252,18 @@ export function Menu() {
       </div>
       )}
 
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '14px 18px 10px' }}>
-        <div style={isNew ? { fontFamily: 'var(--font-head, inherit)', fontWeight: 500, fontSize: 26, lineHeight: 1.2, color: D.ink } : { fontWeight: 600, fontSize: 20, color: 'var(--text, #1F1A17)' }}>{q ? 'Search results' : getGroups(taxonomy, selection.section).find((g) => g.key === selection.group)?.label}</div>
-        <div style={{ fontSize: 13.5, color: 'var(--muted, #6B6259)' }}>{filteredItems.length} {filteredItems.length === 1 ? 'dish' : 'dishes'}</div>
+      {isNew && catTabs}
+
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: isNew ? '22px 18px 12px' : '14px 18px 10px' }}>
+        <div style={isNew ? { fontFamily: 'var(--font-head, inherit)', fontWeight: 700, letterSpacing: '-.01em', fontSize: 24, lineHeight: 1.15, color: D.ink } : { fontWeight: 600, fontSize: 20, color: 'var(--text, #1F1A17)' }}>{q ? 'Search results' : getGroups(taxonomy, selection.section).find((g) => g.key === selection.group)?.label}</div>
+        <div style={{ fontSize: isNew ? 16 : 13.5, color: 'var(--muted, #6B6259)' }}>{filteredItems.length} {filteredItems.length === 1 ? 'dish' : 'dishes'}</div>
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '0 18px 90px', boxSizing: 'border-box' }}>
         {filteredItems.length === 0 ? (
           <div style={{ color: 'var(--muted, #6B6259)', fontSize: 13, padding: '24px 0' }}>{q ? 'No dish matches your search.' : 'Nothing here yet — try another category.'}</div>
         ) : (
-          <div style={isNew ? { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '22px 12px' } : undefined}>
+          <div style={isNew ? { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '20px 14px' } : undefined}>
           {filteredItems.map((item, idx) => (
             <MenuItemCard
               key={item._id}
@@ -259,6 +272,7 @@ export function Menu() {
               quantity={lineList.filter((l) => l.menuItem._id === item._id).reduce((n, l) => n + l.quantity, 0)}
               onAdd={paused ? undefined : (d) => (d.variants?.length || d.addons?.length ? setPicking(d) : addItem(d))}
               lang={lang}
+              onOpen={paused ? undefined : setPicking}
               onInc={() => incItem(lineKey(item))}
               onDec={() => decItem(lineKey(item))}
             />
@@ -280,11 +294,11 @@ export function Menu() {
       )}
 
       {totalQuantity > 0 && (
-        <CartSummaryBar totalQuantity={totalQuantity} subtotal={subtotal} onClick={() => navigate(`/menu/${tableId}/cart`)} />
+        <CartSummaryBar totalQuantity={totalQuantity} subtotal={subtotal} onClick={() => navigate(`/menu/${tableId}/cart`)} onBrowse={isNew && !q ? () => setBrowsing(true) : undefined} />
       )}
 
-      {isNew && !q && (
-        <BrowseButton onClick={() => setBrowsing(true)} style={{ position: 'fixed', right: 16, bottom: totalQuantity > 0 ? 88 : 20, zIndex: 40 }} />
+      {isNew && !q && totalQuantity === 0 && (
+        <BrowseButton onClick={() => setBrowsing(true)} style={{ position: 'fixed', left: 12, bottom: 14, zIndex: 40 }} />
       )}
       {browsing && (
         <Sheet title="Browse the menu" onClose={() => setBrowsing(false)}>
@@ -320,14 +334,15 @@ export function Menu() {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></svg>
         Call waiter
       </button>}
-      {callMsg && (
+      {callMsg && !(isNew && calling) && (
         <div role="status" style={{ position: 'fixed', left: 16, right: 16, bottom: totalQuantity > 0 ? 150 : 78, zIndex: 40, padding: '12px 14px', borderRadius: 12, background: '#FFFFFF', border: '1px solid var(--border, #EDE6DC)', color: 'var(--text, #1F1A17)', fontSize: 14.5, fontWeight: 500, textAlign: 'center', boxShadow: '0 6px 18px rgba(0,0,0,0.12)' }}>
           {callMsg}
         </div>
       )}
       {calling && isNew && (
-        <Sheet title={`Call waiter · Table ${table.tableNumber}`} onClose={() => setCalling(false)}>
-          <WaiterChoices onPick={callWaiter} />
+        <Sheet title={`Call waiter, Table ${table.tableNumber}`} onClose={() => { setCalling(false); setCallPicked(null); }}>
+          <WaiterChoices onPick={callWaiter} picked={callPicked} />
+          <p aria-live="polite" style={{ margin: 0, color: D.mut, minHeight: 21 }}>{callMsg}</p>
         </Sheet>
       )}
       {calling && !isNew && (

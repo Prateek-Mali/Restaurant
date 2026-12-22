@@ -18,7 +18,7 @@ const PRESETS = [
 ];
 const short = (n) => (n >= 1e7 ? `₹${(n / 1e7).toFixed(1)}Cr` : n >= 1e5 ? `₹${(n / 1e5).toFixed(1)}L` : n >= 1e3 ? `₹${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}k` : `₹${Math.round(n)}`);
 const dayLabel = (d, withYear) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
-const input = { padding: '9px 10px', border: `1px solid ${C.line}`, borderRadius: 10, fontSize: 14, background: '#fff', fontFamily: 'inherit', color: C.ink };
+const input = { padding: '9px 10px', border: `1px solid ${C.line}`, borderRadius: 10, fontSize: 'var(--fs-14, 14px)', background: '#fff', fontFamily: 'inherit', color: C.ink };
 
 export function Earnings() {
   const [[from, to], setRange] = useState(PRESETS[1][1]());
@@ -69,7 +69,7 @@ export function Earnings() {
           );
         })}
         <input type="date" aria-label="From" value={from} max={to} onChange={(e) => e.target.value && setRange([e.target.value, to])} style={input} />
-        <span style={{ color: C.muted, fontSize: 13 }}>to</span>
+        <span style={{ color: C.muted, fontSize: 'var(--fs-13, 13px)' }}>to</span>
         <input type="date" aria-label="To" value={to} min={from} max={ago(0)} onChange={(e) => e.target.value && setRange([from, e.target.value])} style={input} />
         <select aria-label="Restaurant" value={only} onChange={(e) => setOnly(e.target.value)} style={{ ...input, marginLeft: 'auto', minWidth: 190 }}>
           <option value="">All restaurants ({all.length})</option>
@@ -80,13 +80,13 @@ export function Earnings() {
       </div>
 
       {error && <ErrorText>{error}</ErrorText>}
-      {!data && !error && <div style={{ color: C.muted, fontSize: 14 }}>Loading earnings…</div>}
+      {!data && !error && <div style={{ color: C.muted, fontSize: 'var(--fs-14, 14px)' }}>Loading earnings…</div>}
 
       {data && (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 14, marginBottom: 16 }}>
             <Card style={{ gridColumn: 'span 2', minWidth: 0 }}>
-              <div style={{ fontSize: 13, color: C.muted }}>Total earned · {period}</div>
+              <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted }}>Total earned · {period}</div>
               <div style={{ fontSize: 40, fontWeight: 800, color: C.ink, lineHeight: 1.1, margin: '6px 0' }}>{rupees(sales)}</div>
               <Change change={change} pct={pct} prevFrom={data.prevFrom} />
             </Card>
@@ -97,11 +97,11 @@ export function Earnings() {
 
           <Card style={{ marginBottom: 16 }}>
             <div style={{ fontSize: 17, fontWeight: 700, color: C.ink }}>{sales ? `${rupees(sales)} earned, ${period}` : `No earnings, ${period}`}</div>
-            <div style={{ fontSize: 13, color: C.muted, margin: '2px 0 12px' }}>Earned per day{lines.length > 1 ? ', one line per restaurant' : ''}. Point at a day to see the amounts.</div>
+            <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, margin: '2px 0 12px' }}>Earned per day{lines.length > 1 ? ', one line per restaurant' : ''}. Point at a day to see the amounts.</div>
             {lines.length > 1 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginBottom: 10 }}>
                 {lines.map((l) => (
-                  <span key={l.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: C.ink }}>
+                  <span key={l.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--fs-13, 13px)', color: C.ink }}>
                     <span style={{ width: 14, height: 3, borderRadius: 2, background: l.colour }} />
                     {l.name}
                   </span>
@@ -112,9 +112,9 @@ export function Earnings() {
           </Card>
 
           <Card style={{ padding: 0, overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 760 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--fs-14, 14px)', minWidth: 760 }}>
               <thead>
-                <tr style={{ background: C.bg, textAlign: 'right', color: C.muted, fontSize: 12.5 }}>
+                <tr style={{ background: C.bg, textAlign: 'right', color: C.muted, fontSize: 'var(--fs-12-5, 12.5px)' }}>
                   {['Restaurant', 'Earned', 'Change vs before', 'Profit', 'Orders', 'Stock in hand', 'Bought', 'Wasted'].map((h, i) => (
                     <th key={h} style={{ padding: '11px 14px', fontWeight: 600, textAlign: i ? 'right' : 'left' }}>{h}</th>
                   ))}
@@ -129,7 +129,7 @@ export function Earnings() {
                       <td style={{ ...cell, textAlign: 'left' }}>
                         <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: colour[r.id], marginRight: 8 }} />
                         <Link to={`/super/restaurants/${r.id}`} style={{ color: C.ink, fontWeight: 600, textDecoration: 'none' }}>{r.name}</Link>
-                        {r.status === 'suspended' && <span style={{ fontSize: 12, color: C.muted }}> · suspended</span>}
+                        {r.status === 'suspended' && <span style={{ fontSize: 'var(--fs-12, 12px)', color: C.muted }}> · suspended</span>}
                       </td>
                       <td style={{ ...cell, fontWeight: 700 }}>{rupees(r.sales)}</td>
                       <td style={{ ...cell, color: ch < 0 ? C.accentInk : ch > 0 ? C.good : C.muted }}>
@@ -146,7 +146,7 @@ export function Earnings() {
               </tbody>
             </table>
           </Card>
-          <div style={{ fontSize: 12.5, color: C.muted, marginTop: 10 }}>
+          <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: C.muted, marginTop: 10 }}>
             "Before" is the same number of days just before the dates you picked. Profit = earned without 5% GST minus raw material from each dish's recipe (rent and salaries not included). Stock in hand = today's stock × cost.
           </div>
         </>
@@ -158,18 +158,18 @@ export function Earnings() {
 function Stat({ label, value, note, warn }) {
   return (
     <Card style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 13, color: C.muted }}>{label}</div>
+      <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted }}>{label}</div>
       <div style={{ fontSize: 26, fontWeight: 800, color: warn ? C.accentInk : C.ink, margin: '6px 0 4px' }}>{value}</div>
-      <div style={{ fontSize: 12.5, color: C.muted }}>{note}</div>
+      <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: C.muted }}>{note}</div>
     </Card>
   );
 }
 
 function Change({ change, pct, prevFrom }) {
-  if (!change) return <div style={{ fontSize: 14, color: C.muted }}>Same as the period before</div>;
+  if (!change) return <div style={{ fontSize: 'var(--fs-14, 14px)', color: C.muted }}>Same as the period before</div>;
   const up = change > 0;
   return (
-    <div style={{ fontSize: 14, fontWeight: 600, color: up ? C.good : C.accentInk }}>
+    <div style={{ fontSize: 'var(--fs-14, 14px)', fontWeight: 600, color: up ? C.good : C.accentInk }}>
       {up ? '▲' : '▼'} {rupees(Math.abs(change))} {up ? 'more' : 'less'} than before{pct !== null ? ` (${up ? '+' : '−'}${Math.abs(pct)}%)` : ''}
       <span style={{ fontWeight: 400, color: C.muted }}> · from {dayLabel(prevFrom)}</span>
     </div>
@@ -228,7 +228,7 @@ function LineChart({ days, lines }) {
         ))}
       </svg>
       {hover !== null && (
-        <div style={{ position: 'absolute', top: 8, left: Math.min(Math.max(x(hover) + 12, 0), w - 220), width: 208, background: '#fff', border: `1px solid ${C.line}`, borderRadius: 10, boxShadow: '0 6px 18px rgba(0,0,0,0.12)', padding: '9px 11px', fontSize: 13, pointerEvents: 'none' }}>
+        <div style={{ position: 'absolute', top: 8, left: Math.min(Math.max(x(hover) + 12, 0), w - 220), width: 208, background: '#fff', border: `1px solid ${C.line}`, borderRadius: 10, boxShadow: '0 6px 18px rgba(0,0,0,0.12)', padding: '9px 11px', fontSize: 'var(--fs-13, 13px)', pointerEvents: 'none' }}>
           <div style={{ fontWeight: 700, marginBottom: 4, color: C.ink }}>{dayLabel(days[hover], true)}</div>
           {[...lines].sort((a, b) => b.values[hover] - a.values[hover]).map((l) => (
             <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.ink }}>

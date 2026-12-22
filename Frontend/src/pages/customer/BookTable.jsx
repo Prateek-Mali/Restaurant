@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import reservationService from '../../services/reservationService';
 import { useIsNew } from '../../hooks/useLook';
-import { MainButton, PeoplePicker } from '../../components/tmc/Customer';
+import { MainButton } from '../../components/tmc/Customer';
 
 // Public "Book a table" page. The customer sends a request; staff confirm it on their Bookings screen.
 const field = { width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 12, border: '1.5px solid var(--border, #EDE6DC)', background: '#fff', fontSize: 15, color: 'var(--text, #1F1A17)', fontFamily: 'inherit' };
@@ -72,6 +72,45 @@ export function BookTable() {
       </>
     );
 
+  if (isNew) {
+    const lab = { display: 'flex', flexDirection: 'column', gap: 5, fontWeight: 600, fontSize: 16, minWidth: 0 };
+    const inp = { font: 'inherit', fontWeight: 500, fontSize: 17, height: 50, boxSizing: 'border-box', width: '100%', border: '1px solid var(--faint, #8C877B)', borderRadius: 12, background: '#FFFFFF', color: 'var(--text, #1B1A17)', padding: '0 13px' };
+    const many = Number(form.people) >= 6;
+    return (
+      <div style={{ minHeight: '100vh', background: '#FFFFFF', color: 'var(--text, #1B1A17)', display: 'flex', justifyContent: 'center' }}>
+        <form onSubmit={send} style={{ width: '100%', maxWidth: 460, padding: '18px 18px 24px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 13, minHeight: '100vh' }}>
+          <div>
+            <h1 style={{ margin: 0, fontWeight: 700, letterSpacing: '-.01em', fontSize: 28, lineHeight: 1.1 }}>Book a table</h1>
+            <span style={{ color: 'var(--muted, #57534B)' }}>{info.name} confirms by phone</span>
+          </div>
+          <label style={lab}>Your name<input className="tmc-own" required maxLength={60} autoComplete="name" placeholder="Full name" value={form.name} onChange={set('name')} style={inp} /></label>
+          <label style={lab}>Phone number<input className="tmc-own" required type="tel" maxLength={16} autoComplete="tel" placeholder="10-digit number" value={form.phone} onChange={set('phone')} style={inp} /></label>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <label style={{ ...lab, flex: 1 }}>Date<input className="tmc-own" required type="date" min={new Date().toLocaleDateString('en-CA')} value={form.date} onChange={set('date')} style={inp} /></label>
+            <label style={{ ...lab, flex: 1 }}>Time<input className="tmc-own" required type="time" step={900} value={form.time} onChange={set('time')} style={inp} /></label>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <span style={{ fontWeight: 600, fontSize: 16 }}>People</span>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 7 }}>
+              {[1, 2, 3, 4, 5, 6].map((n) => {
+                const on = n === 6 ? many : Number(form.people) === n;
+                return (
+                  <button key={n} type="button" aria-pressed={on} onClick={() => setForm({ ...form, people: n })} style={{ font: 'inherit', fontWeight: 600, fontSize: 17, height: 48, borderRadius: 12, padding: 0, cursor: 'pointer', border: on ? 0 : '1px solid var(--border-strong, #C9C4B8)', background: on ? 'var(--accent, #1B1A17)' : '#FFFFFF', color: on ? '#FFFFFF' : 'var(--text, #1B1A17)' }}>
+                    {n === 6 ? '6+' : n}
+                  </button>
+                );
+              })}
+            </div>
+            {many && <input className="tmc-own" type="number" min={6} max={50} aria-label="How many people" value={form.people} onChange={set('people')} style={{ ...inp, marginTop: 4 }} />}
+          </div>
+          <label style={lab}>Note (optional)<input className="tmc-own" maxLength={200} placeholder="Birthday, high chair" value={form.note} onChange={set('note')} style={inp} /></label>
+          {error && <div style={{ color: '#A3341F', fontWeight: 600 }}>{error}</div>}
+          <MainButton type="submit" disabled={sending} style={{ minHeight: 56, marginTop: 'auto' }}>{sending ? 'Sending…' : 'Request booking'}</MainButton>
+        </form>
+      </div>
+    );
+  }
+
   return box(
     <form onSubmit={send}>
       {title}
@@ -90,13 +129,13 @@ export function BookTable() {
         </div>
       </div>
       <div style={label}>People</div>
-      {isNew ? <PeoplePicker value={form.people} onPick={(n) => setForm({ ...form, people: n })} /> : <input required type="number" min={1} max={50} value={form.people} onChange={set('people')} style={field} />}
+      <input required type="number" min={1} max={50} value={form.people} onChange={set('people')} style={field} />
       <div style={label}>Note (optional)</div>
       <input maxLength={200} placeholder="Birthday, high chair, window seat…" value={form.note} onChange={set('note')} style={field} />
       {error && <div style={{ color: 'var(--accent-dark, #B91C1C)', fontSize: 13.5, fontWeight: 600, marginTop: 12 }}>{error}</div>}
-      {isNew ? <MainButton type="submit" disabled={sending} style={{ marginTop: 20 }}>{sending ? 'Sending…' : 'Request booking'}</MainButton> : <button type="submit" disabled={sending} style={{ ...field, marginTop: 20, background: 'var(--accent, #DC2626)', border: 0, color: '#fff', fontWeight: 700, fontSize: 16, cursor: 'pointer', opacity: sending ? 0.6 : 1 }}>
+      <button type="submit" disabled={sending} style={{ ...field, marginTop: 20, background: 'var(--accent, #DC2626)', border: 0, color: '#fff', fontWeight: 700, fontSize: 16, cursor: 'pointer', opacity: sending ? 0.6 : 1 }}>
         {sending ? 'Sending…' : 'Request booking'}
-      </button>}
+      </button>
       <div style={{ fontSize: 12, color: 'var(--faint, #A8A29E)', textAlign: 'center', marginTop: 10 }}>The restaurant confirms your table by phone.</div>
     </form>
   );

@@ -36,12 +36,12 @@ export function StaffForm({ form, onChange, onCancel, onSave, saving, error }) {
           </Field>
         </div>
 
-        {error && <div style={{ marginTop: 14, fontSize: 13, color: 'var(--accent-dark, #B91C1C)', fontWeight: 600 }}>{error}</div>}
+        {error && <div style={{ marginTop: 14, fontSize: 'var(--fs-13, 13px)', color: 'var(--accent-dark, #B91C1C)', fontWeight: 600 }}>{error}</div>}
 
         <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
           <div
             onClick={onCancel}
-            style={{ flex: 1, textAlign: 'center', padding: 13, borderRadius: 12, border: '1px solid var(--border, #E5E7EB)', fontWeight: 600, fontSize: 14, color: 'var(--text, #1F2937)', cursor: 'pointer' }}
+            style={{ flex: 1, textAlign: 'center', padding: 13, borderRadius: 12, border: '1px solid var(--border, #E5E7EB)', fontWeight: 600, fontSize: 'var(--fs-14, 14px)', color: 'var(--text, #1F2937)', cursor: 'pointer' }}
           >
             Cancel
           </div>
@@ -55,7 +55,7 @@ export function StaffForm({ form, onChange, onCancel, onSave, saving, error }) {
               background: saving ? 'var(--border, #E5E7EB)' : 'var(--accent, #DC2626)',
               color: saving ? 'var(--muted, #6B7280)' : '#fff',
               fontWeight: 700,
-              fontSize: 14,
+              fontSize: 'var(--fs-14, 14px)',
               cursor: saving ? 'default' : 'pointer',
             }}
           >
@@ -70,7 +70,7 @@ export function StaffForm({ form, onChange, onCancel, onSave, saving, error }) {
 function Field({ label, children }) {
   return (
     <div>
-      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted, #6B7280)', marginBottom: 6 }}>{label}</div>
+      <div style={{ fontSize: 'var(--fs-12, 12px)', fontWeight: 600, color: 'var(--muted, #6B7280)', marginBottom: 6 }}>{label}</div>
       {children}
     </div>
   );
@@ -82,7 +82,7 @@ const inputStyle = {
   padding: '11px 12px',
   borderRadius: 10,
   border: '1px solid var(--border, #E5E7EB)',
-  fontSize: 14,
+  fontSize: 'var(--fs-14, 14px)',
   fontFamily: "'Public Sans', sans-serif",
   color: 'var(--text, #1F2937)',
 };

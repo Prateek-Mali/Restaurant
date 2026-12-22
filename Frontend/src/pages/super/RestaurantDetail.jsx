@@ -32,7 +32,7 @@ export function RestaurantDetail() {
   }, [id]);
 
   if (loadError) return <ErrorText>{loadError}</ErrorText>;
-  if (!data) return <div style={{ color: C.muted, fontSize: 14 }}>Loading…</div>;
+  if (!data) return <div style={{ color: C.muted, fontSize: 'var(--fs-14, 14px)' }}>Loading…</div>;
 
   const { restaurant, staff, stats, recentErrors } = data;
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -76,7 +76,7 @@ export function RestaurantDetail() {
 
   return (
     <div>
-      <div onClick={() => navigate('/super')} style={{ fontSize: 13, color: C.muted, cursor: 'pointer', marginBottom: 10, fontWeight: 600 }}>
+      <div onClick={() => navigate('/super')} style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, cursor: 'pointer', marginBottom: 10, fontWeight: 600 }}>
         ← All restaurants
       </div>
       <PageTitle
@@ -101,7 +101,7 @@ export function RestaurantDetail() {
           ['Revenue (all time)', rupees(stats.lifetimeRevenue)],
         ].map(([label, value]) => (
           <Card key={label} style={{ padding: 16 }}>
-            <div style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>{label}</div>
+            <div style={{ fontSize: 'var(--fs-12, 12px)', color: C.muted, fontWeight: 600 }}>{label}</div>
             <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 20, color: C.ink, marginTop: 4 }}>{value}</div>
           </Card>
         ))}
@@ -109,7 +109,7 @@ export function RestaurantDetail() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 20, alignItems: 'start' }}>
         <Card>
-          <div style={{ fontSize: 14, color: C.body, marginBottom: 18 }}>
+          <div style={{ fontSize: 'var(--fs-14, 14px)', color: C.body, marginBottom: 18 }}>
             Paid until <b style={{ color: C.ink }}>{dateText(restaurant.paidUntil)}</b>. Access stops automatically after this date.
           </div>
 
@@ -148,10 +148,10 @@ export function RestaurantDetail() {
             {staff.map((u) => (
               <div key={u._id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: `1px solid ${C.line}` }}>
                 <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: 14, color: u.active ? C.ink : C.muted }}>
-                    {u.name} <span style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>· {roleLabel(u.role)}{u.active ? '' : ' · off'}</span>
+                  <div style={{ fontWeight: 700, fontSize: 'var(--fs-14, 14px)', color: u.active ? C.ink : C.muted }}>
+                    {u.name} <span style={{ fontSize: 'var(--fs-12, 12px)', fontWeight: 600, color: C.muted }}>· {roleLabel(u.role)}{u.active ? '' : ' · off'}</span>
                   </div>
-                  <div style={{ fontSize: 12.5, color: C.muted, overflow: 'hidden', textOverflow: 'ellipsis' }}>{u.email}</div>
+                  <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: C.muted, overflow: 'hidden', textOverflow: 'ellipsis' }}>{u.email}</div>
                 </div>
                 <Btn onClick={() => setModal({ edit: u })}>Edit</Btn>
                 <Btn onClick={() => setModal({ password: u })}>Reset password</Btn>
@@ -170,7 +170,7 @@ export function RestaurantDetail() {
 
           <Card style={{ borderColor: C.accentSoft }}>
             <SectionTitle>Delete restaurant</SectionTitle>
-            <div style={{ fontSize: 13, color: C.body, marginBottom: 12 }}>
+            <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.body, marginBottom: 12 }}>
               Permanently deletes {restaurant.name} with all its tables, menu, orders, payments and logins. This can't be undone. To pause it instead, use Suspend.
             </div>
             <Btn kind="danger" onClick={() => setModal('delete')}>Delete permanently…</Btn>
@@ -205,7 +205,7 @@ function ShareLogin({ restaurant, admin }) {
   return (
     <Card>
       <SectionTitle>Share login link with owner</SectionTitle>
-      <div style={{ fontSize: 13.5, color: C.ink, background: 'var(--soft, #F5F5F5)', borderRadius: 10, padding: '10px 12px', wordBreak: 'break-all', marginBottom: 12 }}>{link}</div>
+      <div style={{ fontSize: 'var(--fs-13-5, 13.5px)', color: C.ink, background: 'var(--soft, #F5F5F5)', borderRadius: 10, padding: '10px 12px', wordBreak: 'break-all', marginBottom: 12 }}>{link}</div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <Btn kind="dark" onClick={copy}>{copied ? 'Copied ✓' : 'Copy link + email'}</Btn>
         {phone && (
@@ -214,13 +214,13 @@ function ShareLogin({ restaurant, admin }) {
           </Btn>
         )}
       </div>
-      <div style={{ fontSize: 12, color: C.muted, marginTop: 10 }}>Send the password separately. Use Reset password above if they don't have it.</div>
+      <div style={{ fontSize: 'var(--fs-12, 12px)', color: C.muted, marginTop: 10 }}>Send the password separately. Use Reset password above if they don't have it.</div>
     </Card>
   );
 }
 
 function SectionTitle({ children }) {
-  return <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 15, color: C.ink, marginBottom: 12 }}>{children}</div>;
+  return <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 'var(--fs-15, 15px)', color: C.ink, marginBottom: 12 }}>{children}</div>;
 }
 
 function AddLogin({ restaurantId, onClose, onDone }) {
@@ -249,8 +249,8 @@ function AddLogin({ restaurantId, onClose, onDone }) {
         <Field label="Email" type="email" value={form.email} onChange={set('email')} required />
         <Field label="Password" type="text" value={form.password} onChange={set('password')} required minLength={6} />
         <label style={{ display: 'block', marginBottom: 14 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: C.body, marginBottom: 6 }}>Role</div>
-          <select value={form.role} onChange={set('role')} style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${C.line}`, fontSize: 14, fontFamily: 'inherit' }}>
+          <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 600, color: C.body, marginBottom: 6 }}>Role</div>
+          <select value={form.role} onChange={set('role')} style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${C.line}`, fontSize: 'var(--fs-14, 14px)', fontFamily: 'inherit' }}>
             {STAFF_ROLES.map((r) => (
               <option key={r.value} value={r.value}>{r.label} — {r.hint}</option>
             ))}
@@ -288,8 +288,8 @@ function EditLogin({ restaurantId, user, onClose, onSaved }) {
       <form onSubmit={submit}>
         <Field label="Name" value={form.name} onChange={set('name')} required />
         <Field label="Login email" type="email" value={form.email} onChange={set('email')} required />
-        <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: C.body, marginBottom: 6 }}>Role</label>
-        <select value={form.role} onChange={set('role')} style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${C.line}`, fontSize: 14, fontFamily: 'inherit', marginBottom: 14 }}>
+        <label style={{ display: 'block', fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: C.body, marginBottom: 6 }}>Role</label>
+        <select value={form.role} onChange={set('role')} style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${C.line}`, fontSize: 'var(--fs-14, 14px)', fontFamily: 'inherit', marginBottom: 14 }}>
           {STAFF_ROLES.map((r) => (
             <option key={r.value} value={r.value}>{r.label}</option>
           ))}
@@ -324,7 +324,7 @@ function ResetPassword({ restaurantId, user, onClose }) {
     <Modal title={`Reset password for ${user.name}`} onClose={onClose}>
       {done ? (
         <>
-          <div style={{ fontSize: 14, color: C.body, marginBottom: 16 }}>Password changed. Share the new one with {user.name}.</div>
+          <div style={{ fontSize: 'var(--fs-14, 14px)', color: C.body, marginBottom: 16 }}>Password changed. Share the new one with {user.name}.</div>
           <Btn kind="dark" onClick={onClose}>Done</Btn>
         </>
       ) : (
@@ -361,7 +361,7 @@ function DeleteRestaurant({ restaurant, onClose, onDeleted }) {
   return (
     <Modal title={`Delete ${restaurant.name}?`} onClose={onClose}>
       <form onSubmit={submit}>
-        <div style={{ fontSize: 13.5, color: C.body, marginBottom: 14 }}>
+        <div style={{ fontSize: 'var(--fs-13-5, 13.5px)', color: C.body, marginBottom: 14 }}>
           This permanently deletes every table, menu item, order, payment and login of this restaurant. Type <b>{restaurant.name}</b> to confirm.
         </div>
         <Field label="Restaurant name" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />

@@ -5,7 +5,7 @@ import { QRCodeModal } from '../../components/admin/QRCodeModal';
 import { LocationSetting } from '../../components/admin/LocationSetting';
 import { useAuth } from '../../hooks/useAuth';
 
-const field = { height: 42, padding: '0 12px', border: '1px solid var(--border-strong, #D1D5DB)', borderRadius: 10, fontSize: 14, color: 'var(--text, #1F2937)', background: '#FFFFFF', fontFamily: 'inherit', boxSizing: 'border-box' };
+const field = { height: 42, padding: '0 12px', border: '1px solid var(--border-strong, #D1D5DB)', borderRadius: 10, fontSize: 'var(--fs-14, 14px)', color: 'var(--text, #1F2937)', background: '#FFFFFF', fontFamily: 'inherit', boxSizing: 'border-box' };
 
 export function ManageTables() {
   const { user } = useAuth();
@@ -68,7 +68,7 @@ export function ManageTables() {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginBottom: 26, flexWrap: 'wrap' }}>
         <div>
           <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Tables & QR</div>
-          <div style={{ fontSize: 15, color: 'var(--muted, #4B5563)', marginTop: 4 }}>
+          <div style={{ fontSize: 'var(--fs-15, 15px)', color: 'var(--muted, #4B5563)', marginTop: 4 }}>
             Print a QR standee for every table · {tables.length} tables, {occupiedCount} in use
           </div>
         </div>
@@ -86,12 +86,12 @@ export function ManageTables() {
         </form>
       </div>
 
-      {error && <div style={{ background: 'var(--accent-light, #FEF2F2)', color: 'var(--accent-dark, #991B1B)', borderRadius: 10, padding: '10px 14px', marginBottom: 16, fontSize: 14 }}>{error}</div>}
+      {error && <div style={{ background: 'var(--accent-light, #FEF2F2)', color: 'var(--accent-dark, #991B1B)', borderRadius: 10, padding: '10px 14px', marginBottom: 16, fontSize: 'var(--fs-14, 14px)' }}>{error}</div>}
 
       <LocationSetting />
 
       {loading ? (
-        <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>Loading tables…</div>
+        <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Loading tables…</div>
       ) : tables.length === 0 ? (
         <div style={{ background: '#FFFFFF', border: '1px dashed var(--border-strong, #D1D5DB)', borderRadius: 14, padding: 32, textAlign: 'center', color: 'var(--muted, #6B7280)' }}>No tables yet. Add your first table above.</div>
       ) : (

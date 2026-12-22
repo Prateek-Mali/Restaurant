@@ -8,6 +8,12 @@ import { printKot, stationOf } from '../../utils/printKot';
 import { useAuth } from '../../hooks/useAuth';
 import { useNarrow } from '../../hooks/useNarrow';
 import { useIsNew } from '../../hooks/useLook';
+import { TmcIcon } from '../../components/tmc/TmcIcon';
+import { Switch } from '../../components/tmc/Staff';
+
+// Station buttons in the TMC look: the stations seen in today's orders, Kitchen first.
+const STATIONS_OF = (orders, station) => [...new Set(['Kitchen', station, ...orders.flatMap((o) => o.items.map(stationOf))].filter(Boolean))];
+const STATION_ICON = { Kitchen: 'kitchen', Tandoor: 'tandoor', Bar: 'bar' };
 import '../../styles/chef.css';
 
 const COLUMN_DEFS = [
@@ -42,7 +48,7 @@ export function KitchenDashboard() {
   const isNew = useIsNew();
   // New look: the light board from the design; old looks keep the dark kitchen screen.
   const k = isNew
-    ? { bg: 'var(--bg, #FAF9F6)', title: 'var(--text, #1B1A17)', dim: 'var(--muted, #66625A)', bar: 'var(--soft, #F5F3EE)', line: 'var(--border, #E9E6DF)', on: '#1B1A17', onText: '#FFFFFF', live: '#1E6B41' }
+    ? { bg: 'var(--bg, #FAF9F6)', title: 'var(--text, #1B1A17)', dim: 'var(--muted, #66625A)', bar: 'var(--soft, #F5F3EE)', line: 'var(--border, #E9E6DF)', on: 'var(--accent, #1B1A17)', onText: '#FFFFFF', live: '#1E6B41' }
     : { bg: 'var(--text, #111111)', title: '#FFFFFF', dim: '#A3A3A3', bar: '#1C1C1C', line: '#2A2A2A', on: '#FFFFFF', onText: '#111111', live: '#4ADE80' };
   // On a phone one column fits: the waiter starts on Ready (food to serve), the kitchen on New.
   const [showCol, setShowCol] = useState(user?.role === 'waiter' ? 'ready' : 'placed');
@@ -146,11 +152,38 @@ export function KitchenDashboard() {
 
   return (
     <div style={{ width: '100%', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
-      <div style={{ background: k.bg, minHeight: narrow ? 'calc(100vh - 106px)' : 'calc(100vh - 60px)', padding: narrow ? '16px 14px 24px' : '28px 32px 40px', boxSizing: 'border-box' }}>
+      <div style={{ background: k.bg, minHeight: narrow ? 'calc(100vh - 106px)' : 'calc(100vh - 60px)', padding: isNew ? (narrow ? '16px 14px 24px' : '20px 24px 28px') : narrow ? '16px 14px 24px' : '28px 32px 40px', boxSizing: 'border-box' }}>
         <ServerNote show={offline} />
+        {isNew ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
+            <h1 style={{ margin: 0, fontWeight: 700, letterSpacing: '-.01em', fontSize: 30, flexShrink: 0 }}>Kitchen display</h1>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', fontWeight: 600, fontSize: 16, padding: '5px 11px', borderRadius: 99, color: '#1E6B41', background: 'var(--soft, #F5F3EE)' }}>
+              <TmcIcon name="sound-on" size={16} stroke={2.2} />Live
+            </span>
+            {!narrow && (
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginLeft: 'auto' }}>
+                <div style={{ display: 'flex', gap: 4, background: 'var(--soft, #F5F3EE)', borderRadius: 14, flexWrap: 'wrap', padding: 4 }}>
+                  {[['', 'All stations', 'new'], ...STATIONS_OF(orders, station).map((st) => [st, st, STATION_ICON[st] || 'kitchen'])].map(([key, label, icon]) => {
+                    const on = station === key;
+                    return (
+                      <button key={key || 'all'} type="button" aria-pressed={on} onClick={() => { setStation(key); localStorage.setItem('kdsStation', key); }} style={{ font: 'inherit', border: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, borderRadius: 10, whiteSpace: 'nowrap', minHeight: 44, padding: '0 14px', background: on ? 'var(--accent, #1B1A17)' : 'transparent', color: on ? '#FFFFFF' : 'var(--text, #1B1A17)' }}>
+                        <TmcIcon name={icon} size={19} />{label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#FFFFFF', borderRadius: 14, border: '1px solid var(--border, #E9E6DF)', padding: '3px 8px 3px 14px' }}>
+                  <TmcIcon name="print" size={20} />
+                  <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>Auto-print KOT</span>
+                  <Switch on={autoKot} label="Auto-print KOT" onClick={() => { setAutoKot(!autoKot); localStorage.setItem('autoKot', !autoKot ? '1' : '0'); }} />
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
           <div>
-            <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', ...(isNew ? { fontFamily: 'var(--font-head, serif)', fontWeight: 500, fontSize: narrow ? 26 : 32 } : { fontWeight: 800, fontSize: narrow ? 20 : 26 }), color: k.title }}>
+            <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', ...(isNew ? { fontFamily: 'var(--font-head, inherit)', fontWeight: 700, letterSpacing: '-.01em', fontSize: narrow ? 26 : 32 } : { fontWeight: 800, fontSize: narrow ? 20 : 26 }), color: k.title }}>
               {narrow ? 'Kitchen' : 'Kitchen Display'}
             </div>
             {!narrow && (
@@ -201,11 +234,12 @@ export function KitchenDashboard() {
             </div>
           </div>
         </div>
+        )}
 
         {loading ? (
           <div style={{ color: k.dim, fontSize: 14 }}>Loading orders…</div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : 'repeat(3, 1fr)', gap: 20 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : isNew ? 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))' : 'repeat(3, 1fr)', gap: isNew ? 16 : 20 }}>
             {narrow && (
               <div style={{ display: 'flex', background: k.bar, borderRadius: isNew ? 14 : 12, padding: 4 }}>
                 {columns.map((col) => (

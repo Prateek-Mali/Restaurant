@@ -103,6 +103,12 @@ function OldOrderCard({ order, now, isNew, onAdvance, station }) {
   );
 }
 
+// "Paneer Tikka (Half) + Extra cheese" -> name "Paneer Tikka", note "Half, Extra cheese" (the ticket's brown line).
+const splitName = (full) => {
+  const m = /^(.*?)(?: \(([^)]+)\))?(?: \+ (.+))?$/.exec(full) || [];
+  return { name: m[1] || full, note: [m[2], m[3]].filter(Boolean).join(', ') };
+};
+
 function NewOrderCard({ order, now, isNew, onAdvance, station }) {
   const { user } = useAuth();
   const min = getElapsedMinutes(order.createdAt, now);
@@ -114,9 +120,9 @@ function NewOrderCard({ order, now, isNew, onAdvance, station }) {
       badge={<TableBadge token={order.token} status={order.status} label={order.token ? `#${order.token}` : `T${t}`} />}
       time={formatElapsedLabel(min)}
       late={min > 10}
-      where={[order.token ? `Takeaway · Table ${t}` : 'Dine in', order.table?.area].filter(Boolean).join(' · ')}
+      where={[order.token ? 'Takeaway' : 'Dine in', order.table?.area].filter(Boolean).join(', ')}
       onReprint={() => printKot(order, user?.restaurant?.name, station)}
-      lines={order.items.filter((it) => !station || stationOf(it) === station).map((it) => ({ qty: it.quantity, name: it.name }))}
+      lines={order.items.filter((it) => !station || stationOf(it) === station).map((it) => ({ qty: it.quantity, ...splitName(it.name) }))}
       action={action && <StaffButton kind="kitchen" icon={order.status === 'placed' ? 'kitchen' : order.status === 'preparing' ? 'food-ready' : 'eating'} onClick={() => onAdvance(order._id, action.next)}>{action.label}</StaffButton>}
     />
   );

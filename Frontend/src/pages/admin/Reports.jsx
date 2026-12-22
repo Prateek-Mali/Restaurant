@@ -23,9 +23,9 @@ const PRESETS = [
 ];
 const MODES = ['cash', 'upi', 'card', 'online'];
 const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, padding: 20 };
-const title = { fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 600, fontSize: 15, color: 'var(--text, #1F2937)', marginBottom: 12 };
-const row = { display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--soft, #F3F4F6)', fontSize: 13.5, color: 'var(--text, #1F2937)' };
-const input = { padding: '8px 10px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 13.5, background: '#FFFFFF' };
+const title = { fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 600, fontSize: 'var(--fs-15, 15px)', color: 'var(--text, #1F2937)', marginBottom: 12 };
+const row = { display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--soft, #F3F4F6)', fontSize: 'var(--fs-13-5, 13.5px)', color: 'var(--text, #1F2937)' };
+const input = { padding: '8px 10px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 'var(--fs-13-5, 13.5px)', background: '#FFFFFF' };
 
 // Raw cost of 1 plate of each dish (menu item id → ₹), from its recipe and today's ingredient costs.
 // ponytail: uses today's costs for old orders too; save the cost on each order if prices swing a lot.
@@ -227,7 +227,7 @@ export function Reports() {
   return (
     <div>
       <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)', marginBottom: 4 }}>Reports</div>
-      <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginBottom: 18 }}>Sales for any dates. Cancelled orders are left out. Profit = sales without GST minus raw material cost from recipes (rent and salaries not included).</div>
+      <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginBottom: 18 }}>Sales for any dates. Cancelled orders are left out. Profit = sales without GST minus raw material cost from recipes (rent and salaries not included).</div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 20 }}>
         {PRESETS.map(([label, range]) => {
@@ -247,7 +247,7 @@ export function Reports() {
           );
         })}
         <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} style={input} />
-        <span style={{ color: 'var(--muted, #6B7280)', fontSize: 13 }}>to</span>
+        <span style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-13, 13px)' }}>to</span>
         <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} style={input} />
         <button
           onClick={() => downloadExcel(list, from, to)}
@@ -259,11 +259,11 @@ export function Reports() {
         <button onClick={emailSummary} title="Email today's summary to me now" style={{ ...input, cursor: 'pointer', fontWeight: 600 }}>
           ✉ Email today's summary
         </button>
-        {mail && <span style={{ fontSize: 12.5, color: 'var(--muted, #6B7280)' }}>{mail}</span>}
+        {mail && <span style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: 'var(--muted, #6B7280)' }}>{mail}</span>}
       </div>
 
       {orders === null ? (
-        <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>Loading report…</div>
+        <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Loading report…</div>
       ) : (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 16, marginBottom: 20 }}>
@@ -277,7 +277,7 @@ export function Reports() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
             <div style={card}>
               <div style={title}>Day by day</div>
-              {days.length === 0 && <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)' }}>No orders in these dates</div>}
+              {days.length === 0 && <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>No orders in these dates</div>}
               {days.map(([d, v]) => (
                 <div key={d} style={row}>
                   <span>{new Date(`${d}T00:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</span>
@@ -290,13 +290,13 @@ export function Reports() {
             <div style={card}>
               <div style={{ ...title, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ flex: 1 }}>Dish-wise sales &amp; profit</span>
-                <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={{ ...input, padding: '4px 6px', fontSize: 12 }}>
+                <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={{ ...input, padding: '4px 6px', fontSize: 'var(--fs-12, 12px)' }}>
                   <option value="amount">Top sales</option>
                   <option value="profit">Top profit</option>
                   <option value="cost">Highest food cost %</option>
                 </select>
               </div>
-              {dishes.length === 0 && <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)' }}>No orders in these dates</div>}
+              {dishes.length === 0 && <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>No orders in these dates</div>}
               {shownDishes.map(([name, v]) => {
                 const cp = pct(v.cost, net(v.amount));
                 return (
@@ -304,7 +304,7 @@ export function Reports() {
                     <span style={{ flex: 1 }}>{name}</span>
                     <span style={{ color: 'var(--muted, #6B7280)' }}>{v.qty} sold</span>
                     <b>{formatCurrency(v.amount)}</b>
-                    <div style={{ width: '100%', fontSize: 12, color: 'var(--muted, #6B7280)' }}>
+                    <div style={{ width: '100%', fontSize: 'var(--fs-12, 12px)', color: 'var(--muted, #6B7280)' }}>
                       {v.cost ? (
                         <>
                           Raw {formatCurrency(v.cost)} · Profit <b style={{ color: 'var(--green, #15803D)' }}>{formatCurrency(v.profit)}</b> ·{' '}
@@ -321,7 +321,7 @@ export function Reports() {
 
             <div style={card}>
               <div style={title}>Cash / UPI / Card by cashier</div>
-              {pays.length === 0 && <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)' }}>No paid bills in these dates</div>}
+              {pays.length === 0 && <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>No paid bills in these dates</div>}
               {pays.map(([k, v]) => {
                 const [d, who] = k.split('|');
                 return (
@@ -330,7 +330,7 @@ export function Reports() {
                       <b>{who}</b> · {new Date(`${d}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' })}
                     </span>
                     <b>{formatCurrency(v.total)}</b>
-                    <div style={{ width: '100%', fontSize: 12, color: 'var(--muted, #6B7280)' }}>
+                    <div style={{ width: '100%', fontSize: 'var(--fs-12, 12px)', color: 'var(--muted, #6B7280)' }}>
                       {[['Cash', v.cash], ['UPI', v.upi], ['Card', v.card], ['Online', v.online], ['Not recorded', v.other]]
                         .filter(([, n]) => n)
                         .map(([l, n]) => `${l} ${formatCurrency(n)}`)
@@ -356,12 +356,12 @@ export function Reports() {
                   <b>{v}</b>
                 </div>
               ))}
-              <div style={{ fontSize: 12, color: 'var(--muted, #6B7280)', marginTop: 8 }}>SAC 996331, 5% GST. Pick "Last month" and download the Excel for your CA.</div>
+              <div style={{ fontSize: 'var(--fs-12, 12px)', color: 'var(--muted, #6B7280)', marginTop: 8 }}>SAC 996331, 5% GST. Pick "Last month" and download the Excel for your CA.</div>
             </div>
 
             <div style={card}>
               <div style={title}>Table-wise sales</div>
-              {tables.length === 0 && <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)' }}>No orders in these dates</div>}
+              {tables.length === 0 && <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>No orders in these dates</div>}
               {tables.map(([t, v]) => (
                 <div key={t} style={row}>
                   <span>Table {t}</span>

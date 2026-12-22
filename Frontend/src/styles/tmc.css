@@ -1,5 +1,5 @@
 /* Animations for the TMC design's waiting pictures (only used in the New look). */
-.tmc-wait{--ink:#1B1A17;--bs:#8C877B;--brass:#F2A625}
+.tmc-wait{--ink:var(--side-bg,#1B1A17);--bs:var(--faint,#8C877B)}
 .tmc-pan{transform-origin:150px 190px;animation:tmc-pan 1.7s ease-in-out infinite}
 
 .tmc-f1,.tmc-f2,.tmc-f3,.tmc-f4,.tmc-f5,.tmc-f6{transform-box:fill-box;transform-origin:center;animation:tmc-toss 1.7s cubic-bezier(.3,.1,.4,1) infinite}
@@ -75,13 +75,14 @@ to{transform:scaleY(1.12) skewX(5deg)}
 
 /* New look: every text field and drop-down like the design (48 high, corner 12, 1.5px line).
    !important is needed because the screens use inline styles; Classic and Chilli are untouched. */
-[data-look="new"] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not(.tmc-bare),
-[data-look="new"] select,
-[data-look="new"] textarea{border:1.5px solid #C9C4B8 !important;border-radius:12px !important;background-color:#FFFFFF;color:#1B1A17;font-family:inherit}
-[data-look="new"] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not(.tmc-bare),
-[data-look="new"] select{min-height:44px}
-[data-look="new"] input:focus,[data-look="new"] select:focus,[data-look="new"] textarea:focus{outline:2px solid #F2A625;outline-offset:1px}
-[data-look="new"] input[type=checkbox],[data-look="new"] input[type=radio],[data-look="new"] input[type=range]{accent-color:#1B1A17}
-/* .tmc-bare: a field drawn by its own box (the menu search) keeps no line of its own. */
-[data-look="new"] .tmc-bare:focus{outline:0}
-[data-look="new"] ::placeholder{color:#8C877B}
+[data-tmc] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not(.tmc-bare):not(.tmc-own),
+[data-tmc] select,
+[data-tmc] textarea{border:1.5px solid var(--border-strong,#C9C4B8) !important;border-radius:12px !important;background-color:#FFFFFF;color:var(--text,#1B1A17);font-family:inherit}
+[data-tmc] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not(.tmc-bare):not(.tmc-own),
+[data-tmc] select{min-height:44px}
+[data-tmc] input:focus,[data-tmc] select:focus,[data-tmc] textarea:focus{outline:2px solid var(--brass,#F2A625);outline-offset:1px}
+[data-tmc] input[type=checkbox],[data-tmc] input[type=radio],[data-tmc] input[type=range]{accent-color:var(--accent,#1B1A17)}
+/* .tmc-own: a field with its own design style (keeps the focus ring).
+   .tmc-bare: a field drawn by its own box (the menu search) keeps no line of its own. */
+[data-tmc] .tmc-bare:focus{outline:0}
+[data-tmc] ::placeholder{color:var(--faint,#8C877B)}

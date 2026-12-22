@@ -20,7 +20,7 @@ const STATES = {
   eating: { label: 'Eating', bg: 'var(--blue-bg, #CFE8FF)', border: '1.5px solid #5AA6E8', text: 'var(--blue, #1E4E79)' },
 };
 
-const NEW_DOT = { free: '#FFFFFF', kitchen: '#F2A625', ready: '#1E6B41', eating: '#1B1A17' };
+const NEW_DOT = { free: '#FFFFFF', kitchen: 'var(--brass, #F2A625)', ready: '#1E6B41', eating: 'var(--text, #1B1A17)' };
 
 // What is happening at a table, from its unpaid orders.
 function stateOf(tab) {
@@ -101,7 +101,7 @@ export function TakeOrder() {
     <div style={{ padding: 'clamp(14px, 4vw, 24px)', background: 'var(--bg, #F7F7F7)', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <div style={{ flex: '1 1 auto' }}>
-          <div style={isNew ? { fontFamily: 'var(--font-head, serif)', fontWeight: 500, fontSize: 30, lineHeight: 1.15 } : { fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 22 }}>Tables</div>
+          <div style={isNew ? { fontFamily: 'var(--font-head, inherit)', fontWeight: 700, letterSpacing: '-.01em', fontSize: 30, lineHeight: 1.15 } : { fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 22 }}>Tables</div>
           <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginTop: 2 }}>Tap a table to take an order.</div>
         </div>
         {isNew ? <StaffButton icon="booking" onClick={() => navigate('/chef/bookings')}>Table booking</StaffButton> : <button onClick={() => navigate('/chef/bookings')} style={{ border: 0, borderRadius: 10, padding: '10px 14px', background: 'var(--accent, #DC2626)', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -133,7 +133,7 @@ export function TakeOrder() {
       ) : (
         Object.entries(areas).map(([area, list]) => (
           <div key={area} style={{ marginBottom: 22 }}>
-            <div style={isNew ? { fontFamily: 'var(--font-head, serif)', fontWeight: 500, fontSize: 22, margin: '0 0 12px' } : { fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 16, margin: '0 0 10px' }}>{area}</div>
+            <div style={isNew ? { fontFamily: 'var(--font-head, inherit)', fontWeight: 700, letterSpacing: '-.01em', fontSize: 22, margin: '0 0 12px' } : { fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 16, margin: '0 0 10px' }}>{area}</div>
             <div style={{ display: 'grid', gridTemplateColumns: isNew ? 'repeat(auto-fill, minmax(150px, 1fr))' : 'repeat(auto-fill, minmax(118px, 1fr))', gap: '14px 12px' }}>
               {list.map((t) => {
                 const tab = tabs[t._id];
