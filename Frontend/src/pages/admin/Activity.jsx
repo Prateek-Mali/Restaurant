@@ -13,7 +13,7 @@ const KINDS = {
   account: 'Logins',
 };
 const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, padding: 20 };
-const input = { padding: '8px 10px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 13.5, background: '#FFFFFF' };
+const input = { padding: '8px 10px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 'var(--fs-13-5, 13.5px)', background: '#FFFFFF' };
 
 export function Activity() {
   const [logs, setLogs] = useState(null);
@@ -33,7 +33,7 @@ export function Activity() {
   return (
     <div>
       <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)', marginBottom: 4 }}>Staff activity</div>
-      <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginBottom: 18 }}>Who cancelled an order, gave a discount, marked a bill paid, or changed prices and stock. Newest first, last 300 actions, kept for 1 year.</div>
+      <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginBottom: 18 }}>Who cancelled an order, gave a discount, marked a bill paid, or changed prices and stock. Newest first, last 300 actions, kept for 1 year.</div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
         <select value={kind} onChange={(e) => setKind(e.target.value)} style={input}>
@@ -52,13 +52,13 @@ export function Activity() {
       </div>
 
       <div style={card}>
-        {logs === null && <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>Loading…</div>}
-        {logs && !shown.length && <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>Nothing yet</div>}
+        {logs === null && <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Loading…</div>}
+        {logs && !shown.length && <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Nothing yet</div>}
         {shown.map((l) => (
-          <div key={l._id} style={{ display: 'flex', gap: 12, padding: '9px 0', borderBottom: '1px solid var(--soft, #F3F4F6)', fontSize: 13.5, color: 'var(--text, #1F2937)', flexWrap: 'wrap' }}>
+          <div key={l._id} style={{ display: 'flex', gap: 12, padding: '9px 0', borderBottom: '1px solid var(--soft, #F3F4F6)', fontSize: 'var(--fs-13-5, 13.5px)', color: 'var(--text, #1F2937)', flexWrap: 'wrap' }}>
             <span style={{ width: 130, color: 'var(--muted, #6B7280)' }}>{new Date(l.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>
             <span style={{ width: 150 }}>
-              <b>{l.name || '—'}</b> <span style={{ color: 'var(--muted, #6B7280)', fontSize: 12 }}>{l.role}</span>
+              <b>{l.name || '—'}</b> <span style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-12, 12px)' }}>{l.role}</span>
             </span>
             <span style={{ flex: 1, minWidth: 220, color: l.action === 'order.cancel' ? 'var(--accent-dark, #B91C1C)' : 'var(--text, #1F2937)' }}>{l.details}</span>
           </div>

@@ -189,16 +189,16 @@ export function QuickBill() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
         <div>
           <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 26 }}>Quick bill</div>
-          <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)' }}>Works without internet. Bills upload by themselves when it is back.</div>
+          <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>Works without internet. Bills upload by themselves when it is back.</div>
         </div>
-        <div style={{ fontSize: 13, fontWeight: 700, padding: '6px 12px', borderRadius: 999, background: online ? 'var(--green-bg, #E6F4EA)' : '#FDE8E1', color: online ? 'var(--green, #1E7B3A)' : 'var(--accent-dark, #B91C1C)' }}>
+        <div style={{ fontSize: 'var(--fs-13, 13px)', fontWeight: 700, padding: '6px 12px', borderRadius: 999, background: online ? 'var(--green-bg, #E6F4EA)' : '#FDE8E1', color: online ? 'var(--green, #1E7B3A)' : 'var(--accent-dark, #B91C1C)' }}>
           {online ? '● Online' : '● No internet'} ·{' '}
           {waiting.length ? `${waiting.length} bill${waiting.length > 1 ? 's' : ''} waiting to upload` : '✓ All bills uploaded'}
         </div>
       </div>
 
       {failed.length > 0 && (
-        <div style={{ ...box, borderColor: '#F3C1B0', background: '#FDF3EF', marginBottom: 14, fontSize: 13 }}>
+        <div style={{ ...box, borderColor: '#F3C1B0', background: '#FDF3EF', marginBottom: 14, fontSize: 'var(--fs-13, 13px)' }}>
           <b>These bills could not be uploaded.</b> Note them down, then remove them.
           {failed.map((b) => (
             <div key={b.clientId} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 8 }}>
@@ -219,7 +219,7 @@ export function QuickBill() {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
           <div style={{ ...box, flex: '1 1 420px', minWidth: 0 }}>
             <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search dish" style={{ flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', fontSize: 14 }} />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search dish" style={{ flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-14, 14px)' }} />
               <select
                 value={cache.tableId}
                 onChange={(e) => {
@@ -230,7 +230,7 @@ export function QuickBill() {
                   refreshMenu(e.target.value);
                 }}
                 title="Bill on this table"
-                style={{ padding: '8px', borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', fontSize: 13 }}
+                style={{ padding: '8px', borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-13, 13px)' }}
               >
                 {cache.tables.map((t) => (
                   <option key={t._id} value={t._id}>
@@ -247,24 +247,24 @@ export function QuickBill() {
                   onClick={() => (m.variants?.length || m.addons?.length ? setPicking(m) : addLine(m))}
                   style={{ border: '1px solid var(--soft, #F3F4F6)', borderRadius: 12, padding: '10px 12px', cursor: 'pointer', background: '#FFFFFF' }}
                 >
-                  <div style={{ fontSize: 13.5, fontWeight: 700 }}>{m.name}</div>
-                  <div style={{ fontSize: 12.5, color: 'var(--muted, #6B7280)' }}>
+                  <div style={{ fontSize: 'var(--fs-13-5, 13.5px)', fontWeight: 700 }}>{m.name}</div>
+                  <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: 'var(--muted, #6B7280)' }}>
                     {m.variants?.length ? m.variants.map((v) => `${v.name} ${formatCurrency(v.price)}`).join(' · ') : formatCurrency(m.price)}
                   </div>
                 </div>
               ))}
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--faint, #9CA3AF)', marginTop: 10 }}>Menu saved {new Date(cache.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</div>
+            <div style={{ fontSize: 'var(--fs-11-5, 11.5px)', color: 'var(--faint, #9CA3AF)', marginTop: 10 }}>Menu saved {new Date(cache.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</div>
           </div>
 
           <div style={{ ...box, flex: '1 1 300px', maxWidth: 420 }}>
-            <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 8 }}>
+            <div style={{ fontWeight: 800, fontSize: 'var(--fs-15, 15px)', marginBottom: 8 }}>
               Bill · Table {table?.tableNumber}
               {table?.area ? ` · ${table.area}` : ''}
             </div>
-            {!lines.length && <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', padding: '8px 0' }}>Tap dishes to add them.</div>}
+            {!lines.length && <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', padding: '8px 0' }}>Tap dishes to add them.</div>}
             {lines.map((l) => (
-              <div key={l.key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, padding: '5px 0' }}>
+              <div key={l.key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--fs-13-5, 13.5px)', padding: '5px 0' }}>
                 <span style={{ flex: 1 }}>{l.name}</span>
                 <span onClick={() => changeQty(l.key, -1)} style={{ cursor: 'pointer', padding: '0 6px', fontWeight: 800 }}>−</span>
                 <span>{l.quantity}</span>
@@ -272,10 +272,10 @@ export function QuickBill() {
                 <span style={{ width: 70, textAlign: 'right' }}>{formatCurrency(l.price * l.quantity)}</span>
               </div>
             ))}
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '12px 0 10px', fontSize: 13, color: 'var(--muted, #6B7280)' }}>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '12px 0 10px', fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>
               <span style={{ flex: 1 }}>Discount</span>
-              <input type="number" min="0" step="any" value={disc.value} placeholder="0" onChange={(e) => setDisc({ ...disc, value: e.target.value })} style={{ width: 70, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 13 }} />
-              <select value={disc.type} onChange={(e) => setDisc({ ...disc, type: e.target.value })} style={{ padding: '6px 4px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 13 }}>
+              <input type="number" min="0" step="any" value={disc.value} placeholder="0" onChange={(e) => setDisc({ ...disc, value: e.target.value })} style={{ width: 70, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-13, 13px)' }} />
+              <select value={disc.type} onChange={(e) => setDisc({ ...disc, type: e.target.value })} style={{ padding: '6px 4px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-13, 13px)' }}>
                 <option value="amount">₹</option>
                 <option value="percent">%</option>
               </select>
@@ -289,7 +289,7 @@ export function QuickBill() {
                 <div
                   key={mode}
                   onClick={() => setPayMode(mode)}
-                  style={{ flex: 1, textAlign: 'center', padding: 9, borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: 'pointer', border: `1.5px solid ${payMode === mode ? 'var(--green, #15803D)' : 'var(--border, #E5E7EB)'}`, background: payMode === mode ? 'var(--green-bg, #E6F4EA)' : '#fff', color: payMode === mode ? 'var(--green, #1E7B3A)' : 'var(--muted, #6B7280)' }}
+                  style={{ flex: 1, textAlign: 'center', padding: 9, borderRadius: 10, fontSize: 'var(--fs-13, 13px)', fontWeight: 700, cursor: 'pointer', border: `1.5px solid ${payMode === mode ? 'var(--green, #15803D)' : 'var(--border, #E5E7EB)'}`, background: payMode === mode ? 'var(--green-bg, #E6F4EA)' : '#fff', color: payMode === mode ? 'var(--green, #1E7B3A)' : 'var(--muted, #6B7280)' }}
                 >
                   {label}
                 </div>
@@ -297,11 +297,11 @@ export function QuickBill() {
             </div>
             <div
               onClick={makeBill}
-              style={{ textAlign: 'center', padding: 13, borderRadius: 12, background: lines.length ? 'var(--text, #111111)' : 'var(--border-strong, #D1D5DB)', color: '#fff', fontWeight: 800, fontSize: 14, cursor: lines.length ? 'pointer' : 'default' }}
+              style={{ textAlign: 'center', padding: 13, borderRadius: 12, background: lines.length ? 'var(--text, #111111)' : 'var(--border-strong, #D1D5DB)', color: '#fff', fontWeight: 800, fontSize: 'var(--fs-14, 14px)', cursor: lines.length ? 'pointer' : 'default' }}
             >
               Paid · Make bill
             </div>
-            {error && <div style={{ marginTop: 10, fontSize: 13, color: 'var(--accent-dark, #B91C1C)', fontWeight: 600 }}>{error}</div>}
+            {error && <div style={{ marginTop: 10, fontSize: 'var(--fs-13, 13px)', color: 'var(--accent-dark, #B91C1C)', fontWeight: 600 }}>{error}</div>}
           </div>
         </div>
       )}
@@ -326,10 +326,10 @@ export function QuickBill() {
               <BillPrint bill={bill} />
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-              <div onClick={() => window.print()} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: 'var(--text, #111111)', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer' }}>
+              <div onClick={() => window.print()} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: 'var(--text, #111111)', color: '#fff', fontWeight: 800, fontSize: 'var(--fs-13-5, 13.5px)', cursor: 'pointer' }}>
                 Print bill
               </div>
-              <div onClick={() => setBill(null)} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', color: 'var(--muted, #6B7280)', fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}>
+              <div onClick={() => setBill(null)} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', color: 'var(--muted, #6B7280)', fontWeight: 700, fontSize: 'var(--fs-13-5, 13.5px)', cursor: 'pointer' }}>
                 Done
               </div>
             </div>

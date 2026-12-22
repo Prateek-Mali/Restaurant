@@ -5,7 +5,8 @@ import { CustomerHeader } from '../../components/layout/CustomerHeader';
 import { OrderStatusTracker } from '../../components/customer/OrderStatusTracker';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
-import { BillLines, MainButton, Progress, SecondButton, WaitPicture } from '../../components/tmc/Customer';
+import { D, MainButton, Progress, SecondButton, WaitPicture } from '../../components/tmc/Customer';
+import menuService from '../../services/menuService';
 
 const STAGE_INDEX = { placed: 0, preparing: 1, ready: 2, served: 3, paid: 3 };
 const STAGE_COPY = {
@@ -20,7 +21,11 @@ export function OrderStatus() {
   const { tableId } = useParams();
   const navigate = useNavigate();
   const [now, setNow] = useState(Date.now());
+  const [menu, setMenu] = useState([]); // TMC look: dish photos and the sweets row
   const isNew = useIsNew();
+  useEffect(() => {
+    if (isNew) menuService.getMenu(tableId).then(setMenu).catch(() => {});
+  }, [isNew, tableId]);
 
   // Shares one source of truth with the menu's ActiveOrderBanner. Previously this
   // page located the order via localStorage, which could disagree with the banner
@@ -67,31 +72,55 @@ export function OrderStatus() {
   const placedAtLabel = new Date(order.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
   if (isNew) {
+    const photo = (name) => menu.find((m) => m.name === name)?.imageUrl;
+    const ordered = new Set(order.items.map((it) => it.name));
+    const sweets = menu.filter((m) => /dessert|sweet/i.test(`${m.section} ${m.group}`) && m.isAvailable && !ordered.has(m.name)).slice(0, 6);
+    const h2 = { margin: '0 0 4px', fontWeight: 600, fontSize: 18 };
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FAF9F6)', color: 'var(--text, #1B1A17)' }}>
-        <CustomerHeader title="Your order" tableNumber={order.table?.tableNumber} onBack={() => navigate(`/menu/${tableId}`)} />
-        <div style={{ flex: 1, overflowY: 'auto', padding: '8px 18px 24px', display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <WaitPicture stage={stageIndex} />
-          <div>
-            {order.token ? (
-              <>
-                <div style={{ color: 'var(--muted, #66625A)' }}>Your token</div>
-                <div style={{ fontWeight: 700, fontSize: 56, lineHeight: 1.05 }}>#{order.token}</div>
-                <div style={{ color: 'var(--muted, #66625A)' }}>Collect at the counter when this number is called · {copy.headline}</div>
-              </>
-            ) : (
-              <>
-                <div style={{ fontFamily: 'var(--font-head, inherit)', fontWeight: 500, fontSize: 30, lineHeight: 1.15 }}>{copy.headline}</div>
-                <div style={{ color: 'var(--muted, #66625A)', marginTop: 4 }}>{copy.sub} Placed {placedAtLabel}, {elapsedLabel}.</div>
-              </>
-            )}
+      <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: '#FFFFFF', color: D.ink }}>
+        <div style={{ flex: 1, overflowY: 'auto' }}>
+          <WaitPicture stage={stageIndex} onBack={() => navigate(`/menu/${tableId}`)} onCall={() => navigate(`/menu/${tableId}`, { state: { call: true } })} />
+          <div style={{ padding: '20px 18px 0' }}>
+            {order.token && <div style={{ color: D.mut }}>Your token <strong style={{ color: D.ink, fontSize: 22 }}>#{order.token}</strong>, collect at the counter</div>}
+            <h1 style={{ margin: 0, fontWeight: 700, letterSpacing: '-.01em', fontSize: 30, lineHeight: 1.1 }}>{copy.headline}</h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: D.mut, paddingTop: 5 }}>
+              <span className="tmc-dot" style={{ width: 9, height: 9, borderRadius: 5, background: D.brass, flexShrink: 0 }} />
+              {copy.sub} Placed {placedAtLabel}, {elapsedLabel}.
+            </div>
+            <div style={{ paddingTop: 18 }}><Progress stage={stageIndex} /></div>
           </div>
-          <Progress stage={stageIndex} />
-          <BillLines rows={order.items.map((it) => [`${it.quantity} × ${it.name}`, formatCurrency(it.price * it.quantity)])} total={order.totalAmount} totalLabel="This order" />
+          <div style={{ padding: '24px 18px 0' }}>
+            <h2 style={h2}>Your order</h2>
+            {order.items.map((it, i) => (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 0', borderBottom: `1px solid ${D.line}` }}>
+                <span style={{ width: 44, height: 44, borderRadius: 10, background: D.soft, overflow: 'hidden', flexShrink: 0 }}>
+                  {photo(it.name) && <img src={photo(it.name)} alt="" style={{ width: 44, height: 44, objectFit: 'cover', display: 'block' }} />}
+                </span>
+                <span style={{ flex: 1, fontWeight: 500 }}>{it.quantity} × {it.name}</span>
+                <span>{formatCurrency(it.price * it.quantity)}</span>
+              </div>
+            ))}
+          </div>
+          {sweets.length > 0 && (
+            <div style={{ padding: '22px 0 18px 18px' }}>
+              <h2 style={{ ...h2, margin: '0 0 10px' }}>Something sweet after?</h2>
+              <div style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingRight: 18 }}>
+                {sweets.map((d) => (
+                  <button key={d._id} type="button" onClick={() => navigate(`/menu/${tableId}`)} style={{ font: 'inherit', color: D.ink, textAlign: 'left', border: 0, background: 'transparent', padding: 0, width: 124, flexShrink: 0, cursor: 'pointer' }}>
+                    <span style={{ display: 'block', width: 124, height: 104, borderRadius: 12, background: D.soft, overflow: 'hidden' }}>
+                      {d.imageUrl && <img src={d.imageUrl} alt="" style={{ width: 124, height: 104, objectFit: 'cover', display: 'block' }} />}
+                    </span>
+                    <span style={{ display: 'block', fontWeight: 600, paddingTop: 7 }}>{d.name}</span>
+                    {formatCurrency(d.variants?.length ? Math.min(...d.variants.map((v) => v.price)) : d.price)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
-        <div style={{ flexShrink: 0, display: 'flex', gap: 12, padding: '12px 18px 22px', borderTop: '1px solid var(--border, #E9E6DF)' }}>
+        <div style={{ flexShrink: 0, display: 'flex', gap: 8, padding: '12px 18px 16px', borderTop: `1px solid ${D.line}` }}>
           <SecondButton onClick={() => navigate(`/menu/${tableId}`)}>Order more</SecondButton>
-          <MainButton onClick={() => navigate(`/menu/${tableId}/bill`)} style={{ minHeight: 54 }}>View bill</MainButton>
+          <MainButton onClick={() => navigate(`/menu/${tableId}/bill`)} style={{ minHeight: 54, fontSize: 17 }}>View bill</MainButton>
         </div>
       </div>
     );

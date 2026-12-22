@@ -21,7 +21,7 @@ export function PageTitle({ title, subtitle, action }) {
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, gap: 16 }}>
       <div>
         <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 24, color: C.ink }}>{title}</div>
-        {subtitle && <div style={{ fontSize: 13, color: C.muted, marginTop: 4 }}>{subtitle}</div>}
+        {subtitle && <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, marginTop: 4 }}>{subtitle}</div>}
       </div>
       {action}
     </div>
@@ -51,7 +51,7 @@ export function Btn({ kind = 'ghost', disabled, onClick, children, type = 'butto
         padding: '9px 16px',
         borderRadius: 10,
         fontWeight: 700,
-        fontSize: 13,
+        fontSize: 'var(--fs-13, 13px)',
         cursor: disabled ? 'default' : 'pointer',
         opacity: disabled ? 0.55 : 1,
         fontFamily: 'inherit',
@@ -67,7 +67,7 @@ export function Btn({ kind = 'ghost', disabled, onClick, children, type = 'butto
 export function Field({ label, hint, ...inputProps }) {
   return (
     <label style={{ display: 'block', marginBottom: 14 }}>
-      <div style={{ fontSize: 12.5, fontWeight: 600, color: C.body, marginBottom: 6 }}>{label}</div>
+      <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 600, color: C.body, marginBottom: 6 }}>{label}</div>
       <input
         {...inputProps}
         style={{
@@ -76,13 +76,13 @@ export function Field({ label, hint, ...inputProps }) {
           padding: '10px 12px',
           borderRadius: 10,
           border: `1.5px solid ${C.line}`,
-          fontSize: 14,
+          fontSize: 'var(--fs-14, 14px)',
           color: C.ink,
           outline: 'none',
           fontFamily: 'inherit',
         }}
       />
-      {hint && <div style={{ fontSize: 11.5, color: C.muted, marginTop: 4 }}>{hint}</div>}
+      {hint && <div style={{ fontSize: 'var(--fs-11-5, 11.5px)', color: C.muted, marginTop: 4 }}>{hint}</div>}
     </label>
   );
 }
@@ -95,7 +95,7 @@ export function StatusBadge({ blockReason }) {
     expired: { label: 'Plan expired', bg: C.warnSoft, fg: C.warnInk },
   }[blockReason ?? null];
   return (
-    <span style={{ display: 'inline-block', padding: '3px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700, background: look.bg, color: look.fg }}>
+    <span style={{ display: 'inline-block', padding: '3px 10px', borderRadius: 999, fontSize: 'var(--fs-12, 12px)', fontWeight: 700, background: look.bg, color: look.fg }}>
       {look.label}
     </span>
   );
@@ -120,7 +120,7 @@ export function Modal({ title, onClose, children, width = 460 }) {
 
 export function ErrorText({ children }) {
   if (!children) return null;
-  return <div style={{ color: C.accentInk, fontSize: 13, fontWeight: 600, margin: '4px 0 12px' }}>{children}</div>;
+  return <div style={{ color: C.accentInk, fontSize: 'var(--fs-13, 13px)', fontWeight: 600, margin: '4px 0 12px' }}>{children}</div>;
 }
 
 export const apiMessage = (err, fallback) => err.response?.data?.message || fallback;

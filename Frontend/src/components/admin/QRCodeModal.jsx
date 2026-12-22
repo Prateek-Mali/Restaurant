@@ -16,13 +16,13 @@ export function QRCodeModal({ table, onClose }) {
           <a
             href={table.qrCodeUrl}
             download={`table-${table.tableNumber}-qr.png`}
-            style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: 'var(--accent, #DC2626)', color: '#fff', fontWeight: 600, fontSize: 13.5, cursor: 'pointer', textDecoration: 'none' }}
+            style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: 'var(--accent, #DC2626)', color: '#fff', fontWeight: 600, fontSize: 'var(--fs-13-5, 13.5px)', cursor: 'pointer', textDecoration: 'none' }}
           >
             Download
           </a>
           <div
             onClick={onClose}
-            style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', fontWeight: 600, fontSize: 13.5, color: 'var(--text, #1F2937)', cursor: 'pointer' }}
+            style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', fontWeight: 600, fontSize: 'var(--fs-13-5, 13.5px)', color: 'var(--text, #1F2937)', cursor: 'pointer' }}
           >
             Close
           </div>

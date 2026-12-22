@@ -57,7 +57,7 @@ export function LocationSetting() {
     );
   }
 
-  const btn = { padding: '9px 14px', borderRadius: 10, border: '1px solid var(--border-strong, #D1D5DB)', background: '#fff', color: 'var(--muted, #374151)', fontWeight: 500, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' };
+  const btn = { padding: '9px 14px', borderRadius: 10, border: '1px solid var(--border-strong, #D1D5DB)', background: '#fff', color: 'var(--muted, #374151)', fontWeight: 500, fontSize: 'var(--fs-14, 14px)', cursor: 'pointer', fontFamily: 'inherit' };
   const r = Number(radius) || 100;
   const circle = 60 + (Math.min(1000, Math.max(30, r)) / 1000) * 120; // 60–180 px, grows with the distance
   return (
@@ -73,9 +73,9 @@ export function LocationSetting() {
       <div style={{ flex: '1 1 340px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ fontWeight: 600, fontSize: 19, color: 'var(--text, #1F2937)' }}>QR ordering location check</div>
-          <span style={{ fontSize: 12.5, fontWeight: 500, borderRadius: 999, padding: '2px 9px', background: on ? 'var(--green-bg, #DCFCE7)' : 'var(--soft, #F3F4F6)', color: on ? 'var(--green, #15803D)' : 'var(--muted, #6B7280)' }}>{on ? 'ON' : 'OFF'}</span>
+          <span style={{ fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 500, borderRadius: 999, padding: '2px 9px', background: on ? 'var(--green-bg, #DCFCE7)' : 'var(--soft, #F3F4F6)', color: on ? 'var(--green, #15803D)' : 'var(--muted, #6B7280)' }}>{on ? 'ON' : 'OFF'}</span>
         </div>
-        <div style={{ fontSize: 14.5, color: 'var(--muted, #4B5563)', lineHeight: 1.55, margin: '6px 0 16px' }}>
+        <div style={{ fontSize: 'var(--fs-14-5, 14.5px)', color: 'var(--muted, #4B5563)', lineHeight: 1.55, margin: '6px 0 16px' }}>
           {on ? 'Customers can order from the QR only when their phone is within this distance. Signed-in staff are not checked, so test it on a phone that is not signed in (or a private window). ' : 'Stop orders from people who are not in the restaurant. Stand inside the restaurant with your phone and press the button. '}
           {on && (
             <a href={`https://maps.google.com/?q=${loc.lat},${loc.lng}`} target="_blank" rel="noreferrer" style={{ color: 'var(--accent, #DC2626)' }}>
@@ -85,7 +85,7 @@ export function LocationSetting() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16 }}>
           <input type="range" min={30} max={1000} step={10} value={r} onChange={(e) => setRadius(e.target.value)} style={{ flex: 1, accentColor: 'var(--accent, #DC2626)' }} />
-          <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 15, color: 'var(--text, #1F2937)', minWidth: 64, textAlign: 'right' }}>{r} m</div>
+          <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 'var(--fs-15, 15px)', color: 'var(--text, #1F2937)', minWidth: 64, textAlign: 'right' }}>{r} m</div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button disabled={busy} onClick={useHere} style={{ ...btn, background: 'var(--text, #1F2937)', color: '#fff', border: 0 }}>
@@ -102,7 +102,7 @@ export function LocationSetting() {
             </>
           )}
         </div>
-        {msg && <div style={{ fontSize: 13.5, color: 'var(--muted, #4B5563)', marginTop: 10 }}>{msg}</div>}
+        {msg && <div style={{ fontSize: 'var(--fs-13-5, 13.5px)', color: 'var(--muted, #4B5563)', marginTop: 10 }}>{msg}</div>}
       </div>
     </div>
   );

@@ -6,6 +6,9 @@ import { CallStrip } from '../tmc/Staff';
 
 // "Call waiter" alerts from customers' phones, shown on every staff screen.
 // ponytail: "Done" clears it on this screen only; calls also clear themselves after 15 min.
+// How a call reads on the strip, e.g. "Table 3 wants water".
+const WANTS = { Water: 'wants water', 'Bill please': 'wants the bill', 'Needs help': 'needs help' };
+
 export function WaiterCalls() {
   const socket = useSocket();
   const [calls, setCalls] = useState([]);
@@ -38,7 +41,7 @@ export function WaiterCalls() {
 
   if (!calls.length) return null;
   return (
-    <div style={{ position: 'fixed', top: 70, right: 16, zIndex: 60, display: 'flex', flexDirection: 'column', gap: 8, width: isNew ? 330 : 280, maxWidth: 'calc(100vw - 32px)' }}>
+    <div style={isNew ? { display: 'flex', gap: 12, flexWrap: 'wrap', padding: '16px 24px 0' } : { position: 'fixed', top: 70, right: 16, zIndex: 60, display: 'flex', flexDirection: 'column', gap: 8, width: 280 }}>
       {calls.map((c) => {
         const min = Math.floor((Date.now() - new Date(c.at)) / 60000);
         if (isNew)
@@ -46,7 +49,8 @@ export function WaiterCalls() {
             <CallStrip
               key={c.id}
               icon={c.title ? 'booking' : 'call-waiter'}
-              title={c.title || `Table ${c.tableNumber}${c.area ? ` · ${c.area}` : ''}: ${c.reason}`}
+              booking={!!c.title}
+              title={c.title || `Table ${c.tableNumber}${c.area ? ` · ${c.area}` : ''} ${WANTS[c.reason] || c.reason}`}
               sub={c.title ? c.reason : min ? `${min} min ago` : 'just now'}
               onDone={() => setCalls((list) => list.filter((x) => x.id !== c.id))}
             />

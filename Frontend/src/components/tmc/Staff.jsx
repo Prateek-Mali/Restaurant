@@ -17,7 +17,7 @@ export const STATUS = {
 export function StatusLabel({ status, children }) {
   const s = STATUS[status] || STATUS.noshow;
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', fontWeight: 600, fontSize: 14, padding: '5px 11px', borderRadius: 99, color: s.color, background: D.soft }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', fontWeight: 600, fontSize: 16, padding: '5px 11px', borderRadius: 99, color: s.color, background: D.soft }}>
       <TmcIcon name={s.icon} size={16} stroke={2.2} />
       {children || s.word}
     </span>
@@ -40,11 +40,11 @@ export function Person({ name = '', role, size = 42 }) {
   const two = name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-      <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontWeight: 700, fontSize: 14, width: size, height: size, borderRadius: size / 2, color: D.ink, background: D.soft }}>{two}</span>
+      <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontWeight: 700, fontSize: 16, width: size, height: size, borderRadius: size / 2, color: D.ink, background: D.soft }}>{two}</span>
       {role !== undefined && (
         <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
           <span style={{ fontWeight: 600 }}>{name}</span>
-          <span style={{ fontSize: 14, color: D.mut }}>{role}</span>
+          <span style={{ fontSize: 16, color: D.mut }}>{role}</span>
         </span>
       )}
     </span>
@@ -55,7 +55,7 @@ export function Person({ name = '', role, size = 42 }) {
 export function Switch({ on, onClick, label }) {
   return (
     <button type="button" role="switch" aria-checked={!!on} aria-label={label} onClick={onClick} style={{ ...bare, width: 52, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, padding: 0 }}>
-      <span style={{ width: 50, height: 28, borderRadius: 14, boxSizing: 'border-box', padding: 3, display: 'flex', justifyContent: on ? 'flex-end' : 'flex-start', background: on ? '#1E6B41' : '#C9C4B8', transition: 'background .15s' }}>
+      <span style={{ width: 50, height: 28, borderRadius: 14, boxSizing: 'border-box', padding: 3, display: 'flex', justifyContent: on ? 'flex-end' : 'flex-start', background: on ? '#1E6B41' : 'var(--border-strong, #C9C4B8)', transition: 'background .15s' }}>
         <span style={{ width: 22, height: 22, borderRadius: 11, background: '#FFFFFF' }} />
       </span>
     </button>
@@ -71,9 +71,9 @@ export function NumberCard({ icon = 'reports', label, value, delta, tone }) {
         <TmcIcon name={icon} size={22} />
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        <span style={{ fontSize: 14, color: D.mut, fontWeight: 500 }}>{label}</span>
+        <span style={{ fontSize: 16, color: D.mut, fontWeight: 500 }}>{label}</span>
         <span style={{ fontSize: 24, fontWeight: 700, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', lineHeight: 1.2, color: D.ink }}>{value}</span>
-        {delta && <span style={{ fontSize: 14, color: toneColor }}>{delta}</span>}
+        {delta && <span style={{ fontSize: 16, color: toneColor }}>{delta}</span>}
       </div>
     </div>
   );
@@ -85,8 +85,8 @@ export function ColumnHeading({ status, label, count }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderRadius: 14, padding: '10px 14px', color: s.color, background: D.soft }}>
       <TmcIcon name={s.icon} size={24} stroke={2.1} />
-      <span style={{ fontWeight: 700, fontSize: 18, flex: 1, minWidth: 0 }}>{label}</span>
-      <span style={{ fontWeight: 700, fontSize: 18, fontVariantNumeric: 'tabular-nums' }}>{count}</span>
+      <span style={{ fontWeight: 700, fontSize: 19, flex: 1, minWidth: 0 }}>{label}</span>
+      <span style={{ fontWeight: 700, fontSize: 19, fontVariantNumeric: 'tabular-nums' }}>{count}</span>
     </div>
   );
 }
@@ -96,10 +96,10 @@ const KIND = {
   main: { background: D.a, color: '#FFFFFF' },
   second: { background: '#FFFFFF', color: D.ink, border: `1.5px solid ${D.line}` },
   quiet: { background: 'var(--linen, #EFECE5)', color: D.ink },
-  onblack: { background: 'var(--brass-light, #F9E7C3)', color: '#8A5300' },
+  onblack: { background: 'var(--brass-light, #F9E7C3)', color: 'var(--brass-dark, #8A5300)' },
   sayno: { background: '#FFFFFF', color: '#A3341F', border: `1.5px solid ${D.line}` },
   delete: { background: '#A3341F', color: '#FFFFFF' },
-  kitchen: { background: D.a, color: '#FFFFFF', minHeight: 52, fontSize: 17, width: '100%' },
+  kitchen: { background: D.a, color: '#FFFFFF', minHeight: 52, fontSize: 18, width: '100%' },
 };
 export function StaffButton({ kind = 'main', icon, children, style, ...rest }) {
   return (
@@ -124,22 +124,22 @@ export function Ticket({ badge, time, late, where, onReprint, lines, action, fre
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         {badge}
         <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 17, fontVariantNumeric: 'tabular-nums', color: late ? '#A3341F' : D.ink }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 18, fontVariantNumeric: 'tabular-nums', color: late ? '#A3341F' : D.ink }}>
             <TmcIcon name="time" size={18} stroke={2.2} />
             {time}
-            {fresh && <span style={{ marginLeft: 4 }}><StatusLabel status="placed" /></span>}
           </span>
-          <span style={{ color: D.mut, fontSize: 14 }}>{where}</span>
+          <span style={{ color: D.mut, fontSize: 16 }}>{where}</span>
         </div>
+        {fresh && <StatusLabel status="placed" />}
         {onReprint && <IconButton icon="print" label="Reprint KOT" color={D.mut} onClick={onReprint} />}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: `1px solid ${D.line}`, paddingTop: 12 }}>
         {lines.map((l, i) => (
           <div key={i} style={{ display: 'flex', gap: 10 }}>
-            <span style={{ fontWeight: 700, fontSize: 18, fontVariantNumeric: 'tabular-nums', flexShrink: 0, textAlign: 'center', borderRadius: 8, background: D.soft, minWidth: 32, lineHeight: '30px', height: 30 }}>{l.qty}</span>
+            <span style={{ fontWeight: 700, fontSize: 19, fontVariantNumeric: 'tabular-nums', flexShrink: 0, textAlign: 'center', borderRadius: 8, background: D.soft, minWidth: 32, lineHeight: '30px', height: 30 }}>{l.qty}</span>
             <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, paddingTop: 3 }}>
-              <span style={{ fontWeight: 600, fontSize: 16 }}>{l.name}</span>
-              {l.note && <span style={{ fontSize: 14, fontWeight: 600, color: '#8A5300' }}>{l.note}</span>}
+              <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 17 }}>{l.veg}{l.name}</span>
+              {l.note && <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--brass-dark, #8A5300)' }}>{l.note}</span>}
             </div>
           </div>
         ))}
@@ -150,13 +150,13 @@ export function Ticket({ badge, time, late, where, onReprint, lines, action, fre
 }
 
 // Call strip: light yellow, icon, what the table wants, how long ago, Done.
-export function CallStrip({ icon = 'call-waiter', title, sub, onDone }) {
+export function CallStrip({ icon = 'call-waiter', title, sub, onDone, booking }) {
   return (
-    <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 12, borderRadius: 14, padding: '8px 8px 8px 14px', color: '#8A5300', background: 'var(--brass-light, #F9E7C3)', boxShadow: '0 6px 20px rgba(27,26,23,0.14)' }}>
+    <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 12, borderRadius: 14, flex: 1, minWidth: 'min(300px, 100%)', padding: '8px 8px 8px 14px', color: booking ? '#5F4A86' : 'var(--brass-dark, #8A5300)', background: booking ? D.soft : 'var(--brass-light, #F9E7C3)' }}>
       <TmcIcon name={icon} size={26} />
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
         <span style={{ fontWeight: 700 }}>{title}</span>
-        <span style={{ fontSize: 14 }}>{sub}</span>
+        <span style={{ fontSize: 16 }}>{sub}</span>
       </div>
       <StaffButton kind="second" icon="yes" onClick={onDone}>Done</StaffButton>
     </div>
@@ -170,8 +170,8 @@ export function MessageCard({ icon = 'offline', title, text, action }) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 48, height: 48, borderRadius: 12, color: '#A3341F', background: D.soft }}>
         <TmcIcon name={icon} size={24} />
       </div>
-      <h2 style={{ margin: 0, fontFamily: 'var(--font-head, serif)', fontWeight: 500, fontSize: 20, lineHeight: 1.2 }}>{title}</h2>
-      {text && <span style={{ fontSize: 14, color: D.mut }}>{text}</span>}
+      <h2 style={{ margin: 0, fontFamily: 'var(--font-head, inherit)', fontWeight: 700, letterSpacing: '-.01em', fontSize: 20, lineHeight: 1.2 }}>{title}</h2>
+      {text && <span style={{ fontSize: 16, color: D.mut }}>{text}</span>}
       {action}
     </div>
   );
@@ -179,11 +179,11 @@ export function MessageCard({ icon = 'offline', title, text, action }) {
 
 // Table on the floor: the table drawing with 4 chairs, coloured by state, number and icon inside.
 const FLOOR = {
-  free: { chair: '#C9C4B8', top: '#FFFFFF', edge: '#8C877B', ink: D.ink, icon: 'add' },
-  kitchen: { chair: '#F2A625', top: '#F2A625', edge: '#F2A625', ink: D.ink, icon: 'kitchen' },
+  free: { chair: 'var(--border-strong, #C9C4B8)', top: '#FFFFFF', edge: 'var(--faint, #8C877B)', ink: D.ink, icon: 'add' },
+  kitchen: { chair: D.brass, top: D.brass, edge: D.brass, ink: D.ink, icon: 'kitchen' },
   ready: { chair: '#1E6B41', top: '#1E6B41', edge: '#1E6B41', ink: '#FFFFFF', icon: 'food-ready' },
-  eating: { chair: '#1B1A17', top: '#1B1A17', edge: '#1B1A17', ink: '#FFFFFF', icon: 'eating' },
-  reserved: { chair: '#66625A', top: '#EFECE5', edge: '#66625A', ink: D.ink, icon: 'booking' },
+  eating: { chair: D.ink, top: D.ink, edge: D.ink, ink: '#FFFFFF', icon: 'eating' },
+  reserved: { chair: D.mut, top: D.linen, edge: D.mut, ink: D.ink, icon: 'booking' },
 };
 export function FloorTable({ state = 'free', number, big, small, onClick, ring }) {
   const f = FLOOR[state] || FLOOR.free;
@@ -202,7 +202,7 @@ export function FloorTable({ state = 'free', number, big, small, onClick, ring }
         </div>
       </div>
       <span style={{ fontWeight: 700, fontSize: 17, fontVariantNumeric: 'tabular-nums' }}>{big}</span>
-      {small && <span style={{ fontSize: 14, color: D.mut, textAlign: 'center' }}>{small}</span>}
+      {small && <span style={{ fontSize: 16, color: D.mut, textAlign: 'center' }}>{small}</span>}
     </button>
   );
 }
@@ -211,7 +211,7 @@ export function FloorTable({ state = 'free', number, big, small, onClick, ring }
 export function BarLogo({ name = '' }) {
   const two = name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'R';
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxSizing: 'border-box', fontFamily: 'var(--font-head, serif)', fontWeight: 500, width: 42, height: 42, border: `1.5px solid ${D.brass}`, borderRadius: 10, color: D.brass, fontSize: 16 }}>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxSizing: 'border-box', fontFamily: 'var(--font-head, inherit)', fontWeight: 700, letterSpacing: '-.01em', width: 42, height: 42, border: `1.5px solid ${D.brass}`, borderRadius: 10, color: D.brass, fontSize: 16 }}>
       {two}
     </div>
   );
@@ -220,7 +220,7 @@ export function BarLogo({ name = '' }) {
 // Token: 92x88 number tile; yellow when ready.
 export function TokenTile({ number, ready }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 46, borderRadius: 12, minWidth: 92, height: 88, padding: '0 10px', boxSizing: 'border-box', background: ready ? D.brass : '#35332D', color: ready ? D.ink : '#FFFFFF', fontVariantNumeric: 'tabular-nums' }}>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 46, borderRadius: 12, minWidth: 92, height: 88, padding: '0 10px', boxSizing: 'border-box', background: ready ? D.brass : 'var(--side-line, #35332D)', color: ready ? 'var(--side-on-text, #1B1A17)' : '#FFFFFF', fontVariantNumeric: 'tabular-nums' }}>
       {number}
     </div>
   );

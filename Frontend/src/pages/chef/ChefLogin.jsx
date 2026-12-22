@@ -63,9 +63,9 @@ export function ChefLogin() {
         <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 20, color: 'var(--text, #111111)' }}>
           Sign in
         </div>
-        <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginBottom: 24 }}>Restaurant staff and owners</div>
+        <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginBottom: 24 }}>Restaurant staff and owners</div>
 
-        <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--muted, #374151)', marginBottom: 6 }}>
+        <label style={{ display: 'block', fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: 'var(--muted, #374151)', marginBottom: 6 }}>
           Email
         </label>
         <input
@@ -76,7 +76,7 @@ export function ChefLogin() {
           style={inputStyle}
         />
 
-        <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--muted, #374151)', margin: '16px 0 6px' }}>
+        <label style={{ display: 'block', fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: 'var(--muted, #374151)', margin: '16px 0 6px' }}>
           Password
         </label>
         <input
@@ -88,7 +88,7 @@ export function ChefLogin() {
         />
 
         {error && (
-          <div style={{ marginTop: 14, fontSize: 13, color: 'var(--accent-dark, #B91C1C)', fontWeight: 600 }}>{error}</div>
+          <div style={{ marginTop: 14, fontSize: 'var(--fs-13, 13px)', color: 'var(--accent-dark, #B91C1C)', fontWeight: 600 }}>{error}</div>
         )}
 
         <button
@@ -104,14 +104,14 @@ export function ChefLogin() {
             color: submitting ? 'var(--muted, #6B7280)' : '#FFFFFF',
             fontFamily: 'var(--font, Inter), system-ui, sans-serif',
             fontWeight: 800,
-            fontSize: 15,
+            fontSize: 'var(--fs-15, 15px)',
             cursor: submitting ? 'default' : 'pointer',
           }}
         >
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
         <div style={{ textAlign: 'center', marginTop: 14 }}>
-          <Link to="/forgot-password" style={{ color: 'var(--accent, #DC2626)', fontWeight: 700, fontSize: 13.5 }}>Forgot password?</Link>
+          <Link to="/forgot-password" style={{ color: 'var(--accent, #DC2626)', fontWeight: 700, fontSize: 'var(--fs-13-5, 13.5px)' }}>Forgot password?</Link>
         </div>
       </form>
     </div>
@@ -123,7 +123,7 @@ const inputStyle = {
   padding: '11px 12px',
   borderRadius: 10,
   border: '1.5px solid var(--border, #E5E7EB)',
-  fontSize: 14,
+  fontSize: 'var(--fs-14, 14px)',
   color: 'var(--text, #111111)',
   outline: 'none',
 };

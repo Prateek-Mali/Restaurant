@@ -10,7 +10,8 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { getBestLocation } from '../../utils/location';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';
-import { BillLines, MainButton, SecondButton } from '../../components/tmc/Customer';
+import { MainButton, SecondButton } from '../../components/tmc/Customer';
+import { TmcIcon } from '../../components/tmc/TmcIcon';
 
 export function Cart() {
   const { tableId } = useParams();
@@ -50,7 +51,7 @@ export function Cart() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
+    <div style={{ [isNew ? 'height' : 'minHeight']: isNew ? '100dvh' : '100vh', display: 'flex', flexDirection: 'column', background: isNew ? '#FFFFFF' : 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
       <CustomerHeader title="Your cart" onBack={() => navigate(`/menu/${tableId}`)} />
 
       {lineList.length === 0 ? (
@@ -58,7 +59,7 @@ export function Cart() {
           <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--faint, #A8A29E)" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 7h14l-1 13H6L5 7zM9 7V6a3 3 0 0 1 6 0v1M9 11a3 3 0 0 0 6 0" /></svg>
           <div style={{ fontWeight: 600, fontSize: 18, color: 'var(--text, #1F1A17)' }}>Your cart is empty</div>
           <div style={{ fontSize: 14, color: 'var(--muted, #6B6259)' }}>Add a few dishes from the menu to get started.</div>
-          {isNew ? <SecondButton onClick={() => navigate(`/menu/${tableId}`)} style={{ marginTop: 6, maxWidth: 260 }}>Browse menu</SecondButton> : <button
+          {isNew ? <SecondButton onClick={() => navigate(`/menu/${tableId}`)} style={{ marginTop: 6, maxWidth: 260 }}>Back to menu</SecondButton> : <button
             onClick={() => navigate(`/menu/${tableId}`)}
             style={{ marginTop: 6, height: 48, padding: '0 22px', background: '#FFFFFF', color: 'var(--text, #1F1A17)', border: '1px solid var(--border-strong, #D6CCBF)', borderRadius: 12, fontWeight: 500, fontSize: 15.5, cursor: 'pointer', fontFamily: 'inherit' }}
           >
@@ -67,16 +68,16 @@ export function Cart() {
         </div>
       ) : (
         <>
-          <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px 12px', boxSizing: 'border-box' }}>
+          <div style={{ flex: 1, overflowY: 'auto', padding: isNew ? '4px 18px 16px' : '16px 18px 12px', boxSizing: 'border-box' }}>
             {lineList.map((line) => (
               <CartLineItem key={line.key} line={line} onInc={incItem} onDec={decItem} onRemove={removeItem} onEdit={setEditing} />
             ))}
 
             {isNew ? (
-              <div style={{ marginTop: 16 }}>
-                <BillLines rows={[['Items', lineList.reduce((n, l) => n + l.quantity, 0)]]} total={subtotal} totalLabel="Item total" />
-                <div style={{ fontSize: 14, color: 'var(--muted, #66625A)', marginTop: 8 }}>GST is added on the final bill.</div>
-              </div>
+              <button type="button" onClick={() => navigate(`/menu/${tableId}`)} style={{ font: 'inherit', fontWeight: 600, border: 0, background: 'transparent', color: 'var(--text, #1B1A17)', minHeight: 52, padding: 0, display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer' }}>
+                <TmcIcon name="add" size={19} stroke={2} />
+                Add more dishes
+              </button>
             ) : <div style={{ marginTop: 6, padding: 16, background: '#FFFFFF', border: '1px solid var(--border, #EDE6DC)', borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, color: 'var(--muted, #57534E)' }}>
                 <span>Items</span>
@@ -92,11 +93,20 @@ export function Cart() {
             {error && <div style={{ marginTop: 12, fontSize: 14, color: 'var(--accent-dark, #B91C1C)', fontWeight: 500 }}>{error}</div>}
           </div>
 
-          <div style={{ flexShrink: 0, padding: '14px 20px 28px', boxSizing: 'border-box', background: 'var(--bg, #FFFBF5)', borderTop: '1px solid var(--border, #EDE6DC)' }}>
+          <div style={{ flexShrink: 0, padding: isNew ? '14px 18px 18px' : '14px 20px 28px', boxSizing: 'border-box', background: isNew ? '#FFFFFF' : 'var(--bg, #FFFBF5)', borderTop: '1px solid var(--border, #EDE6DC)' }}>
             {isNew ? (
-              <MainButton disabled={placing} price={placing ? null : subtotal} onClick={handlePlaceOrder}>
+              <>
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12, color: 'var(--text, #1B1A17)' }}>
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 18 }}>Item total</div>
+                  <div style={{ color: 'var(--muted, #57534B)', fontSize: 16 }}>GST is added on the final bill</div>
+                </div>
+                <strong style={{ fontSize: 22 }}>{formatCurrency(subtotal)}</strong>
+              </div>
+              <MainButton disabled={placing} onClick={handlePlaceOrder}>
                 {placing ? (staff ? 'Sending…' : 'Checking location & placing order…') : staff ? 'Send to kitchen' : 'Place order'}
               </MainButton>
+              </>
             ) : <div
               onClick={placing ? undefined : handlePlaceOrder}
               style={{

@@ -41,8 +41,8 @@ export function SuperLayout() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 4px 22px', color: '#FFFFFF' }}>
             <BarLogo name="Super Admin" />
             <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-              <span style={{ fontFamily: 'var(--font-head, serif)', fontWeight: 500, fontSize: 17 }}>Super Admin</span>
-              <span style={{ fontSize: 14, color: '#C9C4B8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name}</span>
+              <span style={{ fontFamily: 'var(--font-head, inherit)', fontWeight: 700, letterSpacing: '-.01em', fontSize: 17 }}>Super Admin</span>
+              <span style={{ fontSize: 14, color: 'var(--side-muted, #C9C4B8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name}</span>
             </span>
           </div>
         ) : (
@@ -62,7 +62,7 @@ export function SuperLayout() {
             style={({ isActive }) => isNew ? ({
               display: 'flex', alignItems: 'center', gap: 12, minHeight: 44, padding: '0 14px', borderRadius: 12, marginBottom: 4,
               fontWeight: isActive ? 700 : 500, fontSize: 15, textDecoration: 'none',
-              background: isActive ? 'var(--brass, #F2A625)' : 'transparent', color: isActive ? '#1B1A17' : '#FFFFFF',
+              background: isActive ? 'var(--side-on-bg, #F2A625)' : 'transparent', color: isActive ? 'var(--side-on-text, #1B1A17)' : '#FFFFFF',
             }) : ({
               display: 'block',
               padding: '11px 12px',
@@ -83,7 +83,7 @@ export function SuperLayout() {
         <div style={{ marginTop: 24 }}>
           <ThemeSwitch value={theme} onPick={pick} />
         </div>
-        <div onClick={logout} style={{ marginTop: 8, padding: '11px 12px', fontWeight: 700, fontSize: 14, color: isNew ? '#C9C4B8' : 'var(--muted, #6B7280)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div onClick={logout} style={{ marginTop: 8, padding: '11px 12px', fontWeight: 700, fontSize: 14, color: isNew ? 'var(--side-muted, #C9C4B8)' : 'var(--muted, #6B7280)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10 }}>
           {isNew && <TmcIcon name="sign-out" size={19} />}
           Sign out
         </div>

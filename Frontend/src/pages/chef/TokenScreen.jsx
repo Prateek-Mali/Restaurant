@@ -36,17 +36,17 @@ export function TokenScreen() {
   if (isNew) {
     const ncol = (title, list, ready) => (
       <div style={{ flex: 1, padding: 32 }}>
-        <div style={{ fontFamily: 'var(--font-head, serif)', fontWeight: 500, fontSize: 44, color: ready ? 'var(--brass, #F2A625)' : '#FFFFFF', marginBottom: 24 }}>{title}</div>
+        <div style={{ fontFamily: 'var(--font-head, inherit)', fontWeight: 700, letterSpacing: '-.01em', fontSize: 44, color: ready ? 'var(--brass, #F2A625)' : '#FFFFFF', marginBottom: 24 }}>{title}</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
           {list.map((o) => <TokenTile key={o._id} number={o.token} ready={ready} />)}
-          {!list.length && <div style={{ color: '#C9C4B8', fontSize: 24 }}>—</div>}
+          {!list.length && <div style={{ color: 'var(--side-muted, #C9C4B8)', fontSize: 24 }}>—</div>}
         </div>
       </div>
     );
     return (
-      <div style={{ minHeight: '100vh', background: '#1B1A17', display: 'flex' }}>
+      <div style={{ minHeight: '100vh', background: 'var(--side-bg, #1B1A17)', display: 'flex' }}>
         {ncol('Preparing', orders.filter((o) => o.status !== 'ready'), false)}
-        <div style={{ width: 2, background: '#35332D' }} />
+        <div style={{ width: 2, background: 'var(--side-line, #35332D)' }} />
         {ncol('Ready to collect', orders.filter((o) => o.status === 'ready'), true)}
       </div>
     );

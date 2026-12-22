@@ -73,7 +73,7 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
               onRows={(areaPrices) => onChange({ ...form, areaPrices })}
             />
             {(form.areaPrices || []).length > 0 && (form.variants || []).length > 0 && (
-              <div style={{ fontSize: 11.5, color: 'var(--muted, #6B7280)', marginTop: 4 }}>Sizes keep their own prices in every area.</div>
+              <div style={{ fontSize: 'var(--fs-11-5, 11.5px)', color: 'var(--muted, #6B7280)', marginTop: 4 }}>Sizes keep their own prices in every area.</div>
             )}
           </Field>
 
@@ -86,7 +86,7 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
               onRows={(variants) => onChange({ ...form, variants })}
             />
             {(form.variants || []).length > 0 && (
-              <div style={{ fontSize: 11.5, color: 'var(--muted, #6B7280)', marginTop: 4 }}>Recipe × = share of the recipe one plate uses: Half 0.5, Full 1 (empty = 1).</div>
+              <div style={{ fontSize: 'var(--fs-11-5, 11.5px)', color: 'var(--muted, #6B7280)', marginTop: 4 }}>Recipe × = share of the recipe one plate uses: Half 0.5, Full 1 (empty = 1).</div>
             )}
           </Field>
 
@@ -102,7 +102,7 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
 
           <Field label="Recipe for 1 plate (optional, uses Ingredients & Stock)">
             {ingredients.length === 0 ? (
-              <div style={{ fontSize: 12.5, color: 'var(--muted, #6B7280)' }}>Add ingredients first on the Ingredients &amp; Stock page.</div>
+              <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: 'var(--muted, #6B7280)' }}>Add ingredients first on the Ingredients &amp; Stock page.</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {(form.recipe || []).map((r, idx) => {
@@ -117,12 +117,12 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
                         ))}
                       </select>
                       <input type="number" min="0" step="any" value={r.qty} onChange={(e) => setRow({ qty: e.target.value })} placeholder="Qty" style={{ ...inputStyle, flex: 1 }} />
-                      <span style={{ fontSize: 12.5, color: 'var(--muted, #6B7280)', width: 28 }}>{unit}</span>
+                      <span style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: 'var(--muted, #6B7280)', width: 28 }}>{unit}</span>
                       <span onClick={() => onChange({ ...form, recipe: form.recipe.filter((_, j) => j !== idx) })} style={{ cursor: 'pointer', color: 'var(--accent-dark, #B91C1C)', fontWeight: 600, padding: '0 4px' }}>×</span>
                     </div>
                   );
                 })}
-                <span onClick={() => onChange({ ...form, recipe: [...(form.recipe || []), { ingredient: '', qty: '' }] })} style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent, #DC2626)', cursor: 'pointer' }}>
+                <span onClick={() => onChange({ ...form, recipe: [...(form.recipe || []), { ingredient: '', qty: '' }] })} style={{ fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: 'var(--accent, #DC2626)', cursor: 'pointer' }}>
                   + Add ingredient
                 </span>
               </div>
@@ -165,7 +165,7 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
           <div style={{ height: 1, background: 'var(--border, #E5E7EB)', margin: '4px 0' }} />
 
           {loading ? (
-            <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)' }}>Loading categories…</div>
+            <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>Loading categories…</div>
           ) : (
             <>
               <Field label="Section">
@@ -205,7 +205,7 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
                 </Field>
               )}
 
-              <div style={{ fontSize: 11.5, color: 'var(--muted, #6B7280)', marginTop: -6 }}>
+              <div style={{ fontSize: 'var(--fs-11-5, 11.5px)', color: 'var(--muted, #6B7280)', marginTop: -6 }}>
                 {[
                   taxonomy?.[form.section]?.label,
                   taxonomy?.[form.section]?.groups?.[form.group]?.label,
@@ -229,7 +229,7 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
           </Field>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 2 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text, #1F2937)' }}>Available on menu</div>
+            <div style={{ fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: 'var(--text, #1F2937)' }}>Available on menu</div>
             <div
               onClick={() => onChange({ ...form, isAvailable: !form.isAvailable })}
               style={{
@@ -250,12 +250,12 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
           </div>
         </div>
 
-        {error && <div style={{ marginTop: 14, fontSize: 13, color: 'var(--accent-dark, #B91C1C)', fontWeight: 600 }}>{error}</div>}
+        {error && <div style={{ marginTop: 14, fontSize: 'var(--fs-13, 13px)', color: 'var(--accent-dark, #B91C1C)', fontWeight: 600 }}>{error}</div>}
 
         <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
           <div
             onClick={onCancel}
-            style={{ flex: 1, textAlign: 'center', padding: 13, borderRadius: 12, border: '1px solid var(--border, #E5E7EB)', fontWeight: 600, fontSize: 14, color: 'var(--text, #1F2937)', cursor: 'pointer' }}
+            style={{ flex: 1, textAlign: 'center', padding: 13, borderRadius: 12, border: '1px solid var(--border, #E5E7EB)', fontWeight: 600, fontSize: 'var(--fs-14, 14px)', color: 'var(--text, #1F2937)', cursor: 'pointer' }}
           >
             Cancel
           </div>
@@ -269,7 +269,7 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
               background: saving ? 'var(--border, #E5E7EB)' : 'var(--accent, #DC2626)',
               color: saving ? 'var(--muted, #6B7280)' : '#fff',
               fontWeight: 700,
-              fontSize: 14,
+              fontSize: 'var(--fs-14, 14px)',
               cursor: saving ? 'default' : 'pointer',
             }}
           >
@@ -302,7 +302,7 @@ function OptionRows({ rows, cols, blank, addLabel, onRows }) {
           <span onClick={() => onRows(rows.filter((_, j) => j !== idx))} style={{ cursor: 'pointer', color: 'var(--accent-dark, #B91C1C)', fontWeight: 600, padding: '0 4px' }}>×</span>
         </div>
       ))}
-      <span onClick={() => onRows([...rows, blank])} style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent, #DC2626)', cursor: 'pointer' }}>
+      <span onClick={() => onRows([...rows, blank])} style={{ fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: 'var(--accent, #DC2626)', cursor: 'pointer' }}>
         {addLabel}
       </span>
     </div>
@@ -312,7 +312,7 @@ function OptionRows({ rows, cols, blank, addLabel, onRows }) {
 function Field({ label, children }) {
   return (
     <div>
-      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted, #6B7280)', marginBottom: 6 }}>{label}</div>
+      <div style={{ fontSize: 'var(--fs-12, 12px)', fontWeight: 600, color: 'var(--muted, #6B7280)', marginBottom: 6 }}>{label}</div>
       {children}
     </div>
   );
@@ -324,7 +324,7 @@ const inputStyle = {
   padding: '11px 12px',
   borderRadius: 10,
   border: '1px solid var(--border, #E5E7EB)',
-  fontSize: 14,
+  fontSize: 'var(--fs-14, 14px)',
   fontFamily: "'Public Sans', sans-serif",
   color: 'var(--text, #1F2937)',
 };
