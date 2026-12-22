@@ -1,0 +1,87 @@
+/* Animations for the TMC design's waiting pictures (only used in the New look). */
+.tmc-wait{--ink:#1B1A17;--bs:#8C877B;--brass:#F2A625}
+.tmc-pan{transform-origin:150px 190px;animation:tmc-pan 1.7s ease-in-out infinite}
+
+.tmc-f1,.tmc-f2,.tmc-f3,.tmc-f4,.tmc-f5,.tmc-f6{transform-box:fill-box;transform-origin:center;animation:tmc-toss 1.7s cubic-bezier(.3,.1,.4,1) infinite}
+
+.tmc-f1{--x:26px;--y:62px;--r:-160deg}
+.tmc-f2{--x:10px;--y:96px;--r:150deg;animation-delay:.06s}
+.tmc-f3{--x:-10px;--y:80px;--r:-200deg;animation-delay:.03s}
+.tmc-f4{--x:-34px;--y:58px;--r:190deg;animation-delay:.09s}
+.tmc-f5{--x:18px;--y:112px;--r:120deg;animation-delay:.12s}
+.tmc-f6{--x:-22px;--y:104px;--r:-130deg;animation-delay:.05s}
+
+.tmc-fl{transform-box:fill-box;transform-origin:50% 100%;animation:tmc-flame .55s ease-in-out infinite alternate}
+
+.tmc-fl2{animation-duration:.42s;animation-delay:-.2s}
+.tmc-fl3{animation-duration:.63s;animation-delay:-.35s}
+
+.tmc-st{animation:tmc-steam 3.4s ease-in-out infinite}
+.tmc-st2{animation-delay:-1.1s}
+.tmc-st3{animation-delay:-2.2s}
+
+.tmc-dome{transform-origin:270px 190px;animation:tmc-dome 4.5s cubic-bezier(.5,0,.2,1) infinite}
+
+.tmc-tick{transform-origin:180px 46px;animation:tmc-swing 3s ease-in-out infinite}
+
+.tmc-ln{stroke-dasharray:110;animation:tmc-write 4s ease-out infinite}
+.tmc-ln2{animation-delay:.25s}
+.tmc-ln3{animation-delay:.5s}
+.tmc-ln4{animation-delay:.75s}
+
+.tmc-dot{animation:tmc-pulse 1.6s ease-in-out infinite}
+
+@keyframes tmc-pan{0%,100%{transform:rotate(0)}
+10%{transform:rotate(7deg)}
+28%{transform:rotate(-9deg)}
+48%{transform:rotate(0)}
+86%{transform:translateY(0)}
+92%{transform:translateY(4px)}
+}
+
+@keyframes tmc-toss{0%,16%{transform:translate(var(--x),var(--y)) rotate(0)}
+56%{transform:translate(0,-6px) rotate(var(--r))}
+96%,100%{transform:translate(var(--x),var(--y)) rotate(calc(var(--r)*2))}
+}
+
+@keyframes tmc-flame{from{transform:scaleY(.72) skewX(-4deg)}
+to{transform:scaleY(1.12) skewX(5deg)}
+}
+
+@keyframes tmc-steam{0%{transform:translateY(14px);opacity:0}
+35%{opacity:.6}
+100%{transform:translateY(-22px);opacity:0}
+}
+
+@keyframes tmc-dome{0%,12%{transform:translate(0,50px) rotate(0)}
+45%,80%{transform:translate(0,0) rotate(14deg)}
+100%{transform:translate(0,50px) rotate(0)}
+}
+
+@keyframes tmc-swing{0%,100%{transform:rotate(-1.6deg)}
+50%{transform:rotate(1.6deg)}
+}
+
+@keyframes tmc-write{0%{stroke-dashoffset:110}
+30%,100%{stroke-dashoffset:0}
+}
+
+@keyframes tmc-pulse{50%{opacity:.35}
+}
+
+@media (prefers-reduced-motion:reduce){.tmc-pan,.tmc-f1,.tmc-f2,.tmc-f3,.tmc-f4,.tmc-f5,.tmc-f6,.tmc-fl,.tmc-st,.tmc-dome,.tmc-tick,.tmc-ln,.tmc-dot{animation:none}
+}
+
+
+/* New look: every text field and drop-down like the design (48 high, corner 12, 1.5px line).
+   !important is needed because the screens use inline styles; Classic and Chilli are untouched. */
+[data-look="new"] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not(.tmc-bare),
+[data-look="new"] select,
+[data-look="new"] textarea{border:1.5px solid #C9C4B8 !important;border-radius:12px !important;background-color:#FFFFFF;color:#1B1A17;font-family:inherit}
+[data-look="new"] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not(.tmc-bare),
+[data-look="new"] select{min-height:44px}
+[data-look="new"] input:focus,[data-look="new"] select:focus,[data-look="new"] textarea:focus{outline:2px solid #F2A625;outline-offset:1px}
+[data-look="new"] input[type=checkbox],[data-look="new"] input[type=radio],[data-look="new"] input[type=range]{accent-color:#1B1A17}
+/* .tmc-bare: a field drawn by its own box (the menu search) keeps no line of its own. */
+[data-look="new"] .tmc-bare:focus{outline:0}
+[data-look="new"] ::placeholder{color:#8C877B}

@@ -3,12 +3,15 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { applyTheme, themeName } from '../../utils/theme';
 import { ThemeSwitch } from './ThemeSwitch';
+import { useIsNew } from '../../hooks/useLook';
+import { BarLogo } from '../tmc/Staff';
+import { TmcIcon } from '../tmc/TmcIcon';
 
 const NAV_ITEMS = [
-  { to: '/super', label: 'Restaurants', end: true },
-  { to: '/super/earnings', label: 'Earnings' },
-  { to: '/super/errors', label: 'Errors' },
-  { to: '/super/account', label: 'My account' },
+  { to: '/super', label: 'Restaurants', end: true, icon: 'restaurant' },
+  { to: '/super/earnings', label: 'Earnings', icon: 'money' },
+  { to: '/super/errors', label: 'Errors', icon: 'problem' },
+  { to: '/super/account', label: 'My account', icon: 'person' },
 ];
 
 // Shell for the platform owner's panel. Deliberately dark so it is never
@@ -18,6 +21,7 @@ export function SuperLayout() {
   // The super admin has no restaurant, so the look is kept on this device only.
   const [theme, setTheme] = useState(() => themeName(localStorage.getItem('theme')));
   const pick = (t) => { setTheme(t); applyTheme(t); };
+  const isNew = useIsNew();
 
   return (
     <div style={{ minHeight: '100vh', width: '100%', fontFamily: 'var(--font, Inter), system-ui, sans-serif', background: 'var(--bg, #F7F7F7)', display: 'flex' }}>
@@ -33,17 +37,33 @@ export function SuperLayout() {
           height: '100vh',
         }}
       >
-        <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 17, color: '#FFFFFF', padding: '0 8px 4px' }}>
-          Super Admin
-        </div>
-        <div style={{ fontSize: 12, color: 'var(--faint, #9CA3AF)', padding: '0 8px 24px' }}>{user?.name}</div>
+        {isNew ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 4px 22px', color: '#FFFFFF' }}>
+            <BarLogo name="Super Admin" />
+            <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+              <span style={{ fontFamily: 'var(--font-head, serif)', fontWeight: 500, fontSize: 17 }}>Super Admin</span>
+              <span style={{ fontSize: 14, color: '#C9C4B8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name}</span>
+            </span>
+          </div>
+        ) : (
+          <>
+            <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 17, color: '#FFFFFF', padding: '0 8px 4px' }}>
+              Super Admin
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--faint, #9CA3AF)', padding: '0 8px 24px' }}>{user?.name}</div>
+          </>
+        )}
 
         {NAV_ITEMS.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
             end={item.end}
-            style={({ isActive }) => ({
+            style={({ isActive }) => isNew ? ({
+              display: 'flex', alignItems: 'center', gap: 12, minHeight: 44, padding: '0 14px', borderRadius: 12, marginBottom: 4,
+              fontWeight: isActive ? 700 : 500, fontSize: 15, textDecoration: 'none',
+              background: isActive ? 'var(--brass, #F2A625)' : 'transparent', color: isActive ? '#1B1A17' : '#FFFFFF',
+            }) : ({
               display: 'block',
               padding: '11px 12px',
               borderRadius: 10,
@@ -55,6 +75,7 @@ export function SuperLayout() {
               color: isActive ? 'var(--side-on-text, #FFFFFF)' : '#D9D1C7',
             })}
           >
+            {isNew && <TmcIcon name={item.icon} size={21} />}
             {item.label}
           </NavLink>
         ))}
@@ -62,7 +83,8 @@ export function SuperLayout() {
         <div style={{ marginTop: 24 }}>
           <ThemeSwitch value={theme} onPick={pick} />
         </div>
-        <div onClick={logout} style={{ marginTop: 8, padding: '11px 12px', fontWeight: 700, fontSize: 14, color: 'var(--muted, #6B7280)', cursor: 'pointer' }}>
+        <div onClick={logout} style={{ marginTop: 8, padding: '11px 12px', fontWeight: 700, fontSize: 14, color: isNew ? '#C9C4B8' : 'var(--muted, #6B7280)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10 }}>
+          {isNew && <TmcIcon name="sign-out" size={19} />}
           Sign out
         </div>
       </div>

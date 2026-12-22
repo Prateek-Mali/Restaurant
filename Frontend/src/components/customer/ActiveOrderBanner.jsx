@@ -1,5 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { useIsNew } from '../../hooks/useLook';
+import { OrderBanner } from '../tmc/Customer';
 
 // Short status labels — the full sentences live on the Order Status page. This is a
 // glance-and-move-on strip, so it stays terse.
@@ -20,7 +22,7 @@ const STATUS_COLOR = {
 // Shown on the menu once a table has an open order, so a customer browsing for
 // dessert can still get back to their status or bill. Hidden on a fresh scan —
 // there's nothing to navigate to yet.
-export function ActiveOrderBanner({ tableId, status, total }) {
+function OldActiveOrderBanner({ tableId, status, total }) {
   const navigate = useNavigate();
   const color = STATUS_COLOR[status] || 'var(--muted, #6B6259)';
 
@@ -72,4 +74,9 @@ export function ActiveOrderBanner({ tableId, status, total }) {
       </div>
     </div>
   );
+}
+
+export function ActiveOrderBanner(props) {
+  const navigate = useNavigate();
+  return useIsNew() ? <OrderBanner status={props.status} onClick={() => navigate(`/menu/${props.tableId}/status`)} /> : <OldActiveOrderBanner {...props} />;
 }

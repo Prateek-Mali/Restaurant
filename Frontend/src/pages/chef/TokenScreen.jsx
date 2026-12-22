@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import orderService from '../../services/orderService';
 import { playNewOrderChime } from '../../utils/playNotificationSound';
+import { useIsNew } from '../../hooks/useLook';
+import { TokenTile } from '../../components/tmc/Staff';
 
 // Pickup token board for a TV at the counter: takeaway orders being made, and ready ones.
 // ponytail: asks the server every 5 s instead of a live socket; plenty for a pickup board.
 export function TokenScreen() {
   const [orders, setOrders] = useState([]);
   const readySeen = useRef(null);
+  const isNew = useIsNew();
 
   useEffect(() => {
     let stop = false;
@@ -29,6 +32,25 @@ export function TokenScreen() {
       clearInterval(t);
     };
   }, []);
+
+  if (isNew) {
+    const ncol = (title, list, ready) => (
+      <div style={{ flex: 1, padding: 32 }}>
+        <div style={{ fontFamily: 'var(--font-head, serif)', fontWeight: 500, fontSize: 44, color: ready ? 'var(--brass, #F2A625)' : '#FFFFFF', marginBottom: 24 }}>{title}</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+          {list.map((o) => <TokenTile key={o._id} number={o.token} ready={ready} />)}
+          {!list.length && <div style={{ color: '#C9C4B8', fontSize: 24 }}>—</div>}
+        </div>
+      </div>
+    );
+    return (
+      <div style={{ minHeight: '100vh', background: '#1B1A17', display: 'flex' }}>
+        {ncol('Preparing', orders.filter((o) => o.status !== 'ready'), false)}
+        <div style={{ width: 2, background: '#35332D' }} />
+        {ncol('Ready to collect', orders.filter((o) => o.status === 'ready'), true)}
+      </div>
+    );
+  }
 
   const col = (title, list, color) => (
     <div style={{ flex: 1, padding: 32 }}>

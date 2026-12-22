@@ -6,6 +6,8 @@ import tableService from '../../services/tableService';
 import { useSocket } from '../../hooks/useSocket';
 import { CustomerHeader, initials } from '../../components/layout/CustomerHeader';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { useIsNew } from '../../hooks/useLook';
+import { BillLines, MainButton } from '../../components/tmc/Customer';
 
 const UNPAID_STATUSES = new Set(['placed', 'preparing', 'ready', 'served']);
 
@@ -22,6 +24,7 @@ export function Bill() {
   const [restaurantName, setRestaurantName] = useState('');
   const [upiId, setUpiId] = useState(null);
   const [info, setInfo] = useState({}); // address, gstin, fssai for the printed bill
+  const isNew = useIsNew();
 
   useEffect(() => {
     tableService
@@ -147,6 +150,51 @@ export function Bill() {
   // Round each tax half to paise, so taxable + CGST + SGST adds up to the total exactly.
   const halfTax = Math.round(((grandTotal - grandTotal / 1.05) / 2) * 100) / 100;
   const taxable = grandTotal - 2 * halfTax;
+
+  const upiLink = upiId && `upi://pay?pa=${upiId}&pn=${encodeURIComponent(restaurantName || 'Restaurant')}&am=${grandTotal.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Table ${tableNumber} bill`)}`;
+  if (isNew) {
+    const mut = 'var(--muted, #66625A)';
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FAF9F6)', color: 'var(--text, #1B1A17)' }}>
+        <style>{'@media print { .no-print { display: none !important; } }'}</style>
+        <CustomerHeader title="Your bill" tableNumber={tableNumber} onBack={() => navigate(`/menu/${tableId}/status`)} />
+        <div style={{ flex: 1, overflowY: 'auto', padding: '8px 18px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ textAlign: 'center', color: mut, lineHeight: 1.5 }}>
+            {info.logoUrl && <img src={info.logoUrl} alt="" style={{ maxHeight: 52, maxWidth: 140, objectFit: 'contain' }} onError={(e) => (e.currentTarget.style.display = 'none')} />}
+            <div style={{ fontFamily: 'var(--font-head, inherit)', fontWeight: 500, fontSize: 26, color: 'var(--text, #1B1A17)' }}>{restaurantName}</div>
+            {info.address && <div>{info.address}</div>}
+            {info.gstin && <div style={{ fontSize: 14 }}>GSTIN {info.gstin}</div>}
+            {info.fssai && <div style={{ fontSize: 14 }}>FSSAI {info.fssai}</div>}
+            <div style={{ fontSize: 14 }}>Table {tableNumber} · not paid yet · {new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>
+          </div>
+          <BillLines
+            rows={[
+              ...orders.flatMap((o) => o.items.map((it) => [`${it.quantity} × ${it.name}`, formatCurrency(it.price * it.quantity)])),
+              ['Taxable value (SAC 996331)', formatCurrency(taxable), true],
+              ['CGST 2.5%', formatCurrency(halfTax), true],
+              ['SGST 2.5%', formatCurrency(halfTax), true],
+            ]}
+            total={grandTotal}
+          />
+          <div style={{ fontSize: 14, color: mut }}>GST is included in the menu prices.</div>
+          <button className="no-print" onClick={() => window.print()} style={{ alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '0 16px', border: 0, borderRadius: 12, background: 'var(--soft, #F5F3EE)', color: 'var(--text, #1B1A17)', fontWeight: 600, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit' }}>
+            Print bill
+          </button>
+          {error && <div style={{ fontSize: 14, color: 'var(--accent-dark, #A3341F)', fontWeight: 600 }}>{error}</div>}
+        </div>
+        <div className="no-print" style={{ flexShrink: 0, padding: '12px 18px 22px', borderTop: '1px solid var(--border, #E9E6DF)' }}>
+          {upiId ? (
+            <>
+              <MainButton price={grandTotal} onClick={() => (window.location.href = upiLink)}>Pay with UPI</MainButton>
+              <div style={{ marginTop: 8, fontSize: 14, color: mut, textAlign: 'center' }}>Opens GPay, PhonePe or Paytm. UPI ID: <b>{upiId}</b>. After paying, show it to the staff.</div>
+            </>
+          ) : (
+            <MainButton price={paying ? null : grandTotal} disabled={paying} onClick={handlePay}>{paying ? 'Processing…' : 'Pay now'}</MainButton>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>

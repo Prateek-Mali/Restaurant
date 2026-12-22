@@ -9,6 +9,8 @@ import { OptionPicker } from '../../components/customer/OptionPicker';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getBestLocation } from '../../utils/location';
 import { useAuth } from '../../hooks/useAuth';
+import { useIsNew } from '../../hooks/useLook';
+import { BillLines, MainButton, SecondButton } from '../../components/tmc/Customer';
 
 export function Cart() {
   const { tableId } = useParams();
@@ -19,6 +21,7 @@ export function Cart() {
   const [error, setError] = useState('');
   const { user } = useAuth();
   const staff = Boolean(user?.restaurant); // a waiter ordering for a table
+  const isNew = useIsNew();
 
   async function handlePlaceOrder() {
     setPlacing(true);
@@ -55,12 +58,12 @@ export function Cart() {
           <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--faint, #A8A29E)" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 7h14l-1 13H6L5 7zM9 7V6a3 3 0 0 1 6 0v1M9 11a3 3 0 0 0 6 0" /></svg>
           <div style={{ fontWeight: 600, fontSize: 18, color: 'var(--text, #1F1A17)' }}>Your cart is empty</div>
           <div style={{ fontSize: 14, color: 'var(--muted, #6B6259)' }}>Add a few dishes from the menu to get started.</div>
-          <button
+          {isNew ? <SecondButton onClick={() => navigate(`/menu/${tableId}`)} style={{ marginTop: 6, maxWidth: 260 }}>Browse menu</SecondButton> : <button
             onClick={() => navigate(`/menu/${tableId}`)}
             style={{ marginTop: 6, height: 48, padding: '0 22px', background: '#FFFFFF', color: 'var(--text, #1F1A17)', border: '1px solid var(--border-strong, #D6CCBF)', borderRadius: 12, fontWeight: 500, fontSize: 15.5, cursor: 'pointer', fontFamily: 'inherit' }}
           >
             Browse menu
-          </button>
+          </button>}
         </div>
       ) : (
         <>
@@ -69,7 +72,12 @@ export function Cart() {
               <CartLineItem key={line.key} line={line} onInc={incItem} onDec={decItem} onRemove={removeItem} onEdit={setEditing} />
             ))}
 
-            <div style={{ marginTop: 6, padding: 16, background: '#FFFFFF', border: '1px solid var(--border, #EDE6DC)', borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {isNew ? (
+              <div style={{ marginTop: 16 }}>
+                <BillLines rows={[['Items', lineList.reduce((n, l) => n + l.quantity, 0)]]} total={subtotal} totalLabel="Item total" />
+                <div style={{ fontSize: 14, color: 'var(--muted, #66625A)', marginTop: 8 }}>GST is added on the final bill.</div>
+              </div>
+            ) : <div style={{ marginTop: 6, padding: 16, background: '#FFFFFF', border: '1px solid var(--border, #EDE6DC)', borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, color: 'var(--muted, #57534E)' }}>
                 <span>Items</span>
                 <span>{lineList.reduce((n, l) => n + l.quantity, 0)}</span>
@@ -79,13 +87,17 @@ export function Cart() {
                 <span>{formatCurrency(subtotal)}</span>
               </div>
               <div style={{ fontSize: 12.5, color: 'var(--muted, #6B6259)' }}>GST is added on the final bill.</div>
-            </div>
+            </div>}
 
             {error && <div style={{ marginTop: 12, fontSize: 14, color: 'var(--accent-dark, #B91C1C)', fontWeight: 500 }}>{error}</div>}
           </div>
 
           <div style={{ flexShrink: 0, padding: '14px 20px 28px', boxSizing: 'border-box', background: 'var(--bg, #FFFBF5)', borderTop: '1px solid var(--border, #EDE6DC)' }}>
-            <div
+            {isNew ? (
+              <MainButton disabled={placing} price={placing ? null : subtotal} onClick={handlePlaceOrder}>
+                {placing ? (staff ? 'Sending…' : 'Checking location & placing order…') : staff ? 'Send to kitchen' : 'Place order'}
+              </MainButton>
+            ) : <div
               onClick={placing ? undefined : handlePlaceOrder}
               style={{
                 background: placing ? 'var(--border, #EDE6DC)' : 'var(--accent, #DC2626)',
@@ -99,7 +111,7 @@ export function Cart() {
               }}
             >
               {placing ? (staff ? 'Sending…' : 'Checking location & placing order…') : `${staff ? 'Send to kitchen' : 'Place order'} · ${formatCurrency(subtotal)}`}
-            </div>
+            </div>}
           </div>
         </>
       )}

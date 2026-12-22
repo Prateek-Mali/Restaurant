@@ -1,10 +1,12 @@
 import { formatCurrency } from '../../utils/formatCurrency';
 import { VegMark, thumb } from './MenuItemCard';
+import { useIsNew } from '../../hooks/useLook';
+import { CartLineNew } from '../tmc/Customer';
 
 const step = { width: 34, height: 36, border: 0, background: 'transparent', color: 'var(--accent, #DC2626)', fontSize: 19, cursor: 'pointer', fontFamily: 'inherit' };
 const link = { border: 0, background: 'transparent', padding: 0, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' };
 
-export function CartLineItem({ line, onInc, onDec, onRemove, onEdit }) {
+function OldCartLineItem({ line, onInc, onDec, onRemove, onEdit }) {
   const { menuItem, quantity } = line;
 
   return (
@@ -33,4 +35,9 @@ export function CartLineItem({ line, onInc, onDec, onRemove, onEdit }) {
       </div>
     </div>
   );
+}
+
+
+export function CartLineItem(props) {
+  return useIsNew() ? <CartLineNew {...props} /> : <OldCartLineItem {...props} />;
 }

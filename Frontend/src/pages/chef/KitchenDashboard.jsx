@@ -7,6 +7,7 @@ import { playNewOrderChime } from '../../utils/playNotificationSound';
 import { printKot, stationOf } from '../../utils/printKot';
 import { useAuth } from '../../hooks/useAuth';
 import { useNarrow } from '../../hooks/useNarrow';
+import { useIsNew } from '../../hooks/useLook';
 import '../../styles/chef.css';
 
 const COLUMN_DEFS = [
@@ -38,6 +39,11 @@ export function KitchenDashboard() {
   const newOrderTimers = useRef([]);
   const { user } = useAuth();
   const narrow = useNarrow();
+  const isNew = useIsNew();
+  // New look: the light board from the design; old looks keep the dark kitchen screen.
+  const k = isNew
+    ? { bg: 'var(--bg, #FAF9F6)', title: 'var(--text, #1B1A17)', dim: 'var(--muted, #66625A)', bar: 'var(--soft, #F5F3EE)', line: 'var(--border, #E9E6DF)', on: '#1B1A17', onText: '#FFFFFF', live: '#1E6B41' }
+    : { bg: 'var(--text, #111111)', title: '#FFFFFF', dim: '#A3A3A3', bar: '#1C1C1C', line: '#2A2A2A', on: '#FFFFFF', onText: '#111111', live: '#4ADE80' };
   // On a phone one column fits: the waiter starts on Ready (food to serve), the kitchen on New.
   const [showCol, setShowCol] = useState(user?.role === 'waiter' ? 'ready' : 'placed');
   // Per device: only the kitchen screen next to the printer should auto-print.
@@ -140,15 +146,15 @@ export function KitchenDashboard() {
 
   return (
     <div style={{ width: '100%', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
-      <div style={{ background: 'var(--text, #111111)', minHeight: narrow ? 'calc(100vh - 106px)' : 'calc(100vh - 60px)', padding: narrow ? '16px 14px 24px' : '28px 32px 40px', boxSizing: 'border-box' }}>
+      <div style={{ background: k.bg, minHeight: narrow ? 'calc(100vh - 106px)' : 'calc(100vh - 60px)', padding: narrow ? '16px 14px 24px' : '28px 32px 40px', boxSizing: 'border-box' }}>
         <ServerNote show={offline} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
           <div>
-            <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: narrow ? 20 : 26, color: '#FFFFFF' }}>
+            <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', ...(isNew ? { fontFamily: 'var(--font-head, serif)', fontWeight: 500, fontSize: narrow ? 26 : 32 } : { fontWeight: 800, fontSize: narrow ? 20 : 26 }), color: k.title }}>
               {narrow ? 'Kitchen' : 'Kitchen Display'}
             </div>
             {!narrow && (
-              <div style={{ fontSize: 13, color: '#A3A3A3', marginTop: 2 }}>
+              <div style={{ fontSize: isNew ? 15 : 13, color: k.dim, marginTop: 2 }}>
                 Oldest orders float to the top of each column
               </div>
             )}
@@ -162,14 +168,14 @@ export function KitchenDashboard() {
                 localStorage.setItem('kdsStation', e.target.value);
               }}
               title="Show only this station's dishes"
-              style={{ marginRight: 14, padding: '5px 8px', borderRadius: 8, background: 'var(--text, #111111)', color: 'var(--border-strong, #D1D5DB)', border: '1px solid #2A2A2A', fontSize: 13 }}
+              style={{ marginRight: 14, padding: '5px 8px', borderRadius: 8, background: isNew ? '#FFFFFF' : 'var(--text, #111111)', color: isNew ? k.title : 'var(--border-strong, #D1D5DB)', border: `1px solid ${k.line}`, fontSize: 13, ...(isNew ? { minHeight: 44, borderRadius: 12, padding: '0 12px', fontSize: 15 } : null) }}
             >
               <option value="">All stations</option>
               {[...new Set(['Kitchen', station, ...orders.flatMap((o) => o.items.map(stationOf))].filter(Boolean))].map((s) => (
                 <option key={s} value={s}>{s}</option>
               ))}
             </select>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginRight: 16, fontSize: 13, color: 'var(--border-strong, #D1D5DB)', cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginRight: 16, fontSize: isNew ? 15 : 13, color: isNew ? k.title : 'var(--border-strong, #D1D5DB)', cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={autoKot}
@@ -186,25 +192,25 @@ export function KitchenDashboard() {
                 width: 7,
                 height: 7,
                 borderRadius: 999,
-                background: '#4ADE80',
+                background: k.live,
                 animation: 'livePulse 1.4s ease-in-out infinite',
               }}
             />
-            <div style={{ fontSize: 12, color: '#4ADE80', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4 }}>
+            <div style={{ fontSize: 12, color: k.live, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4 }}>
               Live
             </div>
           </div>
         </div>
 
         {loading ? (
-          <div style={{ color: '#A3A3A3', fontSize: 14 }}>Loading orders…</div>
+          <div style={{ color: k.dim, fontSize: 14 }}>Loading orders…</div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : 'repeat(3, 1fr)', gap: 20 }}>
             {narrow && (
-              <div style={{ display: 'flex', background: '#1C1C1C', borderRadius: 12, padding: 4 }}>
+              <div style={{ display: 'flex', background: k.bar, borderRadius: isNew ? 14 : 12, padding: 4 }}>
                 {columns.map((col) => (
-                  <button key={col.key} onClick={() => setShowCol(col.key)} style={{ flex: 1, border: 0, borderRadius: 9, padding: '10px 4px', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: showCol === col.key ? '#FFFFFF' : 'transparent', color: showCol === col.key ? '#111111' : '#A3A3A3' }}>
-                    {col.label} <span style={{ color: col.color }}>{col.orders.length}</span>
+                  <button key={col.key} onClick={() => setShowCol(col.key)} style={{ flex: 1, border: 0, borderRadius: 9, padding: '10px 4px', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: showCol === col.key ? k.on : 'transparent', color: showCol === col.key ? k.onText : k.dim, ...(isNew ? { minHeight: 44, borderRadius: 10 } : null) }}>
+                    {col.label} <span style={{ color: isNew ? 'inherit' : col.color }}>{col.orders.length}</span>
                   </button>
                 ))}
               </div>
@@ -212,6 +218,7 @@ export function KitchenDashboard() {
             {columns.filter((col) => !narrow || col.key === showCol).map((col) => (
               <StatusColumn
                 key={col.key}
+                status={col.key}
                 label={col.label}
                 color={col.color}
                 orders={col.orders}

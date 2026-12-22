@@ -7,6 +7,7 @@ import { SocketProvider } from './context/SocketContext';
 import { CartProvider } from './context/CartContext';
 import './styles/global.css';
 import './utils/theme';
+import './styles/tmc.css';
 
 // Lets the app open with no internet (see public/sw.js).
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js');

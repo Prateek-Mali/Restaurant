@@ -1,6 +1,8 @@
 import { formatCurrency } from '../../utils/formatCurrency';
+import { useIsNew } from '../../hooks/useLook';
+import { CartBarNew } from '../tmc/Customer';
 
-export function CartSummaryBar({ totalQuantity, subtotal, onClick }) {
+function OldCartSummaryBar({ totalQuantity, subtotal, onClick }) {
   return (
     <div
       onClick={onClick}
@@ -28,4 +30,9 @@ export function CartSummaryBar({ totalQuantity, subtotal, onClick }) {
       </div>
     </div>
   );
+}
+
+
+export function CartSummaryBar(props) {
+  return useIsNew() ? <CartBarNew {...props} /> : <OldCartSummaryBar {...props} />;
 }

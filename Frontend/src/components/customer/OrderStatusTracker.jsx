@@ -1,3 +1,6 @@
+import { useIsNew } from '../../hooks/useLook';
+import { Progress } from '../tmc/Customer';
+
 const STAGES = [
   ['Order placed', 'Sent straight to the kitchen'],
   ['Preparing', 'Chefs are cooking your dishes'],
@@ -6,7 +9,7 @@ const STAGES = [
 ];
 
 // Vertical stepper: done = green tick, current = red, coming = grey.
-export function OrderStatusTracker({ stageIndex, placedAt }) {
+function OldOrderStatusTracker({ stageIndex, placedAt }) {
   return (
     <div style={{ padding: '18px 18px 4px', background: '#FFFFFF', border: '1px solid var(--border, #EDE6DC)', borderRadius: 16 }}>
       {STAGES.map(([label, sub], i) => {
@@ -33,4 +36,8 @@ export function OrderStatusTracker({ stageIndex, placedAt }) {
       })}
     </div>
   );
+}
+
+export function OrderStatusTracker(props) {
+  return useIsNew() ? <Progress stage={props.stageIndex} /> : <OldOrderStatusTracker {...props} />;
 }

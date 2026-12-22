@@ -1,4 +1,6 @@
 import { printKot, stationOf } from '../../utils/printKot';
+import { useIsNew } from '../../hooks/useLook';
+import { StaffButton, TableBadge, Ticket } from '../tmc/Staff';
 import { useAuth } from '../../hooks/useAuth';
 import { getElapsedColor, getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
 
@@ -8,7 +10,7 @@ const ACTION_BY_STATUS = {
   ready: { label: 'Mark served', bg: '#FFFFFF', next: 'served' },
 };
 
-export function OrderCard({ order, now, isNew, onAdvance, station }) {
+function OldOrderCard({ order, now, isNew, onAdvance, station }) {
   const elapsedMin = getElapsedMinutes(order.createdAt, now);
   const elapsedColor = getElapsedColor(elapsedMin);
   const { user } = useAuth();
@@ -99,4 +101,27 @@ export function OrderCard({ order, now, isNew, onAdvance, station }) {
       )}
     </div>
   );
+}
+
+function NewOrderCard({ order, now, isNew, onAdvance, station }) {
+  const { user } = useAuth();
+  const min = getElapsedMinutes(order.createdAt, now);
+  const action = user?.role === 'waiter' && order.status !== 'ready' ? null : ACTION_BY_STATUS[order.status];
+  const t = order.table?.tableNumber ?? '—';
+  return (
+    <Ticket
+      fresh={isNew}
+      badge={<TableBadge token={order.token} status={order.status} label={order.token ? `#${order.token}` : `T${t}`} />}
+      time={formatElapsedLabel(min)}
+      late={min > 10}
+      where={[order.token ? `Takeaway · Table ${t}` : 'Dine in', order.table?.area].filter(Boolean).join(' · ')}
+      onReprint={() => printKot(order, user?.restaurant?.name, station)}
+      lines={order.items.filter((it) => !station || stationOf(it) === station).map((it) => ({ qty: it.quantity, name: it.name }))}
+      action={action && <StaffButton kind="kitchen" icon={order.status === 'placed' ? 'kitchen' : order.status === 'preparing' ? 'food-ready' : 'eating'} onClick={() => onAdvance(order._id, action.next)}>{action.label}</StaffButton>}
+    />
+  );
+}
+
+export function OrderCard(props) {
+  return useIsNew() ? <NewOrderCard {...props} /> : <OldOrderCard {...props} />;
 }
