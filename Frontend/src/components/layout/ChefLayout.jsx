@@ -1,11 +1,14 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { WaiterCalls } from '../chef/WaiterCalls';
 
 const TABS = [
   { to: '/chef', label: 'Kitchen Display', end: true, roles: ['admin', 'chef', 'waiter'] },
   { to: '/chef/payments', label: 'Payments', end: false, roles: ['admin', 'chef', 'cashier'] },
   { to: '/chef/quick-bill', label: 'Quick bill', end: false, roles: ['admin', 'chef', 'cashier'] },
   { to: '/chef/tables', label: 'Take order', end: false, roles: ['admin', 'waiter', 'cashier'] },
+  { to: '/chef/bookings', label: 'Bookings', end: false, roles: ['admin', 'waiter', 'cashier'] },
+  { to: '/tokens', label: 'Token screen', end: false, roles: ['admin', 'chef', 'cashier'] },
 ];
 
 export function ChefLayout() {
@@ -61,6 +64,7 @@ export function ChefLayout() {
         </div>
       </div>
 
+      <WaiterCalls />
       <Outlet />
     </div>
   );

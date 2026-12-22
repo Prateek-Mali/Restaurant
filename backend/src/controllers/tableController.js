@@ -4,6 +4,23 @@ const { v4: uuidv4 } = require('uuid');
 const Table = require('../models/Table');
 const { generateTableQR } = require('../utils/generateQR');
 const { resolveTableContext } = require('../utils/tenant');
+const { getIO, kitchenRoom } = require('../config/socket');
+const { WAITER_CALL } = require('../sockets/orderEvents');
+
+// POST /api/tables/call/:tableId { reason } — public: the customer's "Call waiter" button.
+// Rings on the staff screens of that restaurant. Once a minute per table.
+// ponytail: last-call times live in memory (reset on restart); fine for a 1-minute limit.
+const lastCall = new Map();
+const CALL_REASONS = { water: 'Water', bill: 'Bill please', help: 'Needs help' };
+async function callWaiter(req, res) {
+  const { table, restaurant } = await resolveTableContext(req.params.tableId);
+  const wait = 60000 - (Date.now() - (lastCall.get(String(table._id)) || 0));
+  if (wait > 0) return res.status(429).json({ success: false, message: `Waiter already called. You can call again in ${Math.ceil(wait / 1000)} s.` });
+  lastCall.set(String(table._id), Date.now());
+  const reason = CALL_REASONS[req.body?.reason] || CALL_REASONS.help;
+  getIO().to(kitchenRoom(restaurant._id)).emit(WAITER_CALL, { id: `${table._id}-${Date.now()}`, tableNumber: table.tableNumber, area: table.area, reason, at: new Date() });
+  res.json({ success: true });
+}
 
 // The QR image is derived from the table's current id + FRONTEND_URL, never stored.
 // Storing it meant every saved QR silently rotted the moment the site URL changed,
@@ -118,4 +135,4 @@ async function deleteTable(req, res) {
   res.json({ success: true, message: 'Table deleted' });
 }
 
-module.exports = { getQrOrdering, setQrOrdering, createTable, getAllTables, getTableById, resolveTable, regenerateQR, setArea, deleteTable };
+module.exports = { callWaiter, getQrOrdering, setQrOrdering, createTable, getAllTables, getTableById, resolveTable, regenerateQR, setArea, deleteTable };

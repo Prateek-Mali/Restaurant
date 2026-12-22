@@ -1,0 +1,58 @@
+import { useEffect, useState } from 'react';
+import { useSocket } from '../../hooks/useSocket';
+import { playNewOrderChime } from '../../utils/playNotificationSound';
+
+// "Call waiter" alerts from customers' phones, shown on every staff screen.
+// ponytail: "Done" clears it on this screen only; calls also clear themselves after 15 min.
+export function WaiterCalls() {
+  const socket = useSocket();
+  const [calls, setCalls] = useState([]);
+  const [, tick] = useState(0);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    const join = () => socket.emit('join_kitchen', localStorage.getItem('token'));
+    const onCall = (c) => {
+      setCalls((list) => [...list, c]);
+      playNewOrderChime();
+    };
+    join();
+    socket.on('connect', join);
+    socket.on('waiter_call', onCall);
+    const timer = setInterval(() => {
+      setCalls((list) => list.filter((c) => Date.now() - new Date(c.at) < 15 * 60000));
+      tick((n) => n + 1);
+    }, 30000);
+    return () => {
+      socket.off('connect', join);
+      socket.off('waiter_call', onCall);
+      clearInterval(timer);
+    };
+  }, [socket]);
+
+  if (!calls.length) return null;
+  return (
+    <div style={{ position: 'fixed', top: 70, right: 16, zIndex: 60, display: 'flex', flexDirection: 'column', gap: 8, width: 280 }}>
+      {calls.map((c) => {
+        const min = Math.floor((Date.now() - new Date(c.at)) / 60000);
+        return (
+          <div key={c.id} role="alert" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 14, background: '#DE5B33', color: '#fff', boxShadow: '0 6px 20px rgba(0,0,0,0.18)', fontFamily: "'Public Sans', system-ui, sans-serif" }}>
+            <div style={{ fontSize: 22 }}>🔔</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontWeight: 800, fontSize: 15 }}>
+                Table {c.tableNumber}
+                {c.area ? ` · ${c.area}` : ''}
+              </div>
+              <div style={{ fontSize: 13 }}>
+                {c.reason} · {min ? `${min} min ago` : 'just now'}
+              </div>
+            </div>
+            <button onClick={() => setCalls((list) => list.filter((x) => x.id !== c.id))} style={{ border: 0, borderRadius: 10, padding: '8px 12px', background: '#fff', color: '#DE5B33', fontWeight: 800, cursor: 'pointer' }}>
+              Done
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

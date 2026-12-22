@@ -30,6 +30,8 @@ export function Menu() {
   const [search, setSearch] = useState('');
   const [picking, setPicking] = useState(null); // dish whose size/add-on sheet is open
   const [vegOnly, setVegOnly] = useState(false);
+  const [calling, setCalling] = useState(false); // "Call waiter" sheet open
+  const [callMsg, setCallMsg] = useState('');
   const [lang, setLang] = useState(() => localStorage.getItem('menuLang') || 'en');
   function switchLang(next) {
     setLang(next);
@@ -171,6 +173,45 @@ export function Menu() {
 
       {totalQuantity > 0 && (
         <CartSummaryBar totalQuantity={totalQuantity} subtotal={subtotal} onClick={() => navigate(`/menu/${tableId}/cart`)} />
+      )}
+
+      {/* Call waiter: rings on the staff screens. */}
+      <button
+        onClick={() => setCalling(true)}
+        aria-label="Call waiter"
+        style={{ position: 'fixed', right: 16, bottom: totalQuantity > 0 ? 92 : 20, zIndex: 40, border: 0, borderRadius: 999, padding: '12px 16px', background: '#2B2420', color: '#fff', fontWeight: 800, fontSize: 13.5, boxShadow: '0 6px 18px rgba(0,0,0,0.2)', cursor: 'pointer', fontFamily: 'inherit' }}
+      >
+        🔔 Call waiter
+      </button>
+      {callMsg && (
+        <div role="status" style={{ position: 'fixed', left: 16, right: 16, bottom: totalQuantity > 0 ? 150 : 78, zIndex: 40, padding: '12px 14px', borderRadius: 12, background: '#FDFBF8', border: '1px solid #E7DCCC', color: '#2B2420', fontSize: 13.5, fontWeight: 600, textAlign: 'center', boxShadow: '0 6px 18px rgba(0,0,0,0.12)' }}>
+          {callMsg}
+        </div>
+      )}
+      {calling && (
+        <div onClick={() => setCalling(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 50 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, background: '#FAF6F0', borderRadius: '20px 20px 0 0', padding: '20px 20px 24px', boxSizing: 'border-box' }}>
+            <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 17, color: '#2B2420', marginBottom: 12 }}>Call a waiter for…</div>
+            {[['water', '💧 Water'], ['bill', '🧾 The bill'], ['help', '🙋 Something else']].map(([reason, label]) => (
+              <div
+                key={reason}
+                onClick={async () => {
+                  setCalling(false);
+                  try {
+                    await tableService.callWaiter(tableId, reason);
+                    setCallMsg('Waiter called 👍 Someone is coming.');
+                  } catch (err) {
+                    setCallMsg(err.response?.data?.message || 'Could not call the waiter. Please wave to the staff.');
+                  }
+                  setTimeout(() => setCallMsg(''), 5000);
+                }}
+                style={{ padding: '14px 16px', borderRadius: 12, border: '1.5px solid #E7DCCC', background: '#fff', fontSize: 15, fontWeight: 600, color: '#2B2420', marginBottom: 8, cursor: 'pointer' }}
+              >
+                {label}
+              </div>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );

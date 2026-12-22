@@ -25,6 +25,9 @@ const restaurantSchema = new mongoose.Schema(
     logoUrl: { type: String, trim: true, default: null, match: [/^https?:\/\/\S+$/, 'Logo must be a web link (https://…)'] },
     // Last bill number given out. Each settled bill takes the next one (1, 2, 3…).
     billSeq: { type: Number, default: 0 },
+    // Pickup tokens: 1, 2, 3… starting again each day (India date).
+    tokenDay: { type: String, default: '' },
+    tokenSeq: { type: Number, default: 0 },
   },
   { timestamps: true }
 );

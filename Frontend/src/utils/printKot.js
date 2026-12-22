@@ -23,6 +23,7 @@ export function printKot(order, restaurantName = '', station) {
   </style></head><body>
     <h1>KOT${station ? ` · ${esc(station)}` : ''}${restaurantName ? ` · ${esc(restaurantName)}` : ''}</h1>
     <div class="row"><span>Table ${esc(order.table?.tableNumber ?? '-')}${order.table?.area ? ` · ${esc(order.table.area)}` : ''}</span><span>${time}</span></div>
+    ${order.token ? `<div style="font-size:22px;font-weight:bold;text-align:center">TOKEN ${esc(order.token)}</div>` : ''}
     <div>#${esc(order._id.slice(-6).toUpperCase())}</div>
     <hr /><table>${items}</table><hr />
   </body></html>`;
