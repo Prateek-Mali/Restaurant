@@ -32,6 +32,10 @@ const orderSchema = new mongoose.Schema(
     // ₹ off the whole bill, saved on the bill's first order only, so summing it over
     // orders gives the right total. Sales = totalAmount − discount.
     discount: { type: Number, default: 0, min: 0 },
+    // Quick bill (works offline): the phone's own id for the bill, so an upload sent twice
+    // is saved once, and the number printed on the paper bill while offline.
+    clientId: { type: String, default: undefined },
+    offlineNo: { type: String, default: undefined },
   },
   { timestamps: true }
 );
@@ -43,5 +47,6 @@ orderSchema.pre('validate', function calculateTotal(next) {
 
 // Fast count of a table's recent orders (order limit).
 orderSchema.index({ table: 1, createdAt: -1 });
+orderSchema.index({ restaurant: 1, clientId: 1 }, { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } });
 
 module.exports = mongoose.model('Order', orderSchema);

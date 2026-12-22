@@ -16,20 +16,31 @@ export function AuthProvider({ children }) {
 
     authService
       .getMe()
-      .then(setUser)
-      .catch(() => localStorage.removeItem('token'))
+      .then((me) => {
+        setUser(me);
+        localStorage.setItem('user', JSON.stringify(me));
+      })
+      .catch((err) => {
+        // No internet (no reply at all): stay signed in as the last known user, so the
+        // Quick bill screen works offline. A real "not allowed" reply signs out.
+        const last = localStorage.getItem('user');
+        if (!err.response && last) setUser(JSON.parse(last));
+        else localStorage.removeItem('token');
+      })
       .finally(() => setLoading(false));
   }, []);
 
   async function login(email, password) {
     const { token, user: loggedInUser } = await authService.login(email, password);
     localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(loggedInUser));
     setUser(loggedInUser);
     return loggedInUser;
   }
 
   function logout() {
     localStorage.removeItem('token');
+    localStorage.removeItem('user');
     setUser(null);
   }
 

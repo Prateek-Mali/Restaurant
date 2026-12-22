@@ -6,6 +6,7 @@ import { ChefLogin } from '../pages/chef/ChefLogin';
 import { KitchenDashboard } from '../pages/chef/KitchenDashboard';
 import { Payments } from '../pages/chef/Payments';
 import { TakeOrder } from '../pages/chef/TakeOrder';
+import { QuickBill } from '../pages/chef/QuickBill';
 import { Dashboard } from '../pages/admin/Dashboard';
 import { ManageMenu } from '../pages/admin/ManageMenu';
 import { ManageTables } from '../pages/admin/ManageTables';
@@ -49,6 +50,14 @@ export function AppRoutes() {
           element={
             <ProtectedRoute roles={['chef', 'admin', 'cashier']} redirectTo="/chef">
               <Payments />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="quick-bill"
+          element={
+            <ProtectedRoute roles={['chef', 'admin', 'cashier']} redirectTo="/chef">
+              <QuickBill />
             </ProtectedRoute>
           }
         />
