@@ -22,6 +22,7 @@ const EMPTY_FORM = {
   variants: [],
   addons: [],
   areaPrices: [],
+  station: '',
 };
 
 export function ManageMenu() {
@@ -76,6 +77,7 @@ export function ManageMenu() {
       variants: item.variants || [],
       addons: item.addons || [],
       areaPrices: item.areaPrices || [],
+      station: item.station || '',
     });
     setEditingId(item._id);
     setFormError('');

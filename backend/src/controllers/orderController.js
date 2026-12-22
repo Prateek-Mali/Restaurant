@@ -82,7 +82,7 @@ async function placeOrder(req, res) {
     }
     if (addonNames.length) name += ` + ${addonNames.join(', ')}`;
 
-    orderItems.push({ menuItem: menuItem._id, name, price, quantity, portion });
+    orderItems.push({ menuItem: menuItem._id, name, price, quantity, portion, station: menuItem.station || '' });
   }
 
   // Stock: take each dish's portions atomically, so two phones can't both get the last one.
@@ -292,6 +292,32 @@ async function checkoutTable(req, res) {
   res.json({ success: true, table, paidOrderIds: orderIds, totalAmount, stillUnpaid, bill });
 }
 
+// PATCH /api/orders/move-table — admin, cashier, waiter. Moves every unpaid order of one
+// table to another (customers changed tables, or two tables are joined into one bill).
+async function moveTable(req, res) {
+  const { from, to } = req.body;
+  if (typeof from !== 'string' || typeof to !== 'string' || from === to) {
+    return res.status(400).json({ success: false, message: 'Pick two different tables' });
+  }
+  const [src, dst] = await Promise.all([
+    Table.findOne({ _id: from, restaurant: req.restaurantId }),
+    Table.findOne({ _id: to, restaurant: req.restaurantId }),
+  ]);
+  if (!src || !dst) return res.status(404).json({ success: false, message: 'Table not found' });
+
+  const moved = await Order.updateMany({ table: src._id, status: { $in: UNPAID_STATUSES } }, { table: dst._id });
+  if (!moved.modifiedCount) return res.status(400).json({ success: false, message: `Table ${src.tableNumber} has no open orders` });
+  src.status = 'available';
+  dst.status = 'occupied';
+  await Promise.all([src.save(), dst.save()]);
+
+  // Cashier screens reload; the new table's phone sees the moved orders on its bill.
+  const io = getIO();
+  io.to(kitchenRoom(req.restaurantId)).emit(PAYMENT_UPDATED, { moved: true });
+  io.to(`table:${dst.tableId}`).emit(NEW_ORDER, { moved: true });
+  res.json({ success: true, moved: moved.modifiedCount });
+}
+
 module.exports = {
   placeOrder,
   getOrdersByTable,
@@ -300,4 +326,5 @@ module.exports = {
   checkoutTable,
   updateOrderStatus,
   getAllOrders,
+  moveTable,
 };

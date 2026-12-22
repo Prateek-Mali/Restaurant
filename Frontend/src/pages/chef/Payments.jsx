@@ -4,6 +4,7 @@ import orderService from '../../services/orderService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
 import { BillPrint } from '../../components/BillPrint';
+import tableService from '../../services/tableService';
 
 export function Payments() {
   const socket = useSocket();
@@ -51,6 +52,21 @@ export function Payments() {
       socket.off('payment_updated', loadTabs);
     };
   }, [socket]);
+
+  // Move all of this table's open orders to another table (customers moved, or tables joined).
+  async function handleMove(tab) {
+    const n = window.prompt(`Move Table ${tab.table.tableNumber}'s orders to which table number?`);
+    if (!n) return;
+    setError('');
+    try {
+      const target = (await tableService.getAllTables()).find((t) => String(t.tableNumber) === n.trim());
+      if (!target) return setError(`There is no Table ${n.trim()}`);
+      await orderService.moveTable(tab.table._id, target._id);
+      loadTabs();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not move the orders.');
+    }
+  }
 
   // What this bill covers: the ticked orders, minus the discount.
   function billFor(tab) {
@@ -120,8 +136,11 @@ export function Payments() {
                   <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 18, color: '#2B2420' }}>
                     Table {tab.table.tableNumber}{tab.table.area ? ` · ${tab.table.area}` : ''}
                   </div>
-                  <div style={{ fontSize: 11.5, color: '#8C8073' }}>
+                  <div style={{ fontSize: 11.5, color: '#8C8073', textAlign: 'right' }}>
                     Open {formatElapsedLabel(elapsedMin)}
+                    <div onClick={() => handleMove(tab)} style={{ marginTop: 2, fontWeight: 700, color: '#DE5B33', cursor: 'pointer', textDecoration: 'underline' }}>
+                      Move / merge
+                    </div>
                   </div>
                 </div>
 

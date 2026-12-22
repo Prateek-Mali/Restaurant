@@ -3,7 +3,7 @@ import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
 import { StatusColumn } from '../../components/chef/StatusColumn';
 import { playNewOrderChime } from '../../utils/playNotificationSound';
-import { printKot } from '../../utils/printKot';
+import { printKot, stationOf } from '../../utils/printKot';
 import { useAuth } from '../../hooks/useAuth';
 import '../../styles/chef.css';
 
@@ -26,6 +26,10 @@ export function KitchenDashboard() {
   const { user } = useAuth();
   // Per device: only the kitchen screen next to the printer should auto-print.
   const [autoKot, setAutoKot] = useState(() => localStorage.getItem('autoKot') === '1');
+  // '' = all stations. A bar tablet picks "Bar" and sees and prints only bar dishes.
+  const [station, setStation] = useState(() => localStorage.getItem('kdsStation') || '');
+  const stationRef = useRef(station);
+  stationRef.current = station;
   const autoKotRef = useRef(autoKot);
   autoKotRef.current = autoKot;
   const restaurantName = user?.restaurant?.name || '';
@@ -86,7 +90,7 @@ export function KitchenDashboard() {
       setOrders((prev) => (prev.some((o) => o._id === order._id) ? prev : [...prev, order]));
       markAsNew(order._id);
       playNewOrderChime();
-      if (autoKotRef.current) printKot(order, nameRef.current);
+      if (autoKotRef.current) printKot(order, nameRef.current, stationRef.current || undefined);
     }
 
     function handleStatusUpdated(updatedOrder) {
@@ -120,7 +124,7 @@ export function KitchenDashboard() {
 
   const columns = COLUMN_DEFS.map((cd) => ({
     ...cd,
-    orders: orders.filter((o) => o.status === cd.key).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
+    orders: orders.filter((o) => o.status === cd.key && (!station || o.items.some((it) => stationOf(it) === station))).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
   }));
 
   return (
@@ -136,6 +140,20 @@ export function KitchenDashboard() {
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <select
+              value={station}
+              onChange={(e) => {
+                setStation(e.target.value);
+                localStorage.setItem('kdsStation', e.target.value);
+              }}
+              title="Show only this station's dishes"
+              style={{ marginRight: 14, padding: '5px 8px', borderRadius: 8, background: '#2B2420', color: '#D8CFC4', border: '1px solid #3A3029', fontSize: 13 }}
+            >
+              <option value="">All stations</option>
+              {[...new Set(['Kitchen', station, ...orders.flatMap((o) => o.items.map(stationOf))].filter(Boolean))].map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginRight: 16, fontSize: 13, color: '#D8CFC4', cursor: 'pointer' }}>
               <input
                 type="checkbox"
@@ -175,6 +193,7 @@ export function KitchenDashboard() {
                 now={now}
                 newOrderIds={newOrderIds}
                 onAdvance={handleAdvance}
+                station={station || undefined}
               />
             ))}
           </div>

@@ -1,6 +1,6 @@
 import { OrderCard } from './OrderCard';
 
-export function StatusColumn({ label, color, orders, now, newOrderIds, onAdvance }) {
+export function StatusColumn({ label, color, orders, now, newOrderIds, onAdvance, station }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -43,6 +43,7 @@ export function StatusColumn({ label, color, orders, now, newOrderIds, onAdvance
             now={now}
             isNew={newOrderIds.has(order._id)}
             onAdvance={onAdvance}
+            station={station}
           />
         ))
       )}

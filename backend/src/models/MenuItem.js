@@ -34,6 +34,8 @@ const menuItemSchema = new mongoose.Schema({
   variants: [{ _id: false, name: { type: String, required: true, trim: true }, price: { type: Number, required: true, min: 0 }, portion: { type: Number, min: 0, default: 1 } }],
   // Optional extras the customer can tick, e.g. Extra cheese ₹30.
   addons: [{ _id: false, name: { type: String, required: true, trim: true }, price: { type: Number, required: true, min: 0 } }],
+  // Which counter makes it: e.g. Kitchen, Bar, Tandoor. Empty = Kitchen. Each station's screen shows only its dishes.
+  station: { type: String, trim: true, maxlength: 30, default: '' },
   // Optional price per table area, e.g. [{ area: 'AC hall', price: 150 }]. Other areas pay price.
   areaPrices: [{ _id: false, area: { type: String, required: true, trim: true }, price: { type: Number, required: true, min: 0 } }],
   createdAt: { type: Date, default: Date.now },

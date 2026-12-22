@@ -1,4 +1,4 @@
-import { printKot } from '../../utils/printKot';
+import { printKot, stationOf } from '../../utils/printKot';
 import { useAuth } from '../../hooks/useAuth';
 import { getElapsedColor, getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
 
@@ -8,7 +8,7 @@ const ACTION_BY_STATUS = {
   ready: { label: 'Mark served', bg: '#FDFBF8', next: 'served' },
 };
 
-export function OrderCard({ order, now, isNew, onAdvance }) {
+export function OrderCard({ order, now, isNew, onAdvance, station }) {
   const elapsedMin = getElapsedMinutes(order.createdAt, now);
   const elapsedColor = getElapsedColor(elapsedMin);
   const { user } = useAuth();
@@ -66,13 +66,13 @@ export function OrderCard({ order, now, isNew, onAdvance }) {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 16 }}>
-        {order.items.map((it, idx) => (
+        {order.items.filter((it) => !station || stationOf(it) === station).map((it, idx) => (
           <div key={idx} style={{ fontSize: 14.5, color: '#D8CFC4' }}>
             {it.quantity}× {it.name}
           </div>
         ))}
         <div
-          onClick={() => printKot(order, user?.restaurant?.name)}
+          onClick={() => printKot(order, user?.restaurant?.name, station)}
           style={{ alignSelf: 'flex-start', marginTop: 6, fontSize: 12, fontWeight: 700, color: '#A89C8E', border: '1px solid #3A3029', borderRadius: 8, padding: '4px 10px', cursor: 'pointer' }}
         >
           🖨 Print KOT
