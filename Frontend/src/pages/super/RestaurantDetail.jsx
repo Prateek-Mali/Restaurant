@@ -153,6 +153,7 @@ export function RestaurantDetail() {
                   </div>
                   <div style={{ fontSize: 12.5, color: C.muted, overflow: 'hidden', textOverflow: 'ellipsis' }}>{u.email}</div>
                 </div>
+                <Btn onClick={() => setModal({ edit: u })}>Edit</Btn>
                 <Btn onClick={() => setModal({ password: u })}>Reset password</Btn>
                 <Btn onClick={() => toggleStaff(u)}>{u.active ? 'Turn off' : 'Turn on'}</Btn>
                 <Btn kind="danger" onClick={() => removeStaff(u)}>Remove</Btn>
@@ -178,6 +179,7 @@ export function RestaurantDetail() {
       </div>
 
       {modal === 'staff' && <AddLogin restaurantId={id} onClose={() => setModal(null)} onDone={() => { setModal(null); load(); }} />}
+      {modal?.edit && <EditLogin restaurantId={id} user={modal.edit} onClose={() => setModal(null)} onSaved={() => { setModal(null); load(); }} />}
       {modal?.password && <ResetPassword restaurantId={id} user={modal.password} onClose={() => setModal(null)} />}
       {modal === 'delete' && <DeleteRestaurant restaurant={restaurant} onClose={() => setModal(null)} onDeleted={() => navigate('/super')} />}
     </div>
@@ -258,6 +260,44 @@ function AddLogin({ restaurantId, onClose, onDone }) {
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <Btn onClick={onClose}>Cancel</Btn>
           <Btn kind="primary" type="submit" disabled={saving}>{saving ? 'Adding…' : 'Add login'}</Btn>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+// Change a login's name, email (what they sign in with) or role.
+function EditLogin({ restaurantId, user, onClose, onSaved }) {
+  const [form, setForm] = useState({ name: user.name, email: user.email, role: user.role });
+  const [error, setError] = useState('');
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  async function submit(e) {
+    e.preventDefault();
+    setError('');
+    try {
+      await superService.updateStaff(restaurantId, user._id, form);
+      onSaved();
+    } catch (err) {
+      setError(apiMessage(err, 'Could not save'));
+    }
+  }
+
+  return (
+    <Modal title={`Edit login · ${user.name}`} onClose={onClose}>
+      <form onSubmit={submit}>
+        <Field label="Name" value={form.name} onChange={set('name')} required />
+        <Field label="Login email" type="email" value={form.email} onChange={set('email')} required />
+        <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: C.body, marginBottom: 6 }}>Role</label>
+        <select value={form.role} onChange={set('role')} style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${C.line}`, fontSize: 14, fontFamily: 'inherit', marginBottom: 14 }}>
+          {STAFF_ROLES.map((r) => (
+            <option key={r.value} value={r.value}>{r.label}</option>
+          ))}
+        </select>
+        <ErrorText>{error}</ErrorText>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <Btn onClick={onClose}>Cancel</Btn>
+          <Btn kind="primary" type="submit">Save</Btn>
         </div>
       </form>
     </Modal>

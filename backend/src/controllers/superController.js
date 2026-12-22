@@ -199,8 +199,23 @@ async function findStaff(req) {
 // turn a login on or off. Body: { password?, active? }.
 async function updateStaff(req, res) {
   const user = await findStaff(req);
-  const { password, active } = req.body;
+  const { password, active, name, email, role } = req.body;
+  if (name !== undefined) {
+    if (typeof name !== 'string' || !name.trim()) throw httpError(400, 'Enter a name');
+    user.name = name.trim();
+  }
+  if (email !== undefined) {
+    const e = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    if (!/^\S+@\S+\.\S+$/.test(e)) throw httpError(400, 'Enter a valid email');
+    if (e !== user.email && (await User.exists({ email: e }))) throw httpError(409, 'Another login already uses this email');
+    user.email = e;
+  }
+  if (role !== undefined) {
+    if (!['admin', 'chef', 'waiter', 'cashier'].includes(role)) throw httpError(400, 'Pick a role');
+    user.role = role;
+  }
   if (password !== undefined) {
+    if (typeof password !== 'string') throw httpError(400, 'Enter a password');
     if (password.length < 6) throw httpError(400, 'Password must be at least 6 characters');
     user.password = password;
   }
@@ -214,6 +229,67 @@ async function deleteStaff(req, res) {
   const user = await findStaff(req);
   await user.deleteOne();
   res.json({ success: true, message: 'Staff member removed' });
+}
+
+// GET /api/super/earnings?from=YYYY-MM-DD&to=YYYY-MM-DD — money of every restaurant, India days.
+// Per restaurant: sales per day, orders, raw material cost (from recipes), profit, the same
+// number of days just before (to compare), stock value now, goods bought and waste in the range.
+// Sales = what customers paid (after discount, GST included); profit = sales without 5% GST − raw cost.
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const istDay = (d) => new Date(`${d}T00:00:00+05:30`);
+async function getEarnings(req, res) {
+  const { from, to } = req.query;
+  if (!DAY.test(from || '') || !DAY.test(to || '') || from > to) throw httpError(400, 'Pick a from and to date');
+  const start = istDay(from);
+  const end = new Date(istDay(to).getTime() + 86400000);
+  const span = end - start;
+  if (span > 400 * 86400000) throw httpError(400, 'Pick at most about a year');
+  const prevStart = new Date(start.getTime() - span);
+  const sold = { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] };
+  const live = { status: { $ne: 'cancelled' } };
+
+  const [restaurants, perDay, prev, lines, ingredients, stockMoves] = await Promise.all([
+    Restaurant.find().select('name status').sort({ createdAt: 1 }),
+    Order.aggregate([
+      { $match: { ...live, createdAt: { $gte: start, $lt: end } } },
+      { $group: { _id: { r: '$restaurant', d: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'Asia/Kolkata' } } }, sales: { $sum: sold }, orders: { $sum: 1 } } },
+    ]),
+    Order.aggregate([{ $match: { ...live, createdAt: { $gte: prevStart, $lt: start } } }, { $group: { _id: '$restaurant', sales: { $sum: sold } } }]),
+    Order.aggregate([
+      { $match: { ...live, createdAt: { $gte: start, $lt: end } } },
+      { $unwind: '$items' },
+      { $group: { _id: { r: '$restaurant', m: '$items.menuItem' }, plates: { $sum: { $multiply: ['$items.quantity', { $ifNull: ['$items.portion', 1] }] } } } },
+    ]),
+    Ingredient.find().select('restaurant stock cost'),
+    StockLog.aggregate([
+      { $match: { createdAt: { $gte: start, $lt: end }, type: { $in: ['received', 'waste'] } } },
+      { $group: { _id: { r: '$restaurant', t: '$type' }, value: { $sum: { $multiply: ['$qty', '$cost'] } } } },
+    ]),
+  ]);
+
+  // Raw cost of one plate of each sold dish = its recipe × today's ingredient prices.
+  const costOf = Object.fromEntries(ingredients.map((i) => [String(i._id), i.cost || 0]));
+  const dishes = await MenuItem.find({ _id: { $in: lines.map((l) => l._id.m) } }).select('recipe');
+  const plate = Object.fromEntries(dishes.map((m) => [String(m._id), (m.recipe || []).reduce((t, x) => t + x.qty * (costOf[String(x.ingredient)] || 0), 0)]));
+
+  const days = [];
+  for (let t = start.getTime(); t < end.getTime(); t += 86400000) days.push(new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
+  const row = {};
+  restaurants.forEach((r) => (row[r._id] = { id: r._id, name: r.name, status: r.status, byDay: Object.fromEntries(days.map((d) => [d, 0])), sales: 0, orders: 0, rawCost: 0, prevSales: 0, stockValue: 0, bought: 0, wasted: 0 }));
+  perDay.forEach((x) => { const r = row[x._id.r]; if (r) { r.byDay[x._id.d] = (r.byDay[x._id.d] || 0) + x.sales; r.sales += x.sales; r.orders += x.orders; } });
+  prev.forEach((x) => row[x._id] && (row[x._id].prevSales = x.sales));
+  lines.forEach((x) => row[x._id.r] && (row[x._id.r].rawCost += (plate[String(x._id.m)] || 0) * x.plates));
+  ingredients.forEach((i) => row[i.restaurant] && (row[i.restaurant].stockValue += Math.max(i.stock || 0, 0) * (i.cost || 0)));
+  stockMoves.forEach((x) => row[x._id.r] && (row[x._id.r][x._id.t === 'received' ? 'bought' : 'wasted'] += x.value));
+
+  const round = (n) => Math.round(n * 100) / 100;
+  const list = Object.values(row).map((r) => ({
+    ...r,
+    byDay: days.map((d) => round(r.byDay[d] || 0)),
+    sales: round(r.sales), rawCost: round(r.rawCost), profit: round(r.sales / 1.05 - r.rawCost),
+    prevSales: round(r.prevSales), stockValue: round(r.stockValue), bought: round(r.bought), wasted: round(r.wasted),
+  }));
+  res.json({ success: true, from, to, days, prevFrom: prevStart.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }), restaurants: list });
 }
 
 // GET /api/super/errors — the latest 200, newest first. Old ones expire by TTL.
@@ -248,6 +324,7 @@ async function getHealth(req, res) {
 }
 
 module.exports = {
+  getEarnings,
   listRestaurants,
   createRestaurant,
   getRestaurant,
