@@ -47,7 +47,14 @@ export function MenuItemTable({ items, onToggle, onEdit, onDelete }) {
             </div>
             {/* categoryPath is built server-side from the taxonomy, e.g. "Main Menu · Veg · Rajasthani" */}
             <div style={{ fontSize: 12, color: '#8C8073', lineHeight: 1.35 }}>{m.categoryPath}</div>
-            <div style={{ fontSize: 13.5, fontWeight: 700, color: '#2B2420' }}>{formatCurrency(m.price)}</div>
+            <div style={{ fontSize: 13.5, fontWeight: 700, color: '#2B2420' }}>
+              {formatCurrency(m.price)}
+              {m.stock != null && (
+                <div style={{ fontSize: 11.5, fontWeight: 700, marginTop: 3, color: m.stock <= 5 ? '#C24A26' : '#3F8F5F' }}>
+                  {m.stock === 0 ? 'Sold out' : `${m.stock} left`}
+                </div>
+              )}
+            </div>
             <div
               onClick={() => onToggle(m._id)}
               style={{

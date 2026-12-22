@@ -16,6 +16,7 @@ const EMPTY_FORM = {
   imageUrl: '',
   isAvailable: true,
   isVeg: true,
+  stock: '',
 };
 
 export function ManageMenu() {
@@ -62,6 +63,7 @@ export function ManageMenu() {
       imageUrl: item.imageUrl || '',
       isAvailable: item.isAvailable,
       isVeg: item.isVeg,
+      stock: item.stock ?? '',
     });
     setEditingId(item._id);
     setFormError('');
@@ -75,6 +77,8 @@ export function ManageMenu() {
       const payload = {
         ...form,
         price: Number(form.price) || 0,
+        // Empty box = stock not tracked.
+        stock: form.stock === '' || form.stock === null ? null : Math.max(0, Math.floor(Number(form.stock)) || 0),
         // Sections without a cuisine level must send null, not '' — the server
         // rejects a stray subgroup on e.g. Starters.
         subgroup: form.subgroup || null,
