@@ -4,6 +4,7 @@ import menuService from '../../services/menuService';
 import ingredientService from '../../services/ingredientService';
 import reportService from '../../services/reportService';
 import { StatCard } from '../../components/admin/StatCard';
+import { ReportCharts } from '../../components/admin/ReportCharts';
 import { formatCurrency } from '../../utils/formatCurrency';
 
 const day = (d) => d.toLocaleDateString('en-CA'); // local YYYY-MM-DD (IST, not UTC)
@@ -62,7 +63,7 @@ function summarize(list, plateCost = {}) {
       if (o.billNo) bills.add(o.billNo);
       billed += amt(o);
     }
-    byDay[d] = byDay[d] || { orders: 0, amount: 0 };
+    byDay[d] = byDay[d] || { orders: 0, amount: 0, cost: 0 };
     byDay[d].orders += 1;
     byDay[d].amount += amt(o);
     const t = o.table?.tableNumber ?? '—';
@@ -72,6 +73,7 @@ function summarize(list, plateCost = {}) {
     o.items.forEach((i) => {
       const c = (plateCost[i.menuItem] || 0) * (i.portion ?? 1) * i.quantity; // Half plate = half the recipe
       rawCost += c;
+      byDay[d].cost += c;
       byDish[i.name] = byDish[i.name] || { qty: 0, amount: 0, cost: 0 };
       byDish[i.name].qty += i.quantity;
       byDish[i.name].amount += i.price * i.quantity;
@@ -269,6 +271,8 @@ export function Reports() {
               <StatCard key={c.label} {...c} />
             ))}
           </div>
+
+          <ReportCharts sales={sales} gst={gst} rawCost={rawCost} profit={profit} days={days} dishes={dishes} />
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
             <div style={card}>
