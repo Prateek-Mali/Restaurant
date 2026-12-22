@@ -107,19 +107,19 @@ export function Payments() {
   }
 
   return (
-    <div style={{ background: '#FAF6F0', minHeight: 'calc(100vh - 60px)', padding: '28px 32px 40px', boxSizing: 'border-box' }}>
-      <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 26, color: '#2B2420', marginBottom: 4 }}>
+    <div style={{ background: '#F7F7F7', minHeight: 'calc(100vh - 60px)', padding: '28px 32px 40px', boxSizing: 'border-box' }}>
+      <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 26, color: '#111111', marginBottom: 4 }}>
         Payments
       </div>
       <ServerNote show={offline} />
-      <div style={{ fontSize: 13, color: '#8C8073', marginBottom: 22 }}>
+      <div style={{ fontSize: 13, color: '#6B7280', marginBottom: 22 }}>
         Tables with an open bill — confirm here once a customer has paid (cash or otherwise)
       </div>
 
       {loading ? (
-        <div style={{ color: '#8C8073', fontSize: 14 }}>Loading open tabs…</div>
+        <div style={{ color: '#6B7280', fontSize: 14 }}>Loading open tabs…</div>
       ) : tabs.length === 0 ? (
-        <div style={{ border: '1.5px dashed #E7DCCC', borderRadius: 14, padding: 32, textAlign: 'center', color: '#8C8073', fontSize: 13 }}>
+        <div style={{ border: '1.5px dashed #E5E7EB', borderRadius: 14, padding: 32, textAlign: 'center', color: '#6B7280', fontSize: 13 }}>
           No open bills right now — every table is settled up.
         </div>
       ) : (
@@ -140,20 +140,20 @@ export function Payments() {
             const checkingOut = checkingOutId === tab.table._id;
 
             return (
-              <div key={tab.table._id} style={{ background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 16, padding: 20 }}>
+              <div key={tab.table._id} style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 16, padding: 20 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                  <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 18, color: '#2B2420' }}>
+                  <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 18, color: '#111111' }}>
                     Table {tab.table.tableNumber}{tab.table.area ? ` · ${tab.table.area}` : ''}
                   </div>
-                  <div style={{ fontSize: 11.5, color: '#8C8073', textAlign: 'right' }}>
+                  <div style={{ fontSize: 11.5, color: '#6B7280', textAlign: 'right' }}>
                     Open {formatElapsedLabel(elapsedMin)}
-                    <div onClick={() => handleMove(tab)} style={{ marginTop: 2, fontWeight: 700, color: '#DE5B33', cursor: 'pointer', textDecoration: 'underline' }}>
+                    <div onClick={() => handleMove(tab)} style={{ marginTop: 2, fontWeight: 700, color: '#DC2626', cursor: 'pointer', textDecoration: 'underline' }}>
                       Move / merge
                     </div>
                   </div>
                 </div>
 
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#B3ABA1', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 6 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 6 }}>
                   {tab.orders.length} order{tab.orders.length === 1 ? '' : 's'}
                 </div>
 
@@ -161,7 +161,7 @@ export function Payments() {
                   // Split bill: untick the orders this customer is not paying for now.
                   <div style={{ marginBottom: 14 }}>
                     {tab.orders.map((o, i) => (
-                      <label key={o._id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, color: '#2B2420', padding: '5px 0', cursor: 'pointer', opacity: skipped[o._id] ? 0.45 : 1 }}>
+                      <label key={o._id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, color: '#111111', padding: '5px 0', cursor: 'pointer', opacity: skipped[o._id] ? 0.45 : 1 }}>
                         <input type="checkbox" checked={!skipped[o._id]} onChange={() => setSkipped((p) => ({ ...p, [o._id]: !p[o._id] }))} style={{ marginTop: 3 }} />
                         <span style={{ flex: 1 }}>
                           <b>Order {i + 1}:</b> {o.items.map((it) => `${it.quantity}× ${it.name}`).join(', ')}
@@ -173,36 +173,36 @@ export function Payments() {
                 ) : (
                   <div style={{ marginBottom: 14 }}>
                     {Array.from(itemCounts.entries()).map(([name, qty]) => (
-                      <div key={name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, color: '#2B2420', padding: '4px 0' }}>
+                      <div key={name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, color: '#111111', padding: '4px 0' }}>
                         <span>{qty}× {name}</span>
                       </div>
                     ))}
                   </div>
                 )}
 
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 10, fontSize: 13, color: '#8C8073' }}>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 10, fontSize: 13, color: '#6B7280' }}>
                   <span style={{ flex: 1 }}>Discount</span>
-                  <input type="number" min="0" step="any" value={d.value} placeholder="0" onChange={(e) => setD({ value: e.target.value })} style={{ width: 70, padding: '6px 8px', borderRadius: 8, border: '1px solid #E7DCCC', fontSize: 13 }} />
-                  <select value={d.type} onChange={(e) => setD({ type: e.target.value })} style={{ padding: '6px 4px', borderRadius: 8, border: '1px solid #E7DCCC', fontSize: 13 }}>
+                  <input type="number" min="0" step="any" value={d.value} placeholder="0" onChange={(e) => setD({ value: e.target.value })} style={{ width: 70, padding: '6px 8px', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: 13 }} />
+                  <select value={d.type} onChange={(e) => setD({ type: e.target.value })} style={{ padding: '6px 4px', borderRadius: 8, border: '1px solid #E5E7EB', fontSize: 13 }}>
                     <option value="amount">₹</option>
                     <option value="percent">%</option>
                   </select>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 16, color: '#2B2420', padding: '10px 0', borderTop: '1px solid #E7DCCC', marginBottom: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 16, color: '#111111', padding: '10px 0', borderTop: '1px solid #E5E7EB', marginBottom: 12 }}>
                   <span>{b.off > 0 ? `Total (${formatCurrency(b.total)} − ${formatCurrency(b.off)})` : 'Total'}</span>
                   <span>{formatCurrency(b.payable)}</span>
                 </div>
 
                 {confirming ? (
                   <div>
-                    <div style={{ fontSize: 12.5, color: '#8C8073', marginBottom: 6 }}>How did the customer pay?</div>
+                    <div style={{ fontSize: 12.5, color: '#6B7280', marginBottom: 6 }}>How did the customer pay?</div>
                     <div style={{ display: 'flex', gap: 6 }}>
                       {[['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']].map(([mode, label]) => (
                         <div
                           key={mode}
                           onClick={() => !checkingOut && handleCheckout(tab, mode)}
-                          style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: checkingOut ? '#E7DCCC' : '#3F8F5F', color: checkingOut ? '#8C8073' : '#fff', fontWeight: 800, fontSize: 13.5, cursor: checkingOut ? 'default' : 'pointer' }}
+                          style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: checkingOut ? '#E5E7EB' : '#15803D', color: checkingOut ? '#6B7280' : '#fff', fontWeight: 800, fontSize: 13.5, cursor: checkingOut ? 'default' : 'pointer' }}
                         >
                           {checkingOut ? '…' : label}
                         </div>
@@ -210,7 +210,7 @@ export function Payments() {
                       <div
                         onClick={() => setConfirmingTableId(null)}
                         title="Cancel"
-                        style={{ textAlign: 'center', padding: '12px 14px', borderRadius: 10, border: '1px solid #E7DCCC', color: '#8C8073', fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}
+                        style={{ textAlign: 'center', padding: '12px 14px', borderRadius: 10, border: '1px solid #E5E7EB', color: '#6B7280', fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}
                       >
                         ✕
                       </div>
@@ -219,7 +219,7 @@ export function Payments() {
                 ) : (
                   <div
                     onClick={() => b.orders.length && setConfirmingTableId(tab.table._id)}
-                    style={{ textAlign: 'center', padding: 13, borderRadius: 10, background: '#2B2420', color: '#fff', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}
+                    style={{ textAlign: 'center', padding: 13, borderRadius: 10, background: '#111111', color: '#fff', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}
                   >
                     Mark as Paid
                   </div>
@@ -230,7 +230,7 @@ export function Payments() {
         </div>
       )}
 
-      {error && <div style={{ marginTop: 14, fontSize: 13, color: '#C24A26', fontWeight: 600 }}>{error}</div>}
+      {error && <div style={{ marginTop: 14, fontSize: 13, color: '#B91C1C', fontWeight: 600 }}>{error}</div>}
 
       {bill && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
@@ -240,10 +240,10 @@ export function Payments() {
               <BillPrint bill={bill} />
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-              <div onClick={() => window.print()} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: '#2B2420', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer' }}>
+              <div onClick={() => window.print()} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: '#111111', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer' }}>
                 Print bill
               </div>
-              <div onClick={() => setBill(null)} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, border: '1px solid #E7DCCC', color: '#8C8073', fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}>
+              <div onClick={() => setBill(null)} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, border: '1px solid #E5E7EB', color: '#6B7280', fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}>
                 Done
               </div>
             </div>

@@ -5,12 +5,12 @@ export function StatusColumn({ label, color, orders, now, newOrderIds, onAdvance
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ width: 10, height: 10, borderRadius: 999, background: color }} />
-        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 16, color: '#FDFBF8' }}>
+        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 16, color: '#FFFFFF' }}>
           {label}
         </div>
         <div
           style={{
-            background: '#2A231C',
+            background: '#1C1C1C',
             color,
             fontSize: 12,
             fontWeight: 800,
@@ -25,7 +25,7 @@ export function StatusColumn({ label, color, orders, now, newOrderIds, onAdvance
       {orders.length === 0 ? (
         <div
           style={{
-            border: '1.5px dashed #3D332A',
+            border: '1.5px dashed #333333',
             borderRadius: 14,
             padding: 28,
             textAlign: 'center',

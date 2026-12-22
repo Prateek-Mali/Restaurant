@@ -5,7 +5,8 @@ import orderService from '../../services/orderService';
 import tableService from '../../services/tableService';
 import { downloadExcel } from './Reports';
 import { Link } from 'react-router-dom';
-import ingredientService, { qtyText, isLow } from '../../services/ingredientService';
+import ingredientService, { qtyText, isLow, whatsappLink } from '../../services/ingredientService';
+import { useAuth } from '../../hooks/useAuth';
 import { StatCard } from '../../components/admin/StatCard';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getElapsedMinutes } from '../../utils/formatElapsedTime';
@@ -13,10 +14,10 @@ import { getElapsedMinutes } from '../../utils/formatElapsedTime';
 const STATUS_META = {
   placed: ['#FDF0DC', '#B8862C'],
   preparing: ['#FDF0DC', '#B8862C'],
-  ready: ['#DFF3E7', '#3F8F5F'],
-  served: ['#F2EAE0', '#8C8073'],
-  paid: ['#F2EAE0', '#8C8073'],
-  cancelled: ['#F2EAE0', '#8C8073'],
+  ready: ['#DCFCE7', '#15803D'],
+  served: ['#F3F4F6', '#6B7280'],
+  paid: ['#F3F4F6', '#6B7280'],
+  cancelled: ['#F3F4F6', '#6B7280'],
 };
 
 function dateKey(offsetDays) {
@@ -31,13 +32,6 @@ function sumRange(revenueByDate, startOffset, endOffset) {
   return revenueByDate.filter((d) => keys.has(d._id)).reduce((sum, d) => sum + d.revenue, 0);
 }
 
-function formatDelta(current, previous) {
-  if (previous === 0) return current > 0 ? 'vs ₹0 previous period' : null;
-  const pct = Math.round(((current - previous) / previous) * 100);
-  const sign = pct >= 0 ? '+' : '';
-  return `${sign}${pct}% vs previous period`;
-}
-
 export function Dashboard() {
   const [revenue, setRevenue] = useState(null);
   const [orders, setOrders] = useState([]);
@@ -45,6 +39,7 @@ export function Dashboard() {
   const [tables, setTables] = useState([]);
   const [loading, setLoading] = useState(true);
   const [lowStock, setLowStock] = useState([]);
+  const { user } = useAuth();
 
   useEffect(() => {
     ingredientService.getAll().then((list) => setLowStock(list.filter(isLow))).catch(() => {});
@@ -59,58 +54,63 @@ export function Dashboard() {
   }, []);
 
   if (loading) {
-    return <div style={{ color: '#8C8073', fontSize: 14 }}>Loading dashboard…</div>;
+    return <div style={{ color: '#6B7280', fontSize: 14 }}>Loading dashboard…</div>;
   }
 
   const revenueByDate = revenue.revenueByDate;
-  const todayRevenue = sumRange(revenueByDate, 0, 0);
-  const yesterdayRevenue = sumRange(revenueByDate, 1, 1);
-  const weekRevenue = sumRange(revenueByDate, 0, 6);
-  const prevWeekRevenue = sumRange(revenueByDate, 7, 13);
-  const monthRevenue = sumRange(revenueByDate, 0, 29);
-  const prevMonthRevenue = sumRange(revenueByDate, 30, 59);
 
-  const statCards = [
-    { label: 'Revenue today', value: formatCurrency(todayRevenue), delta: formatDelta(todayRevenue, yesterdayRevenue) },
-    { label: 'Revenue this week', value: formatCurrency(weekRevenue), delta: formatDelta(weekRevenue, prevWeekRevenue) },
-    { label: 'Revenue this month', value: formatCurrency(monthRevenue), delta: formatDelta(monthRevenue, prevMonthRevenue) },
-  ];
+  const thisWeek = sumRange(revenueByDate, 0, 6);
+  const thisMonth = sumRange(revenueByDate, 0, 29);
 
-  // Today at a glance, from today's orders (cancelled ones left out).
+  // Today vs yesterday, from the orders themselves (cancelled ones left out).
   // ponytail: counts all orders on the client; move to an API sum if a restaurant has many thousands.
-  const todayStr = new Date().toDateString();
-  const todayOrders = allOrders.filter((o) => o.status !== 'cancelled' && new Date(o.createdAt).toDateString() === todayStr);
-  const todaySales = todayOrders.reduce((sum, o) => sum + o.totalAmount - (o.discount || 0), 0);
+  const dayOrders = (offset) => {
+    const d = new Date();
+    d.setDate(d.getDate() - offset);
+    return allOrders.filter((o) => o.status !== 'cancelled' && new Date(o.createdAt).toDateString() === d.toDateString());
+  };
+  const net = (o) => o.totalAmount - (o.discount || 0);
+  const todayOrders = dayOrders(0);
+  const yOrders = dayOrders(1);
+  const todaySales = todayOrders.reduce((sum, o) => sum + net(o), 0);
+  const ySales = yOrders.reduce((sum, o) => sum + net(o), 0);
+  const avg = (list, total) => (list.length ? Math.round(total / list.length) : 0);
+  const vsYesterday = (now, before) => {
+    if (!before) return { delta: now ? 'First sales vs yesterday' : 'No sales yet', tone: 'muted' };
+    const pct = Math.round(((now - before) / before) * 100);
+    return { delta: `${pct >= 0 ? '↑' : '↓'} ${Math.abs(pct)}% vs yesterday`, tone: pct >= 0 ? 'good' : 'bad' };
+  };
   const busyTables = tables.filter((t) => t.status === 'occupied').length;
-  const todayCards = [
-    { label: 'Orders today', value: String(todayOrders.length) },
-    { label: 'Average order today', value: formatCurrency(todayOrders.length ? todaySales / todayOrders.length : 0) },
-    { label: 'Tables busy now', value: `${busyTables} of ${tables.length}` },
+  const cards = [
+    { label: 'Today sales', value: formatCurrency(todaySales), ...vsYesterday(todaySales, ySales) },
+    { label: 'Orders', value: String(todayOrders.length), ...vsYesterday(todayOrders.length, yOrders.length) },
+    { label: 'Avg bill', value: formatCurrency(avg(todayOrders, todaySales)), ...vsYesterday(avg(todayOrders, todaySales), avg(yOrders, ySales)) },
+    { label: 'Tables busy', value: `${busyTables}/${tables.length}`, delta: 'Live occupancy', tone: 'good' },
+    { label: 'Low stock', value: String(lowStock.length), delta: lowStock.length ? 'Needs reorder' : 'All stocked', tone: lowStock.length ? 'bad' : 'good' },
   ];
 
-  // Sales by hour today, shown from the first to the last busy hour (at least 10 AM–10 PM).
+  // Sales by hour today, from the first to the last busy hour (at least 11 AM–10 PM). Peak hour in red.
   const byHour = Array(24).fill(0);
-  todayOrders.forEach((o) => (byHour[new Date(o.createdAt).getHours()] += o.totalAmount - (o.discount || 0)));
+  todayOrders.forEach((o) => (byHour[new Date(o.createdAt).getHours()] += net(o)));
   const busyHours = byHour.map((v, h) => (v ? h : null)).filter((h) => h !== null);
-  const fromHour = Math.min(10, ...busyHours);
+  const fromHour = Math.min(11, ...busyHours);
   const toHour = Math.max(22, ...busyHours);
   const maxHour = Math.max(1, ...byHour);
+  const peakHour = busyHours.length ? byHour.indexOf(Math.max(...byHour)) : -1;
   const hourBars = byHour.slice(fromHour, toHour + 1).map((v, i) => ({ hour: fromHour + i, value: v, pct: `${Math.round((v / maxHour) * 100)}%` }));
   const hourLabel = (h) => `${h % 12 || 12}${h < 12 ? 'a' : 'p'}`;
+  const hourLong = (h) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
 
-  // Same dish name counted once, even if the menu has duplicates.
-  const merged = {};
-  revenue.topSellingItems.forEach((b) => (merged[b.name] = (merged[b.name] || 0) + b.quantitySold));
-  const bestSellersRaw = Object.entries(merged)
-    .map(([name, quantitySold]) => ({ name, quantitySold }))
-    .sort((a, b) => b.quantitySold - a.quantitySold)
-    .slice(0, 5);
-  const maxCount = Math.max(1, ...bestSellersRaw.map((b) => b.quantitySold));
-  const bestSellers = bestSellersRaw.map((b) => ({
-    name: b.name,
-    countLabel: `${b.quantitySold} sold`,
-    barPct: `${Math.round((b.quantitySold / maxCount) * 100)}%`,
-  }));
+  // Top dishes today by sales (same name counted once).
+  const dishMap = {};
+  todayOrders.forEach((o) =>
+    o.items.forEach((it) => {
+      const d = (dishMap[it.name] ||= { name: it.name, qty: 0, sales: 0 });
+      d.qty += it.quantity;
+      d.sales += it.price * it.quantity;
+    })
+  );
+  const topDishes = Object.values(dishMap).sort((a, b) => b.sales - a.sales).slice(0, 5);
 
   const recentOrders = orders.map((o) => {
     const [bg, color] = STATUS_META[o.status] || STATUS_META.placed;
@@ -127,113 +127,131 @@ export function Dashboard() {
     };
   });
 
+  const card = { background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 14, padding: '22px 24px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' };
+  const cardTitle = { fontWeight: 600, fontSize: 19, color: '#111111' };
+  const outlineBtn = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 16px', border: '1px solid #D1D5DB', borderRadius: 10, background: '#FFFFFF', color: '#111111', fontWeight: 600, fontSize: 14, cursor: 'pointer', textDecoration: 'none', fontFamily: 'inherit' };
+  const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px 0', borderBottom: '1px solid #F0F0F0' };
+
   return (
     <div>
-      <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 24, color: '#2B2420', marginBottom: 4 }}>
-        Dashboard
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 22, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 13, color: '#8C8073' }}>
-          Overview for {new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 26, flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#111111' }}>Dashboard</div>
+          <div style={{ fontSize: 15, color: '#4B5563', marginTop: 4 }}>
+            Today · {new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })} · This week {formatCurrency(thisWeek)} · This month {formatCurrency(thisMonth)}
+          </div>
         </div>
-        <button
-          onClick={() => {
-            const since = new Date();
-            since.setDate(since.getDate() - 29);
-            since.setHours(0, 0, 0, 0);
-            const last30 = allOrders.filter((o) => o.status !== 'cancelled' && new Date(o.createdAt) >= since);
-            downloadExcel(last30, since.toLocaleDateString('en-CA'), new Date().toLocaleDateString('en-CA'));
-          }}
-          style={{ padding: '9px 14px', border: 0, borderRadius: 10, background: '#DE5B33', color: '#FFFFFF', fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}
-        >
-          Download Excel (last 30 days)
-        </button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button
+            onClick={() => {
+              const since = new Date();
+              since.setDate(since.getDate() - 29);
+              since.setHours(0, 0, 0, 0);
+              const last30 = allOrders.filter((o) => o.status !== 'cancelled' && new Date(o.createdAt) >= since);
+              downloadExcel(last30, since.toLocaleDateString('en-CA'), new Date().toLocaleDateString('en-CA'));
+            }}
+            style={outlineBtn}
+          >
+            Download Excel (30 days)
+          </button>
+          <Link to="/admin/reports" style={outlineBtn}>Open reports</Link>
+        </div>
       </div>
 
-      <QrOrderingSwitch />
-
-      {lowStock.length > 0 && (
-        <Link to="/admin/ingredients" style={{ display: 'block', textDecoration: 'none', background: '#FCE3D6', color: '#C24A26', borderRadius: 14, padding: '12px 16px', marginBottom: 16, fontSize: 13.5, fontWeight: 700 }}>
-          🔴 Low stock: {lowStock.map((i) => `${i.name} ${qtyText(i.stock)} ${i.unit}`).join(', ')} → order now
-        </Link>
-      )}
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 16 }}>
-        {todayCards.map((stat) => (
-          <StatCard key={stat.label} {...stat} />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 16, marginBottom: 24 }}>
+        {cards.map((c) => (
+          <StatCard key={c.label} {...c} />
         ))}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 24 }}>
-        {statCards.map((stat) => (
-          <StatCard key={stat.label} {...stat} />
-        ))}
-      </div>
-
-      <div style={{ background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 16, padding: 20, marginBottom: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 14 }}>
-          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15, color: '#2B2420' }}>Sales by hour (today)</div>
-          <div style={{ fontSize: 13, color: '#8C8073' }}>Total {formatCurrency(todaySales)}</div>
+      <div style={{ ...card, marginBottom: 24 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 20 }}>
+          <div style={cardTitle}>Sales by hour</div>
+          <div style={{ fontSize: 14, color: '#4B5563' }}>{peakHour >= 0 ? `Peak: ${hourLong(peakHour)} (${formatCurrency(byHour[peakHour])})` : 'No sales yet today'}</div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 140 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, height: 200 }}>
           {hourBars.map((b) => (
-            <div key={b.hour} title={`${hourLabel(b.hour)}: ${formatCurrency(b.value)}`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
-              <div style={{ width: '100%', height: b.pct, minHeight: b.value ? 4 : 1, background: b.value ? '#DE5B33' : '#F2EAE0', borderRadius: '6px 6px 0 0' }} />
-              <div style={{ fontSize: 10.5, color: '#8C8073', marginTop: 6 }}>{hourLabel(b.hour)}</div>
+            <div key={b.hour} title={`${hourLong(b.hour)}: ${formatCurrency(b.value)}`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
+              <div style={{ width: '100%', height: b.pct, minHeight: 6, background: b.hour === peakHour ? '#DC2626' : '#E5E7EB', borderRadius: '6px 6px 2px 2px' }} />
+              <div style={{ fontSize: 12, color: '#6B7280', marginTop: 8 }}>{hourLabel(b.hour)}</div>
             </div>
           ))}
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
-        <div style={{ background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 16, padding: 20 }}>
-          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15, color: '#2B2420', marginBottom: 14 }}>
-            Best-selling items
-          </div>
-          {bestSellers.length === 0 ? (
-            <div style={{ fontSize: 13, color: '#8C8073' }}>No paid orders yet</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 24, marginBottom: 24 }}>
+        <div style={card}>
+          <div style={{ ...cardTitle, marginBottom: 6 }}>Top dishes today</div>
+          {topDishes.length === 0 ? (
+            <div style={{ fontSize: 14, color: '#6B7280', padding: '14px 0' }}>No orders yet today</div>
           ) : (
-            bestSellers.map((b) => (
-              <div key={b.name} style={{ marginBottom: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, color: '#2B2420', marginBottom: 5 }}>
-                  <span>{b.name}</span>
-                  <span style={{ color: '#8C8073' }}>{b.countLabel}</span>
+            topDishes.map((d, i) => (
+              <div key={d.name} style={row}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 18, minWidth: 0 }}>
+                  <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 14, color: '#6B7280' }}>{i + 1}.</span>
+                  <span style={{ fontSize: 15.5, fontWeight: 500 }}>{d.name}</span>
                 </div>
-                <div style={{ height: 8, background: '#F2EAE0', borderRadius: 999, overflow: 'hidden' }}>
-                  <div style={{ height: '100%', width: b.barPct, background: '#DE5B33', borderRadius: 999 }} />
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontWeight: 700, fontSize: 16 }}>{formatCurrency(d.sales)}</div>
+                  <div style={{ fontSize: 13, color: '#6B7280' }}>{d.qty} sold</div>
                 </div>
               </div>
             ))
           )}
         </div>
 
-        <div style={{ background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 16, padding: 20 }}>
-          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15, color: '#2B2420', marginBottom: 14 }}>
-            Recent orders
+        <div style={card}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
+            <div style={cardTitle}>Low stock alerts</div>
+            <Link to="/admin/ingredients" style={{ color: '#DC2626', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>Manage stock</Link>
           </div>
-          {recentOrders.length === 0 ? (
-            <div style={{ fontSize: 13, color: '#8C8073' }}>No orders yet</div>
+          {lowStock.length === 0 ? (
+            <div style={{ fontSize: 14, color: '#6B7280', padding: '14px 0' }}>Everything is stocked.</div>
           ) : (
-            recentOrders.map((ro) => (
-              <div
-                key={ro.id}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid #E7DCCC' }}
-              >
-                <div>
-                  <div style={{ fontSize: 13.5, fontWeight: 700, color: '#2B2420' }}>{ro.tableLabel}</div>
-                  <div style={{ fontSize: 12, color: '#8C8073' }}>
-                    {ro.summary} · {ro.timeLabel}
+            lowStock.slice(0, 6).map((i) => (
+              <div key={i._id} style={row}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 15.5, fontWeight: 500 }}>{i.name}</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 500, color: '#DC2626', border: '1px solid #FCA5A5', background: '#FEF2F2', borderRadius: 999, padding: '2px 9px' }}>⚠ Low</span>
+                  </div>
+                  <div style={{ fontSize: 13, color: '#6B7280', marginTop: 3 }}>
+                    {qtyText(i.stock)} {i.unit} left (min {qtyText(i.alertAt)} {i.unit})
                   </div>
                 </div>
+                {i.supplierPhone && (
+                  <a href={whatsappLink(i.supplierPhone, i.supplierName, [i], user?.restaurant?.name)} target="_blank" rel="noreferrer" style={{ flexShrink: 0, padding: '9px 14px', borderRadius: 10, border: '1px solid #86EFAC', background: '#F0FDF4', color: '#15803D', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>
+                    WhatsApp
+                  </a>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 24 }}>
+        <div style={card}>
+          <div style={{ ...cardTitle, marginBottom: 6 }}>Recent orders</div>
+          {recentOrders.length === 0 ? (
+            <div style={{ fontSize: 14, color: '#6B7280', padding: '14px 0' }}>No orders yet</div>
+          ) : (
+            recentOrders.map((ro) => (
+              <div key={ro.id} style={row}>
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 600 }}>{ro.tableLabel}</div>
+                  <div style={{ fontSize: 13, color: '#6B7280' }}>{ro.summary} · {ro.timeLabel}</div>
+                </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#2B2420' }}>{ro.total}</div>
-                  <div style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: ro.statusBg, color: ro.statusColor }}>
-                    {ro.statusLabel}
-                  </div>
+                  <div style={{ fontSize: 15, fontWeight: 700 }}>{ro.total}</div>
+                  <div style={{ fontSize: 12, fontWeight: 600, padding: '3px 9px', borderRadius: 999, background: ro.statusBg, color: ro.statusColor }}>{ro.statusLabel}</div>
                 </div>
               </div>
             ))
           )}
+        </div>
+        <div>
+          <QrOrderingSwitch />
         </div>
       </div>
     </div>

@@ -1,17 +1,17 @@
 // Small building blocks for the super admin panel, in the app's existing palette.
 
 export const C = {
-  bg: '#FAF6F0',
+  bg: '#F7F7F7',
   card: '#FFFFFF',
-  line: '#E7DCCC',
-  ink: '#2B2420',
-  body: '#5A5148',
-  muted: '#8C8073',
-  accent: '#DE5B33',
-  accentSoft: '#FCE3D6',
-  accentInk: '#C24A26',
-  good: '#3F8F5F',
-  goodSoft: '#DFF3E7',
+  line: '#E5E7EB',
+  ink: '#111111',
+  body: '#374151',
+  muted: '#6B7280',
+  accent: '#DC2626',
+  accentSoft: '#FEECEC',
+  accentInk: '#B91C1C',
+  good: '#15803D',
+  goodSoft: '#DCFCE7',
   warnSoft: '#FFF1D6',
   warnInk: '#9A6A00',
 };
@@ -20,7 +20,7 @@ export function PageTitle({ title, subtitle, action }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, gap: 16 }}>
       <div>
-        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 24, color: C.ink }}>{title}</div>
+        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 24, color: C.ink }}>{title}</div>
         {subtitle && <div style={{ fontSize: 13, color: C.muted, marginTop: 4 }}>{subtitle}</div>}
       </div>
       {action}
@@ -111,7 +111,7 @@ export function Modal({ title, onClose, children, width = 460 }) {
         onClick={(e) => e.stopPropagation()}
         style={{ background: '#fff', borderRadius: 16, padding: 24, width, maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', boxSizing: 'border-box' }}
       >
-        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 18, color: C.ink, marginBottom: 18 }}>{title}</div>
+        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 18, color: C.ink, marginBottom: 18 }}>{title}</div>
         {children}
       </div>
     </div>

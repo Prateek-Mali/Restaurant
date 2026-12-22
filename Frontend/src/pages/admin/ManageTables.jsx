@@ -56,14 +56,14 @@ export function ManageTables() {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <div>
-          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 24, color: '#2B2420' }}>Tables</div>
-          <div style={{ fontSize: 13, color: '#8C8073', marginTop: 4 }}>
+          <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#111111' }}>Tables</div>
+          <div style={{ fontSize: 13, color: '#6B7280', marginTop: 4 }}>
             {tables.length} tables · {occupiedCount} occupied
           </div>
         </div>
         <div
           onClick={adding ? undefined : handleAddTable}
-          style={{ padding: '11px 18px', background: adding ? '#E7DCCC' : '#DE5B33', color: adding ? '#8C8073' : '#fff', borderRadius: 12, fontWeight: 700, fontSize: 13.5, cursor: adding ? 'default' : 'pointer' }}
+          style={{ padding: '11px 18px', background: adding ? '#E5E7EB' : '#DC2626', color: adding ? '#6B7280' : '#fff', borderRadius: 12, fontWeight: 700, fontSize: 13.5, cursor: adding ? 'default' : 'pointer' }}
         >
           {adding ? 'Adding…' : '+ Add table'}
         </div>
@@ -72,10 +72,10 @@ export function ManageTables() {
       <LocationSetting />
 
       {loading ? (
-        <div style={{ color: '#8C8073', fontSize: 14 }}>Loading tables…</div>
+        <div style={{ color: '#6B7280', fontSize: 14 }}>Loading tables…</div>
       ) : (
-        <div style={{ background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 16, overflow: 'hidden' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.4fr 2fr', padding: '12px 20px', background: '#F2EAE0', fontSize: 12, fontWeight: 700, color: '#8C8073', textTransform: 'uppercase', letterSpacing: 0.3 }}>
+        <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 16, overflow: 'hidden' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.4fr 2fr', padding: '12px 20px', background: '#F3F4F6', fontSize: 12, fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', letterSpacing: 0.3 }}>
             <div>Table</div>
             <div>Status</div>
             <div>QR code</div>

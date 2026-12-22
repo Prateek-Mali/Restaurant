@@ -5,9 +5,9 @@ import { formatCurrency } from '../../utils/formatCurrency';
 
 const UNITS = ['g', 'kg', 'ml', 'L', 'pcs'];
 const EMPTY = { name: '', unit: 'g', stock: '', alertAt: '', cost: '', supplierName: '', supplierPhone: '' };
-const input = { padding: '9px 10px', border: '1px solid #E7DCCC', borderRadius: 10, fontSize: 13.5, background: '#FFFFFF', minWidth: 0 };
-const btn = { padding: '8px 12px', border: '1px solid #E7DCCC', borderRadius: 10, fontSize: 12.5, fontWeight: 700, background: '#FFFFFF', color: '#2B2420', cursor: 'pointer' };
-const cell = { padding: '12px 10px', borderTop: '1px solid #E7DCCC', fontSize: 13.5, color: '#2B2420', verticalAlign: 'middle' };
+const input = { padding: '9px 10px', border: '1px solid #E5E7EB', borderRadius: 10, fontSize: 13.5, background: '#FFFFFF', minWidth: 0 };
+const btn = { padding: '8px 12px', border: '1px solid #E5E7EB', borderRadius: 10, fontSize: 12.5, fontWeight: 700, background: '#FFFFFF', color: '#111111', cursor: 'pointer' };
+const cell = { padding: '12px 10px', borderTop: '1px solid #E5E7EB', fontSize: 13.5, color: '#111111', verticalAlign: 'middle' };
 
 export function Ingredients() {
   const { user } = useAuth();
@@ -92,14 +92,14 @@ export function Ingredients() {
 
   return (
     <div>
-      <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 24, color: '#2B2420', marginBottom: 4 }}>Ingredients &amp; stock</div>
-      <div style={{ fontSize: 13, color: '#8C8073', marginBottom: 18 }}>
+      <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#111111', marginBottom: 4 }}>Ingredients &amp; stock</div>
+      <div style={{ fontSize: 13, color: '#6B7280', marginBottom: 18 }}>
         Stock goes down by each dish's recipe when the kitchen taps "Start preparing". Track only your costly items.
       </div>
 
       {low.length > 0 && (
-        <div style={{ background: '#FCE3D6', borderRadius: 14, padding: 16, marginBottom: 18 }}>
-          <div style={{ fontWeight: 800, color: '#C24A26', fontSize: 14, marginBottom: 8 }}>Low stock: {low.map((i) => `${i.name} ${qtyText(i.stock)} ${i.unit}`).join(', ')}</div>
+        <div style={{ background: '#FEECEC', borderRadius: 14, padding: 16, marginBottom: 18 }}>
+          <div style={{ fontWeight: 800, color: '#B91C1C', fontSize: 14, marginBottom: 8 }}>Low stock: {low.map((i) => `${i.name} ${qtyText(i.stock)} ${i.unit}`).join(', ')}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {Object.entries(bySupplier).map(([phone, s]) => (
               <a key={phone} href={whatsappLink(phone, s.name, s.items, user?.restaurant?.name)} target="_blank" rel="noreferrer" style={{ ...btn, background: '#25D366', color: '#FFFFFF', border: 0, textDecoration: 'none' }}>
@@ -110,8 +110,8 @@ export function Ingredients() {
         </div>
       )}
 
-      <div style={{ background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 16, padding: 16, marginBottom: 18 }}>
-        <div style={{ fontWeight: 700, fontSize: 14, color: '#2B2420', marginBottom: 10 }}>{editingId ? `Edit ${form.name}` : 'Add ingredient'}</div>
+      <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 16, padding: 16, marginBottom: 18 }}>
+        <div style={{ fontWeight: 700, fontSize: 14, color: '#111111', marginBottom: 10 }}>{editingId ? `Edit ${form.name}` : 'Add ingredient'}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8 }}>
           <input placeholder="Name (e.g. Paneer)" value={form.name} onChange={set('name')} style={input} />
           <select value={form.unit} onChange={set('unit')} style={input}>
@@ -125,9 +125,9 @@ export function Ingredients() {
           <input placeholder="Supplier name" value={form.supplierName} onChange={set('supplierName')} style={input} />
           <input placeholder="Supplier WhatsApp no." value={form.supplierPhone} onChange={set('supplierPhone')} style={input} />
         </div>
-        {error && <div style={{ color: '#C24A26', fontSize: 13, marginTop: 8 }}>{error}</div>}
+        {error && <div style={{ color: '#B91C1C', fontSize: 13, marginTop: 8 }}>{error}</div>}
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-          <button onClick={save} disabled={!form.name} style={{ ...btn, background: '#DE5B33', color: '#FFFFFF', border: 0, opacity: form.name ? 1 : 0.5 }}>
+          <button onClick={save} disabled={!form.name} style={{ ...btn, background: '#DC2626', color: '#FFFFFF', border: 0, opacity: form.name ? 1 : 0.5 }}>
             {editingId ? 'Save' : 'Add'}
           </button>
           {editingId && (
@@ -138,10 +138,10 @@ export function Ingredients() {
         </div>
       </div>
 
-      <div style={{ background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 16, overflowX: 'auto' }}>
+      <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 16, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ textAlign: 'left', fontSize: 11.5, color: '#8C8073', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+            <tr style={{ textAlign: 'left', fontSize: 11.5, color: '#6B7280', textTransform: 'uppercase', letterSpacing: 0.4 }}>
               {['Ingredient', 'In stock', 'Alert at', 'Cost', 'Supplier', ''].map((h) => (
                 <th key={h} style={{ padding: '12px 10px', fontWeight: 700 }}>{h}</th>
               ))}
@@ -152,21 +152,21 @@ export function Ingredients() {
               <tr><td style={cell} colSpan={6}>Loading…</td></tr>
             )}
             {items && list.length === 0 && (
-              <tr><td style={{ ...cell, color: '#8C8073' }} colSpan={6}>No ingredients yet. Add your costly ones: paneer, chicken, oil, milk…</td></tr>
+              <tr><td style={{ ...cell, color: '#6B7280' }} colSpan={6}>No ingredients yet. Add your costly ones: paneer, chicken, oil, milk…</td></tr>
             )}
             {list.map((i) => (
               <tr key={i._id}>
                 <td style={{ ...cell, fontWeight: 700 }}>{i.name}</td>
-                <td style={{ ...cell, fontWeight: 700, color: isLow(i) ? '#C24A26' : '#3F8F5F' }}>{qtyText(i.stock)} {i.unit}</td>
+                <td style={{ ...cell, fontWeight: 700, color: isLow(i) ? '#B91C1C' : '#15803D' }}>{qtyText(i.stock)} {i.unit}</td>
                 <td style={cell}>{i.alertAt ? `${qtyText(i.alertAt)} ${i.unit}` : '—'}</td>
                 <td style={cell}>{i.cost ? `${formatCurrency(i.cost)} / ${i.unit}` : '—'}</td>
-                <td style={cell}>{i.supplierName || '—'}{i.supplierPhone ? <div style={{ fontSize: 12, color: '#8C8073' }}>{i.supplierPhone}</div> : null}</td>
+                <td style={cell}>{i.supplierName || '—'}{i.supplierPhone ? <div style={{ fontSize: 12, color: '#6B7280' }}>{i.supplierPhone}</div> : null}</td>
                 <td style={{ ...cell, whiteSpace: 'nowrap' }}>
                   <button onClick={() => received(i)} style={btn}>+ Received</button>{' '}
                   <button onClick={() => waste(i)} style={btn}>Waste</button>{' '}
                   <button onClick={() => count(i)} style={btn}>Count</button>{' '}
                   <button onClick={() => edit(i)} style={btn}>Edit</button>{' '}
-                  <button onClick={() => remove(i)} style={{ ...btn, color: '#C24A26' }}>Delete</button>
+                  <button onClick={() => remove(i)} style={{ ...btn, color: '#B91C1C' }}>Delete</button>
                 </td>
               </tr>
             ))}
@@ -179,39 +179,39 @@ export function Ingredients() {
   );
 }
 
-const TYPE = { received: ['Received', '#3F8F5F'], waste: ['Waste', '#C24A26'], count: ['Count', '#8C8073'] };
+const TYPE = { received: ['Received', '#15803D'], waste: ['Waste', '#B91C1C'], count: ['Count', '#6B7280'] };
 
 // Purchases, waste and count corrections, with ₹ totals for the chosen period.
 function StockHistory({ history, days, setDays }) {
   const money = (l) => Math.abs(l.qty) * (l.cost || 0);
   const sum = (f) => history.filter(f).reduce((s, l) => s + money(l), 0);
   const cards = [
-    ['Bought', sum((l) => l.type === 'received'), '#3F8F5F'],
-    ['Wasted', sum((l) => l.type === 'waste'), '#C24A26'],
-    ['Missing at count', sum((l) => l.type === 'count' && l.qty < 0), '#C24A26'],
+    ['Bought', sum((l) => l.type === 'received'), '#15803D'],
+    ['Wasted', sum((l) => l.type === 'waste'), '#B91C1C'],
+    ['Missing at count', sum((l) => l.type === 'count' && l.qty < 0), '#B91C1C'],
   ];
   return (
     <div style={{ marginTop: 22 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 18, color: '#2B2420', marginRight: 'auto' }}>Purchase &amp; waste history</div>
+        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 18, color: '#111111', marginRight: 'auto' }}>Purchase &amp; waste history</div>
         {[7, 30, 90].map((d) => (
-          <button key={d} onClick={() => setDays(d)} style={{ ...btn, background: d === days ? '#2B2420' : '#FFFFFF', color: d === days ? '#FFFFFF' : '#2B2420' }}>
+          <button key={d} onClick={() => setDays(d)} style={{ ...btn, background: d === days ? '#111111' : '#FFFFFF', color: d === days ? '#FFFFFF' : '#111111' }}>
             Last {d} days
           </button>
         ))}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, marginBottom: 12 }}>
         {cards.map(([label, value, color]) => (
-          <div key={label} style={{ background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 14, padding: 14 }}>
-            <div style={{ fontSize: 12, color: '#8C8073' }}>{label}</div>
+          <div key={label} style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 14, padding: 14 }}>
+            <div style={{ fontSize: 12, color: '#6B7280' }}>{label}</div>
             <div style={{ fontWeight: 800, fontSize: 20, color }}>{formatCurrency(value)}</div>
           </div>
         ))}
       </div>
-      <div style={{ background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 16, overflowX: 'auto' }}>
+      <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 16, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ textAlign: 'left', fontSize: 11.5, color: '#8C8073', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+            <tr style={{ textAlign: 'left', fontSize: 11.5, color: '#6B7280', textTransform: 'uppercase', letterSpacing: 0.4 }}>
               {['When', 'Type', 'Ingredient', 'Qty', '₹', 'Note', 'By'].map((h) => (
                 <th key={h} style={{ padding: '12px 10px', fontWeight: 700 }}>{h}</th>
               ))}
@@ -219,7 +219,7 @@ function StockHistory({ history, days, setDays }) {
           </thead>
           <tbody>
             {history.length === 0 && (
-              <tr><td style={{ ...cell, color: '#8C8073' }} colSpan={7}>Nothing yet. "+ Received", "Waste" and "Count" show up here.</td></tr>
+              <tr><td style={{ ...cell, color: '#6B7280' }} colSpan={7}>Nothing yet. "+ Received", "Waste" and "Count" show up here.</td></tr>
             )}
             {history.map((l) => (
               <tr key={l._id}>
@@ -228,8 +228,8 @@ function StockHistory({ history, days, setDays }) {
                 <td style={cell}>{l.name}</td>
                 <td style={cell}>{l.type === 'count' && l.qty > 0 ? '+' : l.type === 'received' ? '+' : '−'}{qtyText(Math.abs(l.qty))} {l.unit}</td>
                 <td style={cell}>{formatCurrency(money(l))}</td>
-                <td style={{ ...cell, color: '#8C8073' }}>{l.note || '—'}</td>
-                <td style={{ ...cell, color: '#8C8073' }}>{l.by || '—'}</td>
+                <td style={{ ...cell, color: '#6B7280' }}>{l.note || '—'}</td>
+                <td style={{ ...cell, color: '#6B7280' }}>{l.by || '—'}</td>
               </tr>
             ))}
           </tbody>

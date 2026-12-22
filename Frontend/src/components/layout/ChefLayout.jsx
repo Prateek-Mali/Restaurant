@@ -15,12 +15,12 @@ export function ChefLayout() {
   const { user, logout } = useAuth();
 
   return (
-    <div style={{ minHeight: '100vh', width: '100%', fontFamily: "'Public Sans', system-ui, sans-serif" }}>
+    <div style={{ minHeight: '100vh', width: '100%', fontFamily: "Inter, system-ui, sans-serif" }}>
       <div
         style={{
           height: 60,
           background: '#FFFFFF',
-          borderBottom: '1px solid #E7DCCC',
+          borderBottom: '1px solid #E5E7EB',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -32,10 +32,10 @@ export function ChefLayout() {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
-          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 17, color: '#2B2420' }}>
-            {user?.restaurant?.name || 'Kitchen'} <span style={{ fontWeight: 600, color: '#8C8073', fontSize: 13, marginLeft: 6 }}>Staff Tools</span>
+          <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 17, color: '#111111' }}>
+            {user?.restaurant?.name || 'Kitchen'} <span style={{ fontWeight: 600, color: '#6B7280', fontSize: 13, marginLeft: 6 }}>Staff Tools</span>
           </div>
-          <div style={{ display: 'flex', gap: 6, background: '#F2EAE0', padding: 4, borderRadius: 999 }}>
+          <div style={{ display: 'flex', gap: 6, background: '#F3F4F6', padding: 4, borderRadius: 999 }}>
             {TABS.filter((tab) => tab.roles.includes(user?.role)).map((tab) => (
               <NavLink
                 key={tab.to}
@@ -47,8 +47,8 @@ export function ChefLayout() {
                   fontSize: 13,
                   fontWeight: 700,
                   textDecoration: 'none',
-                  background: isActive ? '#2B2420' : 'transparent',
-                  color: isActive ? '#fff' : '#8C8073',
+                  background: isActive ? '#111111' : 'transparent',
+                  color: isActive ? '#fff' : '#6B7280',
                 })}
               >
                 {tab.label}
@@ -57,8 +57,8 @@ export function ChefLayout() {
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div style={{ fontSize: 13, color: '#8C8073' }}>{user?.name}</div>
-          <div onClick={logout} style={{ fontSize: 13, fontWeight: 700, color: '#C24A26', cursor: 'pointer' }}>
+          <div style={{ fontSize: 13, color: '#6B7280' }}>{user?.name}</div>
+          <div onClick={logout} style={{ fontSize: 13, fontWeight: 700, color: '#B91C1C', cursor: 'pointer' }}>
             Sign out
           </div>
         </div>

@@ -49,29 +49,29 @@ export function LocationSetting() {
     );
   }
 
-  const btn = { padding: '8px 12px', borderRadius: 10, border: '1px solid #E7DCCC', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' };
+  const btn = { padding: '8px 12px', borderRadius: 10, border: '1px solid #E5E7EB', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' };
   return (
-    <div style={{ background: '#fff', border: '1px solid #E7DCCC', borderRadius: 14, padding: '14px 18px', marginBottom: 20 }}>
-      <div style={{ fontWeight: 700, fontSize: 14, color: '#2B2420' }}>Location check: {on ? `ON, within ${loc.radius} m` : 'OFF'}</div>
-      <div style={{ fontSize: 12.5, color: '#8C8073', margin: '2px 0 10px' }}>
+    <div style={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: 14, padding: '14px 18px', marginBottom: 20 }}>
+      <div style={{ fontWeight: 700, fontSize: 14, color: '#111111' }}>Location check: {on ? `ON, within ${loc.radius} m` : 'OFF'}</div>
+      <div style={{ fontSize: 12.5, color: '#6B7280', margin: '2px 0 10px' }}>
         {on
           ? 'Customers can order from the QR only when their phone is near the restaurant. Staff are never checked.'
           : 'Stop orders from people who are not in the restaurant. Stand inside the restaurant with your phone and press the button.'}
         {on && (
           <>
             {' '}
-            <a href={`https://maps.google.com/?q=${loc.lat},${loc.lng}`} target="_blank" rel="noreferrer" style={{ color: '#DE5B33' }}>
+            <a href={`https://maps.google.com/?q=${loc.lat},${loc.lng}`} target="_blank" rel="noreferrer" style={{ color: '#DC2626' }}>
               See saved spot on map
             </a>
           </>
         )}
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <label style={{ fontSize: 13, color: '#5C524A' }}>
+        <label style={{ fontSize: 13, color: '#4B5563' }}>
           Allowed distance{' '}
           <input type="number" min={30} max={1000} step={10} value={radius} onChange={(e) => setRadius(e.target.value)} style={{ ...btn, width: 80, fontWeight: 400 }} /> m
         </label>
-        <button disabled={busy} onClick={useHere} style={{ ...btn, background: '#2B2420', color: '#fff', border: 0 }}>
+        <button disabled={busy} onClick={useHere} style={{ ...btn, background: '#111111', color: '#fff', border: 0 }}>
           {busy ? 'Getting location…' : on ? 'Update to my current spot' : 'Use my current spot'}
         </button>
         {on && (
@@ -85,7 +85,7 @@ export function LocationSetting() {
           </>
         )}
       </div>
-      {msg && <div style={{ fontSize: 12.5, color: '#5C524A', marginTop: 8 }}>{msg}</div>}
+      {msg && <div style={{ fontSize: 12.5, color: '#4B5563', marginTop: 8 }}>{msg}</div>}
     </div>
   );
 }

@@ -13,12 +13,12 @@ export function SuperLayout() {
   const { user, logout } = useAuth();
 
   return (
-    <div style={{ minHeight: '100vh', width: '100%', fontFamily: "'Public Sans', system-ui, sans-serif", background: '#FAF6F0', display: 'flex' }}>
+    <div style={{ minHeight: '100vh', width: '100%', fontFamily: "Inter, system-ui, sans-serif", background: '#F7F7F7', display: 'flex' }}>
       <div
         style={{
           width: 232,
           flexShrink: 0,
-          background: '#2B2420',
+          background: '#111111',
           padding: '24px 16px',
           boxSizing: 'border-box',
           position: 'sticky',
@@ -26,10 +26,10 @@ export function SuperLayout() {
           height: '100vh',
         }}
       >
-        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 17, color: '#FFFFFF', padding: '0 8px 4px' }}>
+        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 17, color: '#FFFFFF', padding: '0 8px 4px' }}>
           Super Admin
         </div>
-        <div style={{ fontSize: 12, color: '#B3ABA1', padding: '0 8px 24px' }}>{user?.name}</div>
+        <div style={{ fontSize: 12, color: '#9CA3AF', padding: '0 8px 24px' }}>{user?.name}</div>
 
         {NAV_ITEMS.map((item) => (
           <NavLink
@@ -44,7 +44,7 @@ export function SuperLayout() {
               fontWeight: 700,
               fontSize: 14,
               textDecoration: 'none',
-              background: isActive ? '#DE5B33' : 'transparent',
+              background: isActive ? '#DC2626' : 'transparent',
               color: isActive ? '#FFFFFF' : '#D9D1C7',
             })}
           >
@@ -52,7 +52,7 @@ export function SuperLayout() {
           </NavLink>
         ))}
 
-        <div onClick={logout} style={{ marginTop: 24, padding: '11px 12px', fontWeight: 700, fontSize: 14, color: '#8C8073', cursor: 'pointer' }}>
+        <div onClick={logout} style={{ marginTop: 24, padding: '11px 12px', fontWeight: 700, fontSize: 14, color: '#6B7280', cursor: 'pointer' }}>
           Sign out
         </div>
       </div>
