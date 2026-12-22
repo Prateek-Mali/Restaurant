@@ -101,7 +101,7 @@ export function Menu() {
 
       {paused && (
         <div style={{ margin: '8px 20px 0', padding: '12px 14px', borderRadius: 12, background: '#FCE3D6', color: '#C24A26', fontSize: 13, fontWeight: 600 }}>
-          Ordering from the phone is paused right now. Please ask a waiter to take your order.
+          Ordering from the phone is turned off right now. You can still see the menu, but you can't order. Please ask a waiter to take your order.
         </div>
       )}
 
