@@ -2,31 +2,113 @@ import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import tableService from '../../services/tableService';
+import orderService from '../../services/orderService';
 import reservationService from '../../services/reservationService';
+import { useAuth } from '../../hooks/useAuth';
+import { useSocket } from '../../hooks/useSocket';
 
-// Waiter picks a table, then orders through that table's own customer menu —
-// same flow and same kitchen alert as a customer scanning the QR.
+// Floor view: every table grouped by area and coloured by what is happening there.
+// Tap a table to order for it; 👁 shows its orders; ₹ opens Payments to bill it.
+// ponytail: "bill printed" isn't tracked, so there is no separate Printed colour.
+const STATES = {
+  free: { label: 'Free', bg: '#F7F3EE', border: '1.5px dashed #D8CFC4', text: '#8C8073' },
+  kitchen: { label: 'In kitchen', bg: '#FFF1B8', border: '1.5px solid #E9C43A', text: '#6B5200' },
+  ready: { label: 'Food ready', bg: '#FFD9C2', border: '1.5px solid #DE5B33', text: '#9A3412' },
+  eating: { label: 'Eating', bg: '#CFE8FF', border: '1.5px solid #5AA6E8', text: '#1E4E79' },
+};
+
+// What is happening at a table, from its unpaid orders.
+function stateOf(tab) {
+  if (!tab) return 'free';
+  const s = tab.orders.map((o) => o.status);
+  if (s.some((x) => x === 'placed' || x === 'preparing')) return 'kitchen';
+  if (s.includes('ready')) return 'ready';
+  return 'eating';
+}
+const since = (d) => {
+  const m = Math.max(0, Math.floor((Date.now() - new Date(d)) / 60000));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} m`;
+};
+const rupees = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+const iconBtn = { width: 34, height: 34, borderRadius: 999, border: '1px solid #E7DCCC', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.12)', cursor: 'pointer', fontSize: 15, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 };
+
 export function TakeOrder() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const socket = useSocket();
   const [tables, setTables] = useState(null);
+  const [tabs, setTabs] = useState({}); // table id → { orders, totalAmount }
   const [booked, setBooked] = useState({}); // table id → today's next booking
+  const [view, setView] = useState(null); // table whose orders are shown
+  const [, tick] = useState(0);
+  const canBill = ['admin', 'chef', 'cashier'].includes(user?.role);
+
+  async function loadTabs() {
+    try {
+      const list = await orderService.getOpenTabs();
+      setTabs(Object.fromEntries(list.map((t) => [t.table._id, t])));
+    } catch {
+      /* keep the last picture */
+    }
+  }
 
   useEffect(() => {
     tableService.getAllTables().then(setTables);
+    loadTabs();
     reservationService
       .getForDay(new Date().toLocaleDateString('en-CA'))
       .then((list) => {
         const next = {};
-        list.filter((r) => r.status === 'booked' && r.table).forEach((r) => (next[r.table._id] = next[r.table._id] || r));
+        list.filter((r) => r.status === 'booked' && r.table && new Date(r.at) > Date.now() - 30 * 60000).forEach((r) => (next[r.table._id] = next[r.table._id] || r));
         setBooked(next);
       })
       .catch(() => {});
+    const t = setInterval(() => {
+      loadTabs();
+      tick((n) => n + 1);
+    }, 30000);
+    return () => clearInterval(t);
   }, []);
 
+  // Live: new orders, kitchen status changes and payments repaint the floor at once.
+  useEffect(() => {
+    if (!socket) return undefined;
+    const events = ['new_order', 'order_status_updated', 'payment_updated'];
+    events.forEach((e) => socket.on(e, loadTabs));
+    return () => events.forEach((e) => socket.off(e, loadTabs));
+  }, [socket]);
+
+  const areas = {};
+  (tables || []).forEach((t) => (areas[t.area || 'Main hall'] ||= []).push(t));
+  const counts = { free: 0, kitchen: 0, ready: 0, eating: 0 };
+  (tables || []).forEach((t) => counts[stateOf(tabs[t._id])]++);
+  const viewTab = view && tabs[view._id];
+
   return (
-    <div style={{ padding: 28, background: '#FAF6F0', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box' }}>
-      <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 22, color: '#2B2420' }}>Take an order</div>
-      <div style={{ fontSize: 13, color: '#8C8073', margin: '4px 0 20px' }}>Pick the table you're ordering for.</div>
+    <div style={{ padding: 24, background: '#FAF6F0', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: "'Public Sans', system-ui, sans-serif", color: '#2B2420' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+        <div style={{ flex: '1 1 auto' }}>
+          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 22 }}>Tables</div>
+          <div style={{ fontSize: 13, color: '#8C8073', marginTop: 2 }}>Tap a table to take an order.</div>
+        </div>
+        <button onClick={() => navigate('/chef/bookings')} style={{ border: 0, borderRadius: 10, padding: '10px 14px', background: '#DE5B33', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+          + Table booking
+        </button>
+      </div>
+
+      {/* Legend with live counts */}
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 16, fontSize: 12.5, color: '#5C524A' }}>
+        {Object.entries(STATES).map(([k, s]) => (
+          <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ width: 14, height: 14, borderRadius: 4, background: s.bg, border: s.border, boxSizing: 'border-box' }} />
+            {s.label} <b>{counts[k]}</b>
+          </span>
+        ))}
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ width: 14, height: 14, borderRadius: 4, border: '2px solid #8B5CF6', boxSizing: 'border-box' }} />
+          Reserved
+        </span>
+      </div>
 
       <QrOrderingSwitch />
 
@@ -35,31 +117,102 @@ export function TakeOrder() {
       ) : tables.length === 0 ? (
         <div style={{ color: '#8C8073', fontSize: 14 }}>No tables yet. The admin adds them under Manage Tables.</div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 12 }}>
-          {tables.map((t) => (
-            <button
-              key={t._id}
-              onClick={() => navigate(`/menu/${t.tableId}`)}
-              style={{
-                padding: '22px 12px',
-                borderRadius: 14,
-                border: `1.5px solid ${t.status === 'occupied' ? '#DE5B33' : '#E7DCCC'}`,
-                background: '#fff',
-                cursor: 'pointer',
-                fontFamily: 'inherit',
-              }}
-            >
-              <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 22, color: '#2B2420' }}>Table {t.tableNumber}{t.area ? ` · ${t.area}` : ''}</div>
-              <div style={{ fontSize: 12, fontWeight: 600, marginTop: 4, color: t.status === 'occupied' ? '#C24A26' : '#3F8F5F' }}>
-                {t.status === 'occupied' ? 'Occupied' : 'Free'}
+        Object.entries(areas).map(([area, list]) => (
+          <div key={area} style={{ marginBottom: 22 }}>
+            <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 16, margin: '0 0 10px' }}>{area}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(118px, 1fr))', gap: '14px 12px' }}>
+              {list.map((t) => {
+                const tab = tabs[t._id];
+                const st = STATES[stateOf(tab)];
+                const b = booked[t._id];
+                return (
+                  <div key={t._id} style={{ position: 'relative', paddingBottom: tab ? 16 : 0 }}>
+                    <button
+                      onClick={() => navigate(`/menu/${t.tableId}`)}
+                      title={tab ? `${st.label} · add items` : 'Take an order'}
+                      style={{ width: '100%', minHeight: 104, borderRadius: 14, border: st.border, outline: b ? '2px solid #8B5CF6' : 'none', outlineOffset: 2, background: st.bg, color: st.text, cursor: 'pointer', fontFamily: 'inherit', padding: '10px 8px 18px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 }}
+                    >
+                      <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 17, color: '#2B2420' }}>Table {t.tableNumber}</div>
+                      {tab ? (
+                        <>
+                          <div style={{ fontWeight: 800, fontSize: 14 }}>{rupees(tab.totalAmount)}</div>
+                          <div style={{ fontSize: 11.5 }}>
+                            {st.label} · {since(tab.orders[0].createdAt)}
+                          </div>
+                        </>
+                      ) : (
+                        <div style={{ fontSize: 11.5 }}>Free</div>
+                      )}
+                      {b && (
+                        <div style={{ fontSize: 10.5, fontWeight: 800, color: '#6D28D9' }}>
+                          Reserved {new Date(b.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                        </div>
+                      )}
+                    </button>
+                    {tab && (
+                      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'center', gap: 8 }}>
+                        <button aria-label={`See orders of table ${t.tableNumber}`} title="See orders" onClick={() => setView(t)} style={iconBtn}>
+                          👁
+                        </button>
+                        {canBill && (
+                          <button aria-label={`Bill table ${t.tableNumber}`} title="Bill this table" onClick={() => navigate('/chef/payments')} style={{ ...iconBtn, fontWeight: 800, color: '#2B2420' }}>
+                            ₹
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))
+      )}
+
+      {view && (
+        <div onClick={() => setView(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.4)', zIndex: 70, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 420, maxHeight: '85vh', overflowY: 'auto', background: '#FAF6F0', borderRadius: 18, padding: 20, boxSizing: 'border-box' }}>
+            <div style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}>
+              <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 18, flex: 1 }}>
+                Table {view.tableNumber}
+                {view.area ? ` · ${view.area}` : ''}
               </div>
-              {booked[t._id] && (
-                <div style={{ fontSize: 11.5, fontWeight: 700, marginTop: 4, color: '#B7791F' }}>
-                  Reserved {new Date(booked[t._id].at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · {booked[t._id].name}
+              {viewTab && <div style={{ fontWeight: 800 }}>{rupees(viewTab.totalAmount)}</div>}
+            </div>
+            {!viewTab ? (
+              <div style={{ color: '#8C8073', fontSize: 14 }}>No open orders. The table is free.</div>
+            ) : (
+              viewTab.orders.map((o) => (
+                <div key={o._id} style={{ background: '#fff', border: '1px solid #EFE6DA', borderRadius: 12, padding: '10px 12px', marginBottom: 8 }}>
+                  <div style={{ display: 'flex', fontSize: 12, color: '#8C8073', marginBottom: 4 }}>
+                    <span style={{ flex: 1 }}>
+                      {new Date(o.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                      {o.token ? ` · Token ${o.token}` : ''}
+                    </span>
+                    <b style={{ textTransform: 'capitalize', color: '#2B2420' }}>{o.status}</b>
+                  </div>
+                  {o.items.map((it, i) => (
+                    <div key={i} style={{ fontSize: 13.5 }}>
+                      {it.quantity}× {it.name}
+                    </div>
+                  ))}
                 </div>
+              ))
+            )}
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
+              <button onClick={() => setView(null)} style={{ ...iconBtn, width: 'auto', borderRadius: 10, padding: '8px 14px', fontSize: 13.5, fontWeight: 700 }}>
+                Close
+              </button>
+              {canBill && viewTab && (
+                <button onClick={() => navigate('/chef/payments')} style={{ ...iconBtn, width: 'auto', borderRadius: 10, padding: '8px 14px', fontSize: 13.5, fontWeight: 700 }}>
+                  ₹ Bill
+                </button>
               )}
-            </button>
-          ))}
+              <button onClick={() => navigate(`/menu/${view.tableId}`)} style={{ border: 0, borderRadius: 10, padding: '8px 14px', background: '#2B2420', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+                + Add items
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

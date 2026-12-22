@@ -23,7 +23,7 @@ router.get('/table/:tableId', getOrdersByTable);
 router.get('/kitchen', protect, restrictTo('admin', 'chef', 'waiter', 'cashier'), getKitchenOrders); // cashier: token screen
 router.patch('/:id/status', protect, restrictTo('admin', 'chef', 'waiter'), updateOrderStatus);
 // Bills: cashier / reception settles them.
-router.get('/open-tabs', protect, restrictTo('admin', 'chef', 'cashier'), getOpenTabs);
+router.get('/open-tabs', protect, restrictTo('admin', 'chef', 'cashier', 'waiter'), getOpenTabs); // waiter: floor view
 router.patch('/checkout/:tableId', protect, restrictTo('admin', 'chef', 'cashier'), checkoutTable);
 router.post('/offline-bills', protect, restrictTo('admin', 'chef', 'cashier'), uploadOfflineBills);
 router.patch('/move-table', protect, restrictTo('admin', 'cashier', 'waiter'), moveTable);
