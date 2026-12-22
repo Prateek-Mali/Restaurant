@@ -5,6 +5,7 @@ import reportService from '../../services/reportService';
 const KINDS = {
   bill: 'Bills & payments',
   order: 'Cancelled orders',
+  blocked: 'Blocked customer orders',
   menu: 'Menu & prices',
   stock: 'Stock',
   table: 'Tables',

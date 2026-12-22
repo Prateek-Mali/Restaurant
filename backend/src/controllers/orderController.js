@@ -79,26 +79,30 @@ async function placeOrder(req, res) {
 
   // Paused by the admin or a waiter: only this restaurant's staff can still place orders.
   const isStaff = req.user && String(req.user.restaurant) === String(restaurant._id);
+
+  // A refused customer order goes in the Activity log, so the owner can see why it was stopped.
+  // ponytail: one log line per refused try, no throttle; add one if someone floods it.
+  const refuse = async (status, code, message, why) => {
+    await logAction({ restaurantId: restaurant._id, user: { name: 'Customer', role: 'customer' } }, 'blocked.' + code.toLowerCase(), `Table ${table.tableNumber}: ${why}`);
+    return res.status(status).json({ success: false, code, message });
+  };
+
   if (restaurant.qrOrdering === false && !isStaff) {
-    return res.status(403).json({
-      success: false,
-      code: 'ORDERING_PAUSED',
-      message: "Ordering from the phone is turned off right now. You can still see the menu, but you can't order. Please ask a waiter to take your order.",
-    });
+    return refuse(403, 'ORDERING_PAUSED', "Ordering from the phone is turned off right now. You can still see the menu, but you can't order. Please ask a waiter to take your order.", 'phone ordering is turned off');
   }
 
   // Location check (only if the admin set the restaurant's spot): the phone must be close by.
   const far = !isStaff && locationProblem(restaurant, req.body.location);
-  if (far) return res.status(403).json({ success: false, code: far.code, message: far.message });
+  if (far) {
+    const acc = Number.isFinite(req.body.location?.accuracy) ? ` (GPS ±${Math.round(req.body.location.accuracy)} m)` : '';
+    const why = far.code === 'TOO_FAR' ? `phone was ${far.away} m away${acc}, limit ${restaurant.geoRadius || 100} m` : 'phone did not share its location';
+    return refuse(403, far.code, far.message, why);
+  }
 
   // Stops spam: a table can place at most 3 orders in 10 minutes.
   const recentOrders = await Order.countDocuments({ table: table._id, createdAt: { $gte: new Date(Date.now() - 10 * 60 * 1000) } });
   if (recentOrders >= 3) {
-    return res.status(429).json({
-      success: false,
-      code: 'TOO_MANY_ORDERS',
-      message: 'Too many orders from this table. Please wait a few minutes or ask a waiter.',
-    });
+    return refuse(429, 'TOO_MANY_ORDERS', 'Too many orders from this table. Please wait a few minutes or ask a waiter.', 'more than 3 orders in 10 minutes');
   }
 
   // Only this restaurant's dishes: an id from another restaurant's menu is treated
