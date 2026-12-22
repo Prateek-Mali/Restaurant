@@ -7,6 +7,26 @@ const { resolveTableContext } = require('../utils/tenant');
 const { getIO, kitchenRoom } = require('../config/socket');
 const { WAITER_CALL } = require('../sockets/orderEvents');
 
+// GET / PATCH /api/tables/location — the restaurant's spot for the location check (admin).
+// PATCH { lat, lng, radius } to set, { off: true } to turn the check off.
+async function getLocation(req, res) {
+  const r = await Restaurant.findById(req.restaurantId).select('geoLat geoLng geoRadius');
+  res.json({ success: true, lat: r.geoLat, lng: r.geoLng, radius: r.geoRadius || 100 });
+}
+async function setLocation(req, res) {
+  const { lat, lng, radius, off } = req.body || {};
+  let update;
+  if (off === true) update = { geoLat: null, geoLng: null };
+  else {
+    if (![lat, lng, radius].every(Number.isFinite) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return res.status(400).json({ success: false, message: 'Bad location' });
+    if (radius < 30 || radius > 1000) return res.status(400).json({ success: false, message: 'Distance must be 30 to 1000 m' });
+    update = { geoLat: lat, geoLng: lng, geoRadius: Math.round(radius) };
+  }
+  const r = await Restaurant.findByIdAndUpdate(req.restaurantId, update, { new: true });
+  await logAction(req, 'qr.location', r.geoLat == null ? 'Location check turned OFF' : `Location check ON, ${r.geoRadius} m`);
+  res.json({ success: true, lat: r.geoLat, lng: r.geoLng, radius: r.geoRadius });
+}
+
 // POST /api/tables/call/:tableId { reason } — public: the customer's "Call waiter" button.
 // Rings on the staff screens of that restaurant. Once a minute per table.
 // ponytail: last-call times live in memory (reset on restart); fine for a 1-minute limit.
@@ -60,6 +80,7 @@ async function resolveTable(req, res) {
       status: table.status,
       restaurantName: restaurant.name,
       qrOrdering: restaurant.qrOrdering !== false,
+      needsLocation: restaurant.geoLat != null,
       upiId: restaurant.upiId || null,
       address: restaurant.address || null,
       gstin: restaurant.gstin || null,
@@ -135,4 +156,4 @@ async function deleteTable(req, res) {
   res.json({ success: true, message: 'Table deleted' });
 }
 
-module.exports = { callWaiter, getQrOrdering, setQrOrdering, createTable, getAllTables, getTableById, resolveTable, regenerateQR, setArea, deleteTable };
+module.exports = { getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, createTable, getAllTables, getTableById, resolveTable, regenerateQR, setArea, deleteTable };

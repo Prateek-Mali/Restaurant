@@ -7,12 +7,16 @@ const {
   getAllStaff,
   toggleStaffActive,
   deleteStaff,
+  forgotPassword,
+  resetPassword,
 } = require('../controllers/authController');
 const { protect, restrictTo, optionalAuth } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
 router.post('/login', login);
+router.post('/forgot', forgotPassword);
+router.post('/reset', resetPassword);
 router.get('/me', protect, getMe);
 router.patch('/me', protect, updateMe);
 

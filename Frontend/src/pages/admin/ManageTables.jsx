@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import tableService from '../../services/tableService';
 import { TableCard } from '../../components/admin/TableCard';
 import { QRCodeModal } from '../../components/admin/QRCodeModal';
+import { LocationSetting } from '../../components/admin/LocationSetting';
 
 export function ManageTables() {
   const [tables, setTables] = useState([]);
@@ -67,6 +68,8 @@ export function ManageTables() {
           {adding ? 'Adding…' : '+ Add table'}
         </div>
       </div>
+
+      <LocationSetting />
 
       {loading ? (
         <div style={{ color: '#8C8073', fontSize: 14 }}>Loading tables…</div>

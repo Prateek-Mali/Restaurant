@@ -19,6 +19,11 @@ const userSchema = new mongoose.Schema({
     },
   },
   active: { type: Boolean, default: true },
+  // Forgot password: hash of the emailed one-time link, and when it stops working.
+  resetHash: { type: String, select: false },
+  resetUntil: { type: Date },
+  // Set on a password reset; tokens issued before it stop working (logs out everywhere).
+  passwordChangedAt: { type: Date },
   createdAt: { type: Date, default: Date.now },
 });
 

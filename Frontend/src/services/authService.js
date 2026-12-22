@@ -34,4 +34,13 @@ async function deleteStaff(id) {
   await api.delete(`/auth/staff/${id}`);
 }
 
-export default { login, getMe, updateMe, getAllStaff, registerStaff, toggleStaffActive, deleteStaff };
+async function forgotPassword(email) {
+  const { data } = await api.post('/auth/forgot', { email });
+  return data.message;
+}
+async function resetPassword(token, password) {
+  const { data } = await api.post('/auth/reset', { token, password });
+  return data.message;
+}
+
+export default { forgotPassword, resetPassword, login, getMe, updateMe, getAllStaff, registerStaff, toggleStaffActive, deleteStaff };

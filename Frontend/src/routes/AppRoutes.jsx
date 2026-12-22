@@ -10,6 +10,7 @@ import { QuickBill } from '../pages/chef/QuickBill';
 import { Bookings } from '../pages/chef/Bookings';
 import { TokenScreen } from '../pages/chef/TokenScreen';
 import { BookTable } from '../pages/customer/BookTable';
+import { ResetPassword } from '../pages/chef/ResetPassword';
 import { Dashboard } from '../pages/admin/Dashboard';
 import { ManageMenu } from '../pages/admin/ManageMenu';
 import { ManageTables } from '../pages/admin/ManageTables';
@@ -33,6 +34,8 @@ export function AppRoutes() {
       <Route path="/" element={<Navigate to="/chef/login" replace />} />
 
       <Route path="/chef/login" element={<ChefLogin />} />
+      <Route path="/forgot-password" element={<ResetPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route
         path="/chef"
         element={

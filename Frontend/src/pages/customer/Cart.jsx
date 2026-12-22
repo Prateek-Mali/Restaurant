@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import orderService from '../../services/orderService';
+import tableService from '../../services/tableService';
 import { useCart } from '../../hooks/useCart';
 import { CustomerHeader } from '../../components/layout/CustomerHeader';
 import { CartLineItem } from '../../components/customer/CartLineItem';
@@ -19,8 +20,22 @@ export function Cart() {
     setPlacing(true);
     setError('');
     try {
+      // Only for restaurants that turned on the location check (staff are not checked by the server).
+      const { table } = await tableService.resolveTable(tableId).then((t) => ({ table: t })).catch(() => ({ table: null }));
+      let location;
+      if (table?.needsLocation) {
+        location = await new Promise((resolve) => {
+          if (!navigator.geolocation) return resolve(undefined);
+          navigator.geolocation.getCurrentPosition(
+            (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
+            () => resolve(undefined),
+            { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+          );
+        });
+      }
       const order = await orderService.placeOrder({
         tableId,
+        location,
         items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons })),
       });
       localStorage.setItem(`order:${tableId}`, order._id);
