@@ -29,6 +29,11 @@ const menuItemSchema = new mongoose.Schema({
       qty: { type: Number, required: true, min: 0 },
     },
   ],
+  // Optional sizes, e.g. Half ₹160 / Full ₹280. When set, the customer must pick one and its
+  // price replaces the dish price. portion scales the recipe (Half = 0.5).
+  variants: [{ _id: false, name: { type: String, required: true, trim: true }, price: { type: Number, required: true, min: 0 }, portion: { type: Number, min: 0, default: 1 } }],
+  // Optional extras the customer can tick, e.g. Extra cheese ₹30.
+  addons: [{ _id: false, name: { type: String, required: true, trim: true }, price: { type: Number, required: true, min: 0 } }],
   createdAt: { type: Date, default: Date.now },
 });
 

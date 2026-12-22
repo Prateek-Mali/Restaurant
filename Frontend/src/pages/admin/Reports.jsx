@@ -52,7 +52,7 @@ export function summarize(list, plateCost = {}) {
     byTable[t].orders += 1;
     byTable[t].amount += o.totalAmount;
     o.items.forEach((i) => {
-      const c = (plateCost[i.menuItem] || 0) * i.quantity;
+      const c = (plateCost[i.menuItem] || 0) * (i.portion ?? 1) * i.quantity; // Half plate = half the recipe
       rawCost += c;
       byDish[i.name] = byDish[i.name] || { qty: 0, amount: 0, cost: 0 };
       byDish[i.name].qty += i.quantity;

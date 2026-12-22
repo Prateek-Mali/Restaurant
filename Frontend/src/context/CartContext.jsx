@@ -2,43 +2,53 @@ import { createContext, useState } from 'react';
 
 export const CartContext = createContext(null);
 
+// One cart line per dish + size + add-ons, so "Half" and "Full" are separate lines.
+// A plain dish's key is just its id. price here is only for showing the total;
+// the server prices every line again from the menu.
+export function lineKey(menuItem, variant, addons = []) {
+  return [menuItem._id, variant || '', ...addons].join('|');
+}
+
 export function CartProvider({ children }) {
   const [lines, setLines] = useState({});
 
-  function addItem(menuItem) {
-    setLines((prev) => {
-      const existing = prev[menuItem._id];
-      return {
-        ...prev,
-        [menuItem._id]: { menuItem, quantity: (existing?.quantity || 0) + 1 },
-      };
-    });
-  }
-
-  function incItem(menuItemId) {
+  function addItem(menuItem, choice = {}) {
+    const addons = choice.addons || [];
+    const variant = menuItem.variants?.find((v) => v.name === choice.variant);
+    const extras = (menuItem.addons || []).filter((a) => addons.includes(a.name));
+    const key = lineKey(menuItem, variant?.name, addons);
     setLines((prev) => ({
       ...prev,
-      [menuItemId]: { ...prev[menuItemId], quantity: prev[menuItemId].quantity + 1 },
+      [key]: {
+        key,
+        menuItem,
+        variant: variant?.name,
+        addons,
+        label: [variant ? `${menuItem.name} (${variant.name})` : menuItem.name, extras.length ? `+ ${addons.join(', ')}` : ''].join(' ').trim(),
+        price: (variant ? variant.price : menuItem.price) + extras.reduce((s, a) => s + a.price, 0),
+        quantity: (prev[key]?.quantity || 0) + 1,
+      },
     }));
   }
 
-  function decItem(menuItemId) {
+  function incItem(key) {
+    setLines((prev) => ({ ...prev, [key]: { ...prev[key], quantity: prev[key].quantity + 1 } }));
+  }
+
+  function decItem(key) {
     setLines((prev) => {
       const next = { ...prev };
-      const quantity = (next[menuItemId]?.quantity || 0) - 1;
-      if (quantity <= 0) {
-        delete next[menuItemId];
-      } else {
-        next[menuItemId] = { ...next[menuItemId], quantity };
-      }
+      const quantity = (next[key]?.quantity || 0) - 1;
+      if (quantity <= 0) delete next[key];
+      else next[key] = { ...next[key], quantity };
       return next;
     });
   }
 
-  function removeItem(menuItemId) {
+  function removeItem(key) {
     setLines((prev) => {
       const next = { ...prev };
-      delete next[menuItemId];
+      delete next[key];
       return next;
     });
   }
@@ -49,7 +59,7 @@ export function CartProvider({ children }) {
 
   const lineList = Object.values(lines);
   const totalQuantity = lineList.reduce((sum, l) => sum + l.quantity, 0);
-  const subtotal = lineList.reduce((sum, l) => sum + l.menuItem.price * l.quantity, 0);
+  const subtotal = lineList.reduce((sum, l) => sum + l.price * l.quantity, 0);
 
   return (
     <CartContext.Provider

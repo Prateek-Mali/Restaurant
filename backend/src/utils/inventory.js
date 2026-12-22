@@ -16,7 +16,7 @@ async function useIngredients(orderIds) {
     for (const item of order.items) {
       for (const r of recipes.get(String(item.menuItem)) || []) {
         const key = String(r.ingredient);
-        need.set(key, (need.get(key) || 0) + r.qty * item.quantity);
+        need.set(key, (need.get(key) || 0) + r.qty * item.quantity * (item.portion ?? 1));
       }
     }
     if (!need.size) continue;

@@ -64,6 +64,29 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
             />
           </Field>
 
+          <Field label="Sizes (optional): customer must pick one, its price replaces the price above">
+            <OptionRows
+              rows={form.variants || []}
+              cols={[['name', 'Half', 'text', 2], ['price', '₹', 'number', 1], ['portion', 'Recipe ×', 'number', 1]]}
+              blank={{ name: '', price: '', portion: '' }}
+              addLabel="+ Add size"
+              onRows={(variants) => onChange({ ...form, variants })}
+            />
+            {(form.variants || []).length > 0 && (
+              <div style={{ fontSize: 11.5, color: '#8C8073', marginTop: 4 }}>Recipe × = share of the recipe one plate uses: Half 0.5, Full 1 (empty = 1).</div>
+            )}
+          </Field>
+
+          <Field label="Add-ons (optional): extras the customer can tick">
+            <OptionRows
+              rows={form.addons || []}
+              cols={[['name', 'Extra cheese', 'text', 2], ['price', '₹', 'number', 1]]}
+              blank={{ name: '', price: '' }}
+              addLabel="+ Add add-on"
+              onRows={(addons) => onChange({ ...form, addons })}
+            />
+          </Field>
+
           <Field label="Recipe for 1 plate (optional, uses Ingredients & Stock)">
             {ingredients.length === 0 ? (
               <div style={{ fontSize: 12.5, color: '#8C8073' }}>Add ingredients first on the Ingredients &amp; Stock page.</div>
@@ -232,6 +255,34 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// Small editable list: one row per size or add-on.
+function OptionRows({ rows, cols, blank, addLabel, onRows }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      {rows.map((r, idx) => (
+        <div key={idx} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          {cols.map(([key, placeholder, type, flex]) => (
+            <input
+              key={key}
+              type={type}
+              min={type === 'number' ? '0' : undefined}
+              step={type === 'number' ? 'any' : undefined}
+              value={r[key] ?? ''}
+              placeholder={placeholder}
+              onChange={(e) => onRows(rows.map((x, j) => (j === idx ? { ...x, [key]: e.target.value } : x)))}
+              style={{ ...inputStyle, flex, minWidth: 0 }}
+            />
+          ))}
+          <span onClick={() => onRows(rows.filter((_, j) => j !== idx))} style={{ cursor: 'pointer', color: '#C24A26', fontWeight: 700, padding: '0 4px' }}>×</span>
+        </div>
+      ))}
+      <span onClick={() => onRows([...rows, blank])} style={{ fontSize: 13, fontWeight: 700, color: '#DE5B33', cursor: 'pointer' }}>
+        {addLabel}
+      </span>
     </div>
   );
 }

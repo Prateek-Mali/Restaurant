@@ -59,12 +59,29 @@ async function placeOrder(req, res) {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
       return res.status(400).json({ success: false, message: 'Quantity must be between 1 and 50' });
     }
-    orderItems.push({
-      menuItem: menuItem._id,
-      name: menuItem.name,
-      price: menuItem.price,
-      quantity,
-    });
+    // Size and add-ons come in as names only; prices are always taken from the menu.
+    let name = menuItem.name;
+    let price = menuItem.price;
+    let portion = 1;
+    if (menuItem.variants?.length) {
+      const v = menuItem.variants.find((x) => x.name === requested.variant);
+      if (!v) return res.status(400).json({ success: false, message: `Please pick a size for ${menuItem.name}` });
+      name += ` (${v.name})`;
+      price = v.price;
+      portion = v.portion ?? 1;
+    }
+    const addonNames = requested.addons === undefined ? [] : requested.addons;
+    if (!Array.isArray(addonNames) || new Set(addonNames).size !== addonNames.length) {
+      return res.status(400).json({ success: false, message: 'Invalid add-ons' });
+    }
+    for (const n of addonNames) {
+      const a = (menuItem.addons || []).find((x) => x.name === n);
+      if (!a) return res.status(400).json({ success: false, message: `An add-on for ${menuItem.name} is no longer available` });
+      price += a.price;
+    }
+    if (addonNames.length) name += ` + ${addonNames.join(', ')}`;
+
+    orderItems.push({ menuItem: menuItem._id, name, price, quantity, portion });
   }
 
   // Stock: take each dish's portions atomically, so two phones can't both get the last one.

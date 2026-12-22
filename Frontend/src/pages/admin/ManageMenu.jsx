@@ -19,6 +19,8 @@ const EMPTY_FORM = {
   isVeg: true,
   stock: '',
   recipe: [],
+  variants: [],
+  addons: [],
 };
 
 export function ManageMenu() {
@@ -70,6 +72,8 @@ export function ManageMenu() {
       isVeg: item.isVeg,
       stock: item.stock ?? '',
       recipe: (item.recipe || []).map((r) => ({ ingredient: String(r.ingredient), qty: r.qty })),
+      variants: item.variants || [],
+      addons: item.addons || [],
     });
     setEditingId(item._id);
     setFormError('');
@@ -88,6 +92,11 @@ export function ManageMenu() {
         // Sections without a cuisine level must send null, not '' — the server
         // rejects a stray subgroup on e.g. Starters.
         subgroup: form.subgroup || null,
+        // Rows without a name are left out; empty portion = full recipe.
+        variants: form.variants
+          .filter((v) => String(v.name).trim())
+          .map((v) => ({ name: String(v.name).trim(), price: Number(v.price) || 0, portion: v.portion === '' || v.portion == null ? 1 : Number(v.portion) })),
+        addons: form.addons.filter((a) => String(a.name).trim()).map((a) => ({ name: String(a.name).trim(), price: Number(a.price) || 0 })),
       };
       if (formMode === 'add') {
         await menuService.createMenuItem(payload);
