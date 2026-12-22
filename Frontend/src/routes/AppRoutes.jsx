@@ -10,6 +10,7 @@ import { Dashboard } from '../pages/admin/Dashboard';
 import { ManageMenu } from '../pages/admin/ManageMenu';
 import { ManageTables } from '../pages/admin/ManageTables';
 import { ManageStaff } from '../pages/admin/ManageStaff';
+import { Reports } from '../pages/admin/Reports';
 import { Menu } from '../pages/customer/Menu';
 import { Cart } from '../pages/customer/Cart';
 import { OrderStatus } from '../pages/customer/OrderStatus';
@@ -72,6 +73,7 @@ export function AppRoutes() {
         <Route path="menu" element={<ManageMenu />} />
         <Route path="tables" element={<ManageTables />} />
         <Route path="staff" element={<ManageStaff />} />
+        <Route path="reports" element={<Reports />} />
       </Route>
 
       <Route

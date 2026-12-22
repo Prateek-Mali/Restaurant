@@ -6,6 +6,7 @@ const NAV_ITEMS = [
   { to: '/admin/menu', label: 'Manage Menu' },
   { to: '/admin/tables', label: 'Manage Tables' },
   { to: '/admin/staff', label: 'Manage Staff' },
+  { to: '/admin/reports', label: 'Reports' },
 ];
 
 export function AdminLayout() {
