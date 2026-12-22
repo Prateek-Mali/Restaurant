@@ -78,13 +78,13 @@ export function Payments() {
     return { orders, total, off, payable: total - off, discount: value > 0 ? { type: d.type, value } : undefined };
   }
 
-  async function handleCheckout(tab) {
+  async function handleCheckout(tab, payMode) {
     const tableMongoId = tab.table._id;
     const { orders, discount } = billFor(tab);
     setCheckingOutId(tableMongoId);
     setError('');
     try {
-      const result = await orderService.checkoutTable(tableMongoId, orders.map((o) => o._id), discount);
+      const result = await orderService.checkoutTable(tableMongoId, orders.map((o) => o._id), discount, payMode);
       setBill(result.bill);
       setDisc((p) => ({ ...p, [tableMongoId]: undefined }));
       setSkipped({}); // orders left open start ticked again
@@ -186,28 +186,25 @@ export function Payments() {
                 </div>
 
                 {confirming ? (
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <div
-                      onClick={() => handleCheckout(tab)}
-                      style={{
-                        flex: 1,
-                        textAlign: 'center',
-                        padding: 12,
-                        borderRadius: 10,
-                        background: checkingOut ? '#E7DCCC' : '#3F8F5F',
-                        color: checkingOut ? '#8C8073' : '#fff',
-                        fontWeight: 800,
-                        fontSize: 13.5,
-                        cursor: checkingOut ? 'default' : 'pointer',
-                      }}
-                    >
-                      {checkingOut ? 'Confirming…' : 'Confirm paid'}
-                    </div>
-                    <div
-                      onClick={() => setConfirmingTableId(null)}
-                      style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, border: '1px solid #E7DCCC', color: '#8C8073', fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}
-                    >
-                      Cancel
+                  <div>
+                    <div style={{ fontSize: 12.5, color: '#8C8073', marginBottom: 6 }}>How did the customer pay?</div>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {[['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']].map(([mode, label]) => (
+                        <div
+                          key={mode}
+                          onClick={() => !checkingOut && handleCheckout(tab, mode)}
+                          style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: checkingOut ? '#E7DCCC' : '#3F8F5F', color: checkingOut ? '#8C8073' : '#fff', fontWeight: 800, fontSize: 13.5, cursor: checkingOut ? 'default' : 'pointer' }}
+                        >
+                          {checkingOut ? '…' : label}
+                        </div>
+                      ))}
+                      <div
+                        onClick={() => setConfirmingTableId(null)}
+                        title="Cancel"
+                        style={{ textAlign: 'center', padding: '12px 14px', borderRadius: 10, border: '1px solid #E7DCCC', color: '#8C8073', fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}
+                      >
+                        ✕
+                      </div>
                     </div>
                   </div>
                 ) : (

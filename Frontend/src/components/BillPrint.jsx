@@ -38,6 +38,7 @@ export function BillPrint({ bill }) {
         <div style={{ ...row, color: '#5C5148', fontSize: 12 }}><span>CGST 2.5%</span><span>{formatCurrency(halfTax)}</span></div>
         <div style={{ ...row, color: '#5C5148', fontSize: 12 }}><span>SGST 2.5%</span><span>{formatCurrency(halfTax)}</span></div>
         <div style={{ ...row, fontWeight: 800, fontSize: 15, marginTop: 4 }}><span>Total (incl. GST)</span><span>{formatCurrency(bill.payable)}</span></div>
+        {bill.payMode && <div style={{ ...row, fontSize: 12, color: '#5C5148' }}><span>Paid by</span><span>{bill.payMode.toUpperCase()}</span></div>}
       </div>
       <div style={{ textAlign: 'center', marginTop: 10, fontSize: 12, color: '#8C8073' }}>Thank you, visit again!</div>
     </div>

@@ -99,7 +99,7 @@ async function verifyPayment(req, res) {
   let order = null;
   if (isValid) {
     await useIngredients([payment.order]);
-    order = await Order.findByIdAndUpdate(payment.order, { status: 'paid' }, { new: true }).populate(
+    order = await Order.findByIdAndUpdate(payment.order, { status: 'paid', payMode: 'online' }, { new: true }).populate(
       'table',
       'tableNumber tableId'
     );

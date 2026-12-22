@@ -1,3 +1,4 @@
+const { logAction } = require('../utils/activity');
 const Ingredient = require('../models/Ingredient');
 const MenuItem = require('../models/MenuItem');
 const StockLog = require('../models/StockLog');
@@ -40,7 +41,11 @@ async function updateIngredient(req, res) {
     runValidators: true,
   });
   const change = ingredient.stock - before.stock;
-  if (req.body.stock !== undefined && change) await log(req, ingredient, 'count', change);
+  if (req.body.stock !== undefined && change) {
+    await log(req, ingredient, 'count', change);
+    await logAction(req, 'stock.count', `${ingredient.name}: ${before.stock} → ${ingredient.stock} ${ingredient.unit} (counted)`);
+  }
+  if (req.body.cost !== undefined && before.cost !== ingredient.cost) await logAction(req, 'stock.cost', `${ingredient.name}: cost ₹${before.cost} → ₹${ingredient.cost} per ${ingredient.unit}`);
   res.json({ success: true, ingredient });
 }
 
@@ -64,6 +69,7 @@ async function wasteStock(req, res) {
   const ingredient = await Ingredient.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, { $inc: { stock: -qty } }, { new: true });
   if (!ingredient) return res.status(404).json({ success: false, message: 'Ingredient not found' });
   await log(req, ingredient, 'waste', qty, note);
+  await logAction(req, 'stock.waste', `${ingredient.name}: ${qty} ${ingredient.unit} thrown away${note ? ` (${note})` : ''}`);
   res.json({ success: true, ingredient });
 }
 
@@ -86,6 +92,7 @@ async function deleteIngredient(req, res) {
   const ingredient = await Ingredient.findOneAndDelete({ _id: req.params.id, restaurant: req.restaurantId });
   if (!ingredient) return res.status(404).json({ success: false, message: 'Ingredient not found' });
   await MenuItem.updateMany({ restaurant: req.restaurantId }, { $pull: { recipe: { ingredient: ingredient._id } } });
+  await logAction(req, 'stock.delete', `Deleted ingredient ${ingredient.name}`);
   res.json({ success: true });
 }
 

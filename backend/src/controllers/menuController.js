@@ -1,3 +1,4 @@
+const { logAction } = require('../utils/activity');
 const MenuItem = require('../models/MenuItem');
 const { MENU_TAXONOMY, categoryPath } = require('../config/menuTaxonomy');
 const { resolveTableContext, httpError } = require('../utils/tenant');
@@ -83,6 +84,7 @@ async function createMenuItem(req, res) {
     station,
   });
 
+  await logAction(req, 'menu.add', `Added ${item.name} at ₹${item.price}`);
   res.status(201).json({ success: true, item: withPath(item) });
 }
 
@@ -96,6 +98,9 @@ async function updateMenuItem(req, res) {
   // Loaded and saved rather than findByIdAndUpdate: document pre('validate') hooks
   // don't run on update queries, so the taxonomy check would be skipped entirely and
   // an edit could park an item in a category that doesn't exist.
+  // Snapshot for the staff action log (the admin form sends every field, so compare values).
+  const LOGGED = ['name', 'price', 'isAvailable', 'stock', 'variants', 'addons', 'areaPrices'];
+  const before = Object.fromEntries(LOGGED.map((f) => [f, JSON.stringify(item.toObject()[f] ?? null)]));
   const fields = ['name', 'description', 'price', 'section', 'group', 'subgroup', 'imageUrl', 'isAvailable', 'isVeg', 'nameHi', 'descriptionHi', 'stock', 'variants', 'addons', 'areaPrices', 'station'];
   for (const field of fields) {
     if (req.body[field] !== undefined) item[field] = req.body[field];
@@ -108,6 +113,17 @@ async function updateMenuItem(req, res) {
   if (item.isModified('stock') && item.stock > 0) item.isAvailable = true;
 
   await item.save();
+  const after = item.toObject();
+  const changed = (f) => JSON.stringify(after[f] ?? null) !== before[f];
+  const changes = [];
+  if (changed('name')) changes.push(`renamed from ${JSON.parse(before.name)}`);
+  if (changed('price')) changes.push(`price ₹${JSON.parse(before.price)} → ₹${item.price}`);
+  if (changed('isAvailable')) changes.push(item.isAvailable ? 'back on menu' : 'marked sold out');
+  if (changed('stock')) changes.push(`stock → ${item.stock ?? 'no limit'}`);
+  if (changed('variants')) changes.push('sizes changed');
+  if (changed('addons')) changes.push('add-ons changed');
+  if (changed('areaPrices')) changes.push('area prices changed');
+  if (changes.length) await logAction(req, 'menu.edit', `${item.name}: ${changes.join(', ')}`);
   res.json({ success: true, item: withPath(item) });
 }
 
@@ -117,6 +133,7 @@ async function deleteMenuItem(req, res) {
   if (!item) {
     return res.status(404).json({ success: false, message: 'Menu item not found' });
   }
+  await logAction(req, 'menu.delete', `Deleted ${item.name} (₹${item.price})`);
   res.json({ success: true, message: 'Menu item deleted' });
 }
 
@@ -129,6 +146,7 @@ async function toggleAvailability(req, res) {
 
   item.isAvailable = !item.isAvailable;
   await item.save();
+  await logAction(req, 'menu.availability', `${item.name}: ${item.isAvailable ? 'back on menu' : 'marked sold out'}`);
 
   res.json({ success: true, item: withPath(item) });
 }

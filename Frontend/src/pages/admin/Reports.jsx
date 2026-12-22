@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import orderService from '../../services/orderService';
 import menuService from '../../services/menuService';
 import ingredientService from '../../services/ingredientService';
+import reportService from '../../services/reportService';
 import { StatCard } from '../../components/admin/StatCard';
 import { formatCurrency } from '../../utils/formatCurrency';
 
@@ -12,10 +13,14 @@ const daysAgo = (n) => {
   return day(d);
 };
 const PRESETS = [
-  ['Today', 0],
-  ['Last 7 days', 6],
-  ['Last 30 days', 29],
+  ['Today', () => [daysAgo(0), daysAgo(0)]],
+  ['Last 7 days', () => [daysAgo(6), daysAgo(0)]],
+  ['Last 30 days', () => [daysAgo(29), daysAgo(0)]],
+  // Calendar months, for GST filing.
+  ['This month', () => { const d = new Date(); return [day(new Date(d.getFullYear(), d.getMonth(), 1)), daysAgo(0)]; }],
+  ['Last month', () => { const d = new Date(); return [day(new Date(d.getFullYear(), d.getMonth() - 1, 1)), day(new Date(d.getFullYear(), d.getMonth(), 0))]; }],
 ];
+const MODES = ['cash', 'upi', 'card', 'online'];
 const card = { background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 16, padding: 20 };
 const title = { fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15, color: '#2B2420', marginBottom: 12 };
 const row = { display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid #F2EAE0', fontSize: 13.5, color: '#2B2420' };
@@ -44,8 +49,19 @@ export function summarize(list, plateCost = {}) {
   const byDay = {};
   const byDish = {};
   const byTable = {};
+  const byPay = {}; // "day|who settled" → ₹ per payment type
+  const bills = new Set();
+  let billed = 0;
   list.forEach((o) => {
     const d = day(new Date(o.createdAt));
+    if (o.status === 'paid') {
+      const k = `${d}|${o.settledByName || (o.payMode === 'online' ? 'Online payment' : 'Not recorded')}`;
+      byPay[k] = byPay[k] || { cash: 0, upi: 0, card: 0, online: 0, other: 0, total: 0 };
+      byPay[k][MODES.includes(o.payMode) ? o.payMode : 'other'] += amt(o);
+      byPay[k].total += amt(o);
+      if (o.billNo) bills.add(o.billNo);
+      billed += amt(o);
+    }
     byDay[d] = byDay[d] || { orders: 0, amount: 0 };
     byDay[d].orders += 1;
     byDay[d].amount += amt(o);
@@ -73,6 +89,17 @@ export function summarize(list, plateCost = {}) {
     days: Object.entries(byDay).sort((a, b) => b[0].localeCompare(a[0])),
     dishes: Object.entries(byDish).sort((a, b) => b[1].amount - a[1].amount),
     tables: Object.entries(byTable).sort((a, b) => b[1].amount - a[1].amount),
+    pays: Object.entries(byPay).sort((a, b) => b[0].localeCompare(a[0])),
+    // GST for filing: paid bills only. Prices include 5% GST (CGST 2.5% + SGST 2.5%), SAC 996331.
+    // ponytail: dated by order time, not payment time; a bill paid after midnight on the last day can shift months.
+    filing: {
+      invoices: bills.size,
+      first: bills.size ? Math.min(...bills) : null,
+      last: bills.size ? Math.max(...bills) : null,
+      value: billed,
+      taxable: billed / 1.05,
+      halfTax: (billed - billed / 1.05) / 2,
+    },
   };
 }
 
@@ -80,7 +107,7 @@ export function summarize(list, plateCost = {}) {
 // ponytail: CSV, so one sheet and no formulas; switch to real .xlsx if owners need tabs.
 export async function downloadExcel(list, from, to) {
   const plateCost = await loadPlateCost().catch(() => ({}));
-  const { sales, discounts, paid, gst, rawCost, profit, days, dishes, tables } = summarize(list, plateCost);
+  const { sales, discounts, paid, gst, rawCost, profit, days, dishes, tables, pays, filing } = summarize(list, plateCost);
   const money = (n) => n.toFixed(2);
   const lines = [
     [`Sales report ${from} to ${to}`],
@@ -98,6 +125,21 @@ export async function downloadExcel(list, from, to) {
     ['Profit (sales without GST - raw cost)', money(profit)],
     ['Food cost %', pct(rawCost, net(sales))],
     [],
+    ['GST SUMMARY FOR FILING (paid bills)'],
+    ['Period', `${from} to ${to}`],
+    ['SAC code', '996331 (restaurant service)'],
+    ['GST rate', '5% (CGST 2.5% + SGST 2.5%)'],
+    ['Bills (invoices)', filing.invoices],
+    ['Bill numbers', filing.first ? `${filing.first} to ${filing.last}` : '-'],
+    ['Total invoice value (incl. GST)', money(filing.value)],
+    ['Taxable value', money(filing.taxable)],
+    ['CGST 2.5%', money(filing.halfTax)],
+    ['SGST 2.5%', money(filing.halfTax)],
+    ['Total GST', money(filing.halfTax * 2)],
+    [],
+    ['PAYMENTS BY CASHIER', 'Cashier', 'Cash', 'UPI', 'Card', 'Online', 'Total'],
+    ...pays.map(([k, v]) => [...k.split('|'), money(v.cash), money(v.upi), money(v.card), money(v.online), money(v.total)]),
+    [],
     ['TABLE-WISE', 'Orders', 'Amount'],
     ...tables.map(([t, v]) => [`Table ${t}`, v.orders, money(v.amount)]),
     [],
@@ -108,7 +150,7 @@ export async function downloadExcel(list, from, to) {
     ...days.map(([d, v]) => [d, v.orders, money(v.amount)]),
     [],
     ['ALL ORDERS'],
-    ['Date', 'Time', 'Table', 'Bill no', 'Items', 'Amount', 'Discount', 'Status'],
+    ['Date', 'Time', 'Table', 'Bill no', 'Items', 'Amount', 'Discount', 'Status', 'Paid by', 'Settled by'],
     ...list.map((o) => {
       const t = new Date(o.createdAt);
       return [
@@ -120,6 +162,8 @@ export async function downloadExcel(list, from, to) {
         money(o.totalAmount),
         money(o.discount || 0),
         o.status,
+        o.payMode || '',
+        o.settledByName || '',
       ];
     }),
   ];
@@ -153,7 +197,17 @@ export function Reports() {
   }, [from, to]);
 
   const list = orders || [];
-  const { sales, discounts, paid, gst, rawCost, profit, days, dishes, tables } = summarize(list, plateCost);
+  const { sales, discounts, paid, gst, rawCost, profit, days, dishes, tables, pays, filing } = summarize(list, plateCost);
+  const [mail, setMail] = useState('');
+  async function emailSummary() {
+    setMail('Sending…');
+    try {
+      const r = await reportService.sendDailySummary();
+      setMail(r.sent ? 'Sent to your email ✓' : r.reason || 'Not sent');
+    } catch {
+      setMail('Could not send');
+    }
+  }
   const shownDishes = [...dishes].sort((a, b) => (sortBy === 'cost' ? pct(b[1].cost, net(b[1].amount)) - pct(a[1].cost, net(a[1].amount)) : b[1][sortBy] - a[1][sortBy]));
 
   const cards = [
@@ -174,14 +228,15 @@ export function Reports() {
       <div style={{ fontSize: 13, color: '#8C8073', marginBottom: 18 }}>Sales for any dates. Cancelled orders are left out. Profit = sales without GST minus raw material cost from recipes (rent and salaries not included).</div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 20 }}>
-        {PRESETS.map(([label, n]) => {
-          const on = from === daysAgo(n) && to === daysAgo(0);
+        {PRESETS.map(([label, range]) => {
+          const [f, t] = range();
+          const on = from === f && to === t;
           return (
             <button
               key={label}
               onClick={() => {
-                setFrom(daysAgo(n));
-                setTo(daysAgo(0));
+                setFrom(f);
+                setTo(t);
               }}
               style={{ ...input, cursor: 'pointer', fontWeight: 700, background: on ? '#2B2420' : '#FFFFFF', color: on ? '#FFFFFF' : '#2B2420' }}
             >
@@ -199,6 +254,10 @@ export function Reports() {
         >
           Download Excel (CSV)
         </button>
+        <button onClick={emailSummary} title="Email today's summary to me now" style={{ ...input, cursor: 'pointer', fontWeight: 700 }}>
+          ✉ Email today's summary
+        </button>
+        {mail && <span style={{ fontSize: 12.5, color: '#8C8073' }}>{mail}</span>}
       </div>
 
       {orders === null ? (
@@ -254,6 +313,46 @@ export function Reports() {
                   </div>
                 );
               })}
+            </div>
+
+            <div style={card}>
+              <div style={title}>Cash / UPI / Card by cashier</div>
+              {pays.length === 0 && <div style={{ fontSize: 13, color: '#8C8073' }}>No paid bills in these dates</div>}
+              {pays.map(([k, v]) => {
+                const [d, who] = k.split('|');
+                return (
+                  <div key={k} style={{ ...row, flexWrap: 'wrap' }}>
+                    <span style={{ flex: 1 }}>
+                      <b>{who}</b> · {new Date(`${d}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' })}
+                    </span>
+                    <b>{formatCurrency(v.total)}</b>
+                    <div style={{ width: '100%', fontSize: 12, color: '#8C8073' }}>
+                      {[['Cash', v.cash], ['UPI', v.upi], ['Card', v.card], ['Online', v.online], ['Not recorded', v.other]]
+                        .filter(([, n]) => n)
+                        .map(([l, n]) => `${l} ${formatCurrency(n)}`)
+                        .join(' · ')}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style={card}>
+              <div style={title}>GST for filing (paid bills)</div>
+              {[
+                ['Bills', filing.invoices ? `${filing.invoices} (No. ${filing.first} to ${filing.last})` : '0'],
+                ['Invoice value (incl. GST)', formatCurrency(filing.value)],
+                ['Taxable value', formatCurrency(filing.taxable)],
+                ['CGST 2.5%', formatCurrency(filing.halfTax)],
+                ['SGST 2.5%', formatCurrency(filing.halfTax)],
+                ['Total GST', formatCurrency(filing.halfTax * 2)],
+              ].map(([k, v]) => (
+                <div key={k} style={row}>
+                  <span>{k}</span>
+                  <b>{v}</b>
+                </div>
+              ))}
+              <div style={{ fontSize: 12, color: '#8C8073', marginTop: 8 }}>SAC 996331, 5% GST. Pick "Last month" and download the Excel for your CA.</div>
             </div>
 
             <div style={card}>
