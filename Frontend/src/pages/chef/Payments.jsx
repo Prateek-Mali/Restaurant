@@ -3,6 +3,7 @@ import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
+import { BillPrint } from '../../components/BillPrint';
 
 export function Payments() {
   const socket = useSocket();
@@ -10,6 +11,10 @@ export function Payments() {
   const [loading, setLoading] = useState(true);
   const [confirmingTableId, setConfirmingTableId] = useState(null);
   const [checkingOutId, setCheckingOutId] = useState(null);
+  const [skipped, setSkipped] = useState({}); // order ids NOT in this bill (split bill)
+  const [disc, setDisc] = useState({}); // table id → { type: 'amount' | 'percent', value }
+  const [bill, setBill] = useState(null); // last settled bill, shown for printing
+  const [error, setError] = useState('');
 
   function loadTabs() {
     return orderService.getOpenTabs().then(setTabs);
@@ -47,16 +52,30 @@ export function Payments() {
     };
   }, [socket]);
 
+  // What this bill covers: the ticked orders, minus the discount.
+  function billFor(tab) {
+    const orders = tab.orders.length > 1 ? tab.orders.filter((o) => !skipped[o._id]) : tab.orders;
+    const total = orders.reduce((s, o) => s + o.totalAmount, 0);
+    const d = disc[tab.table._id] || { type: 'amount', value: '' };
+    const value = Number(d.value) || 0;
+    const off = Math.min(total, Math.round((d.type === 'percent' ? (total * value) / 100 : value) * 100) / 100);
+    return { orders, total, off, payable: total - off, discount: value > 0 ? { type: d.type, value } : undefined };
+  }
+
   async function handleCheckout(tab) {
     const tableMongoId = tab.table._id;
+    const { orders, discount } = billFor(tab);
     setCheckingOutId(tableMongoId);
+    setError('');
     try {
-      const result = await orderService.checkoutTable(tableMongoId, tab.orders.map((o) => o._id));
-      setTabs((prev) => prev.filter((t) => t.table._id !== tableMongoId));
-      if (result.stillUnpaid) {
-        alert(`A new order came in for Table ${tab.table.tableNumber} while paying. It is still unpaid.`);
-        loadTabs();
-      }
+      const result = await orderService.checkoutTable(tableMongoId, orders.map((o) => o._id), discount);
+      setBill(result.bill);
+      setDisc((p) => ({ ...p, [tableMongoId]: undefined }));
+      setSkipped({}); // orders left open start ticked again
+      if (result.stillUnpaid) loadTabs();
+      else setTabs((prev) => prev.filter((t) => t.table._id !== tableMongoId));
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not settle this bill. Please try again.');
     } finally {
       setCheckingOutId(null);
       setConfirmingTableId(null);
@@ -90,13 +109,16 @@ export function Payments() {
             const oldestOrder = tab.orders[0];
             const elapsedMin = getElapsedMinutes(oldestOrder.createdAt);
             const confirming = confirmingTableId === tab.table._id;
+            const b = billFor(tab);
+            const d = disc[tab.table._id] || { type: 'amount', value: '' };
+            const setD = (patch) => setDisc((p) => ({ ...p, [tab.table._id]: { ...d, ...patch } }));
             const checkingOut = checkingOutId === tab.table._id;
 
             return (
               <div key={tab.table._id} style={{ background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 16, padding: 20 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                   <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 18, color: '#2B2420' }}>
-                    Table {tab.table.tableNumber}
+                    Table {tab.table.tableNumber}{tab.table.area ? ` · ${tab.table.area}` : ''}
                   </div>
                   <div style={{ fontSize: 11.5, color: '#8C8073' }}>
                     Open {formatElapsedLabel(elapsedMin)}
@@ -107,17 +129,41 @@ export function Payments() {
                   {tab.orders.length} order{tab.orders.length === 1 ? '' : 's'}
                 </div>
 
-                <div style={{ marginBottom: 14 }}>
-                  {Array.from(itemCounts.entries()).map(([name, qty]) => (
-                    <div key={name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, color: '#2B2420', padding: '4px 0' }}>
-                      <span>{qty}× {name}</span>
-                    </div>
-                  ))}
+                {tab.orders.length > 1 ? (
+                  // Split bill: untick the orders this customer is not paying for now.
+                  <div style={{ marginBottom: 14 }}>
+                    {tab.orders.map((o, i) => (
+                      <label key={o._id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, color: '#2B2420', padding: '5px 0', cursor: 'pointer', opacity: skipped[o._id] ? 0.45 : 1 }}>
+                        <input type="checkbox" checked={!skipped[o._id]} onChange={() => setSkipped((p) => ({ ...p, [o._id]: !p[o._id] }))} style={{ marginTop: 3 }} />
+                        <span style={{ flex: 1 }}>
+                          <b>Order {i + 1}:</b> {o.items.map((it) => `${it.quantity}× ${it.name}`).join(', ')}
+                        </span>
+                        <span>{formatCurrency(o.totalAmount)}</span>
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ marginBottom: 14 }}>
+                    {Array.from(itemCounts.entries()).map(([name, qty]) => (
+                      <div key={name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, color: '#2B2420', padding: '4px 0' }}>
+                        <span>{qty}× {name}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 10, fontSize: 13, color: '#8C8073' }}>
+                  <span style={{ flex: 1 }}>Discount</span>
+                  <input type="number" min="0" step="any" value={d.value} placeholder="0" onChange={(e) => setD({ value: e.target.value })} style={{ width: 70, padding: '6px 8px', borderRadius: 8, border: '1px solid #E7DCCC', fontSize: 13 }} />
+                  <select value={d.type} onChange={(e) => setD({ type: e.target.value })} style={{ padding: '6px 4px', borderRadius: 8, border: '1px solid #E7DCCC', fontSize: 13 }}>
+                    <option value="amount">₹</option>
+                    <option value="percent">%</option>
+                  </select>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 16, color: '#2B2420', padding: '10px 0', borderTop: '1px solid #E7DCCC', marginBottom: 12 }}>
-                  <span>Total</span>
-                  <span>{formatCurrency(tab.totalAmount)}</span>
+                  <span>{b.off > 0 ? `Total (${formatCurrency(b.total)} − ${formatCurrency(b.off)})` : 'Total'}</span>
+                  <span>{formatCurrency(b.payable)}</span>
                 </div>
 
                 {confirming ? (
@@ -147,7 +193,7 @@ export function Payments() {
                   </div>
                 ) : (
                   <div
-                    onClick={() => setConfirmingTableId(tab.table._id)}
+                    onClick={() => b.orders.length && setConfirmingTableId(tab.table._id)}
                     style={{ textAlign: 'center', padding: 13, borderRadius: 10, background: '#2B2420', color: '#fff', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}
                   >
                     Mark as Paid
@@ -156,6 +202,27 @@ export function Payments() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {error && <div style={{ marginTop: 14, fontSize: 13, color: '#C24A26', fontWeight: 600 }}>{error}</div>}
+
+      {bill && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
+          <style>{'@media print { body * { visibility: hidden; } .bill-print, .bill-print * { visibility: visible; } .bill-print { position: absolute; left: 0; top: 0; width: 80mm; } }'}</style>
+          <div style={{ background: '#fff', borderRadius: 16, padding: 20, width: 340, maxHeight: '90vh', overflowY: 'auto' }}>
+            <div className="bill-print">
+              <BillPrint bill={bill} />
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+              <div onClick={() => window.print()} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: '#2B2420', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer' }}>
+                Print bill
+              </div>
+              <div onClick={() => setBill(null)} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, border: '1px solid #E7DCCC', color: '#8C8073', fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}>
+                Done
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

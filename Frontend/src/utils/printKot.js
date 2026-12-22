@@ -18,7 +18,7 @@ export function printKot(order, restaurantName = '') {
     td { padding: 2px 0; vertical-align: top; } .q { width: 38px; font-weight: bold; }
   </style></head><body>
     <h1>KOT${restaurantName ? ` · ${esc(restaurantName)}` : ''}</h1>
-    <div class="row"><span>Table ${esc(order.table?.tableNumber ?? '-')}</span><span>${time}</span></div>
+    <div class="row"><span>Table ${esc(order.table?.tableNumber ?? '-')}${order.table?.area ? ` · ${esc(order.table.area)}` : ''}</span><span>${time}</span></div>
     <div>#${esc(order._id.slice(-6).toUpperCase())}</div>
     <hr /><table>${items}</table><hr />
   </body></html>`;

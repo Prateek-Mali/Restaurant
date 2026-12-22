@@ -35,9 +35,11 @@ const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 // Totals used by the Reports page and the Excel file. Cancelled orders must already be removed.
 // plateCost (from loadPlateCost) adds raw cost and profit; profit = sales without GST − raw cost.
 export function summarize(list, plateCost = {}) {
-  const sales = list.reduce((s, o) => s + o.totalAmount, 0);
+  const amt = (o) => o.totalAmount - (o.discount || 0); // what the customer really paid
+  const sales = list.reduce((s, o) => s + amt(o), 0);
+  const discounts = list.reduce((s, o) => s + (o.discount || 0), 0);
   let rawCost = 0;
-  const paid = list.filter((o) => o.status === 'paid').reduce((s, o) => s + o.totalAmount, 0);
+  const paid = list.filter((o) => o.status === 'paid').reduce((s, o) => s + amt(o), 0);
   const gst = sales - sales / 1.05; // menu prices include 5% GST
   const byDay = {};
   const byDish = {};
@@ -46,11 +48,11 @@ export function summarize(list, plateCost = {}) {
     const d = day(new Date(o.createdAt));
     byDay[d] = byDay[d] || { orders: 0, amount: 0 };
     byDay[d].orders += 1;
-    byDay[d].amount += o.totalAmount;
+    byDay[d].amount += amt(o);
     const t = o.table?.tableNumber ?? '—';
     byTable[t] = byTable[t] || { orders: 0, amount: 0 };
     byTable[t].orders += 1;
-    byTable[t].amount += o.totalAmount;
+    byTable[t].amount += amt(o);
     o.items.forEach((i) => {
       const c = (plateCost[i.menuItem] || 0) * (i.portion ?? 1) * i.quantity; // Half plate = half the recipe
       rawCost += c;
@@ -63,6 +65,7 @@ export function summarize(list, plateCost = {}) {
   Object.values(byDish).forEach((v) => (v.profit = net(v.amount) - v.cost));
   return {
     sales,
+    discounts,
     paid,
     gst,
     rawCost,
@@ -77,13 +80,14 @@ export function summarize(list, plateCost = {}) {
 // ponytail: CSV, so one sheet and no formulas; switch to real .xlsx if owners need tabs.
 export async function downloadExcel(list, from, to) {
   const plateCost = await loadPlateCost().catch(() => ({}));
-  const { sales, paid, gst, rawCost, profit, days, dishes, tables } = summarize(list, plateCost);
+  const { sales, discounts, paid, gst, rawCost, profit, days, dishes, tables } = summarize(list, plateCost);
   const money = (n) => n.toFixed(2);
   const lines = [
     [`Sales report ${from} to ${to}`],
     [],
     ['SUMMARY'],
-    ['Total sales (incl. GST)', money(sales)],
+    ['Total sales (incl. GST, after discounts)', money(sales)],
+    ['Discounts given', money(discounts)],
     ['GST 5% inside sales (CGST 2.5% + SGST 2.5%)', money(gst)],
     ['Sales without GST', money(sales - gst)],
     ['Orders', list.length],
@@ -104,15 +108,17 @@ export async function downloadExcel(list, from, to) {
     ...days.map(([d, v]) => [d, v.orders, money(v.amount)]),
     [],
     ['ALL ORDERS'],
-    ['Date', 'Time', 'Table', 'Items', 'Amount', 'Status'],
+    ['Date', 'Time', 'Table', 'Bill no', 'Items', 'Amount', 'Discount', 'Status'],
     ...list.map((o) => {
       const t = new Date(o.createdAt);
       return [
         day(t),
         t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         o.table?.tableNumber ?? '',
+        o.billNo ?? '',
         o.items.map((i) => `${i.quantity}x ${i.name}`).join('; '),
         money(o.totalAmount),
+        money(o.discount || 0),
         o.status,
       ];
     }),
@@ -147,7 +153,7 @@ export function Reports() {
   }, [from, to]);
 
   const list = orders || [];
-  const { sales, paid, gst, rawCost, profit, days, dishes, tables } = summarize(list, plateCost);
+  const { sales, discounts, paid, gst, rawCost, profit, days, dishes, tables } = summarize(list, plateCost);
   const shownDishes = [...dishes].sort((a, b) => (sortBy === 'cost' ? pct(b[1].cost, net(b[1].amount)) - pct(a[1].cost, net(a[1].amount)) : b[1][sortBy] - a[1][sortBy]));
 
   const cards = [
@@ -155,6 +161,7 @@ export function Reports() {
     { label: 'Orders', value: String(list.length) },
     { label: 'Average order', value: formatCurrency(list.length ? sales / list.length : 0) },
     { label: 'Paid', value: formatCurrency(paid) },
+    { label: 'Discounts given', value: formatCurrency(discounts) },
     { label: 'Not paid yet', value: formatCurrency(sales - paid) },
     { label: 'GST in sales (5%)', value: formatCurrency(gst) },
     { label: 'Raw material cost', value: formatCurrency(rawCost) },

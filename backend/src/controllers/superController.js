@@ -12,7 +12,7 @@ const { httpError } = require('../utils/tenant');
 
 // Everything here is for the platform owner (role superadmin) only.
 
-const EDITABLE = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'status', 'paidUntil', 'upiId', 'address', 'gstin', 'fssai'];
+const EDITABLE = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'status', 'paidUntil', 'upiId', 'address', 'gstin', 'fssai', 'logoUrl'];
 
 function startOfToday() {
   const d = new Date();
@@ -49,7 +49,7 @@ async function listRestaurants(req, res) {
     User.aggregate([{ $match: { restaurant: { $ne: null } } }, { $group: { _id: '$restaurant', count: { $sum: 1 } } }]),
     Order.aggregate([
       { $match: { createdAt: { $gte: today }, status: { $ne: 'cancelled' } } },
-      { $group: { _id: '$restaurant', count: { $sum: 1 }, revenue: { $sum: '$totalAmount' } } },
+      { $group: { _id: '$restaurant', count: { $sum: 1 }, revenue: { $sum: { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] } } } },
     ]),
     Order.aggregate([{ $group: { _id: '$restaurant', last: { $max: '$createdAt' } } }]),
     ErrorLog.aggregate([
@@ -125,7 +125,7 @@ async function getRestaurant(req, res) {
     MenuItem.countDocuments({ restaurant: restaurant._id }),
     Order.aggregate([
       { $match: { restaurant: restaurant._id, status: 'paid' } },
-      { $group: { _id: null, revenue: { $sum: '$totalAmount' }, orders: { $sum: 1 } } },
+      { $group: { _id: null, revenue: { $sum: { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] } }, orders: { $sum: 1 } } },
     ]),
     ErrorLog.find({ restaurant: restaurant._id }).sort({ createdAt: -1 }).limit(20),
   ]);

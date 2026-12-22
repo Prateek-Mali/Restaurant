@@ -126,14 +126,14 @@ async function getRevenueSummary(req, res) {
   const [totalsResult, revenueByDate, topItems] = await Promise.all([
     Order.aggregate([
       { $match: matchStage },
-      { $group: { _id: null, totalRevenue: { $sum: '$totalAmount' }, orderCount: { $sum: 1 } } },
+      { $group: { _id: null, totalRevenue: { $sum: { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] } }, orderCount: { $sum: 1 } } },
     ]),
     Order.aggregate([
       { $match: matchStage },
       {
         $group: {
           _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
-          revenue: { $sum: '$totalAmount' },
+          revenue: { $sum: { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] } },
           orderCount: { $sum: 1 },
         },
       },

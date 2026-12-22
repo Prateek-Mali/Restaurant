@@ -52,10 +52,16 @@ export function Bill() {
       loadOrders();
     }
 
+    // A split bill settles only some orders: show "paid" only when nothing is left.
     function handlePaymentUpdated() {
-      localStorage.removeItem(`order:${tableId}`);
-      setJustPaid(true);
-      setOrders([]);
+      orderService.getOrdersByTable(tableId).then((all) => {
+        const open = all.filter((o) => UNPAID_STATUSES.has(o.status));
+        setOrders(open);
+        if (!open.length) {
+          localStorage.removeItem(`order:${tableId}`);
+          setJustPaid(true);
+        }
+      });
     }
 
     socket.on('order_status_updated', handleUpdate);
@@ -141,8 +147,6 @@ export function Bill() {
   // Round each tax half to paise, so taxable + CGST + SGST adds up to the total exactly.
   const halfTax = Math.round(((grandTotal - grandTotal / 1.05) / 2) * 100) / 100;
   const taxable = grandTotal - 2 * halfTax;
-  // ponytail: bill no. from the first order id, not a running serial; add a counter if a CA asks.
-  const billNo = `INV-${orders[0]._id.slice(-6).toUpperCase()}`;
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#FAF6F0', fontFamily: "'Public Sans', system-ui, sans-serif" }}>
@@ -151,12 +155,14 @@ export function Bill() {
       <div style={{ flex: 1, overflowY: 'auto', padding: '0 20px 12px', boxSizing: 'border-box' }}>
         <style>{'@media print { .no-print { display: none !important; } }'}</style>
         <div style={{ textAlign: 'center', padding: '4px 0 12px', borderBottom: '1px dashed #E7DCCC', marginBottom: 10, fontSize: 12, color: '#5C5148', lineHeight: 1.5 }}>
+          {info.logoUrl && <img src={info.logoUrl} alt="" style={{ maxHeight: 48, maxWidth: 140, objectFit: 'contain' }} onError={(e) => (e.currentTarget.style.display = 'none')} />}
           <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 16, color: '#2B2420' }}>{restaurantName}</div>
           {info.address && <div>{info.address}</div>}
           {info.gstin && <div>GSTIN: {info.gstin}</div>}
           {info.fssai && <div>FSSAI: {info.fssai}</div>}
           <div>
-            {info.gstin ? 'Tax Invoice' : 'Bill'} {billNo} · {new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+            {/* The bill number is given when the cashier settles; it is on the printed bill. */}
+            Bill (not paid yet) · {new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
           </div>
         </div>
         <div style={{ fontSize: 12, color: '#8C8073', marginBottom: 8 }}>

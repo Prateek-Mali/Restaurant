@@ -39,7 +39,7 @@ export function TakeOrder() {
                 fontFamily: 'inherit',
               }}
             >
-              <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 22, color: '#2B2420' }}>Table {t.tableNumber}</div>
+              <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 22, color: '#2B2420' }}>Table {t.tableNumber}{t.area ? ` · ${t.area}` : ''}</div>
               <div style={{ fontSize: 12, fontWeight: 600, marginTop: 4, color: t.status === 'occupied' ? '#C24A26' : '#3F8F5F' }}>
                 {t.status === 'occupied' ? 'Occupied' : 'Free'}
               </div>

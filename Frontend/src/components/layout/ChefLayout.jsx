@@ -4,7 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 const TABS = [
   { to: '/chef', label: 'Kitchen Display', end: true, roles: ['admin', 'chef', 'waiter'] },
   { to: '/chef/payments', label: 'Payments', end: false, roles: ['admin', 'chef', 'cashier'] },
-  { to: '/chef/tables', label: 'Take order', end: false, roles: ['admin', 'waiter'] },
+  { to: '/chef/tables', label: 'Take order', end: false, roles: ['admin', 'waiter', 'cashier'] },
 ];
 
 export function ChefLayout() {

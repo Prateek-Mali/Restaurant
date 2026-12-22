@@ -5,7 +5,7 @@ import { Btn, C, Card, ErrorText, Field, Modal, PageTitle, StatusBadge, apiMessa
 import { ErrorList } from './Errors';
 import { STAFF_ROLES, roleLabel } from '../../utils/roles';
 
-const DETAIL_FIELDS = ['name', 'city', 'ownerName', 'ownerPhone', 'ownerEmail', 'upiId', 'address', 'gstin', 'fssai'];
+const DETAIL_FIELDS = ['name', 'city', 'ownerName', 'ownerPhone', 'ownerEmail', 'upiId', 'address', 'gstin', 'fssai', 'logoUrl'];
 
 export function RestaurantDetail() {
   const { id } = useParams();
@@ -131,6 +131,7 @@ export function RestaurantDetail() {
               <Field label="FSSAI number" value={form.fssai} onChange={set('fssai')} hint="14 digits" />
             </div>
             <Field label="UPI ID" value={form.upiId} onChange={set('upiId')} hint="Customers pay this on the bill, e.g. name@okaxis. Empty = pay at counter." />
+            <Field label="Logo link" value={form.logoUrl} onChange={set('logoUrl')} hint="https://… image, shown on top of the bill. Empty = no logo." />
             <ErrorText>{saveError}</ErrorText>
             <Btn kind="dark" type="submit" disabled={saveState === 'saving'}>
               {saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved ✓' : 'Save details'}

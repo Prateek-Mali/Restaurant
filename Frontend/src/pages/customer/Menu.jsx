@@ -83,7 +83,7 @@ export function Menu() {
   }
 
   // Paused by the admin or a waiter: customers can look but not order. Staff still can.
-  const paused = table.qrOrdering === false && !['admin', 'waiter'].includes(user?.role);
+  const paused = table.qrOrdering === false && !['admin', 'waiter', 'cashier'].includes(user?.role);
   const q = search.trim().toLowerCase();
   const filteredItems = items.filter(
     (i) =>
