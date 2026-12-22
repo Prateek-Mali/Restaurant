@@ -11,11 +11,13 @@ import { CategoryTabs } from '../../components/customer/CategoryTabs';
 import { MenuItemCard } from '../../components/customer/MenuItemCard';
 import { CartSummaryBar } from '../../components/customer/CartSummaryBar';
 import { ActiveOrderBanner } from '../../components/customer/ActiveOrderBanner';
+import { OptionPicker } from '../../components/customer/OptionPicker';
+import { lineKey } from '../../context/CartContext';
 
 export function Menu() {
   const { tableId } = useParams();
   const navigate = useNavigate();
-  const { lines, totalQuantity, subtotal, addItem, incItem, decItem, clearCart } = useCart();
+  const { lineList, totalQuantity, subtotal, addItem, incItem, decItem, clearCart } = useCart();
   const { hasActiveOrder, latestStatus, total } = useActiveOrder(tableId);
   const { taxonomy, loading: taxonomyLoading } = useMenuTaxonomy();
   const { user } = useAuth();
@@ -26,6 +28,7 @@ export function Menu() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [picking, setPicking] = useState(null); // dish whose size/add-on sheet is open
   const [vegOnly, setVegOnly] = useState(false);
   const [lang, setLang] = useState(() => localStorage.getItem('menuLang') || 'en');
   function switchLang(next) {
@@ -144,15 +147,27 @@ export function Menu() {
             <MenuItemCard
               key={item._id}
               item={item}
-              quantity={lines[item._id]?.quantity || 0}
-              onAdd={paused ? undefined : addItem}
+              quantity={lineList.filter((l) => l.menuItem._id === item._id).reduce((n, l) => n + l.quantity, 0)}
+              onAdd={paused ? undefined : (d) => (d.variants?.length || d.addons?.length ? setPicking(d) : addItem(d))}
               lang={lang}
-              onInc={incItem}
-              onDec={decItem}
+              onInc={() => incItem(lineKey(item))}
+              onDec={() => decItem(lineKey(item))}
             />
           ))
         )}
       </div>
+
+      {picking && (
+        <OptionPicker
+          item={picking}
+          lang={lang}
+          onClose={() => setPicking(null)}
+          onAdd={(d, choice) => {
+            addItem(d, choice);
+            setPicking(null);
+          }}
+        />
+      )}
 
       {totalQuantity > 0 && (
         <CartSummaryBar totalQuantity={totalQuantity} subtotal={subtotal} onClick={() => navigate(`/menu/${tableId}/cart`)} />

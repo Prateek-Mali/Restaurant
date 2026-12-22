@@ -20,6 +20,7 @@ export function VegMark({ isVeg }) {
 export function MenuItemCard({ item, quantity, onAdd, onInc, onDec, lang }) {
   const hi = lang === 'hi';
   const available = item.isAvailable;
+  const hasOptions = item.variants?.length > 0 || item.addons?.length > 0;
 
   return (
     <div style={{ display: 'flex', gap: 12, padding: '14px 0', borderBottom: '1px solid #E7DCCC', opacity: available ? 1 : 0.55 }}>
@@ -90,7 +91,7 @@ export function MenuItemCard({ item, quantity, onAdd, onInc, onDec, lang }) {
           {(hi && item.descriptionHi) || item.description}
         </div>
         <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 14, color: '#DE5B33', marginTop: 2 }}>
-          {formatCurrency(item.price)}
+          {item.variants?.length ? item.variants.map((v) => `${v.name} ${formatCurrency(v.price)}`).join(' · ') : formatCurrency(item.price)}
           {item.stock != null && item.stock <= 5 && (
             <span style={{ marginLeft: 8, fontSize: 11.5, fontWeight: 700, color: '#C24A26' }}>Only {item.stock} left</span>
           )}
@@ -98,7 +99,17 @@ export function MenuItemCard({ item, quantity, onAdd, onInc, onDec, lang }) {
       </div>
 
       <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>
-        {!available || !onAdd ? null : quantity > 0 ? (
+        {!available || !onAdd ? null : hasOptions ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
+            <div
+              onClick={() => onAdd(item)}
+              style={{ width: 32, height: 32, borderRadius: 999, background: '#F2EAE0', color: '#DE5B33', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 19, fontWeight: 600, cursor: 'pointer' }}
+            >
+              +
+            </div>
+            {quantity > 0 && <div style={{ fontSize: 11, fontWeight: 700, color: '#DE5B33' }}>{quantity} added</div>}
+          </div>
+        ) : quantity > 0 ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#F2EAE0', borderRadius: 999, padding: '4px 8px' }}>
             <div
               onClick={() => onDec(item._id)}

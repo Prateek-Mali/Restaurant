@@ -17,30 +17,30 @@ export function CartLineItem({ line, onInc, onDec, onRemove }) {
         }}
       />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 14, color: '#2B2420' }}>{menuItem.name}</div>
-        <div style={{ fontSize: 12, color: '#8C8073', marginTop: 2 }}>{formatCurrency(menuItem.price)} each</div>
-        <div onClick={() => onRemove(menuItem._id)} style={{ fontSize: 11.5, color: '#B3ABA1', marginTop: 4, cursor: 'pointer', textDecoration: 'underline' }}>
+        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 14, color: '#2B2420' }}>{line.label || menuItem.name}</div>
+        <div style={{ fontSize: 12, color: '#8C8073', marginTop: 2 }}>{formatCurrency(line.price)} each</div>
+        <div onClick={() => onRemove(line.key)} style={{ fontSize: 11.5, color: '#B3ABA1', marginTop: 4, cursor: 'pointer', textDecoration: 'underline' }}>
           Remove
         </div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#F2EAE0', borderRadius: 999, padding: '4px 8px' }}>
           <div
-            onClick={() => onDec(menuItem._id)}
+            onClick={() => onDec(line.key)}
             style={{ width: 22, height: 22, borderRadius: 999, background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 700, color: '#2B2420', cursor: 'pointer' }}
           >
             –
           </div>
           <div style={{ fontSize: 13, fontWeight: 700, color: '#2B2420', minWidth: 12, textAlign: 'center' }}>{quantity}</div>
           <div
-            onClick={() => onInc(menuItem._id)}
+            onClick={() => onInc(line.key)}
             style={{ width: 22, height: 22, borderRadius: 999, background: '#DE5B33', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 700, color: '#fff', cursor: 'pointer' }}
           >
             +
           </div>
         </div>
         <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 13.5, color: '#2B2420' }}>
-          {formatCurrency(menuItem.price * quantity)}
+          {formatCurrency(line.price * quantity)}
         </div>
       </div>
     </div>

@@ -19,7 +19,7 @@ export function Cart() {
     try {
       const order = await orderService.placeOrder({
         tableId,
-        items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity })),
+        items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons })),
       });
       localStorage.setItem(`order:${tableId}`, order._id);
       clearCart();
@@ -53,7 +53,7 @@ export function Cart() {
         <>
           <div style={{ flex: 1, overflowY: 'auto', padding: '0 20px 12px', boxSizing: 'border-box' }}>
             {lineList.map((line) => (
-              <CartLineItem key={line.menuItem._id} line={line} onInc={incItem} onDec={decItem} onRemove={removeItem} />
+              <CartLineItem key={line.key} line={line} onInc={incItem} onDec={decItem} onRemove={removeItem} />
             ))}
 
             <div style={{ marginTop: 16, padding: 16, background: '#F2EAE0', borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>

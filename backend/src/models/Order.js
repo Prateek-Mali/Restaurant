@@ -6,6 +6,8 @@ const orderItemSchema = new mongoose.Schema(
     name: { type: String, required: true },
     price: { type: Number, required: true },
     quantity: { type: Number, required: true, min: 1 },
+    // Share of the recipe one plate uses (Half = 0.5). Used for stock and profit.
+    portion: { type: Number, default: 1 },
   },
   { _id: false }
 );
