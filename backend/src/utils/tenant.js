@@ -25,6 +25,8 @@ function assertRestaurantOpen(restaurant) {
 // This turns it into { table, restaurant } and refuses closed restaurants, so a
 // customer can never order from a suspended restaurant or see another one's menu.
 async function resolveTableContext(tableId) {
+  // Plain text only: an object like {"$ne": null} would be run as a search and match any table.
+  if (typeof tableId !== 'string') throw httpError(404, 'Table not found');
   const table = await Table.findOne({ tableId });
   if (!table) throw httpError(404, 'Table not found');
   const restaurant = await Restaurant.findById(table.restaurant);
