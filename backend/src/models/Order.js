@@ -29,6 +29,9 @@ const orderSchema = new mongoose.Schema(
     stockUsed: { type: Boolean, default: false },
     // Set when the cashier settles the bill. All orders of one bill share the number.
     billNo: { type: Number, default: null },
+    // Location check: how far the ordering phone was from the restaurant spot, and its GPS accuracy (metres).
+    distanceM: { type: Number, default: undefined },
+    gpsAccuracyM: { type: Number, default: undefined },
     // Pickup token for orders on a takeaway / counter table (shown on the token screen).
     token: { type: Number, default: undefined },
     // ₹ off the whole bill, saved on the bill's first order only, so summing it over

@@ -3,7 +3,7 @@ const Table = require('../models/Table');
 const Restaurant = require('../models/Restaurant');
 const MenuItem = require('../models/MenuItem');
 const { getIO, kitchenRoom } = require('../config/socket');
-const { resolveTableContext, locationProblem } = require('../utils/tenant');
+const { resolveTableContext, locationProblem, metresBetween } = require('../utils/tenant');
 const { useIngredients } = require('../utils/inventory');
 const { logAction } = require('../utils/activity');
 const { NEW_ORDER, ORDER_STATUS_UPDATED, PAYMENT_UPDATED } = require('../sockets/orderEvents');
@@ -141,7 +141,13 @@ async function placeOrder(req, res) {
   }
 
   const token = TOKEN_AREA.test(table.area || '') ? await nextToken(restaurant._id) : undefined;
-  const order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token });
+  // Keep the phone's distance on the order, so the admin can see where it was placed from.
+  const loc = req.body.location;
+  const hasSpot = restaurant.geoLat != null && Number.isFinite(loc?.lat) && Number.isFinite(loc?.lng);
+  const distanceM = hasSpot ? Math.round(metresBetween(restaurant.geoLat, restaurant.geoLng, loc.lat, loc.lng)) : undefined;
+  const gpsAccuracyM = hasSpot && Number.isFinite(loc.accuracy) ? Math.round(loc.accuracy) : undefined;
+
+  const order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM });
 
   table.status = 'occupied';
   await table.save();

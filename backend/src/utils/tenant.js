@@ -57,4 +57,4 @@ function locationProblem(restaurant, loc) {
   return null;
 }
 
-module.exports = { httpError, assertRestaurantOpen, resolveTableContext, locationProblem, BLOCK_MESSAGES };
+module.exports = { httpError, assertRestaurantOpen, resolveTableContext, locationProblem, metresBetween, BLOCK_MESSAGES };

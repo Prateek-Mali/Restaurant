@@ -118,7 +118,7 @@ export function Dashboard() {
     return {
       id: o._id,
       tableLabel: `Table ${o.table?.tableNumber ?? '—'}`,
-      summary: `${o.items.length} item${o.items.length === 1 ? '' : 's'}`,
+      summary: `${o.items.length} item${o.items.length === 1 ? '' : 's'}${o.distanceM != null ? ` · ${o.distanceM} m away${o.gpsAccuracyM != null ? ` (±${o.gpsAccuracyM} m)` : ''}` : ''}`,
       total: formatCurrency(o.totalAmount),
       statusLabel: o.status[0].toUpperCase() + o.status.slice(1),
       statusBg: bg,
