@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ServerNote } from '../../components/chef/ServerNote';
 import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -16,9 +17,16 @@ export function Payments() {
   const [disc, setDisc] = useState({}); // table id → { type: 'amount' | 'percent', value }
   const [bill, setBill] = useState(null); // last settled bill, shown for printing
   const [error, setError] = useState('');
+  const [offline, setOffline] = useState(false);
 
   function loadTabs() {
-    return orderService.getOpenTabs().then(setTabs);
+    return orderService
+      .getOpenTabs()
+      .then((list) => {
+        setTabs(list);
+        setOffline(false);
+      })
+      .catch(() => setOffline(true));
   }
 
   useEffect(() => {
@@ -103,6 +111,7 @@ export function Payments() {
       <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 26, color: '#2B2420', marginBottom: 4 }}>
         Payments
       </div>
+      <ServerNote show={offline} />
       <div style={{ fontSize: 13, color: '#8C8073', marginBottom: 22 }}>
         Tables with an open bill — confirm here once a customer has paid (cash or otherwise)
       </div>

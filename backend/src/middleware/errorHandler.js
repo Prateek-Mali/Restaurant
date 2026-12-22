@@ -29,6 +29,13 @@ function errorHandler(err, req, res, next) {
     return res.status(400).json({ success: false, message: `Invalid ${err.path}` });
   }
 
+  // Two saves raced on a unique field (same table number, same email): tell the
+  // user it already exists instead of a 500 on the Errors page.
+  if (err.code === 11000) {
+    const field = Object.keys(err.keyValue || {}).filter((k) => k !== 'restaurant')[0] || 'value';
+    return res.status(409).json({ success: false, message: `This ${field} already exists` });
+  }
+
   const statusCode = err.statusCode || (res.statusCode && res.statusCode !== 200 ? res.statusCode : 500);
 
   if (statusCode >= 500) {
@@ -46,7 +53,9 @@ function errorHandler(err, req, res, next) {
 
   res.status(statusCode).json({
     success: false,
-    message: err.message || 'Internal server error',
+    // A server fault's own text (a database message, a stack detail) stays in the
+    // Errors page; users get a plain line.
+    message: statusCode >= 500 && !err.statusCode ? 'Something went wrong. Please try again.' : err.message || 'Internal server error',
     code: err.code,
   });
 }
