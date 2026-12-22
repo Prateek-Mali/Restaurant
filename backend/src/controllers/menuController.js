@@ -30,7 +30,7 @@ async function getMenu(req, res) {
   if (group) filter.group = group;
   if (subgroup) filter.subgroup = subgroup;
 
-  const items = await MenuItem.find(filter).sort(SORT);
+  const items = await MenuItem.find(filter).select('-recipe').sort(SORT); // recipes are the owner's business
   res.json({ success: true, items: items.map(withPath) });
 }
 
@@ -40,9 +40,14 @@ async function getAllMenuItems(req, res) {
   res.json({ success: true, items: items.map(withPath) });
 }
 
+// Keeps only rows with an ingredient and an amount above 0.
+function cleanRecipe(recipe) {
+  return Array.isArray(recipe) ? recipe.filter((r) => r && r.ingredient && Number(r.qty) > 0).map((r) => ({ ingredient: r.ingredient, qty: Number(r.qty) })) : [];
+}
+
 // POST /api/menu — admin-only
 async function createMenuItem(req, res) {
-  const { name, description, price, section, group, subgroup, imageUrl, isAvailable, isVeg, nameHi, descriptionHi, stock } = req.body;
+  const { name, description, price, section, group, subgroup, imageUrl, isAvailable, isVeg, nameHi, descriptionHi, stock, recipe } = req.body;
 
   if (!name || price === undefined || !section || !group) {
     return res.status(400).json({ success: false, message: 'name, price, section and group are required' });
@@ -64,6 +69,7 @@ async function createMenuItem(req, res) {
     nameHi,
     descriptionHi,
     stock,
+    recipe: cleanRecipe(recipe),
   });
 
   res.status(201).json({ success: true, item: withPath(item) });
@@ -83,6 +89,7 @@ async function updateMenuItem(req, res) {
   for (const field of fields) {
     if (req.body[field] !== undefined) item[field] = req.body[field];
   }
+  if (req.body.recipe !== undefined) item.recipe = cleanRecipe(req.body.recipe);
   // Moving an item to a section that takes no subgroup must clear the stale one.
   if (req.body.subgroup === '' || req.body.subgroup === null) item.subgroup = null;
 

@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const Razorpay = require('razorpay');
 const Payment = require('../models/Payment');
 const Order = require('../models/Order');
+const { useIngredients } = require('../utils/inventory');
 const Restaurant = require('../models/Restaurant');
 const { getIO, kitchenRoom } = require('../config/socket');
 const { assertRestaurantOpen } = require('../utils/tenant');
@@ -97,6 +98,7 @@ async function verifyPayment(req, res) {
 
   let order = null;
   if (isValid) {
+    await useIngredients([payment.order]);
     order = await Order.findByIdAndUpdate(payment.order, { status: 'paid' }, { new: true }).populate(
       'table',
       'tableNumber tableId'

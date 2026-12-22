@@ -3,6 +3,7 @@ const Table = require('../models/Table');
 const MenuItem = require('../models/MenuItem');
 const { getIO, kitchenRoom } = require('../config/socket');
 const { resolveTableContext } = require('../utils/tenant');
+const { useIngredients } = require('../utils/inventory');
 const { NEW_ORDER, ORDER_STATUS_UPDATED, PAYMENT_UPDATED } = require('../sockets/orderEvents');
 
 const UNPAID_STATUSES = ['placed', 'preparing', 'ready', 'served'];
@@ -142,6 +143,10 @@ async function updateOrderStatus(req, res) {
   order.status = status;
   await order.save();
 
+  // Cooking started (or later): take its ingredients out of stock, once. A cancel after
+  // this keeps them out, because the food was already made (waste).
+  if (!['placed', 'cancelled'].includes(status)) await useIngredients([order._id]);
+
   // Cancelled: give the portions back to dishes that track stock.
   if (cancelling) {
     await Promise.all(
@@ -216,6 +221,7 @@ async function checkoutTable(req, res) {
   }
 
   const orderIds = orders.map((o) => o._id);
+  await useIngredients(orderIds); // orders settled straight from "placed" were still cooked
   await Order.updateMany({ _id: { $in: orderIds } }, { status: 'paid' });
 
   table.status = 'available';
