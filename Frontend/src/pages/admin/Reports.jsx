@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import orderService from '../../services/orderService';
+import menuService from '../../services/menuService';
+import ingredientService from '../../services/ingredientService';
 import { StatCard } from '../../components/admin/StatCard';
 import { formatCurrency } from '../../utils/formatCurrency';
 
@@ -19,9 +21,22 @@ const title = { fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15
 const row = { display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid #F2EAE0', fontSize: 13.5, color: '#2B2420' };
 const input = { padding: '8px 10px', border: '1px solid #E7DCCC', borderRadius: 10, fontSize: 13.5, background: '#FFFFFF' };
 
+// Raw cost of 1 plate of each dish (menu item id → ₹), from its recipe and today's ingredient costs.
+// ponytail: uses today's costs for old orders too; save the cost on each order if prices swing a lot.
+export async function loadPlateCost() {
+  const [menu, ingredients] = await Promise.all([menuService.getAllMenuItems(), ingredientService.getAll()]);
+  const cost = Object.fromEntries(ingredients.map((i) => [i._id, i.cost || 0]));
+  return Object.fromEntries(menu.map((d) => [d._id, (d.recipe || []).reduce((s, r) => s + r.qty * (cost[r.ingredient] || 0), 0)]));
+}
+
+const net = (amount) => amount / 1.05; // menu prices include 5% GST
+const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
+
 // Totals used by the Reports page and the Excel file. Cancelled orders must already be removed.
-export function summarize(list) {
+// plateCost (from loadPlateCost) adds raw cost and profit; profit = sales without GST − raw cost.
+export function summarize(list, plateCost = {}) {
   const sales = list.reduce((s, o) => s + o.totalAmount, 0);
+  let rawCost = 0;
   const paid = list.filter((o) => o.status === 'paid').reduce((s, o) => s + o.totalAmount, 0);
   const gst = sales - sales / 1.05; // menu prices include 5% GST
   const byDay = {};
@@ -37,15 +52,21 @@ export function summarize(list) {
     byTable[t].orders += 1;
     byTable[t].amount += o.totalAmount;
     o.items.forEach((i) => {
-      byDish[i.name] = byDish[i.name] || { qty: 0, amount: 0 };
+      const c = (plateCost[i.menuItem] || 0) * i.quantity;
+      rawCost += c;
+      byDish[i.name] = byDish[i.name] || { qty: 0, amount: 0, cost: 0 };
       byDish[i.name].qty += i.quantity;
       byDish[i.name].amount += i.price * i.quantity;
+      byDish[i.name].cost += c;
     });
   });
+  Object.values(byDish).forEach((v) => (v.profit = net(v.amount) - v.cost));
   return {
     sales,
     paid,
     gst,
+    rawCost,
+    profit: net(sales) - rawCost,
     days: Object.entries(byDay).sort((a, b) => b[0].localeCompare(a[0])),
     dishes: Object.entries(byDish).sort((a, b) => b[1].amount - a[1].amount),
     tables: Object.entries(byTable).sort((a, b) => b[1].amount - a[1].amount),
@@ -54,8 +75,9 @@ export function summarize(list) {
 
 // One file that opens in Excel: summary, table-wise, dish-wise, day-wise, then every order.
 // ponytail: CSV, so one sheet and no formulas; switch to real .xlsx if owners need tabs.
-export function downloadExcel(list, from, to) {
-  const { sales, paid, gst, days, dishes, tables } = summarize(list);
+export async function downloadExcel(list, from, to) {
+  const plateCost = await loadPlateCost().catch(() => ({}));
+  const { sales, paid, gst, rawCost, profit, days, dishes, tables } = summarize(list, plateCost);
   const money = (n) => n.toFixed(2);
   const lines = [
     [`Sales report ${from} to ${to}`],
@@ -68,12 +90,15 @@ export function downloadExcel(list, from, to) {
     ['Average order', money(list.length ? sales / list.length : 0)],
     ['Paid', money(paid)],
     ['Not paid yet', money(sales - paid)],
+    ['Raw material cost (from recipes)', money(rawCost)],
+    ['Profit (sales without GST - raw cost)', money(profit)],
+    ['Food cost %', pct(rawCost, net(sales))],
     [],
     ['TABLE-WISE', 'Orders', 'Amount'],
     ...tables.map(([t, v]) => [`Table ${t}`, v.orders, money(v.amount)]),
     [],
-    ['DISH-WISE', 'Qty sold', 'Amount'],
-    ...dishes.map(([name, v]) => [name, v.qty, money(v.amount)]),
+    ['DISH-WISE', 'Qty sold', 'Amount', 'Raw cost', 'Profit', 'Food cost %'],
+    ...dishes.map(([name, v]) => [name, v.qty, money(v.amount), money(v.cost), money(v.profit), pct(v.cost, net(v.amount))]),
     [],
     ['DAY BY DAY', 'Orders', 'Amount'],
     ...days.map(([d, v]) => [d, v.orders, money(v.amount)]),
@@ -105,6 +130,12 @@ export function Reports() {
   const [from, setFrom] = useState(daysAgo(6));
   const [to, setTo] = useState(daysAgo(0));
   const [orders, setOrders] = useState(null);
+  const [plateCost, setPlateCost] = useState({});
+  const [sortBy, setSortBy] = useState('amount');
+
+  useEffect(() => {
+    loadPlateCost().then(setPlateCost).catch(() => {});
+  }, []);
 
   useEffect(() => {
     setOrders(null);
@@ -116,7 +147,8 @@ export function Reports() {
   }, [from, to]);
 
   const list = orders || [];
-  const { sales, paid, gst, days, dishes, tables } = summarize(list);
+  const { sales, paid, gst, rawCost, profit, days, dishes, tables } = summarize(list, plateCost);
+  const shownDishes = [...dishes].sort((a, b) => (sortBy === 'cost' ? pct(b[1].cost, net(b[1].amount)) - pct(a[1].cost, net(a[1].amount)) : b[1][sortBy] - a[1][sortBy]));
 
   const cards = [
     { label: 'Total sales', value: formatCurrency(sales) },
@@ -125,12 +157,14 @@ export function Reports() {
     { label: 'Paid', value: formatCurrency(paid) },
     { label: 'Not paid yet', value: formatCurrency(sales - paid) },
     { label: 'GST in sales (5%)', value: formatCurrency(gst) },
+    { label: 'Raw material cost', value: formatCurrency(rawCost) },
+    { label: `Profit (food cost ${pct(rawCost, net(sales))}%)`, value: formatCurrency(profit) },
   ];
 
   return (
     <div>
       <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 24, color: '#2B2420', marginBottom: 4 }}>Reports</div>
-      <div style={{ fontSize: 13, color: '#8C8073', marginBottom: 18 }}>Sales for any dates. Cancelled orders are left out.</div>
+      <div style={{ fontSize: 13, color: '#8C8073', marginBottom: 18 }}>Sales for any dates. Cancelled orders are left out. Profit = sales without GST minus raw material cost from recipes (rent and salaries not included).</div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 20 }}>
         {PRESETS.map(([label, n]) => {
@@ -184,15 +218,35 @@ export function Reports() {
             </div>
 
             <div style={card}>
-              <div style={title}>Dish-wise sales</div>
+              <div style={{ ...title, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ flex: 1 }}>Dish-wise sales &amp; profit</span>
+                <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={{ ...input, padding: '4px 6px', fontSize: 12 }}>
+                  <option value="amount">Top sales</option>
+                  <option value="profit">Top profit</option>
+                  <option value="cost">Highest food cost %</option>
+                </select>
+              </div>
               {dishes.length === 0 && <div style={{ fontSize: 13, color: '#8C8073' }}>No orders in these dates</div>}
-              {dishes.map(([name, v]) => (
-                <div key={name} style={row}>
-                  <span style={{ flex: 1 }}>{name}</span>
-                  <span style={{ color: '#8C8073' }}>{v.qty} sold</span>
-                  <b>{formatCurrency(v.amount)}</b>
-                </div>
-              ))}
+              {shownDishes.map(([name, v]) => {
+                const cp = pct(v.cost, net(v.amount));
+                return (
+                  <div key={name} style={{ ...row, flexWrap: 'wrap' }}>
+                    <span style={{ flex: 1 }}>{name}</span>
+                    <span style={{ color: '#8C8073' }}>{v.qty} sold</span>
+                    <b>{formatCurrency(v.amount)}</b>
+                    <div style={{ width: '100%', fontSize: 12, color: '#8C8073' }}>
+                      {v.cost ? (
+                        <>
+                          Raw {formatCurrency(v.cost)} · Profit <b style={{ color: '#3F8F5F' }}>{formatCurrency(v.profit)}</b> ·{' '}
+                          <span style={{ color: cp > 40 ? '#C24A26' : '#8C8073', fontWeight: cp > 40 ? 700 : 400 }}>Food cost {cp}%</span>
+                        </>
+                      ) : (
+                        'No recipe, so no cost'
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             <div style={card}>

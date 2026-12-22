@@ -16,7 +16,13 @@ export function Ingredients() {
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState('');
 
-  const load = () => ingredientService.getAll().then(setItems).catch(() => setItems([]));
+  const [history, setHistory] = useState([]);
+  const [days, setDays] = useState(30);
+  const loadHistory = (d = days) => ingredientService.history(new Date(Date.now() - d * 864e5).toISOString()).then(setHistory).catch(() => setHistory([]));
+  const load = () => {
+    loadHistory();
+    return ingredientService.getAll().then(setItems).catch(() => setItems([]));
+  };
   useEffect(() => {
     load();
   }, []);
@@ -58,6 +64,14 @@ export function Ingredients() {
     const diff = i.stock - Number(real);
     await ingredientService.update(i._id, { stock: Number(real) });
     if (diff > 0) window.alert(`${qtyText(diff)} ${i.unit} ${i.name} missing ≈ ${formatCurrency(diff * (i.cost || 0))} lost (waste, theft or bigger portions).`);
+    load();
+  }
+
+  async function waste(i) {
+    const qty = window.prompt(`${i.name}: how much was thrown away? (in ${i.unit})`);
+    if (!qty || !(Number(qty) > 0)) return;
+    const note = window.prompt('Reason? (e.g. spoiled, burnt, dropped)') || '';
+    await ingredientService.waste(i._id, Number(qty), note);
     load();
   }
 
@@ -149,10 +163,73 @@ export function Ingredients() {
                 <td style={cell}>{i.supplierName || '—'}{i.supplierPhone ? <div style={{ fontSize: 12, color: '#8C8073' }}>{i.supplierPhone}</div> : null}</td>
                 <td style={{ ...cell, whiteSpace: 'nowrap' }}>
                   <button onClick={() => received(i)} style={btn}>+ Received</button>{' '}
+                  <button onClick={() => waste(i)} style={btn}>Waste</button>{' '}
                   <button onClick={() => count(i)} style={btn}>Count</button>{' '}
                   <button onClick={() => edit(i)} style={btn}>Edit</button>{' '}
                   <button onClick={() => remove(i)} style={{ ...btn, color: '#C24A26' }}>Delete</button>
                 </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <StockHistory history={history} days={days} setDays={(d) => { setDays(d); loadHistory(d); }} />
+    </div>
+  );
+}
+
+const TYPE = { received: ['Received', '#3F8F5F'], waste: ['Waste', '#C24A26'], count: ['Count', '#8C8073'] };
+
+// Purchases, waste and count corrections, with ₹ totals for the chosen period.
+function StockHistory({ history, days, setDays }) {
+  const money = (l) => Math.abs(l.qty) * (l.cost || 0);
+  const sum = (f) => history.filter(f).reduce((s, l) => s + money(l), 0);
+  const cards = [
+    ['Bought', sum((l) => l.type === 'received'), '#3F8F5F'],
+    ['Wasted', sum((l) => l.type === 'waste'), '#C24A26'],
+    ['Missing at count', sum((l) => l.type === 'count' && l.qty < 0), '#C24A26'],
+  ];
+  return (
+    <div style={{ marginTop: 22 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 18, color: '#2B2420', marginRight: 'auto' }}>Purchase &amp; waste history</div>
+        {[7, 30, 90].map((d) => (
+          <button key={d} onClick={() => setDays(d)} style={{ ...btn, background: d === days ? '#2B2420' : '#FFFFFF', color: d === days ? '#FFFFFF' : '#2B2420' }}>
+            Last {d} days
+          </button>
+        ))}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, marginBottom: 12 }}>
+        {cards.map(([label, value, color]) => (
+          <div key={label} style={{ background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 14, padding: 14 }}>
+            <div style={{ fontSize: 12, color: '#8C8073' }}>{label}</div>
+            <div style={{ fontWeight: 800, fontSize: 20, color }}>{formatCurrency(value)}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 16, overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr style={{ textAlign: 'left', fontSize: 11.5, color: '#8C8073', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+              {['When', 'Type', 'Ingredient', 'Qty', '₹', 'Note', 'By'].map((h) => (
+                <th key={h} style={{ padding: '12px 10px', fontWeight: 700 }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {history.length === 0 && (
+              <tr><td style={{ ...cell, color: '#8C8073' }} colSpan={7}>Nothing yet. "+ Received", "Waste" and "Count" show up here.</td></tr>
+            )}
+            {history.map((l) => (
+              <tr key={l._id}>
+                <td style={{ ...cell, whiteSpace: 'nowrap' }}>{new Date(l.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
+                <td style={{ ...cell, fontWeight: 700, color: TYPE[l.type][1] }}>{TYPE[l.type][0]}</td>
+                <td style={cell}>{l.name}</td>
+                <td style={cell}>{l.type === 'count' && l.qty > 0 ? '+' : l.type === 'received' ? '+' : '−'}{qtyText(Math.abs(l.qty))} {l.unit}</td>
+                <td style={cell}>{formatCurrency(money(l))}</td>
+                <td style={{ ...cell, color: '#8C8073' }}>{l.note || '—'}</td>
+                <td style={{ ...cell, color: '#8C8073' }}>{l.by || '—'}</td>
               </tr>
             ))}
           </tbody>

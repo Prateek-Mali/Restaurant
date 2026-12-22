@@ -6,6 +6,8 @@ const ingredientService = {
   update: (id, payload) => api.put(`/ingredients/${id}`, payload).then((r) => r.data.ingredient),
   addStock: (id, qty, cost) => api.patch(`/ingredients/${id}/add`, { qty, cost }).then((r) => r.data.ingredient),
   remove: (id) => api.delete(`/ingredients/${id}`),
+  waste: (id, qty, note) => api.patch(`/ingredients/${id}/waste`, { qty, note }).then((r) => r.data.ingredient),
+  history: (startDate, endDate) => api.get('/ingredients/history', { params: { startDate, endDate } }).then((r) => r.data.history),
 };
 
 export default ingredientService;
