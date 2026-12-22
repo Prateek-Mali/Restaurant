@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import superService from '../../services/superService';
 import { C, Card, PageTitle, ErrorText, apiMessage, rupees } from './ui';
+import { WaveChart, ChartStyle, useChartStyle } from '../../components/admin/WaveChart';
 
 // Earnings of every restaurant: filters on top, the key numbers, one line per restaurant, then a table.
 // Line colours: fixed order, one per restaurant (by when it joined), so a colour never jumps.
@@ -21,6 +22,7 @@ const dayLabel = (d, withYear) => new Date(`${d}T00:00:00`).toLocaleDateString('
 const input = { padding: '9px 10px', border: `1px solid ${C.line}`, borderRadius: 10, fontSize: 'var(--fs-14, 14px)', background: '#fff', fontFamily: 'inherit', color: C.ink };
 
 export function Earnings() {
+  const [chart, setChart] = useChartStyle('earningsChart', 'lines');
   const [[from, to], setRange] = useState(PRESETS[1][1]());
   const [only, setOnly] = useState(''); // '' = all restaurants
   const [data, setData] = useState(null);
@@ -96,9 +98,12 @@ export function Earnings() {
           </div>
 
           <Card style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 17, fontWeight: 700, color: C.ink }}>{sales ? `${rupees(sales)} earned, ${period}` : `No earnings, ${period}`}</div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
+              <div style={{ fontSize: 17, fontWeight: 700, color: C.ink }}>{sales ? `${rupees(sales)} earned, ${period}` : `No earnings, ${period}`}</div>
+              <ChartStyle value={chart} options={[['lines', 'Lines'], ['wave', 'Wave']]} onChange={setChart} />
+            </div>
             <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, margin: '2px 0 12px' }}>Earned per day{lines.length > 1 ? ', one line per restaurant' : ''}. Point at a day to see the amounts.</div>
-            {lines.length > 1 && (
+            {lines.length > 1 && chart !== 'wave' && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginBottom: 10 }}>
                 {lines.map((l) => (
                   <span key={l.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--fs-13, 13px)', color: C.ink }}>
@@ -108,7 +113,11 @@ export function Earnings() {
                 ))}
               </div>
             )}
-            <LineChart days={data.days} lines={lines} />
+            {chart === 'wave' ? (
+              <WaveChart labels={data.days.map((d) => dayLabel(d))} series={lines.map((l) => ({ name: l.name, colour: l.colour, values: l.values }))} format={rupees} height={280} />
+            ) : (
+              <LineChart days={data.days} lines={lines} />
+            )}
           </Card>
 
           <Card style={{ padding: 0, overflowX: 'auto' }}>
