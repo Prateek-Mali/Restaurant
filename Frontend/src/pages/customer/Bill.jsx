@@ -138,8 +138,9 @@ export function Bill() {
   const tableNumber = orders[0].table?.tableNumber;
   // Menu prices include GST, so the total never changes; the bill only shows the split.
   // ponytail: flat 5% (standard restaurant rate); add a per-restaurant rate if a client needs 18%.
-  const taxable = grandTotal / 1.05;
-  const halfTax = (grandTotal - taxable) / 2;
+  // Round each tax half to paise, so taxable + CGST + SGST adds up to the total exactly.
+  const halfTax = Math.round(((grandTotal - grandTotal / 1.05) / 2) * 100) / 100;
+  const taxable = grandTotal - 2 * halfTax;
   // ponytail: bill no. from the first order id, not a running serial; add a counter if a CA asks.
   const billNo = `INV-${orders[0]._id.slice(-6).toUpperCase()}`;
 
@@ -179,15 +180,14 @@ export function Bill() {
         ))}
 
         <div style={{ marginTop: 16, padding: 16, background: '#F2EAE0', borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {info.gstin && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12.5, color: '#5C5148' }}>
+              <div style={{ fontWeight: 700 }}>GST 5% on restaurant service (CGST 2.5% + SGST 2.5%), included in prices</div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Taxable value (SAC 996331)</span><span>{formatCurrency(taxable)}</span></div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>CGST 2.5%</span><span>{formatCurrency(halfTax)}</span></div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>SGST 2.5%</span><span>{formatCurrency(halfTax)}</span></div>
             </div>
-          )}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 15, color: '#2B2420' }}>
-            <span>Total{info.gstin ? ' (incl. GST)' : ''}</span>
+            <span>Total (incl. GST)</span>
             <span>{formatCurrency(grandTotal)}</span>
           </div>
         </div>
