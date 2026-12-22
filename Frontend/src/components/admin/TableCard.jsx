@@ -1,65 +1,69 @@
 import { useState } from 'react';
 
-const qrStripe = 'repeating-linear-gradient(45deg,#2B2420 0px,#2B2420 3px,#F2EAE0 3px,#F2EAE0 6px)';
+// Prints one table's QR as a standee: restaurant name, table number, big QR, "Scan to order".
+export function printQr(table, restaurantName = '') {
+  const w = window.open('', '_blank', 'width=420,height=600');
+  if (!w) return alert('Allow pop-ups to print the QR.');
+  w.document.write(`<!doctype html><title>Table ${table.tableNumber} QR</title>
+<body style="font-family:Inter,system-ui,sans-serif;text-align:center;margin:24px;color:#1F2937">
+<div style="font-size:18px;font-weight:600">${restaurantName.replace(/</g, '&lt;')}</div>
+<div style="font-size:34px;font-weight:700;margin:6px 0 10px">Table ${table.tableNumber}</div>
+<img src="${table.qrCodeUrl}" style="width:260px;height:260px" onload="setTimeout(()=>{print();close()},200)">
+<div style="font-size:16px;margin-top:8px">Scan to see the menu and order</div></body>`);
+  w.document.close();
+}
 
-export function TableCard({ table, onView, onRegenerate, onArea, onDelete }) {
+const iconBtn = { width: 40, height: 40, flexShrink: 0, display: 'grid', placeItems: 'center', border: '1px solid #E5E7EB', borderRadius: 10, background: '#FFFFFF', cursor: 'pointer' };
+const svg = (d, color) => (
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d={d} />
+  </svg>
+);
+
+export function TableCard({ table, restaurantName, onView, onRegenerate, onArea, onDelete }) {
   const [confirmingRegen, setConfirmingRegen] = useState(false);
-  const isAvailable = table.status === 'available';
+  const busy = table.status === 'occupied';
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.4fr 2fr', padding: '14px 20px', borderTop: '1px solid #E7DCCC', alignItems: 'center' }}>
-      <div>
-        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 15, color: '#2B2420' }}>Table {table.tableNumber}</div>
-        <div onClick={() => onArea(table)} title="Set area" style={{ fontSize: 11.5, color: table.area ? '#DE5B33' : '#B3ABA1', fontWeight: 700, cursor: 'pointer', marginTop: 2 }}>
+    <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 14, padding: 18, boxShadow: '0 1px 2px rgba(0,0,0,0.04)', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
+        <div style={{ fontWeight: 600, fontSize: 18, color: '#1F2937' }}>
+          Table {table.tableNumber}
+          {busy && <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 500, color: '#B45309', background: '#FEF3C7', borderRadius: 999, padding: '2px 8px', verticalAlign: 'middle' }}>In use</span>}
+        </div>
+        <div onClick={() => onArea(table)} title="Change area" style={{ fontSize: 13, color: table.area ? '#4B5563' : '#9CA3AF', cursor: 'pointer' }}>
           {table.area || '+ Area'}
         </div>
       </div>
-      <div
-        style={{
-          fontSize: 11.5,
-          fontWeight: 700,
-          padding: '3px 8px',
-          borderRadius: 999,
-          display: 'inline-block',
-          background: isAvailable ? '#DFF3E7' : '#FDF0DC',
-          color: isAvailable ? '#3F8F5F' : '#B8862C',
-          width: 'fit-content',
-        }}
-      >
-        {isAvailable ? 'Available' : 'Occupied'}
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div style={{ width: 36, height: 36, borderRadius: 8, background: qrStripe, cursor: 'pointer' }} onClick={() => onView(table)} />
-        <div style={{ fontFamily: 'monospace', fontSize: 11, color: '#8C8073' }}>{table.tableId.slice(0, 8)}</div>
+
+      <div onClick={() => onView(table)} title="Open bigger / download" style={{ alignSelf: 'center', border: '1px solid #EEEEEE', borderRadius: 12, padding: 10, cursor: 'pointer', marginBottom: 14 }}>
+        <img src={table.qrCodeUrl} alt={`QR for table ${table.tableNumber}`} style={{ width: 128, height: 128, display: 'block' }} />
       </div>
 
       {confirmingRegen ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#FCE3D6', borderRadius: 10, padding: '8px 12px' }}>
-          <div style={{ fontSize: 12, color: '#C24A26', fontWeight: 600 }}>Old QR will stop working —</div>
-          <div
-            onClick={() => {
-              onRegenerate(table._id);
-              setConfirmingRegen(false);
-            }}
-            style={{ fontSize: 12, fontWeight: 800, color: '#fff', background: '#DE5B33', padding: '5px 10px', borderRadius: 7, cursor: 'pointer' }}
-          >
-            Regenerate
-          </div>
-          <div onClick={() => setConfirmingRegen(false)} style={{ fontSize: 12, fontWeight: 700, color: '#8C8073', cursor: 'pointer' }}>
-            Cancel
+        <div style={{ background: '#FEF2F2', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: '#991B1B' }}>
+          The old printed QR will stop working.
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <button onClick={() => { onRegenerate(table._id); setConfirmingRegen(false); }} style={{ flex: 1, padding: 8, border: 0, borderRadius: 8, background: '#DC2626', color: '#fff', fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>
+              Make new QR
+            </button>
+            <button onClick={() => setConfirmingRegen(false)} style={{ flex: 1, padding: 8, border: '1px solid #E5E7EB', borderRadius: 8, background: '#fff', color: '#374151', cursor: 'pointer', fontFamily: 'inherit' }}>
+              Cancel
+            </button>
           </div>
         </div>
       ) : (
-        <div style={{ display: 'flex', gap: 16 }}>
-          <div onClick={() => onView(table)} style={{ fontSize: 12.5, fontWeight: 700, color: '#2B2420', cursor: 'pointer', textDecoration: 'underline' }}>
-            View
-          </div>
-          <div onClick={() => setConfirmingRegen(true)} style={{ fontSize: 12.5, fontWeight: 700, color: '#B3ABA1', cursor: 'pointer', textDecoration: 'underline' }}>
-            Regenerate
-          </div>
-          <div onClick={() => onDelete(table._id)} style={{ fontSize: 12.5, fontWeight: 700, color: '#B3ABA1', cursor: 'pointer', textDecoration: 'underline' }}>
-            Delete
-          </div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
+          <button onClick={() => printQr(table, restaurantName)} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 40, border: '1px solid #E5E7EB', borderRadius: 10, background: '#FFFFFF', color: '#374151', fontWeight: 500, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
+            {svg('M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z', '#374151')}
+            Print
+          </button>
+          <button onClick={() => setConfirmingRegen(true)} title="New QR (old one stops working)" style={iconBtn}>
+            {svg('M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5', '#6B7280')}
+          </button>
+          <button onClick={() => onDelete(table)} title="Delete table" style={iconBtn}>
+            {svg('M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6', '#DC2626')}
+          </button>
         </div>
       )}
     </div>

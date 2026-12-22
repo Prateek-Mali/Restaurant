@@ -49,43 +49,53 @@ export function LocationSetting() {
     );
   }
 
-  const btn = { padding: '8px 12px', borderRadius: 10, border: '1px solid #E7DCCC', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' };
+  const btn = { padding: '9px 14px', borderRadius: 10, border: '1px solid #D1D5DB', background: '#fff', color: '#374151', fontWeight: 500, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' };
+  const r = Number(radius) || 100;
+  const circle = 60 + (Math.min(1000, Math.max(30, r)) / 1000) * 120; // 60–180 px, grows with the distance
   return (
-    <div style={{ background: '#fff', border: '1px solid #E7DCCC', borderRadius: 14, padding: '14px 18px', marginBottom: 20 }}>
-      <div style={{ fontWeight: 700, fontSize: 14, color: '#2B2420' }}>Location check: {on ? `ON, within ${loc.radius} m` : 'OFF'}</div>
-      <div style={{ fontSize: 12.5, color: '#8C8073', margin: '2px 0 10px' }}>
-        {on
-          ? 'Customers can order from the QR only when their phone is near the restaurant. Staff are never checked.'
-          : 'Stop orders from people who are not in the restaurant. Stand inside the restaurant with your phone and press the button.'}
-        {on && (
-          <>
-            {' '}
-            <a href={`https://maps.google.com/?q=${loc.lat},${loc.lng}`} target="_blank" rel="noreferrer" style={{ color: '#DE5B33' }}>
+    <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', background: '#fff', border: '1px solid #E5E7EB', borderRadius: 14, padding: 20, marginBottom: 26, boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
+      <div style={{ flex: '1 1 300px', minHeight: 190, borderRadius: 12, border: '1px solid #E5E7EB', background: '#F1F5F9', backgroundImage: 'linear-gradient(#E2E8F0 1px, transparent 1px), linear-gradient(90deg, #E2E8F0 1px, transparent 1px)', backgroundSize: '32px 32px', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>
+        <div style={{ width: circle, height: circle, borderRadius: '50%', background: on ? 'rgba(220,38,38,0.12)' : 'rgba(107,114,128,0.10)', border: `2px solid ${on ? '#DC2626' : '#9CA3AF'}`, display: 'grid', placeItems: 'center', transition: 'width .2s, height .2s' }}>
+          <div style={{ width: 34, height: 34, borderRadius: '50%', background: on ? '#DC2626' : '#9CA3AF', display: 'grid', placeItems: 'center' }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ flex: '1 1 340px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ fontWeight: 600, fontSize: 19, color: '#1F2937' }}>QR ordering location check</div>
+          <span style={{ fontSize: 12.5, fontWeight: 500, borderRadius: 999, padding: '2px 9px', background: on ? '#DCFCE7' : '#F3F4F6', color: on ? '#15803D' : '#6B7280' }}>{on ? 'ON' : 'OFF'}</span>
+        </div>
+        <div style={{ fontSize: 14.5, color: '#4B5563', lineHeight: 1.55, margin: '6px 0 16px' }}>
+          {on ? 'Customers can order from the QR only when their phone is within this distance. Staff are never checked. ' : 'Stop orders from people who are not in the restaurant. Stand inside the restaurant with your phone and press the button. '}
+          {on && (
+            <a href={`https://maps.google.com/?q=${loc.lat},${loc.lng}`} target="_blank" rel="noreferrer" style={{ color: '#DC2626' }}>
               See saved spot on map
             </a>
-          </>
-        )}
+          )}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16 }}>
+          <input type="range" min={30} max={1000} step={10} value={r} onChange={(e) => setRadius(e.target.value)} style={{ flex: 1, accentColor: '#DC2626' }} />
+          <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 15, color: '#1F2937', minWidth: 64, textAlign: 'right' }}>{r} m</div>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button disabled={busy} onClick={useHere} style={{ ...btn, background: '#1F2937', color: '#fff', border: 0 }}>
+            {busy ? 'Getting location…' : on ? 'Update to my current spot' : 'Use my current spot'}
+          </button>
+          {on && (
+            <>
+              <button disabled={busy || r === loc.radius} onClick={() => save({ lat: loc.lat, lng: loc.lng, radius: r })} style={btn}>
+                Save distance
+              </button>
+              <button disabled={busy} onClick={() => save({ off: true })} style={btn}>
+                Turn off
+              </button>
+            </>
+          )}
+        </div>
+        {msg && <div style={{ fontSize: 13.5, color: '#4B5563', marginTop: 10 }}>{msg}</div>}
       </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <label style={{ fontSize: 13, color: '#5C524A' }}>
-          Allowed distance{' '}
-          <input type="number" min={30} max={1000} step={10} value={radius} onChange={(e) => setRadius(e.target.value)} style={{ ...btn, width: 80, fontWeight: 400 }} /> m
-        </label>
-        <button disabled={busy} onClick={useHere} style={{ ...btn, background: '#2B2420', color: '#fff', border: 0 }}>
-          {busy ? 'Getting location…' : on ? 'Update to my current spot' : 'Use my current spot'}
-        </button>
-        {on && (
-          <>
-            <button disabled={busy || Number(radius) === loc.radius} onClick={() => save({ lat: loc.lat, lng: loc.lng, radius: Number(radius) })} style={btn}>
-              Save distance
-            </button>
-            <button disabled={busy} onClick={() => save({ off: true })} style={btn}>
-              Turn off
-            </button>
-          </>
-        )}
-      </div>
-      {msg && <div style={{ fontSize: 12.5, color: '#5C524A', marginTop: 8 }}>{msg}</div>}
     </div>
   );
 }

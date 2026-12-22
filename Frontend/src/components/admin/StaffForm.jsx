@@ -3,7 +3,7 @@ export function StaffForm({ form, onChange, onCancel, onSave, saving, error }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.35)', display: 'flex', justifyContent: 'flex-end', zIndex: 50 }}>
       <div style={{ background: '#FFFFFF', height: '100vh', width: 400, maxWidth: '92vw', padding: 28, boxSizing: 'border-box', overflowY: 'auto', boxShadow: '-8px 0 30px rgba(0,0,0,0.12)' }}>
-        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 18, color: '#2B2420', marginBottom: 18 }}>
+        <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 700, fontSize: 18, color: '#1F2937', marginBottom: 18 }}>
           Add staff member
         </div>
 
@@ -36,12 +36,12 @@ export function StaffForm({ form, onChange, onCancel, onSave, saving, error }) {
           </Field>
         </div>
 
-        {error && <div style={{ marginTop: 14, fontSize: 13, color: '#C24A26', fontWeight: 600 }}>{error}</div>}
+        {error && <div style={{ marginTop: 14, fontSize: 13, color: '#B91C1C', fontWeight: 600 }}>{error}</div>}
 
         <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
           <div
             onClick={onCancel}
-            style={{ flex: 1, textAlign: 'center', padding: 13, borderRadius: 12, border: '1px solid #E7DCCC', fontWeight: 700, fontSize: 14, color: '#2B2420', cursor: 'pointer' }}
+            style={{ flex: 1, textAlign: 'center', padding: 13, borderRadius: 12, border: '1px solid #E5E7EB', fontWeight: 600, fontSize: 14, color: '#1F2937', cursor: 'pointer' }}
           >
             Cancel
           </div>
@@ -52,9 +52,9 @@ export function StaffForm({ form, onChange, onCancel, onSave, saving, error }) {
               textAlign: 'center',
               padding: 13,
               borderRadius: 12,
-              background: saving ? '#E7DCCC' : '#DE5B33',
-              color: saving ? '#8C8073' : '#fff',
-              fontWeight: 800,
+              background: saving ? '#E5E7EB' : '#DC2626',
+              color: saving ? '#6B7280' : '#fff',
+              fontWeight: 700,
               fontSize: 14,
               cursor: saving ? 'default' : 'pointer',
             }}
@@ -70,7 +70,7 @@ export function StaffForm({ form, onChange, onCancel, onSave, saving, error }) {
 function Field({ label, children }) {
   return (
     <div>
-      <div style={{ fontSize: 12, fontWeight: 700, color: '#8C8073', marginBottom: 6 }}>{label}</div>
+      <div style={{ fontSize: 12, fontWeight: 600, color: '#6B7280', marginBottom: 6 }}>{label}</div>
       {children}
     </div>
   );
@@ -81,8 +81,8 @@ const inputStyle = {
   boxSizing: 'border-box',
   padding: '11px 12px',
   borderRadius: 10,
-  border: '1px solid #E7DCCC',
+  border: '1px solid #E5E7EB',
   fontSize: 14,
   fontFamily: "'Public Sans', sans-serif",
-  color: '#2B2420',
+  color: '#1F2937',
 };

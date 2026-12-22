@@ -9,7 +9,7 @@ import { useAuth } from '../../hooks/useAuth';
 import '../../styles/chef.css';
 
 const COLUMN_DEFS = [
-  { key: 'placed', label: 'New', color: '#FF6B45' },
+  { key: 'placed', label: 'New', color: '#EF4444' },
   { key: 'preparing', label: 'Preparing', color: '#5FA8E0' },
   { key: 'ready', label: 'Ready', color: '#4ADE80' },
 ];
@@ -135,15 +135,15 @@ export function KitchenDashboard() {
   }));
 
   return (
-    <div style={{ width: '100%', fontFamily: "'Public Sans', system-ui, sans-serif" }}>
-      <div style={{ background: '#1E1812', minHeight: 'calc(100vh - 60px)', padding: '28px 32px 40px', boxSizing: 'border-box' }}>
+    <div style={{ width: '100%', fontFamily: "Inter, system-ui, sans-serif" }}>
+      <div style={{ background: '#111111', minHeight: 'calc(100vh - 60px)', padding: '28px 32px 40px', boxSizing: 'border-box' }}>
         <ServerNote show={offline} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
           <div>
-            <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 26, color: '#FDFBF8' }}>
+            <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 26, color: '#FFFFFF' }}>
               Kitchen Display
             </div>
-            <div style={{ fontSize: 13, color: '#A89C8E', marginTop: 2 }}>
+            <div style={{ fontSize: 13, color: '#A3A3A3', marginTop: 2 }}>
               Oldest orders float to the top of each column
             </div>
           </div>
@@ -155,14 +155,14 @@ export function KitchenDashboard() {
                 localStorage.setItem('kdsStation', e.target.value);
               }}
               title="Show only this station's dishes"
-              style={{ marginRight: 14, padding: '5px 8px', borderRadius: 8, background: '#2B2420', color: '#D8CFC4', border: '1px solid #3A3029', fontSize: 13 }}
+              style={{ marginRight: 14, padding: '5px 8px', borderRadius: 8, background: '#111111', color: '#D1D5DB', border: '1px solid #2A2A2A', fontSize: 13 }}
             >
               <option value="">All stations</option>
               {[...new Set(['Kitchen', station, ...orders.flatMap((o) => o.items.map(stationOf))].filter(Boolean))].map((s) => (
                 <option key={s} value={s}>{s}</option>
               ))}
             </select>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginRight: 16, fontSize: 13, color: '#D8CFC4', cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginRight: 16, fontSize: 13, color: '#D1D5DB', cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={autoKot}
@@ -189,7 +189,7 @@ export function KitchenDashboard() {
         </div>
 
         {loading ? (
-          <div style={{ color: '#A89C8E', fontSize: 14 }}>Loading orders…</div>
+          <div style={{ color: '#A3A3A3', fontSize: 14 }}>Loading orders…</div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 20 }}>
             {columns.map((col) => (

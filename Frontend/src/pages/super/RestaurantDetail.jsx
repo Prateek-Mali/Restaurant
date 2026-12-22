@@ -102,7 +102,7 @@ export function RestaurantDetail() {
         ].map(([label, value]) => (
           <Card key={label} style={{ padding: 16 }}>
             <div style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>{label}</div>
-            <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 20, color: C.ink, marginTop: 4 }}>{value}</div>
+            <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 20, color: C.ink, marginTop: 4 }}>{value}</div>
           </Card>
         ))}
       </div>
@@ -203,7 +203,7 @@ function ShareLogin({ restaurant, admin }) {
   return (
     <Card>
       <SectionTitle>Share login link with owner</SectionTitle>
-      <div style={{ fontSize: 13.5, color: C.ink, background: '#F6F1EA', borderRadius: 10, padding: '10px 12px', wordBreak: 'break-all', marginBottom: 12 }}>{link}</div>
+      <div style={{ fontSize: 13.5, color: C.ink, background: '#F5F5F5', borderRadius: 10, padding: '10px 12px', wordBreak: 'break-all', marginBottom: 12 }}>{link}</div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <Btn kind="dark" onClick={copy}>{copied ? 'Copied ✓' : 'Copy link + email'}</Btn>
         {phone && (
@@ -218,7 +218,7 @@ function ShareLogin({ restaurant, admin }) {
 }
 
 function SectionTitle({ children }) {
-  return <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 15, color: C.ink, marginBottom: 12 }}>{children}</div>;
+  return <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 15, color: C.ink, marginBottom: 12 }}>{children}</div>;
 }
 
 function AddLogin({ restaurantId, onClose, onDone }) {

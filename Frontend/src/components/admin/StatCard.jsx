@@ -1,11 +1,12 @@
-export function StatCard({ label, value, delta }) {
+// tone: 'good' (green), 'bad' (red) or 'muted' for the small line under the number.
+const TONE = { good: '#15803D', bad: '#DC2626', muted: '#6B7280' };
+
+export function StatCard({ label, value, delta, tone = 'good' }) {
   return (
-    <div style={{ background: '#FFFFFF', border: '1px solid #E7DCCC', borderRadius: 16, padding: 20 }}>
-      <div style={{ fontSize: 12.5, color: '#8C8073', fontWeight: 600 }}>{label}</div>
-      <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 28, color: '#2B2420', marginTop: 8 }}>
-        {value}
-      </div>
-      {delta && <div style={{ fontSize: 12, color: '#3F8F5F', fontWeight: 700, marginTop: 6 }}>{delta}</div>}
+    <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 14, padding: '18px 20px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
+      <div style={{ fontSize: 13, color: '#4B5563', fontWeight: 500 }}>{label}</div>
+      <div style={{ fontWeight: 600, fontSize: 30, letterSpacing: '-0.02em', color: '#1F2937', marginTop: 6 }}>{value}</div>
+      {delta && <div style={{ fontSize: 13, color: TONE[tone], fontWeight: 500, marginTop: 6 }}>{delta}</div>}
     </div>
   );
 }
