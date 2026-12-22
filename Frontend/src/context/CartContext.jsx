@@ -12,12 +12,19 @@ export function lineKey(menuItem, variant, addons = []) {
 export function CartProvider({ children }) {
   const [lines, setLines] = useState({});
 
-  function addItem(menuItem, choice = {}) {
-    const addons = choice.addons || [];
+  // replaceKey: the cart line being edited. It is swapped for the new choice, keeping its
+  // quantity; if the new choice is already in the cart the two lines join.
+  function addItem(menuItem, choice = {}, replaceKey) {
+    // Keep add-ons in menu order so the same picks always make the same line.
+    const addons = (menuItem.addons || []).map((a) => a.name).filter((n) => (choice.addons || []).includes(n));
     const variant = menuItem.variants?.find((v) => v.name === choice.variant);
     const extras = (menuItem.addons || []).filter((a) => addons.includes(a.name));
     const key = lineKey(menuItem, variant?.name, addons);
-    setLines((prev) => ({
+    setLines((all) => {
+      const moved = replaceKey ? all[replaceKey]?.quantity || 1 : 1;
+      const prev = { ...all };
+      if (replaceKey) delete prev[replaceKey];
+      return {
       ...prev,
       [key]: {
         key,
@@ -26,9 +33,10 @@ export function CartProvider({ children }) {
         addons,
         label: [variant ? `${menuItem.name} (${variant.name})` : menuItem.name, extras.length ? `+ ${addons.join(', ')}` : ''].join(' ').trim(),
         price: (variant ? variant.price : menuItem.price) + extras.reduce((s, a) => s + a.price, 0),
-        quantity: (prev[key]?.quantity || 0) + 1,
+        quantity: (prev[key]?.quantity || 0) + moved,
       },
-    }));
+      };
+    });
   }
 
   function incItem(key) {

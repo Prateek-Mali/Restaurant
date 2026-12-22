@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { formatCurrency } from '../../utils/formatCurrency';
 
 // Bottom sheet for a dish with sizes and/or add-ons: pick one size, tick any add-ons.
-export function OptionPicker({ item, lang, onAdd, onClose }) {
+export function OptionPicker({ item, lang, onAdd, onClose, initial, buttonLabel = 'Add to cart' }) {
   const variants = item.variants || [];
   const addons = item.addons || [];
-  const [variant, setVariant] = useState(variants[0]?.name);
-  const [picked, setPicked] = useState([]);
+  const [variant, setVariant] = useState(initial?.variant ?? variants[0]?.name);
+  const [picked, setPicked] = useState(initial?.addons || []);
 
   const base = variants.length ? variants.find((v) => v.name === variant)?.price || 0 : item.price;
   const total = base + addons.filter((a) => picked.includes(a.name)).reduce((s, a) => s + a.price, 0);
@@ -55,7 +55,7 @@ export function OptionPicker({ item, lang, onAdd, onClose }) {
           onClick={() => onAdd(item, { variant, addons: picked })}
           style={{ marginTop: 18, background: '#DE5B33', color: '#fff', textAlign: 'center', padding: 15, borderRadius: 14, fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 15, cursor: 'pointer' }}
         >
-          Add to cart · {formatCurrency(total)}
+          {buttonLabel} · {formatCurrency(total)}
         </div>
       </div>
     </div>

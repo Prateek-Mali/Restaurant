@@ -4,12 +4,14 @@ import orderService from '../../services/orderService';
 import { useCart } from '../../hooks/useCart';
 import { CustomerHeader } from '../../components/layout/CustomerHeader';
 import { CartLineItem } from '../../components/customer/CartLineItem';
+import { OptionPicker } from '../../components/customer/OptionPicker';
 import { formatCurrency } from '../../utils/formatCurrency';
 
 export function Cart() {
   const { tableId } = useParams();
   const navigate = useNavigate();
-  const { lineList, subtotal, incItem, decItem, removeItem, clearCart } = useCart();
+  const { lineList, subtotal, addItem, incItem, decItem, removeItem, clearCart } = useCart();
+  const [editing, setEditing] = useState(null); // cart line whose size/add-ons are being changed
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
 
@@ -53,7 +55,7 @@ export function Cart() {
         <>
           <div style={{ flex: 1, overflowY: 'auto', padding: '0 20px 12px', boxSizing: 'border-box' }}>
             {lineList.map((line) => (
-              <CartLineItem key={line.key} line={line} onInc={incItem} onDec={decItem} onRemove={removeItem} />
+              <CartLineItem key={line.key} line={line} onInc={incItem} onDec={decItem} onRemove={removeItem} onEdit={setEditing} />
             ))}
 
             <div style={{ marginTop: 16, padding: 16, background: '#F2EAE0', borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -85,6 +87,19 @@ export function Cart() {
             </div>
           </div>
         </>
+      )}
+      {editing && (
+        <OptionPicker
+          item={editing.menuItem}
+          lang={localStorage.getItem('menuLang') || 'en'}
+          initial={{ variant: editing.variant, addons: editing.addons }}
+          buttonLabel="Update"
+          onClose={() => setEditing(null)}
+          onAdd={(d, choice) => {
+            addItem(d, choice, editing.key);
+            setEditing(null);
+          }}
+        />
       )}
     </div>
   );
