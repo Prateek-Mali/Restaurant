@@ -1,19 +1,19 @@
 // Small building blocks for the super admin panel, in the app's existing palette.
 
 export const C = {
-  bg: '#F7F7F7',
+  bg: 'var(--bg, #F7F7F7)',
   card: '#FFFFFF',
-  line: '#E5E7EB',
-  ink: '#111111',
-  body: '#374151',
-  muted: '#6B7280',
-  accent: '#DC2626',
-  accentSoft: '#FEECEC',
-  accentInk: '#B91C1C',
-  good: '#15803D',
-  goodSoft: '#DCFCE7',
-  warnSoft: '#FFF1D6',
-  warnInk: '#9A6A00',
+  line: 'var(--border, #E5E7EB)',
+  ink: 'var(--text, #111111)',
+  body: 'var(--muted, #374151)',
+  muted: 'var(--muted, #6B7280)',
+  accent: 'var(--accent, #DC2626)',
+  accentSoft: 'var(--accent-light, #FEECEC)',
+  accentInk: 'var(--accent-dark, #B91C1C)',
+  good: 'var(--green, #15803D)',
+  goodSoft: 'var(--green-bg, #DCFCE7)',
+  warnSoft: 'var(--amber-bg, #FFF1D6)',
+  warnInk: 'var(--amber, #9A6A00)',
 };
 
 export function PageTitle({ title, subtitle, action }) {

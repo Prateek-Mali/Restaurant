@@ -71,9 +71,9 @@ function Strip({ children }) {
 // Each level is visually quieter than the one above it, so the hierarchy reads at a
 // glance instead of looking like three identical rows of buttons.
 const VARIANTS = {
-  section: { on: { bg: '#1F1A17', fg: '#fff', bd: '#1F1A17' }, off: { bg: '#FFFFFF', fg: '#1F1A17', bd: '#E2D9CD' }, size: 15, weight: 500, pad: '10px 16px' },
-  group: { on: { bg: '#FEF2F2', fg: '#B91C1C', bd: '#FECACA' }, off: { bg: 'transparent', fg: '#57534E', bd: '#EDE6DC' }, size: 14, weight: 500, pad: '7px 13px' },
-  sub: { on: { bg: '#F5EFE7', fg: '#1F1A17', bd: 'transparent' }, off: { bg: 'transparent', fg: '#6B6259', bd: 'transparent' }, size: 13.5, weight: 400, pad: '5px 10px' },
+  section: { on: { bg: 'var(--text, #1F1A17)', fg: '#fff', bd: 'var(--text, #1F1A17)' }, off: { bg: '#FFFFFF', fg: 'var(--text, #1F1A17)', bd: 'var(--border, #E2D9CD)' }, size: 15, weight: 500, pad: '10px 16px' },
+  group: { on: { bg: 'var(--accent-light, #FEF2F2)', fg: 'var(--accent-dark, #B91C1C)', bd: 'var(--border, #FECACA)' }, off: { bg: 'transparent', fg: 'var(--muted, #57534E)', bd: 'var(--border, #EDE6DC)' }, size: 14, weight: 500, pad: '7px 13px' },
+  sub: { on: { bg: 'var(--soft, #F5EFE7)', fg: 'var(--text, #1F1A17)', bd: 'transparent' }, off: { bg: 'transparent', fg: 'var(--muted, #6B6259)', bd: 'transparent' }, size: 13.5, weight: 400, pad: '5px 10px' },
 };
 
 function Chip({ active, onClick, children, variant }) {

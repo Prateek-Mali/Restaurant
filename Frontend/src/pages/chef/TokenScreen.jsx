@@ -35,17 +35,17 @@ export function TokenScreen() {
       <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 40, color, marginBottom: 24 }}>{title}</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
         {list.map((o) => (
-          <div key={o._id} style={{ minWidth: 150, padding: '18px 26px', borderRadius: 20, background: color === '#4ADE80' ? '#123321' : '#111111', color: '#FFFFFF', fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 72, textAlign: 'center' }}>
+          <div key={o._id} style={{ minWidth: 150, padding: '18px 26px', borderRadius: 20, background: color === '#4ADE80' ? '#123321' : 'var(--text, #111111)', color: '#FFFFFF', fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 72, textAlign: 'center' }}>
             {o.token}
           </div>
         ))}
-        {!list.length && <div style={{ color: '#6B7280', fontSize: 24 }}>—</div>}
+        {!list.length && <div style={{ color: 'var(--muted, #6B7280)', fontSize: 24 }}>—</div>}
       </div>
     </div>
   );
 
   return (
-    <div style={{ minHeight: '100vh', background: '#111111', display: 'flex', fontFamily: "Inter, system-ui, sans-serif" }}>
+    <div style={{ minHeight: '100vh', background: 'var(--text, #111111)', display: 'flex', fontFamily: "Inter, system-ui, sans-serif" }}>
       {col('Preparing', orders.filter((o) => o.status !== 'ready'), '#F5C26B')}
       <div style={{ width: 2, background: '#2A2A2A' }} />
       {col('Ready to collect', orders.filter((o) => o.status === 'ready'), '#4ADE80')}

@@ -203,7 +203,7 @@ function ShareLogin({ restaurant, admin }) {
   return (
     <Card>
       <SectionTitle>Share login link with owner</SectionTitle>
-      <div style={{ fontSize: 13.5, color: C.ink, background: '#F5F5F5', borderRadius: 10, padding: '10px 12px', wordBreak: 'break-all', marginBottom: 12 }}>{link}</div>
+      <div style={{ fontSize: 13.5, color: C.ink, background: 'var(--soft, #F5F5F5)', borderRadius: 10, padding: '10px 12px', wordBreak: 'break-all', marginBottom: 12 }}>{link}</div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <Btn kind="dark" onClick={copy}>{copied ? 'Copied ✓' : 'Copy link + email'}</Btn>
         {phone && (

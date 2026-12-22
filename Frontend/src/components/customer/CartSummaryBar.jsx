@@ -10,7 +10,7 @@ export function CartSummaryBar({ totalQuantity, subtotal, onClick }) {
         right: 16,
         bottom: 16,
         margin: '0 16px 16px',
-        background: '#1F1A17',
+        background: 'var(--text, #1F1A17)',
         borderRadius: 16,
         padding: '14px 18px',
         display: 'flex',

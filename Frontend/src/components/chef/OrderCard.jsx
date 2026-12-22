@@ -34,7 +34,7 @@ export function OrderCard({ order, now, isNew, onAdvance, station }) {
               style={{
                 display: 'inline-block',
                 background: '#EF4444',
-                color: '#111111',
+                color: 'var(--text, #111111)',
                 fontSize: 10,
                 fontWeight: 800,
                 letterSpacing: 0.4,
@@ -52,7 +52,7 @@ export function OrderCard({ order, now, isNew, onAdvance, station }) {
         </div>
         <div
           style={{
-            background: '#111111',
+            background: 'var(--text, #111111)',
             color: elapsedColor,
             fontWeight: 800,
             fontSize: 13,
@@ -67,7 +67,7 @@ export function OrderCard({ order, now, isNew, onAdvance, station }) {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 16 }}>
         {order.items.filter((it) => !station || stationOf(it) === station).map((it, idx) => (
-          <div key={idx} style={{ fontSize: 14.5, color: '#D1D5DB' }}>
+          <div key={idx} style={{ fontSize: 14.5, color: 'var(--border-strong, #D1D5DB)' }}>
             {it.quantity}× {it.name}
           </div>
         ))}
@@ -84,7 +84,7 @@ export function OrderCard({ order, now, isNew, onAdvance, station }) {
           onClick={() => onAdvance(order._id, action.next)}
           style={{
             background: action.bg,
-            color: '#111111',
+            color: 'var(--text, #111111)',
             textAlign: 'center',
             padding: 15,
             borderRadius: 12,

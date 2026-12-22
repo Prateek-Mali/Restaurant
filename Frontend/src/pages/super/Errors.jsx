@@ -38,7 +38,7 @@ export function ErrorList({ errors, showRestaurant }) {
         {e.source === 'process' ? 'Background crash' : `${e.method} ${e.path} · ${e.statusCode}`}
       </div>
       {open === e._id && e.stack && (
-        <pre style={{ fontSize: 11.5, background: '#F5F5F5', padding: 12, borderRadius: 8, overflowX: 'auto', marginTop: 8, color: C.body }}>{e.stack}</pre>
+        <pre style={{ fontSize: 11.5, background: 'var(--soft, #F5F5F5)', padding: 12, borderRadius: 8, overflowX: 'auto', marginTop: 8, color: C.body }}>{e.stack}</pre>
       )}
     </div>
   ));

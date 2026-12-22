@@ -16,10 +16,10 @@ export function QrOrderingSwitch() {
   }
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, background: '#fff', border: '1px solid #E5E7EB', borderRadius: 14, padding: '14px 18px', marginBottom: 20 }}>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, background: '#fff', border: '1px solid var(--border, #E5E7EB)', borderRadius: 14, padding: '14px 18px', marginBottom: 20 }}>
       <div>
-        <div style={{ fontWeight: 600, fontSize: 14, color: '#1F2937' }}>Customer QR ordering: {on ? 'ON' : 'PAUSED'}</div>
-        <div style={{ fontSize: 12.5, color: '#6B7280', marginTop: 2 }}>
+        <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text, #1F2937)' }}>Customer QR ordering: {on ? 'ON' : 'PAUSED'}</div>
+        <div style={{ fontSize: 12.5, color: 'var(--muted, #6B7280)', marginTop: 2 }}>
           {on ? 'Customers can order from their phone.' : 'Customers see the menu but must ask a waiter. Staff can still order.'}
         </div>
       </div>
@@ -27,7 +27,7 @@ export function QrOrderingSwitch() {
         onClick={flip}
         role="switch"
         aria-checked={on}
-        style={{ width: 44, height: 24, borderRadius: 999, background: on ? '#15803D' : '#E5E7EB', display: 'flex', alignItems: 'center', justifyContent: on ? 'flex-end' : 'flex-start', padding: 2, cursor: 'pointer', boxSizing: 'border-box', flexShrink: 0 }}
+        style={{ width: 44, height: 24, borderRadius: 999, background: on ? 'var(--green, #15803D)' : 'var(--border, #E5E7EB)', display: 'flex', alignItems: 'center', justifyContent: on ? 'flex-end' : 'flex-start', padding: 2, cursor: 'pointer', boxSizing: 'border-box', flexShrink: 0 }}
       >
         <div style={{ width: 20, height: 20, borderRadius: 999, background: '#fff' }} />
       </div>

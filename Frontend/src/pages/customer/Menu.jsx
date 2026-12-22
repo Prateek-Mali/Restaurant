@@ -13,6 +13,7 @@ import { CartSummaryBar } from '../../components/customer/CartSummaryBar';
 import { ActiveOrderBanner } from '../../components/customer/ActiveOrderBanner';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 import { lineKey } from '../../context/CartContext';
+import { applyTheme } from '../../utils/theme';
 
 export function Menu() {
   const { tableId } = useParams();
@@ -51,6 +52,7 @@ export function Menu() {
     Promise.all([tableService.resolveTable(tableId), menuService.getMenu(tableId)])
       .then(([tableData, menuItems]) => {
         setTable(tableData);
+        applyTheme(tableData.theme);
         setItems(menuItems);
       })
       .catch((err) =>
@@ -73,13 +75,13 @@ export function Menu() {
   }, [taxonomy, selection]);
 
   if (loading || taxonomyLoading || !selection) {
-    return <div style={{ minHeight: '100vh', background: '#FFFBF5', padding: 24, fontFamily: "Inter, system-ui, sans-serif", color: '#6B6259' }}>Loading menu…</div>;
+    return <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', padding: 24, fontFamily: "Inter, system-ui, sans-serif", color: 'var(--muted, #6B6259)' }}>Loading menu…</div>;
   }
 
   if (error) {
     return (
-      <div style={{ minHeight: '100vh', background: '#FFFBF5', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, fontFamily: "Inter, system-ui, sans-serif" }}>
-        <div style={{ textAlign: 'center', color: '#1F1A17', fontSize: 14 }}>{error}</div>
+      <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, fontFamily: "Inter, system-ui, sans-serif" }}>
+        <div style={{ textAlign: 'center', color: 'var(--text, #1F1A17)', fontSize: 14 }}>{error}</div>
       </div>
     );
   }
@@ -100,12 +102,12 @@ export function Menu() {
   );
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#FFFBF5', fontFamily: "Inter, system-ui, sans-serif" }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: "Inter, system-ui, sans-serif" }}>
       <CustomerHeader tableNumber={table.tableNumber} restaurantName={table.restaurantName} />
       {hasActiveOrder && <ActiveOrderBanner tableId={tableId} status={latestStatus} total={total} />}
 
       {paused && (
-        <div style={{ margin: '8px 20px 0', padding: '12px 14px', borderRadius: 12, background: '#FEF2F2', color: '#B91C1C', fontSize: 13, fontWeight: 600 }}>
+        <div style={{ margin: '8px 20px 0', padding: '12px 14px', borderRadius: 12, background: 'var(--accent-light, #FEF2F2)', color: 'var(--accent-dark, #B91C1C)', fontSize: 13, fontWeight: 600 }}>
           Ordering from the phone is turned off right now. You can still see the menu, but you can't order. Please ask a waiter to take your order.
         </div>
       )}
@@ -120,25 +122,25 @@ export function Menu() {
 
       <div style={{ display: 'flex', gap: 8, padding: '10px 18px 6px', alignItems: 'center' }}>
         <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B6259" strokeWidth="2" strokeLinecap="round" style={{ position: 'absolute', left: 13, top: 13 }}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted, #6B6259)" strokeWidth="2" strokeLinecap="round" style={{ position: 'absolute', left: 13, top: 13 }}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search dishes or Hindi name"
-            style={{ width: '100%', height: 44, boxSizing: 'border-box', padding: '0 12px 0 40px', borderRadius: 12, border: '1px solid #E2D9CD', background: '#fff', fontSize: 15, color: '#1F1A17', fontFamily: 'inherit' }}
+            style={{ width: '100%', height: 44, boxSizing: 'border-box', padding: '0 12px 0 40px', borderRadius: 12, border: '1px solid var(--border, #E2D9CD)', background: '#fff', fontSize: 15, color: 'var(--text, #1F1A17)', fontFamily: 'inherit' }}
           />
         </div>
         <button
           onClick={() => setVegOnly(!vegOnly)}
           aria-pressed={vegOnly}
-          style={{ flexShrink: 0, height: 44, display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px', borderRadius: 12, border: `1px solid ${vegOnly ? '#15803D' : '#E2D9CD'}`, background: vegOnly ? '#DCFCE7' : '#fff', color: '#1F1A17', fontSize: 15, cursor: 'pointer', fontFamily: 'inherit' }}
+          style={{ flexShrink: 0, height: 44, display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px', borderRadius: 12, border: `1px solid ${vegOnly ? 'var(--green, #15803D)' : 'var(--border, #E2D9CD)'}`, background: vegOnly ? 'var(--green-bg, #DCFCE7)' : '#fff', color: 'var(--text, #1F1A17)', fontSize: 15, cursor: 'pointer', fontFamily: 'inherit' }}
         >
           <VegMark isVeg />Veg
         </button>
-        <div style={{ flexShrink: 0, height: 44, display: 'flex', alignItems: 'center', borderRadius: 12, border: '1px solid #E2D9CD', background: '#fff', overflow: 'hidden', fontSize: 13.5 }}>
+        <div style={{ flexShrink: 0, height: 44, display: 'flex', alignItems: 'center', borderRadius: 12, border: '1px solid var(--border, #E2D9CD)', background: '#fff', overflow: 'hidden', fontSize: 13.5 }}>
           {[['en', 'EN'], ['hi', 'हिं']].map(([key, label]) => (
-            <div key={key} onClick={() => switchLang(key)} style={{ height: '100%', display: 'grid', placeItems: 'center', padding: '0 10px', cursor: 'pointer', background: lang === key ? '#1F1A17' : 'transparent', color: lang === key ? '#fff' : '#6B6259' }}>
+            <div key={key} onClick={() => switchLang(key)} style={{ height: '100%', display: 'grid', placeItems: 'center', padding: '0 10px', cursor: 'pointer', background: lang === key ? 'var(--text, #1F1A17)' : 'transparent', color: lang === key ? '#fff' : 'var(--muted, #6B6259)' }}>
               {label}
             </div>
           ))}
@@ -146,13 +148,13 @@ export function Menu() {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '14px 18px 10px' }}>
-        <div style={{ fontWeight: 600, fontSize: 20, color: '#1F1A17' }}>{q ? 'Search results' : getGroups(taxonomy, selection.section).find((g) => g.key === selection.group)?.label}</div>
-        <div style={{ fontSize: 13.5, color: '#6B6259' }}>{filteredItems.length} {filteredItems.length === 1 ? 'dish' : 'dishes'}</div>
+        <div style={{ fontWeight: 600, fontSize: 20, color: 'var(--text, #1F1A17)' }}>{q ? 'Search results' : getGroups(taxonomy, selection.section).find((g) => g.key === selection.group)?.label}</div>
+        <div style={{ fontSize: 13.5, color: 'var(--muted, #6B6259)' }}>{filteredItems.length} {filteredItems.length === 1 ? 'dish' : 'dishes'}</div>
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '0 18px 90px', boxSizing: 'border-box' }}>
         {filteredItems.length === 0 ? (
-          <div style={{ color: '#6B6259', fontSize: 13, padding: '24px 0' }}>{q ? 'No dish matches your search.' : 'Nothing here yet — try another category.'}</div>
+          <div style={{ color: 'var(--muted, #6B6259)', fontSize: 13, padding: '24px 0' }}>{q ? 'No dish matches your search.' : 'Nothing here yet — try another category.'}</div>
         ) : (
           filteredItems.map((item) => (
             <MenuItemCard
@@ -188,29 +190,29 @@ export function Menu() {
       <button
         onClick={() => setCalling(true)}
         aria-label="Call waiter"
-        style={{ position: 'fixed', right: 16, bottom: totalQuantity > 0 ? 92 : 20, zIndex: 40, border: 0, borderRadius: 999, height: 48, display: 'flex', alignItems: 'center', gap: 8, padding: '0 18px', background: '#1F1A17', color: '#fff', fontWeight: 500, fontSize: 15, boxShadow: '0 6px 18px rgba(0,0,0,0.2)', cursor: 'pointer', fontFamily: 'inherit' }}
+        style={{ position: 'fixed', right: 16, bottom: totalQuantity > 0 ? 92 : 20, zIndex: 40, border: 0, borderRadius: 999, height: 48, display: 'flex', alignItems: 'center', gap: 8, padding: '0 18px', background: 'var(--text, #1F1A17)', color: '#fff', fontWeight: 500, fontSize: 15, boxShadow: '0 6px 18px rgba(0,0,0,0.2)', cursor: 'pointer', fontFamily: 'inherit' }}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></svg>
         Call waiter
       </button>
       {callMsg && (
-        <div role="status" style={{ position: 'fixed', left: 16, right: 16, bottom: totalQuantity > 0 ? 150 : 78, zIndex: 40, padding: '12px 14px', borderRadius: 12, background: '#FFFFFF', border: '1px solid #EDE6DC', color: '#1F1A17', fontSize: 14.5, fontWeight: 500, textAlign: 'center', boxShadow: '0 6px 18px rgba(0,0,0,0.12)' }}>
+        <div role="status" style={{ position: 'fixed', left: 16, right: 16, bottom: totalQuantity > 0 ? 150 : 78, zIndex: 40, padding: '12px 14px', borderRadius: 12, background: '#FFFFFF', border: '1px solid var(--border, #EDE6DC)', color: 'var(--text, #1F1A17)', fontSize: 14.5, fontWeight: 500, textAlign: 'center', boxShadow: '0 6px 18px rgba(0,0,0,0.12)' }}>
           {callMsg}
         </div>
       )}
       {calling && (
         <div onClick={() => setCalling(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(31,26,23,0.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 50 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, background: '#FFFBF5', borderRadius: '22px 22px 0 0', padding: '10px 18px 24px', boxSizing: 'border-box' }}>
-            <div style={{ width: 40, height: 4, borderRadius: 4, background: '#D6CCBF', margin: '0 auto 8px' }} />
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, background: 'var(--bg, #FFFBF5)', borderRadius: '22px 22px 0 0', padding: '10px 18px 24px', boxSizing: 'border-box' }}>
+            <div style={{ width: 40, height: 4, borderRadius: 4, background: 'var(--border-strong, #D6CCBF)', margin: '0 auto 8px' }} />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-              <div style={{ fontWeight: 600, fontSize: 19, color: '#1F1A17' }}>Call waiter · Table {table.tableNumber}</div>
-              <button onClick={() => setCalling(false)} aria-label="Close" style={{ width: 40, height: 40, border: 0, background: 'transparent', fontSize: 22, color: '#57534E', cursor: 'pointer' }}>✕</button>
+              <div style={{ fontWeight: 600, fontSize: 19, color: 'var(--text, #1F1A17)' }}>Call waiter · Table {table.tableNumber}</div>
+              <button onClick={() => setCalling(false)} aria-label="Close" style={{ width: 40, height: 40, border: 0, background: 'transparent', fontSize: 22, color: 'var(--muted, #57534E)', cursor: 'pointer' }}>✕</button>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
               {[
-                ['water', 'Water', '#2563EB', '#DBEAFE', 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z'],
-                ['bill', 'Bill', '#DC2626', '#FEE2E2', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3'],
-                ['help', 'Help', '#D97706', '#FEF3C7', 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01'],
+                ['water', 'Water', 'var(--blue, #2563EB)', 'var(--blue-bg, #DBEAFE)', 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z'],
+                ['bill', 'Bill', 'var(--accent, #DC2626)', 'var(--accent-light, #FEE2E2)', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3'],
+                ['help', 'Help', 'var(--amber, #D97706)', 'var(--amber-bg, #FEF3C7)', 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01'],
               ].map(([reason, label, fg, bg, d]) => (
                 <button
                   key={reason}
@@ -224,12 +226,12 @@ export function Menu() {
                     }
                     setTimeout(() => setCallMsg(''), 5000);
                   }}
-                  style={{ padding: '18px 8px 16px', borderRadius: 14, border: '1px solid #EDE6DC', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}
+                  style={{ padding: '18px 8px 16px', borderRadius: 14, border: '1px solid var(--border, #EDE6DC)', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}
                 >
                   <span style={{ width: 52, height: 52, borderRadius: '50%', background: bg, display: 'grid', placeItems: 'center' }}>
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={fg} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
                   </span>
-                  <span style={{ fontSize: 16, fontWeight: 600, color: '#1F1A17' }}>{label}</span>
+                  <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--text, #1F1A17)' }}>{label}</span>
                 </button>
               ))}
             </div>

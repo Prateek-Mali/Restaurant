@@ -53,4 +53,9 @@ async function setLocation(body) {
   return data;
 }
 
-export default { getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, getAllTables, resolveTable, createTable, regenerateQR, setArea, deleteTable };
+async function setTheme(theme) {
+  const { data } = await api.patch('/tables/theme', { theme });
+  return data.theme;
+}
+
+export default { setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, getAllTables, resolveTable, createTable, regenerateQR, setArea, deleteTable };

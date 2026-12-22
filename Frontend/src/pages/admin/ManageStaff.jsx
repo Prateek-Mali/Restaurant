@@ -65,24 +65,24 @@ export function ManageStaff() {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <div>
-          <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: '#1F2937' }}>Staff</div>
-          <div style={{ fontSize: 13, color: '#6B7280', marginTop: 4 }}>
+          <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Staff</div>
+          <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginTop: 4 }}>
             {staff.length} accounts · {activeCount} active
           </div>
         </div>
         <div
           onClick={openAddForm}
-          style={{ padding: '11px 18px', background: '#DC2626', color: '#fff', borderRadius: 12, fontWeight: 600, fontSize: 13.5, cursor: 'pointer' }}
+          style={{ padding: '11px 18px', background: 'var(--accent, #DC2626)', color: '#fff', borderRadius: 12, fontWeight: 600, fontSize: 13.5, cursor: 'pointer' }}
         >
           + Add staff
         </div>
       </div>
 
       {loading ? (
-        <div style={{ color: '#6B7280', fontSize: 14 }}>Loading staff…</div>
+        <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>Loading staff…</div>
       ) : (
-        <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 16, overflow: 'hidden' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1.8fr 0.8fr 0.9fr 1.2fr', padding: '12px 20px', background: '#F3F4F6', fontSize: 12, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase', letterSpacing: 0.3 }}>
+        <div style={{ background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, overflow: 'hidden' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1.8fr 0.8fr 0.9fr 1.2fr', padding: '12px 20px', background: 'var(--soft, #F3F4F6)', fontSize: 12, fontWeight: 600, color: 'var(--muted, #6B7280)', textTransform: 'uppercase', letterSpacing: 0.3 }}>
             <div>Name</div>
             <div>Email</div>
             <div>Role</div>
@@ -96,10 +96,10 @@ export function ManageStaff() {
             return (
               <div
                 key={p._id}
-                style={{ display: 'grid', gridTemplateColumns: '1.6fr 1.8fr 0.8fr 0.9fr 1.2fr', padding: '14px 20px', borderTop: '1px solid #E5E7EB', alignItems: 'center' }}
+                style={{ display: 'grid', gridTemplateColumns: '1.6fr 1.8fr 0.8fr 0.9fr 1.2fr', padding: '14px 20px', borderTop: '1px solid var(--border, #E5E7EB)', alignItems: 'center' }}
               >
-                <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 600, fontSize: 14, color: '#1F2937' }}>{p.name}</div>
-                <div style={{ fontSize: 13, color: '#6B7280' }}>{p.email}</div>
+                <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 600, fontSize: 14, color: 'var(--text, #1F2937)' }}>{p.name}</div>
+                <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)' }}>{p.email}</div>
                 <div
                   style={{
                     fontSize: 11.5,
@@ -108,8 +108,8 @@ export function ManageStaff() {
                     borderRadius: 999,
                     display: 'inline-block',
                     width: 'fit-content',
-                    background: p.role === 'admin' ? '#FEECEC' : '#E9EEF6',
-                    color: p.role === 'admin' ? '#B91C1C' : '#3B6FA6',
+                    background: p.role === 'admin' ? 'var(--accent-light, #FEECEC)' : 'var(--blue-bg, #E9EEF6)',
+                    color: p.role === 'admin' ? 'var(--accent-dark, #B91C1C)' : 'var(--blue, #3B6FA6)',
                   }}
                 >
                   {roleLabel(p.role)}
@@ -122,8 +122,8 @@ export function ManageStaff() {
                     borderRadius: 999,
                     display: 'inline-block',
                     width: 'fit-content',
-                    background: p.active ? '#DCFCE7' : '#F3F4F6',
-                    color: p.active ? '#15803D' : '#6B7280',
+                    background: p.active ? 'var(--green-bg, #DCFCE7)' : 'var(--soft, #F3F4F6)',
+                    color: p.active ? 'var(--green, #15803D)' : 'var(--muted, #6B7280)',
                   }}
                 >
                   {p.active ? 'Active' : 'Inactive'}
@@ -133,21 +133,21 @@ export function ManageStaff() {
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <div
                       onClick={() => handleRemove(p._id)}
-                      style={{ fontSize: 12, fontWeight: 700, color: '#fff', background: '#DC2626', padding: '5px 9px', borderRadius: 7, cursor: 'pointer' }}
+                      style={{ fontSize: 12, fontWeight: 700, color: '#fff', background: 'var(--accent, #DC2626)', padding: '5px 9px', borderRadius: 7, cursor: 'pointer' }}
                     >
                       Remove
                     </div>
-                    <div onClick={() => setConfirmRemoveId(null)} style={{ fontSize: 12, fontWeight: 600, color: '#6B7280', cursor: 'pointer' }}>
+                    <div onClick={() => setConfirmRemoveId(null)} style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted, #6B7280)', cursor: 'pointer' }}>
                       Cancel
                     </div>
                   </div>
                 ) : (
                   <div style={{ display: 'flex', gap: 14 }}>
-                    <div onClick={() => handleToggleActive(p._id)} style={{ fontSize: 12.5, fontWeight: 600, color: '#1F2937', cursor: 'pointer', textDecoration: 'underline' }}>
+                    <div onClick={() => handleToggleActive(p._id)} style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text, #1F2937)', cursor: 'pointer', textDecoration: 'underline' }}>
                       {p.active ? 'Deactivate' : 'Activate'}
                     </div>
                     {!isSelf && (
-                      <div onClick={() => setConfirmRemoveId(p._id)} style={{ fontSize: 12.5, fontWeight: 600, color: '#9CA3AF', cursor: 'pointer', textDecoration: 'underline' }}>
+                      <div onClick={() => setConfirmRemoveId(p._id)} style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--faint, #9CA3AF)', cursor: 'pointer', textDecoration: 'underline' }}>
                         Remove
                       </div>
                     )}

@@ -43,14 +43,14 @@ export function OrderStatus() {
   }, [loading, orders.length, trackedId, tableId, navigate]);
 
   if (loading) {
-    return <div style={{ minHeight: '100vh', background: '#FFFBF5', padding: 24, color: '#6B6259' }}>Loading order…</div>;
+    return <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', padding: 24, color: 'var(--muted, #6B6259)' }}>Loading order…</div>;
   }
 
   if (!order) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#FFFBF5', fontFamily: "Inter, system-ui, sans-serif" }}>
+      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: "Inter, system-ui, sans-serif" }}>
         <CustomerHeader title="Order status" onBack={() => navigate(`/menu/${tableId}`)} />
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40, textAlign: 'center', color: '#6B6259', fontSize: 13 }}>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40, textAlign: 'center', color: 'var(--muted, #6B6259)', fontSize: 13 }}>
           No active order for this table yet. Place an order from the menu to see live status here.
         </div>
       </div>
@@ -63,22 +63,22 @@ export function OrderStatus() {
   const elapsedLabel = elapsedSec < 60 ? `${elapsedSec}s ago` : `${Math.floor(elapsedSec / 60)} min ago`;
   const placedAtLabel = new Date(order.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-  const card = { background: '#FFFFFF', border: '1px solid #EDE6DC', borderRadius: 16 };
+  const card = { background: '#FFFFFF', border: '1px solid var(--border, #EDE6DC)', borderRadius: 16 };
   const btn = { flex: 1, height: 52, borderRadius: 12, fontSize: 16.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#FFFBF5', fontFamily: "Inter, system-ui, sans-serif" }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: "Inter, system-ui, sans-serif" }}>
       <CustomerHeader title="Order status" tableNumber={order.table?.tableNumber} onBack={() => navigate(`/menu/${tableId}`)} />
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px 24px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div style={{ padding: '18px 20px', borderRadius: 16, background: '#1F1A17', color: '#FFFFFF', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+        <div style={{ padding: '18px 20px', borderRadius: 16, background: 'var(--text, #1F1A17)', color: '#FFFFFF', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
           <div>
-            <div style={{ fontSize: 13.5, color: '#D6CCBF' }}>{order.token ? 'Your token' : 'Right now'}</div>
+            <div style={{ fontSize: 13.5, color: 'var(--border-strong, #D6CCBF)' }}>{order.token ? 'Your token' : 'Right now'}</div>
             <div style={{ fontWeight: 700, fontSize: order.token ? 44 : 24, lineHeight: 1.15, marginTop: 4 }}>{order.token ? `#${order.token}` : copy.headline}</div>
-            <div style={{ fontSize: 13.5, color: '#D6CCBF', marginTop: 4 }}>{order.token ? 'Collect at the counter when this number is called' : copy.sub}</div>
+            <div style={{ fontSize: 13.5, color: 'var(--border-strong, #D6CCBF)', marginTop: 4 }}>{order.token ? 'Collect at the counter when this number is called' : copy.sub}</div>
           </div>
           <div style={{ textAlign: 'right', flexShrink: 0 }}>
-            <div style={{ fontSize: 13, color: '#D6CCBF', display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end' }}>
+            <div style={{ fontSize: 13, color: 'var(--border-strong, #D6CCBF)', display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end' }}>
               <span style={{ width: 7, height: 7, borderRadius: 999, background: '#4ADE80' }} />Live
             </div>
             <div style={{ fontWeight: 600, fontSize: 17, marginTop: 4 }}>{elapsedLabel}</div>
@@ -88,9 +88,9 @@ export function OrderStatus() {
         <OrderStatusTracker stageIndex={stageIndex} placedAt={placedAtLabel} />
 
         <div style={{ ...card, padding: '16px 18px' }}>
-          <div style={{ fontWeight: 600, fontSize: 15, color: '#1F1A17', marginBottom: 6 }}>Items in this order</div>
+          <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--text, #1F1A17)', marginBottom: 6 }}>Items in this order</div>
           {order.items.map((it, idx) => (
-            <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '7px 0', fontSize: 15, color: '#1F1A17' }}>
+            <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '7px 0', fontSize: 15, color: 'var(--text, #1F1A17)' }}>
               <span>
                 {it.quantity}× {it.name}
               </span>
@@ -100,11 +100,11 @@ export function OrderStatus() {
         </div>
       </div>
 
-      <div style={{ flexShrink: 0, display: 'flex', gap: 12, padding: '14px 18px 24px', boxSizing: 'border-box', background: '#FFFBF5', borderTop: '1px solid #EDE6DC' }}>
-        <button onClick={() => navigate(`/menu/${tableId}`)} style={{ ...btn, background: '#FFFFFF', color: '#1F1A17', border: '1px solid #D6CCBF' }}>
+      <div style={{ flexShrink: 0, display: 'flex', gap: 12, padding: '14px 18px 24px', boxSizing: 'border-box', background: 'var(--bg, #FFFBF5)', borderTop: '1px solid var(--border, #EDE6DC)' }}>
+        <button onClick={() => navigate(`/menu/${tableId}`)} style={{ ...btn, background: '#FFFFFF', color: 'var(--text, #1F1A17)', border: '1px solid var(--border-strong, #D6CCBF)' }}>
           Order more
         </button>
-        <button onClick={() => navigate(`/menu/${tableId}/bill`)} style={{ ...btn, background: '#DC2626', color: '#fff', border: 0 }}>
+        <button onClick={() => navigate(`/menu/${tableId}/bill`)} style={{ ...btn, background: 'var(--accent, #DC2626)', color: '#fff', border: 0 }}>
           View bill
         </button>
       </div>

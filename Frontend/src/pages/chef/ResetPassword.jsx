@@ -4,8 +4,8 @@ import authService from '../../services/authService';
 
 // Forgot password (no token in the link): ask for the email.
 // Reset (opened from the email, ?token=…): set a new password.
-const field = { width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 12, border: '1.5px solid #E5E7EB', background: '#fff', fontSize: 15, color: '#111111', fontFamily: 'inherit', marginTop: 6 };
-const button = (busy) => ({ marginTop: 20, width: '100%', padding: 14, borderRadius: 12, border: 'none', background: busy ? '#E5E7EB' : '#111111', color: busy ? '#6B7280' : '#fff', fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 15, cursor: busy ? 'default' : 'pointer' });
+const field = { width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 12, border: '1.5px solid var(--border, #E5E7EB)', background: '#fff', fontSize: 15, color: 'var(--text, #111111)', fontFamily: 'inherit', marginTop: 6 };
+const button = (busy) => ({ marginTop: 20, width: '100%', padding: 14, borderRadius: 12, border: 'none', background: busy ? 'var(--border, #E5E7EB)' : 'var(--text, #111111)', color: busy ? 'var(--muted, #6B7280)' : '#fff', fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 15, cursor: busy ? 'default' : 'pointer' });
 
 export function ResetPassword() {
   const [params] = useSearchParams();
@@ -31,14 +31,14 @@ export function ResetPassword() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: '#F7F7F7', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, fontFamily: "Inter, system-ui, sans-serif", color: '#111111' }}>
-      <form onSubmit={submit} style={{ width: '100%', maxWidth: 380, background: '#fff', border: '1px solid #F3F4F6', borderRadius: 18, padding: 28, boxSizing: 'border-box' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--bg, #F7F7F7)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, fontFamily: "Inter, system-ui, sans-serif", color: 'var(--text, #111111)' }}>
+      <form onSubmit={submit} style={{ width: '100%', maxWidth: 380, background: '#fff', border: '1px solid var(--soft, #F3F4F6)', borderRadius: 18, padding: 28, boxSizing: 'border-box' }}>
         <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 22 }}>{token ? 'Set a new password' : 'Forgot password'}</div>
-        <div style={{ fontSize: 13.5, color: '#6B7280', margin: '6px 0 18px' }}>
+        <div style={{ fontSize: 13.5, color: 'var(--muted, #6B7280)', margin: '6px 0 18px' }}>
           {token ? 'At least 8 characters.' : "Enter your login email. We'll send a link to set a new password."}
         </div>
         {done ? (
-          <div style={{ padding: 14, borderRadius: 12, background: '#E3F1E7', color: '#2F6B47', fontSize: 14, fontWeight: 600 }}>{done}</div>
+          <div style={{ padding: 14, borderRadius: 12, background: 'var(--green-bg, #E3F1E7)', color: 'var(--green, #2F6B47)', fontSize: 14, fontWeight: 600 }}>{done}</div>
         ) : token ? (
           <>
             <label style={{ fontSize: 13, fontWeight: 700 }}>
@@ -57,14 +57,14 @@ export function ResetPassword() {
             <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} style={field} />
           </label>
         )}
-        {error && <div style={{ color: '#B91C1C', fontSize: 13.5, fontWeight: 600, marginTop: 12 }}>{error}</div>}
+        {error && <div style={{ color: 'var(--accent-dark, #B91C1C)', fontSize: 13.5, fontWeight: 600, marginTop: 12 }}>{error}</div>}
         {!done && (
           <button type="submit" disabled={busy} style={button(busy)}>
             {busy ? 'Please wait…' : token ? 'Save new password' : 'Send reset link'}
           </button>
         )}
         <div style={{ textAlign: 'center', marginTop: 16 }}>
-          <Link to="/chef/login" style={{ color: '#DC2626', fontWeight: 700, fontSize: 13.5 }}>Back to sign in</Link>
+          <Link to="/chef/login" style={{ color: 'var(--accent, #DC2626)', fontWeight: 700, fontSize: 13.5 }}>Back to sign in</Link>
         </div>
       </form>
     </div>

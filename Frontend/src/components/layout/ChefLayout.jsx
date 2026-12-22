@@ -20,7 +20,7 @@ export function ChefLayout() {
         style={{
           height: 60,
           background: '#FFFFFF',
-          borderBottom: '1px solid #E5E7EB',
+          borderBottom: '1px solid var(--border, #E5E7EB)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -32,10 +32,10 @@ export function ChefLayout() {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
-          <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 17, color: '#111111' }}>
-            {user?.restaurant?.name || 'Kitchen'} <span style={{ fontWeight: 600, color: '#6B7280', fontSize: 13, marginLeft: 6 }}>Staff Tools</span>
+          <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 800, fontSize: 17, color: 'var(--text, #111111)' }}>
+            {user?.restaurant?.name || 'Kitchen'} <span style={{ fontWeight: 600, color: 'var(--muted, #6B7280)', fontSize: 13, marginLeft: 6 }}>Staff Tools</span>
           </div>
-          <div style={{ display: 'flex', gap: 6, background: '#F3F4F6', padding: 4, borderRadius: 999 }}>
+          <div style={{ display: 'flex', gap: 6, background: 'var(--soft, #F3F4F6)', padding: 4, borderRadius: 999 }}>
             {TABS.filter((tab) => tab.roles.includes(user?.role)).map((tab) => (
               <NavLink
                 key={tab.to}
@@ -47,8 +47,8 @@ export function ChefLayout() {
                   fontSize: 13,
                   fontWeight: 700,
                   textDecoration: 'none',
-                  background: isActive ? '#111111' : 'transparent',
-                  color: isActive ? '#fff' : '#6B7280',
+                  background: isActive ? 'var(--text, #111111)' : 'transparent',
+                  color: isActive ? '#fff' : 'var(--muted, #6B7280)',
                 })}
               >
                 {tab.label}
@@ -57,8 +57,8 @@ export function ChefLayout() {
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div style={{ fontSize: 13, color: '#6B7280' }}>{user?.name}</div>
-          <div onClick={logout} style={{ fontSize: 13, fontWeight: 700, color: '#B91C1C', cursor: 'pointer' }}>
+          <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)' }}>{user?.name}</div>
+          <div onClick={logout} style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent-dark, #B91C1C)', cursor: 'pointer' }}>
             Sign out
           </div>
         </div>

@@ -136,7 +136,7 @@ export function KitchenDashboard() {
 
   return (
     <div style={{ width: '100%', fontFamily: "Inter, system-ui, sans-serif" }}>
-      <div style={{ background: '#111111', minHeight: 'calc(100vh - 60px)', padding: '28px 32px 40px', boxSizing: 'border-box' }}>
+      <div style={{ background: 'var(--text, #111111)', minHeight: 'calc(100vh - 60px)', padding: '28px 32px 40px', boxSizing: 'border-box' }}>
         <ServerNote show={offline} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
           <div>
@@ -155,14 +155,14 @@ export function KitchenDashboard() {
                 localStorage.setItem('kdsStation', e.target.value);
               }}
               title="Show only this station's dishes"
-              style={{ marginRight: 14, padding: '5px 8px', borderRadius: 8, background: '#111111', color: '#D1D5DB', border: '1px solid #2A2A2A', fontSize: 13 }}
+              style={{ marginRight: 14, padding: '5px 8px', borderRadius: 8, background: 'var(--text, #111111)', color: 'var(--border-strong, #D1D5DB)', border: '1px solid #2A2A2A', fontSize: 13 }}
             >
               <option value="">All stations</option>
               {[...new Set(['Kitchen', station, ...orders.flatMap((o) => o.items.map(stationOf))].filter(Boolean))].map((s) => (
                 <option key={s} value={s}>{s}</option>
               ))}
             </select>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginRight: 16, fontSize: 13, color: '#D1D5DB', cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginRight: 16, fontSize: 13, color: 'var(--border-strong, #D1D5DB)', cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={autoKot}

@@ -2,6 +2,7 @@ const express = require('express');
 const {
   getQrOrdering,
   setQrOrdering,
+  setTheme,
   createTable,
   getAllTables,
   getTableById,
@@ -23,6 +24,7 @@ router.post('/call/:tableId', callWaiter);
 router.get('/', protect, restrictTo('admin', 'waiter', 'cashier'), getAllTables);
 router.get('/qr-ordering', protect, restrictTo('admin', 'waiter'), getQrOrdering);
 router.patch('/qr-ordering', protect, restrictTo('admin', 'waiter'), setQrOrdering);
+router.patch('/theme', protect, restrictTo('admin'), setTheme);
 router.get('/location', protect, restrictTo('admin'), getLocation);
 router.patch('/location', protect, restrictTo('admin'), setLocation);
 

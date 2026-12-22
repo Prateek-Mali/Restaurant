@@ -3,8 +3,8 @@ import { useParams } from 'react-router-dom';
 import reservationService from '../../services/reservationService';
 
 // Public "Book a table" page. The customer sends a request; staff confirm it on their Bookings screen.
-const field = { width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 12, border: '1.5px solid #EDE6DC', background: '#fff', fontSize: 15, color: '#1F1A17', fontFamily: 'inherit' };
-const label = { fontSize: 12.5, fontWeight: 700, color: '#6B6259', margin: '14px 0 6px' };
+const field = { width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 12, border: '1.5px solid var(--border, #EDE6DC)', background: '#fff', fontSize: 15, color: 'var(--text, #1F1A17)', fontFamily: 'inherit' };
+const label = { fontSize: 12.5, fontWeight: 700, color: 'var(--muted, #6B6259)', margin: '14px 0 6px' };
 
 export function BookTable() {
   const { restaurantId } = useParams();
@@ -39,25 +39,25 @@ export function BookTable() {
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const box = (children) => (
-    <div style={{ minHeight: '100vh', background: '#FFFBF5', fontFamily: "Inter, system-ui, sans-serif", color: '#1F1A17', display: 'flex', justifyContent: 'center' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', fontFamily: "Inter, system-ui, sans-serif", color: 'var(--text, #1F1A17)', display: 'flex', justifyContent: 'center' }}>
       <div style={{ width: '100%', maxWidth: 460, padding: '28px 20px 40px', boxSizing: 'border-box' }}>{children}</div>
     </div>
   );
 
-  if (!info) return box(<div style={{ color: '#6B6259' }}>Loading…</div>);
-  if (info.missing) return box(<div style={{ color: '#6B6259' }}>This booking link is not valid.</div>);
+  if (!info) return box(<div style={{ color: 'var(--muted, #6B6259)' }}>Loading…</div>);
+  if (info.missing) return box(<div style={{ color: 'var(--muted, #6B6259)' }}>This booking link is not valid.</div>);
   const title = (
     <>
       <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 700, fontSize: 24 }}>{info.name}</div>
-      <div style={{ fontSize: 14, color: '#6B6259', marginTop: 4 }}>Book a table</div>
+      <div style={{ fontSize: 14, color: 'var(--muted, #6B6259)', marginTop: 4 }}>Book a table</div>
     </>
   );
-  if (!info.on) return box(<>{title}<div style={{ marginTop: 24, padding: 16, borderRadius: 14, background: '#FEF2F2', color: '#B91C1C', fontWeight: 600, fontSize: 14 }}>Online booking is not available right now. Please call the restaurant.</div></>);
+  if (!info.on) return box(<>{title}<div style={{ marginTop: 24, padding: 16, borderRadius: 14, background: 'var(--accent-light, #FEF2F2)', color: 'var(--accent-dark, #B91C1C)', fontWeight: 600, fontSize: 14 }}>Online booking is not available right now. Please call the restaurant.</div></>);
   if (done)
     return box(
       <>
         {title}
-        <div style={{ marginTop: 24, padding: 20, borderRadius: 16, background: '#E3F1E7', color: '#2F6B47', textAlign: 'center' }}>
+        <div style={{ marginTop: 24, padding: 20, borderRadius: 16, background: 'var(--green-bg, #E3F1E7)', color: 'var(--green, #2F6B47)', textAlign: 'center' }}>
           <div style={{ fontSize: 34 }}>✓</div>
           <div style={{ fontWeight: 700, fontSize: 17, marginTop: 6 }}>Request sent</div>
           <div style={{ fontSize: 14, marginTop: 6 }}>
@@ -90,11 +90,11 @@ export function BookTable() {
       <input required type="number" min={1} max={50} value={form.people} onChange={set('people')} style={field} />
       <div style={label}>Note (optional)</div>
       <input maxLength={200} placeholder="Birthday, high chair, window seat…" value={form.note} onChange={set('note')} style={field} />
-      {error && <div style={{ color: '#B91C1C', fontSize: 13.5, fontWeight: 600, marginTop: 12 }}>{error}</div>}
-      <button type="submit" disabled={sending} style={{ ...field, marginTop: 20, background: '#DC2626', border: 0, color: '#fff', fontWeight: 700, fontSize: 16, cursor: 'pointer', opacity: sending ? 0.6 : 1 }}>
+      {error && <div style={{ color: 'var(--accent-dark, #B91C1C)', fontSize: 13.5, fontWeight: 600, marginTop: 12 }}>{error}</div>}
+      <button type="submit" disabled={sending} style={{ ...field, marginTop: 20, background: 'var(--accent, #DC2626)', border: 0, color: '#fff', fontWeight: 700, fontSize: 16, cursor: 'pointer', opacity: sending ? 0.6 : 1 }}>
         {sending ? 'Sending…' : 'Request booking'}
       </button>
-      <div style={{ fontSize: 12, color: '#A8A29E', textAlign: 'center', marginTop: 10 }}>The restaurant confirms your table by phone.</div>
+      <div style={{ fontSize: 12, color: 'var(--faint, #A8A29E)', textAlign: 'center', marginTop: 10 }}>The restaurant confirms your table by phone.</div>
     </form>
   );
 }
