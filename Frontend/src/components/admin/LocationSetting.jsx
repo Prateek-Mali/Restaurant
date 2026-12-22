@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import tableService from '../../services/tableService';
+import { getBestLocation } from '../../utils/location';
 
 // Admin sets the restaurant's spot once; then customer QR orders are taken only near it.
 export function LocationSetting() {
@@ -34,12 +35,16 @@ export function LocationSetting() {
 
   function useHere() {
     setMsg('');
-    if (!navigator.geolocation) return setMsg('This browser cannot share location.');
     setBusy(true);
-    navigator.geolocation.getCurrentPosition(
+    setMsg('Getting an exact location… (up to 20 seconds)');
+    getBestLocation({ goodEnough: 25, maxWait: 20000 }).then(
       async (p) => {
-        await save({ lat: p.coords.latitude, lng: p.coords.longitude, radius: Number(radius) });
-        setMsg(p.coords.accuracy > 100 ? `Saved, but the phone's GPS was rough (±${Math.round(p.coords.accuracy)} m). Try again near a window or outside the door for a better spot.` : `Saved (±${Math.round(p.coords.accuracy)} m).`);
+        if (p.accuracy > 150) {
+          setBusy(false);
+          return setMsg(`Not saved: this device's location is too rough (±${Math.round(p.accuracy)} m), so the spot would be wrong. Do this from a phone with location/GPS on, standing inside the restaurant.`);
+        }
+        await save({ lat: p.lat, lng: p.lng, radius: Number(radius) });
+        setMsg(`Saved (±${Math.round(p.accuracy)} m).`);
       },
       (err) => {
         setBusy(false);
@@ -48,8 +53,7 @@ export function LocationSetting() {
             ? 'Location permission was refused. Allow location for this site (lock icon next to the address) and try again.'
             : "Couldn't get your location. Turn on location on this device and try again. In Brave, also turn on Settings → Privacy → \"Use Google services for location\", or do this from your phone."
         );
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      }
     );
   }
 

@@ -14,6 +14,7 @@ import { ActiveOrderBanner } from '../../components/customer/ActiveOrderBanner';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 import { lineKey } from '../../context/CartContext';
 import { applyTheme } from '../../utils/theme';
+import { getBestLocation } from '../../utils/location';
 
 export function Menu() {
   const { tableId } = useParams();
@@ -70,19 +71,18 @@ export function Menu() {
   // far-away customer is told now, not after filling the cart. The server checks again on order.
   function checkWhere() {
     if (!navigator.geolocation) return setWhere({ code: 'LOCATION_NEEDED', message: 'This browser cannot share location, so ordering from the phone will not work here. Please ask a waiter.' });
-    setWhere({ code: 'CHECKING', message: 'Checking that you are at the restaurant…' });
-    navigator.geolocation.getCurrentPosition(
-      (p) =>
+    setWhere({ code: 'CHECKING', message: 'Checking that you are at the restaurant… (a few seconds)' });
+    getBestLocation().then(
+      (loc) =>
         tableService
-          .checkNear(tableId, { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy })
+          .checkNear(tableId, loc)
           .then((r) => setWhere(r.ok ? null : r))
           .catch(() => setWhere(null)),
       (err) =>
         setWhere({
           code: 'LOCATION_NEEDED',
           message: err.code === 1 ? 'Please allow location to order. Orders are taken only from inside the restaurant.' : "Couldn't find your location. Turn on location (GPS) on your phone to order.",
-        }),
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+        })
     );
   }
   useEffect(() => {

@@ -50,7 +50,9 @@ function locationProblem(restaurant, loc) {
     return { code: 'LOCATION_NEEDED', message: 'Please allow location to order. Orders are taken only from inside the restaurant.' };
   }
   const away = metresBetween(restaurant.geoLat, restaurant.geoLng, loc.lat, loc.lng);
-  const slack = Math.min(Number.isFinite(loc.accuracy) ? Math.max(loc.accuracy, 0) : 0, 150); // indoor GPS is rough
+  // Indoors a phone often gives only a rough reading (±1–2 km from towers). Give up to 300 m benefit
+  // of the doubt so a customer inside isn't blocked; someone clearly far away is still stopped.
+  const slack = Math.min(Number.isFinite(loc.accuracy) ? Math.max(loc.accuracy, 0) : 0, 300);
   if (away - slack > (restaurant.geoRadius || 100)) {
     return { code: 'TOO_FAR', away: Math.round(away), message: `You seem to be about ${Math.round(away)} m away. Orders are taken only from inside the restaurant. If you are inside, please ask a waiter.` };
   }
