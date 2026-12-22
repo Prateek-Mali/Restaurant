@@ -50,9 +50,13 @@ function locationProblem(restaurant, loc) {
     return { code: 'LOCATION_NEEDED', message: 'Please allow location to order. Orders are taken only from inside the restaurant.' };
   }
   const away = metresBetween(restaurant.geoLat, restaurant.geoLng, loc.lat, loc.lng);
-  // Indoors a phone often gives only a rough reading (±1–2 km from towers). Give up to 300 m benefit
-  // of the doubt so a customer inside isn't blocked; someone clearly far away is still stopped.
-  const slack = Math.min(Number.isFinite(loc.accuracy) ? Math.max(loc.accuracy, 0) : 0, 300);
+  // How much error to forgive. Good GPS (±5–50 m): its own error, up to 300 m indoors.
+  // A phone set to "approximate location" (Android rounds it to a ~2 km area, ±2000 m) can never
+  // be exact, so judge it by that whole area: 1.5 × its error, up to 3 km. People in the
+  // restaurant get in; someone across the city is still stopped.
+  // ponytail: approximate mode lets anyone within ~3 km order; turning on precise location fixes it.
+  const acc = Number.isFinite(loc.accuracy) ? Math.max(loc.accuracy, 0) : 0;
+  const slack = acc <= 300 ? acc : Math.min(acc * 1.5, 3000);
   if (away - slack > (restaurant.geoRadius || 100)) {
     return { code: 'TOO_FAR', away: Math.round(away), message: `You seem to be about ${Math.round(away)} m away. Orders are taken only from inside the restaurant. If you are inside, please ask a waiter.` };
   }
