@@ -49,52 +49,54 @@ export function Cart() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#FAF6F0', fontFamily: "'Public Sans', system-ui, sans-serif" }}>
-      <CustomerHeader title="Your order" onBack={() => navigate(`/menu/${tableId}`)} />
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#FFFBF5', fontFamily: "Inter, system-ui, sans-serif" }}>
+      <CustomerHeader title="Your cart" onBack={() => navigate(`/menu/${tableId}`)} />
 
       {lineList.length === 0 ? (
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '0 40px', textAlign: 'center' }}>
-          <div style={{ width: 64, height: 64, borderRadius: 999, background: '#F2EAE0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26 }}>
-            🛒
-          </div>
-          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 16, color: '#2B2420' }}>Your cart is empty</div>
-          <div style={{ fontSize: 13, color: '#8C8073' }}>Add a few dishes from the menu to get started.</div>
-          <div
+          <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#A8A29E" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 7h14l-1 13H6L5 7zM9 7V6a3 3 0 0 1 6 0v1M9 11a3 3 0 0 0 6 0" /></svg>
+          <div style={{ fontWeight: 600, fontSize: 18, color: '#1F1A17' }}>Your cart is empty</div>
+          <div style={{ fontSize: 14, color: '#6B6259' }}>Add a few dishes from the menu to get started.</div>
+          <button
             onClick={() => navigate(`/menu/${tableId}`)}
-            style={{ marginTop: 6, padding: '12px 22px', background: '#DE5B33', color: '#fff', borderRadius: 12, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+            style={{ marginTop: 6, height: 48, padding: '0 22px', background: '#FFFFFF', color: '#1F1A17', border: '1px solid #D6CCBF', borderRadius: 12, fontWeight: 500, fontSize: 15.5, cursor: 'pointer', fontFamily: 'inherit' }}
           >
             Browse menu
-          </div>
+          </button>
         </div>
       ) : (
         <>
-          <div style={{ flex: 1, overflowY: 'auto', padding: '0 20px 12px', boxSizing: 'border-box' }}>
+          <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px 12px', boxSizing: 'border-box' }}>
             {lineList.map((line) => (
               <CartLineItem key={line.key} line={line} onInc={incItem} onDec={decItem} onRemove={removeItem} onEdit={setEditing} />
             ))}
 
-            <div style={{ marginTop: 16, padding: 16, background: '#F2EAE0', borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 15, color: '#2B2420' }}>
-                <span>Total</span>
+            <div style={{ marginTop: 6, padding: 16, background: '#FFFFFF', border: '1px solid #EDE6DC', borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, color: '#57534E' }}>
+                <span>Items</span>
+                <span>{lineList.reduce((n, l) => n + l.quantity, 0)}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, fontSize: 17, color: '#1F1A17', paddingTop: 8, borderTop: '1px dashed #E2D9CD' }}>
+                <span>Item total</span>
                 <span>{formatCurrency(subtotal)}</span>
               </div>
+              <div style={{ fontSize: 12.5, color: '#6B6259' }}>GST is added on the final bill.</div>
             </div>
 
-            {error && <div style={{ marginTop: 12, fontSize: 13, color: '#C24A26', fontWeight: 600 }}>{error}</div>}
+            {error && <div style={{ marginTop: 12, fontSize: 14, color: '#B91C1C', fontWeight: 500 }}>{error}</div>}
           </div>
 
-          <div style={{ flexShrink: 0, padding: '14px 20px 28px', boxSizing: 'border-box', background: '#FAF6F0', borderTop: '1px solid #E7DCCC' }}>
+          <div style={{ flexShrink: 0, padding: '14px 20px 28px', boxSizing: 'border-box', background: '#FFFBF5', borderTop: '1px solid #EDE6DC' }}>
             <div
               onClick={placing ? undefined : handlePlaceOrder}
               style={{
-                background: placing ? '#E7DCCC' : '#DE5B33',
-                color: placing ? '#8C8073' : '#fff',
+                background: placing ? '#EDE6DC' : '#DC2626',
+                color: placing ? '#6B6259' : '#fff',
                 textAlign: 'center',
                 padding: 16,
-                borderRadius: 14,
-                fontFamily: 'Manrope, sans-serif',
-                fontWeight: 800,
-                fontSize: 15,
+                borderRadius: 12,
+                fontWeight: 600,
+                fontSize: 17,
                 cursor: placing ? 'default' : 'pointer',
               }}
             >
