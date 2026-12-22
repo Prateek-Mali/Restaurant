@@ -64,6 +64,18 @@ export function MenuItemForm({ mode, form, onChange, onCancel, onSave, saving, e
             />
           </Field>
 
+          <Field label="Stock left (leave empty = no limit)">
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={form.stock ?? ''}
+              onChange={(e) => onChange({ ...form, stock: e.target.value })}
+              placeholder="e.g. 20 plates"
+              style={inputStyle}
+            />
+          </Field>
+
           <Field label="Food type">
             <select
               value={form.isVeg === true ? 'veg' : form.isVeg === false ? 'nonveg' : ''}

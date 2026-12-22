@@ -91,6 +91,9 @@ export function MenuItemCard({ item, quantity, onAdd, onInc, onDec, lang }) {
         </div>
         <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 14, color: '#DE5B33', marginTop: 2 }}>
           {formatCurrency(item.price)}
+          {item.stock != null && item.stock <= 5 && (
+            <span style={{ marginLeft: 8, fontSize: 11.5, fontWeight: 700, color: '#C24A26' }}>Only {item.stock} left</span>
+          )}
         </div>
       </div>
 

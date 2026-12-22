@@ -19,6 +19,8 @@ const menuItemSchema = new mongoose.Schema({
   // true = veg, false = non-veg, unset = not marked yet.
   isVeg: { type: Boolean },
   isAvailable: { type: Boolean, default: true },
+  // Portions left. null = not tracked (no limit). Orders lower it; at 0 the dish goes sold out.
+  stock: { type: Number, min: 0, default: null },
   createdAt: { type: Date, default: Date.now },
 });
 

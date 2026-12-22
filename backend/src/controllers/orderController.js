@@ -50,7 +50,7 @@ async function placeOrder(req, res) {
     if (!menuItem || !menuItem.isAvailable) {
       return res.status(400).json({
         success: false,
-        message: `Menu item ${requested.menuItem} is unavailable or does not exist`,
+        message: menuItem ? `${menuItem.name} is sold out right now` : 'A dish in your cart is no longer on the menu',
       });
     }
 
@@ -64,6 +64,25 @@ async function placeOrder(req, res) {
       price: menuItem.price,
       quantity,
     });
+  }
+
+  // Stock: take each dish's portions atomically, so two phones can't both get the last one.
+  const wanted = new Map();
+  orderItems.forEach((i) => wanted.set(String(i.menuItem), (wanted.get(String(i.menuItem)) || 0) + i.quantity));
+  const taken = [];
+  for (const [id, qty] of wanted) {
+    const m = menuItemMap.get(id);
+    if (m.stock === null || m.stock === undefined) continue;
+    const ok = await MenuItem.updateOne({ _id: id, stock: { $gte: qty } }, { $inc: { stock: -qty } });
+    if (!ok.modifiedCount) {
+      await Promise.all(taken.map(([tid, tqty]) => MenuItem.updateOne({ _id: tid }, { $inc: { stock: tqty } })));
+      const left = (await MenuItem.findById(id).select('stock'))?.stock ?? 0;
+      return res.status(400).json({ success: false, message: left ? `Only ${left} ${m.name} left` : `${m.name} is sold out` });
+    }
+    taken.push([id, qty]);
+  }
+  if (taken.length) {
+    await MenuItem.updateMany({ _id: { $in: taken.map(([id]) => id) }, stock: 0 }, { isAvailable: false });
   }
 
   const order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed' });
@@ -119,8 +138,18 @@ async function updateOrderStatus(req, res) {
     return res.status(404).json({ success: false, message: 'Order not found' });
   }
 
+  const cancelling = status === 'cancelled' && order.status !== 'cancelled';
   order.status = status;
   await order.save();
+
+  // Cancelled: give the portions back to dishes that track stock.
+  if (cancelling) {
+    await Promise.all(
+      order.items.map((i) => MenuItem.updateOne({ _id: i.menuItem, stock: { $ne: null } }, { $inc: { stock: i.quantity } }))
+    );
+    // A dish that went sold out from this order is back on the menu.
+    await MenuItem.updateMany({ _id: { $in: order.items.map((i) => i.menuItem) }, stock: { $gt: 0 } }, { isAvailable: true });
+  }
 
   const io = getIO();
   io.to(kitchenRoom(req.restaurantId)).emit(ORDER_STATUS_UPDATED, order);
