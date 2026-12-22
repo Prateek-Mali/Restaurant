@@ -3,7 +3,7 @@ const Restaurant = require('../models/Restaurant');
 const { v4: uuidv4 } = require('uuid');
 const Table = require('../models/Table');
 const { generateTableQR } = require('../utils/generateQR');
-const { resolveTableContext } = require('../utils/tenant');
+const { resolveTableContext, locationProblem } = require('../utils/tenant');
 const { getIO, kitchenRoom } = require('../config/socket');
 const { WAITER_CALL } = require('../sockets/orderEvents');
 
@@ -91,6 +91,14 @@ async function resolveTable(req, res) {
   });
 }
 
+// POST /api/tables/resolve/:tableId/near { lat, lng, accuracy } — public. Lets the menu warn
+// a far-away customer early. Placing the order still checks again on the server.
+async function checkNear(req, res) {
+  const { restaurant } = await resolveTableContext(req.params.tableId);
+  const problem = locationProblem(restaurant, req.body || {});
+  res.json({ success: true, ok: !problem, ...(problem || {}) });
+}
+
 // GET /api/tables/qr-ordering — admin or waiter
 async function getQrOrdering(req, res) {
   const restaurant = await Restaurant.findById(req.restaurantId).select('qrOrdering');
@@ -165,4 +173,4 @@ async function deleteTable(req, res) {
   res.json({ success: true, message: 'Table deleted' });
 }
 
-module.exports = { setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, createTable, getAllTables, getTableById, resolveTable, regenerateQR, setArea, deleteTable };
+module.exports = { checkNear, setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, createTable, getAllTables, getTableById, resolveTable, regenerateQR, setArea, deleteTable };

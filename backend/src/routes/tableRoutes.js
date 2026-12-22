@@ -3,6 +3,7 @@ const {
   getQrOrdering,
   setQrOrdering,
   setTheme,
+  checkNear,
   createTable,
   getAllTables,
   getTableById,
@@ -19,6 +20,7 @@ const { protect, restrictTo } = require('../middleware/authMiddleware');
 const router = express.Router();
 
 router.get('/resolve/:tableId', resolveTable);
+router.post('/resolve/:tableId/near', checkNear);
 router.post('/call/:tableId', callWaiter);
 // Waiters (and the cashier, for counter / takeaway orders) list tables to order on a customer's behalf.
 router.get('/', protect, restrictTo('admin', 'waiter', 'cashier'), getAllTables);

@@ -58,4 +58,10 @@ async function setTheme(theme) {
   return data.theme;
 }
 
-export default { setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, getAllTables, resolveTable, createTable, regenerateQR, setArea, deleteTable };
+// Early warning on the menu: is this phone close enough to order?
+async function checkNear(tableId, location) {
+  const { data } = await api.post(`/tables/resolve/${tableId}/near`, location);
+  return data;
+}
+
+export default { checkNear, setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, getAllTables, resolveTable, createTable, regenerateQR, setArea, deleteTable };

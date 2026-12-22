@@ -3,19 +3,13 @@ const Table = require('../models/Table');
 const Restaurant = require('../models/Restaurant');
 const MenuItem = require('../models/MenuItem');
 const { getIO, kitchenRoom } = require('../config/socket');
-const { resolveTableContext } = require('../utils/tenant');
+const { resolveTableContext, locationProblem } = require('../utils/tenant');
 const { useIngredients } = require('../utils/inventory');
 const { logAction } = require('../utils/activity');
 const { NEW_ORDER, ORDER_STATUS_UPDATED, PAYMENT_UPDATED } = require('../sockets/orderEvents');
 
 const UNPAID_STATUSES = ['placed', 'preparing', 'ready', 'served'];
 const PAY_MODES = ['cash', 'upi', 'card'];
-// Straight-line distance in metres between two lat/lng points (haversine).
-function metresBetween(lat1, lng1, lat2, lng2) {
-  const rad = (d) => (d * Math.PI) / 180;
-  const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
-  return 2 * 6371000 * Math.asin(Math.sqrt(a));
-}
 const TOKEN_AREA = /takeaway|take away|parcel|counter|pickup/i; // tables whose orders get a pickup token
 
 // Next pickup token for today, atomic: today's count + 1, or 1 on a new day.
@@ -94,18 +88,8 @@ async function placeOrder(req, res) {
   }
 
   // Location check (only if the admin set the restaurant's spot): the phone must be close by.
-  // ponytail: a phone's GPS can be faked; this stops casual orders from outside, not a determined faker.
-  if (restaurant.geoLat != null && !isStaff) {
-    const loc = req.body.location;
-    if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) {
-      return res.status(403).json({ success: false, code: 'LOCATION_NEEDED', message: 'Please allow location to order. Orders are taken only from inside the restaurant.' });
-    }
-    const away = metresBetween(restaurant.geoLat, restaurant.geoLng, loc.lat, loc.lng);
-    const slack = Math.min(Number.isFinite(loc.accuracy) ? Math.max(loc.accuracy, 0) : 0, 150); // indoor GPS is rough
-    if (away - slack > (restaurant.geoRadius || 100)) {
-      return res.status(403).json({ success: false, code: 'TOO_FAR', message: `You seem to be about ${Math.round(away)} m away. Orders are taken only from inside the restaurant. If you are inside, please ask a waiter.` });
-    }
-  }
+  const far = !isStaff && locationProblem(restaurant, req.body.location);
+  if (far) return res.status(403).json({ success: false, code: far.code, message: far.message });
 
   // Stops spam: a table can place at most 3 orders in 10 minutes.
   const recentOrders = await Order.countDocuments({ table: table._id, createdAt: { $gte: new Date(Date.now() - 10 * 60 * 1000) } });

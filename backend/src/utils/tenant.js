@@ -34,4 +34,27 @@ async function resolveTableContext(tableId) {
   return { table, restaurant };
 }
 
-module.exports = { httpError, assertRestaurantOpen, resolveTableContext, BLOCK_MESSAGES };
+// Straight-line distance in metres between two lat/lng points (haversine).
+function metresBetween(lat1, lng1, lat2, lng2) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(a));
+}
+
+// Location check, used when ordering and for the early warning on the menu.
+// null = OK (or the restaurant has no spot set); otherwise { code, message }.
+// ponytail: a phone's GPS can be faked; this stops casual orders from outside, not a determined faker.
+function locationProblem(restaurant, loc) {
+  if (restaurant.geoLat == null) return null;
+  if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) {
+    return { code: 'LOCATION_NEEDED', message: 'Please allow location to order. Orders are taken only from inside the restaurant.' };
+  }
+  const away = metresBetween(restaurant.geoLat, restaurant.geoLng, loc.lat, loc.lng);
+  const slack = Math.min(Number.isFinite(loc.accuracy) ? Math.max(loc.accuracy, 0) : 0, 150); // indoor GPS is rough
+  if (away - slack > (restaurant.geoRadius || 100)) {
+    return { code: 'TOO_FAR', away: Math.round(away), message: `You seem to be about ${Math.round(away)} m away. Orders are taken only from inside the restaurant. If you are inside, please ask a waiter.` };
+  }
+  return null;
+}
+
+module.exports = { httpError, assertRestaurantOpen, resolveTableContext, locationProblem, BLOCK_MESSAGES };
