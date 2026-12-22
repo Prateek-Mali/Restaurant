@@ -61,7 +61,7 @@ async function placeOrder(req, res) {
     }
     // Size and add-ons come in as names only; prices are always taken from the menu.
     let name = menuItem.name;
-    let price = menuItem.price;
+    let price = menuItem.priceIn(table.area);
     let portion = 1;
     if (menuItem.variants?.length) {
       const v = menuItem.variants.find((x) => x.name === requested.variant);

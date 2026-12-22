@@ -34,6 +34,8 @@ const menuItemSchema = new mongoose.Schema({
   variants: [{ _id: false, name: { type: String, required: true, trim: true }, price: { type: Number, required: true, min: 0 }, portion: { type: Number, min: 0, default: 1 } }],
   // Optional extras the customer can tick, e.g. Extra cheese ₹30.
   addons: [{ _id: false, name: { type: String, required: true, trim: true }, price: { type: Number, required: true, min: 0 } }],
+  // Optional price per table area, e.g. [{ area: 'AC hall', price: 150 }]. Other areas pay price.
+  areaPrices: [{ _id: false, area: { type: String, required: true, trim: true }, price: { type: Number, required: true, min: 0 } }],
   createdAt: { type: Date, default: Date.now },
 });
 
@@ -53,6 +55,14 @@ menuItemSchema.pre('validate', function validateTaxonomy(next) {
 
   next();
 });
+
+// The dish price for a table in this area (area names match ignoring case).
+// ponytail: sizes keep their own prices in every area; add per-area size prices if a client needs them.
+menuItemSchema.methods.priceIn = function priceIn(area) {
+  const a = String(area || '').trim().toLowerCase();
+  const hit = a && (this.areaPrices || []).find((p) => p.area.toLowerCase() === a);
+  return hit ? hit.price : this.price;
+};
 
 // Makes browsing by section/group fast once the menu grows.
 menuItemSchema.index({ restaurant: 1, section: 1, group: 1, subgroup: 1 });

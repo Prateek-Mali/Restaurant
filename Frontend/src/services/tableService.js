@@ -20,6 +20,11 @@ async function regenerateQR(id) {
   return data.table;
 }
 
+async function setArea(id, area) {
+  const { data } = await api.patch(`/tables/${id}/area`, { area });
+  return data.table;
+}
+
 async function deleteTable(id) {
   await api.delete(`/tables/${id}`);
 }
@@ -34,4 +39,4 @@ async function setQrOrdering(on) {
   return data.qrOrdering;
 }
 
-export default { getQrOrdering, setQrOrdering, getAllTables, resolveTable, createTable, regenerateQR, deleteTable };
+export default { getQrOrdering, setQrOrdering, getAllTables, resolveTable, createTable, regenerateQR, setArea, deleteTable };

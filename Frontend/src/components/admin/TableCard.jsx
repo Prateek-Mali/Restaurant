@@ -2,13 +2,18 @@ import { useState } from 'react';
 
 const qrStripe = 'repeating-linear-gradient(45deg,#2B2420 0px,#2B2420 3px,#F2EAE0 3px,#F2EAE0 6px)';
 
-export function TableCard({ table, onView, onRegenerate, onDelete }) {
+export function TableCard({ table, onView, onRegenerate, onArea, onDelete }) {
   const [confirmingRegen, setConfirmingRegen] = useState(false);
   const isAvailable = table.status === 'available';
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.4fr 2fr', padding: '14px 20px', borderTop: '1px solid #E7DCCC', alignItems: 'center' }}>
-      <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 15, color: '#2B2420' }}>Table {table.tableNumber}</div>
+      <div>
+        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 15, color: '#2B2420' }}>Table {table.tableNumber}</div>
+        <div onClick={() => onArea(table)} title="Set area" style={{ fontSize: 11.5, color: table.area ? '#DE5B33' : '#B3ABA1', fontWeight: 700, cursor: 'pointer', marginTop: 2 }}>
+          {table.area || '+ Area'}
+        </div>
+      </div>
       <div
         style={{
           fontSize: 11.5,

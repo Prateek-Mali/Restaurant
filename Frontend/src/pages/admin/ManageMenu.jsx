@@ -21,6 +21,7 @@ const EMPTY_FORM = {
   recipe: [],
   variants: [],
   addons: [],
+  areaPrices: [],
 };
 
 export function ManageMenu() {
@@ -74,6 +75,7 @@ export function ManageMenu() {
       recipe: (item.recipe || []).map((r) => ({ ingredient: String(r.ingredient), qty: r.qty })),
       variants: item.variants || [],
       addons: item.addons || [],
+      areaPrices: item.areaPrices || [],
     });
     setEditingId(item._id);
     setFormError('');
@@ -97,6 +99,7 @@ export function ManageMenu() {
           .filter((v) => String(v.name).trim())
           .map((v) => ({ name: String(v.name).trim(), price: Number(v.price) || 0, portion: v.portion === '' || v.portion == null ? 1 : Number(v.portion) })),
         addons: form.addons.filter((a) => String(a.name).trim()).map((a) => ({ name: String(a.name).trim(), price: Number(a.price) || 0 })),
+        areaPrices: form.areaPrices.filter((a) => String(a.area).trim()).map((a) => ({ area: String(a.area).trim(), price: Number(a.price) || 0 })),
       };
       if (formMode === 'add') {
         await menuService.createMenuItem(payload);

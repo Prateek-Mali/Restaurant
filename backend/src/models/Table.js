@@ -6,6 +6,8 @@ const tableSchema = new mongoose.Schema({
   tableNumber: { type: Number, required: true },
   tableId: { type: String, required: true, unique: true, default: uuidv4 },
   status: { type: String, enum: ['available', 'occupied'], default: 'available' },
+  // e.g. "AC hall", "Rooftop". Dishes can have a different price per area; empty = normal prices.
+  area: { type: String, trim: true, maxlength: 30, default: '' },
   createdAt: { type: Date, default: Date.now },
 });
 
