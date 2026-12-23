@@ -9,9 +9,9 @@ const ACTION = {
   'cash.check': 'Cash counted', 'stock.count': 'Stock counted', 'stock.cost': 'Cost changed', 'stock.waste': 'Stock wasted', 'stock.delete': 'Ingredient deleted',
   'table.add': 'Table added', 'table.move': 'Table moved', 'table.area': 'Area changed', 'table.newqr': 'New QR made', 'table.seats': 'Table type changed', 'table.delete': 'Table deleted',
   'qr.ordering': 'QR ordering', 'qr.location': 'Location check', 'booking.online': 'Online booking', 'booking.add': 'Booking added', 'booking.edit': 'Booking changed',
-  login: 'Signed in', account: 'Login changed', 'stock.received': 'Stock received', theme: 'Colours changed',
+  'message.new': 'Customer message', login: 'Signed in', account: 'Login changed', 'stock.received': 'Stock received', theme: 'Colours changed',
 };
-const KIND = { bill: ['payments', GREEN], order: ['close', RED], blocked: ['location', RED], menu: ['menu', AMBER], stock: ['stock', AMBER], table: ['table', D.ink], qr: ['qr-code', BLUE], booking: ['booking', PURPLE], login: ['login', D.mut], account: ['password', D.ink], theme: ['colours', D.ink] };
+const KIND = { bill: ['payments', GREEN], order: ['close', RED], blocked: ['location', RED], menu: ['menu', AMBER], stock: ['stock', AMBER], table: ['table', D.ink], qr: ['qr-code', BLUE], booking: ['booking', PURPLE], message: ['email', BLUE], login: ['login', D.mut], account: ['password', D.ink], theme: ['colours', D.ink] };
 
 const rupees = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
 const PAID_BY = { CASH: 'Cash', UPI: 'UPI', CARD: 'Card' };
