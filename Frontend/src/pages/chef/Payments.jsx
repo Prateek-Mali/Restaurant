@@ -13,6 +13,9 @@ import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { D } from '../../components/tmc/Customer';
 import { StaffButton, TableBadge, MessageCard } from '../../components/tmc/Staff';
 
+const MODES = [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']];
+const NO_DISCOUNT = { type: 'amount', value: '' };
+
 // The server's open bills, plus orders still waiting on this device, minus what this device already took payment for.
 function withThisDevice(tabs, rid) {
   const paid = new Set(billList.all(rid).flatMap((b) => [...b.body.orderIds, ...b.body.clientIds]));
@@ -28,6 +31,16 @@ function withThisDevice(tabs, rid) {
     else next.push({ table, orders: [order] });
   }
   return next.filter((t) => t.orders.length);
+}
+
+// Same dish on several orders shown once: name → { q: how many, a: ₹ }.
+function linesOf(orders) {
+  const lines = new Map();
+  for (const it of orders.flatMap((o) => o.items)) {
+    const { q, a } = lines.get(it.name) || { q: 0, a: 0 };
+    lines.set(it.name, { q: q + it.quantity, a: a + it.price * it.quantity });
+  }
+  return lines;
 }
 
 export function Payments() {
@@ -96,15 +109,12 @@ export function Payments() {
 
     joinKitchen();
     socket.on('connect', joinKitchen);
-    socket.on('new_order', loadTabs);
-    socket.on('order_status_updated', loadTabs);
-    socket.on('payment_updated', loadTabs);
+    const events = ['new_order', 'order_status_updated', 'payment_updated'];
+    events.forEach((name) => socket.on(name, loadTabs));
 
     return () => {
       socket.off('connect', joinKitchen);
-      socket.off('new_order', loadTabs);
-      socket.off('order_status_updated', loadTabs);
-      socket.off('payment_updated', loadTabs);
+      events.forEach((name) => socket.off(name, loadTabs));
     };
   }, [socket]);
 
@@ -127,11 +137,14 @@ export function Payments() {
   function billFor(tab) {
     const orders = tab.orders.length > 1 ? tab.orders.filter((o) => !skipped[o._id]) : tab.orders;
     const total = orders.reduce((s, o) => s + o.totalAmount, 0);
-    const d = disc[tab.table._id] || { type: 'amount', value: '' };
+    const d = disc[tab.table._id] || NO_DISCOUNT;
     const value = Number(d.value) || 0;
     const off = Math.min(total, Math.round((d.type === 'percent' ? (total * value) / 100 : value) * 100) / 100);
-    return { orders, total, off, payable: total - off, discount: value > 0 ? { type: d.type, value } : undefined };
+    return { orders, d, total, off, payable: total - off, discount: value > 0 ? { type: d.type, value } : undefined };
   }
+
+  const setD = (tab, patch) => setDisc((p) => ({ ...p, [tab.table._id]: { ...billFor(tab).d, ...patch } }));
+  const skip = (id) => setSkipped((p) => ({ ...p, [id]: !p[id] })); // untick or tick an order of a split bill
 
   async function handleCheckout(tab, payMode) {
     const tableMongoId = tab.table._id;
@@ -165,14 +178,24 @@ export function Payments() {
   const at = seen(rid).tabsAt;
   const note = `Can't reach the server. You can still take payment: bills are saved on this device and upload by themselves.${at ? ` These bills are from ${new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : ''} Newer orders on other phones don't show here, so ask the waiter first.`;
 
+  const oldBtn = { flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, fontSize: 13.5, cursor: 'pointer' };
   const billModal = bill && (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(27,26,23,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
+    <div style={{ position: 'fixed', inset: 0, background: isNew ? 'rgba(27,26,23,0.55)' : 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
       <style>{'@media print { body * { visibility: hidden; } .bill-print, .bill-print * { visibility: visible; } .bill-print { position: absolute; left: 0; top: 0; width: 80mm; } }'}</style>
-      <div style={{ background: '#fff', borderRadius: 18, padding: 20, width: 340, maxHeight: '90vh', overflowY: 'auto' }}>
+      <div style={{ background: '#fff', borderRadius: isNew ? 18 : 16, padding: 20, width: 340, maxHeight: '90vh', overflowY: 'auto' }}>
         <div className="bill-print"><BillPrint bill={bill} /></div>
         <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-          <StaffButton icon="print" onClick={() => window.print()} style={{ flex: 1 }}>Print bill</StaffButton>
-          <StaffButton kind="second" onClick={() => setBill(null)} style={{ flex: 1 }}>Done</StaffButton>
+          {isNew ? (
+            <>
+              <StaffButton icon="print" onClick={() => window.print()} style={{ flex: 1 }}>Print bill</StaffButton>
+              <StaffButton kind="second" onClick={() => setBill(null)} style={{ flex: 1 }}>Done</StaffButton>
+            </>
+          ) : (
+            <>
+              <div onClick={() => window.print()} style={{ ...oldBtn, background: 'var(--text, #111111)', color: '#fff', fontWeight: 800 }}>Print bill</div>
+              <div onClick={() => setBill(null)} style={{ ...oldBtn, border: '1px solid var(--border, #E5E7EB)', color: 'var(--muted, #6B7280)', fontWeight: 700 }}>Done</div>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -197,12 +220,8 @@ export function Payments() {
             {tabs.map((tab) => {
               const id = tab.table._id;
               const b = billFor(tab);
-              const d = disc[id] || { type: 'amount', value: '' };
-              const setD = (patch) => setDisc((p) => ({ ...p, [id]: { ...d, ...patch } }));
               const busy = checkingOutId === id;
               const gst = Math.round((b.payable - b.payable / 1.05) * 100) / 100;
-              const lines = new Map();
-              for (const o of b.orders) for (const it of o.items) lines.set(it.name, { q: (lines.get(it.name)?.q || 0) + it.quantity, a: (lines.get(it.name)?.a || 0) + it.price * it.quantity });
               return (
                 <div key={id} style={{ background: '#FFFFFF', border: `1px solid ${D.line}`, borderRadius: 18, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -220,13 +239,13 @@ export function Payments() {
                     {tab.orders.length > 1 && tab.orders.map((o, i) => (
                       <label key={o._id} style={{ ...row, alignItems: 'center', minHeight: 40, cursor: 'pointer', opacity: skipped[o._id] ? 0.45 : 1 }}>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <input type="checkbox" checked={!skipped[o._id]} onChange={() => setSkipped((p) => ({ ...p, [o._id]: !p[o._id] }))} style={{ width: 22, height: 22, margin: 0 }} />
+                          <input type="checkbox" checked={!skipped[o._id]} onChange={() => skip(o._id)} style={{ width: 22, height: 22, margin: 0 }} />
                           <b>Order {i + 1}</b>
                         </span>
                         <span>{formatCurrency(o.totalAmount)}</span>
                       </label>
                     ))}
-                    {[...lines].map(([name, l]) => (
+                    {[...linesOf(b.orders)].map(([name, l]) => (
                       <div key={name} style={{ ...row, padding: '3px 0' }}><span>{l.q} × {name}</span><span>{formatCurrency(l.a)}</span></div>
                     ))}
                   </div>
@@ -241,8 +260,8 @@ export function Payments() {
                   </div>
                   {discOpen[id] && (
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <input type="number" min="0" step="any" aria-label="Discount" value={d.value} placeholder="0" onChange={(e) => setD({ value: e.target.value })} style={{ flex: 1, minWidth: 0, height: 46 }} />
-                      <select aria-label="Discount type" value={d.type} onChange={(e) => setD({ type: e.target.value })} style={{ height: 46 }}>
+                      <input type="number" min="0" step="any" aria-label="Discount" value={b.d.value} placeholder="0" onChange={(e) => setD(tab, { value: e.target.value })} style={{ flex: 1, minWidth: 0, height: 46 }} />
+                      <select aria-label="Discount type" value={b.d.type} onChange={(e) => setD(tab, { type: e.target.value })} style={{ height: 46 }}>
                         <option value="amount">₹ off</option>
                         <option value="percent">% off</option>
                       </select>
@@ -251,7 +270,7 @@ export function Payments() {
                   <div>
                     <div style={{ fontWeight: 600, marginBottom: 6 }}>How did the customer pay?</div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                      {[['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']].map(([m, label]) => (
+                      {MODES.map(([m, label]) => (
                         <StaffButton key={m} kind={mode[id] === m ? 'main' : 'second'} icon={m} aria-pressed={mode[id] === m} onClick={() => setMode((p) => ({ ...p, [id]: m }))} style={{ padding: '0 6px' }}>{label}</StaffButton>
                       ))}
                     </div>
@@ -289,18 +308,8 @@ export function Payments() {
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
           {tabs.map((tab) => {
-            const itemCounts = new Map();
-            for (const order of tab.orders) {
-              for (const item of order.items) {
-                itemCounts.set(item.name, (itemCounts.get(item.name) || 0) + item.quantity);
-              }
-            }
-            const oldestOrder = tab.orders[0];
-            const elapsedMin = getElapsedMinutes(oldestOrder.createdAt);
             const confirming = confirmingTableId === tab.table._id;
             const b = billFor(tab);
-            const d = disc[tab.table._id] || { type: 'amount', value: '' };
-            const setD = (patch) => setDisc((p) => ({ ...p, [tab.table._id]: { ...d, ...patch } }));
             const checkingOut = checkingOutId === tab.table._id;
 
             return (
@@ -310,7 +319,7 @@ export function Payments() {
                     Table {tab.table.tableNumber}{tab.table.area ? ` · ${tab.table.area}` : ''}
                   </div>
                   <div style={{ fontSize: 11.5, color: 'var(--muted, #6B7280)', textAlign: 'right' }}>
-                    Open {formatElapsedLabel(elapsedMin)}
+                    Open {formatElapsedLabel(getElapsedMinutes(tab.orders[0].createdAt))}
                     <div onClick={() => handleMove(tab)} style={{ marginTop: 2, fontWeight: 700, color: 'var(--accent, #DC2626)', cursor: 'pointer', textDecoration: 'underline' }}>
                       Move / merge
                     </div>
@@ -326,7 +335,7 @@ export function Payments() {
                   <div style={{ marginBottom: 14 }}>
                     {tab.orders.map((o, i) => (
                       <label key={o._id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, color: 'var(--text, #111111)', padding: '5px 0', cursor: 'pointer', opacity: skipped[o._id] ? 0.45 : 1 }}>
-                        <input type="checkbox" checked={!skipped[o._id]} onChange={() => setSkipped((p) => ({ ...p, [o._id]: !p[o._id] }))} style={{ marginTop: 3 }} />
+                        <input type="checkbox" checked={!skipped[o._id]} onChange={() => skip(o._id)} style={{ marginTop: 3 }} />
                         <span style={{ flex: 1 }}>
                           <b>Order {i + 1}:</b> {o.items.map((it) => `${it.quantity}× ${it.name}`).join(', ')}
                         </span>
@@ -336,9 +345,9 @@ export function Payments() {
                   </div>
                 ) : (
                   <div style={{ marginBottom: 14 }}>
-                    {Array.from(itemCounts.entries()).map(([name, qty]) => (
+                    {[...linesOf(tab.orders)].map(([name, l]) => (
                       <div key={name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, color: 'var(--text, #111111)', padding: '4px 0' }}>
-                        <span>{qty}× {name}</span>
+                        <span>{l.q}× {name}</span>
                       </div>
                     ))}
                   </div>
@@ -346,8 +355,8 @@ export function Payments() {
 
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 10, fontSize: 13, color: 'var(--muted, #6B7280)' }}>
                   <span style={{ flex: 1 }}>Discount</span>
-                  <input type="number" min="0" step="any" value={d.value} placeholder="0" onChange={(e) => setD({ value: e.target.value })} style={{ width: 70, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 13 }} />
-                  <select value={d.type} onChange={(e) => setD({ type: e.target.value })} style={{ padding: '6px 4px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 13 }}>
+                  <input type="number" min="0" step="any" value={b.d.value} placeholder="0" onChange={(e) => setD(tab, { value: e.target.value })} style={{ width: 70, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 13 }} />
+                  <select value={b.d.type} onChange={(e) => setD(tab, { type: e.target.value })} style={{ padding: '6px 4px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 13 }}>
                     <option value="amount">₹</option>
                     <option value="percent">%</option>
                   </select>
@@ -362,7 +371,7 @@ export function Payments() {
                   <div>
                     <div style={{ fontSize: 12.5, color: 'var(--muted, #6B7280)', marginBottom: 6 }}>How did the customer pay?</div>
                     <div style={{ display: 'flex', gap: 6 }}>
-                      {[['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']].map(([mode, label]) => (
+                      {MODES.map(([mode, label]) => (
                         <div
                           key={mode}
                           onClick={() => !checkingOut && handleCheckout(tab, mode)}
@@ -396,24 +405,7 @@ export function Payments() {
 
       {error && <div style={{ marginTop: 14, fontSize: 13, color: 'var(--accent-dark, #B91C1C)', fontWeight: 600 }}>{error}</div>}
 
-      {bill && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-          <style>{'@media print { body * { visibility: hidden; } .bill-print, .bill-print * { visibility: visible; } .bill-print { position: absolute; left: 0; top: 0; width: 80mm; } }'}</style>
-          <div style={{ background: '#fff', borderRadius: 16, padding: 20, width: 340, maxHeight: '90vh', overflowY: 'auto' }}>
-            <div className="bill-print">
-              <BillPrint bill={bill} />
-            </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-              <div onClick={() => window.print()} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: 'var(--text, #111111)', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer' }}>
-                Print bill
-              </div>
-              <div onClick={() => setBill(null)} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', color: 'var(--muted, #6B7280)', fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}>
-                Done
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {billModal}
     </div>
   );
 }
