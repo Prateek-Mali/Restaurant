@@ -8,6 +8,7 @@ import { useNarrow } from '../../hooks/useNarrow';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { remember, seen, sendOrder } from '../../utils/offlineOrders';
 import { Problem } from '../../components/Problem';
+import { DishNote } from '../../components/customer/DishNote';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 import { D } from '../../components/tmc/Customer';
 import { StaffButton } from '../../components/tmc/Staff';
@@ -25,7 +26,7 @@ export function OrderPad() {
   const floor = inAdmin ? '/admin/floor' : '/chef/tables';
   const narrow = useNarrow();
   const stacked = useNarrow(inAdmin ? 1120 : 870); // no room for the order beside the dishes
-  const { lineList, totalQuantity, subtotal, addItem, incItem, decItem, clearCart } = useCart();
+  const { lineList, totalQuantity, subtotal, addItem, incItem, decItem, setNote, clearCart } = useCart();
   const [tables, setTables] = useState([]);
   const [menu, setMenu] = useState(null);
   const [search, setSearch] = useState('');
@@ -79,9 +80,9 @@ export function OrderPad() {
       const { refused } = await sendOrder(rid, {
         tableId,
         tableName: `Table ${table.tableNumber}${table.area ? `, ${table.area}` : ''}`,
-        items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons })),
+        items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons, note: l.note })),
         bill: lineList.map((l) => ({ name: l.label, price: l.price, quantity: l.quantity })), // to bill it before it is sent
-        lines: lineList.map((l) => `${l.quantity}× ${l.label}`),
+        lines: lineList.map((l) => `${l.quantity}× ${l.label}${l.note?.trim() ? ` (${l.note.trim()})` : ''}`),
       });
       if (!refused) {
         clearCart();
@@ -128,7 +129,12 @@ export function OrderPad() {
               <span style={{ ...small, whiteSpace: 'nowrap' }}>{totalQuantity} {totalQuantity === 1 ? 'item' : 'items'}</span>
             </div>
             {!lineList.length && <Empty>Tap dishes to add them.</Empty>}
-            {lineList.map((l) => <BillLine key={l.key} name={l.label} url={l.menuItem.imageUrl} price={l.price} quantity={l.quantity} onLess={() => decItem(l.key)} onMore={() => incItem(l.key)} />)}
+            {lineList.map((l) => (
+              <div key={l.key} style={col}>
+                <BillLine name={l.label} url={l.menuItem.imageUrl} price={l.price} quantity={l.quantity} onLess={() => decItem(l.key)} onMore={() => incItem(l.key)} />
+                <DishNote dish={l.label} value={l.note} onChange={(note) => setNote(l.key, note)} />
+              </div>
+            ))}
             <div style={{ ...row, borderTop: `1.5px dashed ${D.bd}`, paddingTop: 14, fontWeight: 700 }}>
               <span style={{ fontSize: 21 }}>Total</span>
               <span style={{ fontSize: 28, fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(subtotal)}</span>

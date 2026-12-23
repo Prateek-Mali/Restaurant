@@ -10,6 +10,8 @@ const orderItemSchema = new mongoose.Schema(
     portion: { type: Number, default: 1 },
     // Copied from the dish: which station's screen and KOT shows this line.
     station: { type: String, default: '' },
+    // What the guest asked the kitchen for: "less spicy".
+    note: { type: String, default: undefined },
   },
   { _id: false }
 );

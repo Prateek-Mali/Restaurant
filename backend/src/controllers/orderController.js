@@ -139,6 +139,7 @@ async function placeOrder(req, res) {
     }
     const line = buildLine(menuItem, requested, table.area);
     if (typeof line === 'string') return fail(res, 400, line);
+    if (typeof requested.note === 'string') line.note = requested.note.replace(/\s+/g, ' ').trim().slice(0, 100) || undefined;
     orderItems.push(line);
   }
 

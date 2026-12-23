@@ -10,7 +10,7 @@ export function printKot(order, restaurantName = '', station) {
   const lines = station ? order.items.filter((it) => stationOf(it) === station) : order.items;
   if (!lines.length) return; // nothing for this station
   const time = new Date(order.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const items = lines.map((it) => `<tr><td class="q">${it.quantity} ×</td><td>${esc(it.name)}</td></tr>`).join('');
+  const items = lines.map((it) => `<tr><td class="q">${it.quantity} ×</td><td>${esc(it.name)}${it.note ? `<br><b>** ${esc(it.note)} **</b>` : ''}</td></tr>`).join('');
 
   const html = `<!doctype html><html><head><style>
     @page { size: 80mm auto; margin: 3mm; }
