@@ -166,7 +166,7 @@ async function placeOrder(req, res) {
 
   let order;
   try {
-    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, clientId, offlineAt });
+    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, clientId, offlineAt, ...(isStaff ? { takenBy: req.user._id, takenByName: req.user.name } : { takenByName: 'Customer (QR)' }) });
   } catch (err) {
     if (err.code !== 11000) throw err; // the same order arrived twice at once: give back the stock, keep the first
     for (const [id, qty] of taken) await MenuItem.updateOne({ _id: id }, { $inc: { stock: qty }, isAvailable: true });
@@ -231,6 +231,10 @@ async function updateOrderStatus(req, res) {
   const cancelling = status === 'cancelled' && order.status !== 'cancelled';
   const was = order.status;
   order.status = status;
+  if (status === 'placed') order.cookingAt = undefined;
+  if (['placed', 'preparing'].includes(status)) order.readyAt = undefined; // sent back to the kitchen
+  if (status === 'preparing') order.cookingAt = new Date();
+  if (status === 'ready') order.readyAt = new Date();
   await order.save();
   if (cancelling) await logAction(req, 'order.cancel', `Table ${order.table?.tableNumber}: ${itemsText(order.items)} (₹${order.totalAmount}), was ${was}`);
   else if (status === 'paid') await logAction(req, 'order.paid', `Table ${order.table?.tableNumber}: ₹${order.totalAmount} marked paid from the kitchen screen (no bill number)`);
@@ -472,7 +476,7 @@ async function uploadOfflineBills(req, res) {
     const restaurant = await Restaurant.findByIdAndUpdate(req.restaurantId, { $inc: { billSeq: 1 } }, { new: true });
     let order;
     try {
-      order = await Order.create({ restaurant: req.restaurantId, table: table._id, items: lines, status: 'paid', billNo: restaurant.billSeq, discount, clientId, offlineNo, createdAt, payMode, settledBy: req.user._id, settledByName: req.user.name });
+      order = await Order.create({ restaurant: req.restaurantId, table: table._id, items: lines, status: 'paid', billNo: restaurant.billSeq, discount, clientId, offlineNo, createdAt, payMode, settledBy: req.user._id, settledByName: req.user.name, takenBy: req.user._id, takenByName: req.user.name });
     } catch (err) {
       if (err.code !== 11000) throw err; // the same bill arrived twice at once
       const again = await Order.findOne({ restaurant: req.restaurantId, clientId }).select('billNo');

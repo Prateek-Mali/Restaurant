@@ -9,6 +9,7 @@ const ErrorLog = require('../models/ErrorLog');
 const Ingredient = require('../models/Ingredient');
 const PurchaseOrder = require('../models/PurchaseOrder');
 const StockLog = require('../models/StockLog');
+const CashCheck = require('../models/CashCheck');
 const { httpError } = require('../utils/tenant');
 
 // Everything here is for the platform owner (role superadmin) only.
@@ -179,6 +180,7 @@ async function deleteRestaurant(req, res) {
     ErrorLog.deleteMany(filter),
     Ingredient.deleteMany(filter),
     StockLog.deleteMany(filter),
+    CashCheck.deleteMany(filter),
     PurchaseOrder.deleteMany(filter),
   ]);
   await Restaurant.deleteOne({ _id: restaurant._id });

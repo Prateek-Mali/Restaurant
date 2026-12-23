@@ -17,4 +17,8 @@ async function getOutlets(from, to) {
   return data;
 }
 
-export default { getOutlets, getActivity, sendDailySummary };
+// Day-end cash checks (YYYY-MM-DD).
+const getCash = (from, to) => api.get('/reports/cash', { params: { from, to } }).then((r) => r.data.checks);
+const saveCash = (day, payload) => api.put(`/reports/cash/${day}`, payload).then((r) => r.data.check);
+
+export default { getCash, saveCash, getOutlets, getActivity, sendDailySummary };
