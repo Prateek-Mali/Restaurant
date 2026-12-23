@@ -7,6 +7,8 @@ const { resolveTableContext, locationProblem, metresBetween } = require('../util
 const { useIngredients } = require('../utils/inventory');
 const { logAction } = require('../utils/activity');
 const { NEW_ORDER, ORDER_STATUS_UPDATED, PAYMENT_UPDATED } = require('../sockets/orderEvents');
+const { fail } = require('../utils/fail');
+const { dateFilter } = require('../utils/dateFilter');
 
 const UNPAID_STATUSES = ['placed', 'preparing', 'ready', 'served'];
 const PAY_MODES = ['cash', 'upi', 'card'];
@@ -23,7 +25,15 @@ async function nextToken(restaurantId) {
   }
   return undefined;
 }
+const TABLE_FIELDS = 'tableNumber tableId area'; // what the screens need to know about an order's table
+const sumOf = (orders) => orders.reduce((sum, o) => sum + o.totalAmount, 0);
 const itemsText = (items) => items.map((i) => `${i.quantity}× ${i.name}`).join(', ');
+
+// Live update for the kitchen and cashier screens and for the table's own phones.
+function tell(restaurantId, tableId, event, data) {
+  getIO().to(kitchenRoom(restaurantId)).emit(event, data);
+  getIO().to(`table:${tableId}`).emit(event, data);
+}
 
 // One order line priced from the menu (size and add-ons come in as names only).
 // Returns the line, or an error message string.
@@ -43,7 +53,7 @@ function buildLine(menuItem, requested, area) {
     price = v.price;
     portion = v.portion ?? 1;
   }
-  const addonNames = requested.addons === undefined ? [] : requested.addons;
+  const { addons: addonNames = [] } = requested;
   if (!Array.isArray(addonNames) || new Set(addonNames).size !== addonNames.length) {
     return 'Invalid add-ons';
   }
@@ -58,12 +68,12 @@ function buildLine(menuItem, requested, area) {
 
 // Optional discount on a whole bill: { type: 'amount' | 'percent', value }. Returns ₹ off, or an error string.
 function parseDiscount(d, totalAmount) {
-  if (d === undefined || d === null) return 0;
-  const value = Number(d.value);
-  if (!['amount', 'percent'].includes(d.type) || typeof d.value !== 'number' || !Number.isFinite(value) || value < 0 || (d.type === 'percent' && value > 100)) {
+  if (d == null) return 0;
+  const { type, value } = d;
+  if (!['amount', 'percent'].includes(type) || !Number.isFinite(value) || value < 0 || (type === 'percent' && value > 100)) {
     return 'Discount must be a ₹ amount or a % from 0 to 100';
   }
-  const discount = Math.round((d.type === 'percent' ? (totalAmount * value) / 100 : value) * 100) / 100;
+  const discount = Math.round((type === 'percent' ? (totalAmount * value) / 100 : value) * 100) / 100;
   return discount > totalAmount ? 'Discount is more than the bill' : discount;
 }
 
@@ -71,9 +81,7 @@ function parseDiscount(d, totalAmount) {
 async function placeOrder(req, res) {
   const { tableId, items } = req.body;
 
-  if (!tableId || !Array.isArray(items) || items.length === 0) {
-    return res.status(400).json({ success: false, message: 'tableId and a non-empty items array are required' });
-  }
+  if (!tableId || !Array.isArray(items) || items.length === 0) return fail(res, 400, 'tableId and a non-empty items array are required');
 
   const { table, restaurant } = await resolveTableContext(tableId);
 
@@ -85,9 +93,9 @@ async function placeOrder(req, res) {
   let offlineAt;
   if (clientId !== undefined) {
     // Expired login: say so, never save it as a customer's order.
-    if (!isStaff) return res.status(401).json({ success: false, message: 'Please sign in again to send this order' });
-    if (typeof clientId !== 'string' || !/^[\w-]{8,64}$/.test(clientId)) return res.status(400).json({ success: false, message: 'Bad order id' });
-    const done = await Order.findOne({ restaurant: restaurant._id, clientId }).populate('table', 'tableNumber tableId area');
+    if (!isStaff) return fail(res, 401, 'Please sign in again to send this order');
+    if (typeof clientId !== 'string' || !/^[\w-]{8,64}$/.test(clientId)) return fail(res, 400, 'Bad order id');
+    const done = await Order.findOne({ restaurant: restaurant._id, clientId }).populate('table', TABLE_FIELDS);
     if (done) return res.json({ success: true, order: done });
     const age = Date.now() - new Date(req.body.madeAt);
     if (age > 60 * 1000 && age < 24 * 3600 * 1000) offlineAt = new Date(req.body.madeAt);
@@ -120,21 +128,17 @@ async function placeOrder(req, res) {
 
   // Only this restaurant's dishes: an id from another restaurant's menu is treated
   // as nonexistent, so nobody can order across restaurants.
-  const menuItemIds = items.map((i) => i.menuItem);
-  const menuItems = await MenuItem.find({ _id: { $in: menuItemIds }, restaurant: restaurant._id });
+  const menuItems = await MenuItem.find({ _id: { $in: items.map((i) => i.menuItem) }, restaurant: restaurant._id });
   const menuItemMap = new Map(menuItems.map((m) => [m._id.toString(), m]));
 
   const orderItems = [];
   for (const requested of items) {
     const menuItem = menuItemMap.get(requested.menuItem);
     if (!menuItem || !menuItem.isAvailable) {
-      return res.status(400).json({
-        success: false,
-        message: menuItem ? `${menuItem.name} is sold out right now` : 'A dish in your cart is no longer on the menu',
-      });
+      return fail(res, 400, menuItem ? `${menuItem.name} is sold out right now` : 'A dish in your cart is no longer on the menu');
     }
     const line = buildLine(menuItem, requested, table.area);
-    if (typeof line === 'string') return res.status(400).json({ success: false, message: line });
+    if (typeof line === 'string') return fail(res, 400, line);
     orderItems.push(line);
   }
 
@@ -144,12 +148,12 @@ async function placeOrder(req, res) {
   const taken = [];
   for (const [id, qty] of wanted) {
     const m = menuItemMap.get(id);
-    if (m.stock === null || m.stock === undefined) continue;
+    if (m.stock == null) continue;
     const ok = await MenuItem.updateOne({ _id: id, stock: { $gte: qty } }, { $inc: { stock: -qty } });
     if (!ok.modifiedCount) {
       await Promise.all(taken.map(([tid, tqty]) => MenuItem.updateOne({ _id: tid }, { $inc: { stock: tqty } })));
       const left = (await MenuItem.findById(id).select('stock'))?.stock ?? 0;
-      return res.status(400).json({ success: false, message: left ? `Only ${left} ${m.name} left` : `${m.name} is sold out` });
+      return fail(res, 400, left ? `Only ${left} ${m.name} left` : `${m.name} is sold out`);
     }
     taken.push([id, qty]);
   }
@@ -166,21 +170,19 @@ async function placeOrder(req, res) {
 
   let order;
   try {
-    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, clientId, offlineAt, ...(isStaff ? { takenBy: req.user._id, takenByName: req.user.name } : { takenByName: 'Customer (QR)' }) });
+    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, clientId, offlineAt, takenBy: isStaff ? req.user._id : undefined, takenByName: isStaff ? req.user.name : 'Customer (QR)' });
   } catch (err) {
     if (err.code !== 11000) throw err; // the same order arrived twice at once: give back the stock, keep the first
     for (const [id, qty] of taken) await MenuItem.updateOne({ _id: id }, { $inc: { stock: qty }, isAvailable: true });
-    return res.json({ success: true, order: await Order.findOne({ restaurant: restaurant._id, clientId }).populate('table', 'tableNumber tableId area') });
+    return res.json({ success: true, order: await Order.findOne({ restaurant: restaurant._id, clientId }).populate('table', TABLE_FIELDS) });
   }
 
   table.status = 'occupied';
   await table.save();
 
-  const populatedOrder = await order.populate('table', 'tableNumber tableId area');
+  const populatedOrder = await order.populate('table', TABLE_FIELDS);
 
-  const io = getIO();
-  io.to(kitchenRoom(restaurant._id)).emit(NEW_ORDER, populatedOrder);
-  io.to(`table:${tableId}`).emit(NEW_ORDER, populatedOrder);
+  tell(restaurant._id, tableId, NEW_ORDER, populatedOrder);
 
   res.status(201).json({ success: true, order: populatedOrder });
 }
@@ -190,7 +192,7 @@ async function getOrdersByTable(req, res) {
   const { table } = await resolveTableContext(req.params.tableId);
 
   const orders = await Order.find({ table: table._id })
-    .populate('table', 'tableNumber tableId area')
+    .populate('table', TABLE_FIELDS)
     .sort({ createdAt: -1 });
   res.json({ success: true, orders });
 }
@@ -198,7 +200,7 @@ async function getOrdersByTable(req, res) {
 // GET /api/orders/kitchen — chef/admin only. Active orders, oldest first.
 async function getKitchenOrders(req, res) {
   const orders = await Order.find({ restaurant: req.restaurantId, status: { $in: ['placed', 'preparing', 'ready'] } })
-    .populate('table', 'tableNumber tableId area')
+    .populate('table', TABLE_FIELDS)
     .sort({ createdAt: 1 });
 
   res.json({ success: true, orders });
@@ -207,28 +209,15 @@ async function getKitchenOrders(req, res) {
 // PATCH /api/orders/:id/status — chef/admin only
 async function updateOrderStatus(req, res) {
   const { status } = req.body;
-  const validStatuses = ['placed', 'preparing', 'ready', 'served', 'paid', 'cancelled'];
+  if (![...UNPAID_STATUSES, 'paid', 'cancelled'].includes(status)) return fail(res, 400, 'Invalid status value');
+  if (req.user.role === 'waiter' && status !== 'served') return fail(res, 403, 'Waiters can only mark orders as served');
 
-  if (!validStatuses.includes(status)) {
-    return res.status(400).json({ success: false, message: 'Invalid status value' });
-  }
-  if (req.user.role === 'waiter' && status !== 'served') {
-    return res.status(403).json({ success: false, message: 'Waiters can only mark orders as served' });
-  }
-
-  const order = await Order.findOne({ _id: req.params.id, restaurant: req.restaurantId }).populate(
-    'table',
-    'tableNumber tableId'
-  );
-  if (!order) {
-    return res.status(404).json({ success: false, message: 'Order not found' });
-  }
+  const order = await Order.findOne({ _id: req.params.id, restaurant: req.restaurantId }).populate('table', 'tableNumber tableId');
+  if (!order) return fail(res, 404, 'Order not found');
   // Paid and cancelled are final: undoing them would hide cash from sales or bill a customer twice.
-  if (['paid', 'cancelled'].includes(order.status)) {
-    return res.status(400).json({ success: false, message: `This order is already ${order.status} and can't be changed` });
-  }
+  if (['paid', 'cancelled'].includes(order.status)) return fail(res, 400, `This order is already ${order.status} and can't be changed`);
 
-  const cancelling = status === 'cancelled' && order.status !== 'cancelled';
+  const cancelling = status === 'cancelled';
   const was = order.status;
   order.status = status;
   if (status === 'placed') order.cookingAt = undefined;
@@ -252,26 +241,15 @@ async function updateOrderStatus(req, res) {
     await MenuItem.updateMany({ _id: { $in: order.items.map((i) => i.menuItem) }, stock: { $gt: 0 } }, { isAvailable: true });
   }
 
-  const io = getIO();
-  io.to(kitchenRoom(req.restaurantId)).emit(ORDER_STATUS_UPDATED, order);
-  io.to(`table:${order.table.tableId}`).emit(ORDER_STATUS_UPDATED, order);
+  tell(req.restaurantId, order.table.tableId, ORDER_STATUS_UPDATED, order);
 
   res.json({ success: true, order });
 }
 
 // GET /api/orders — admin only, with date range filters for the revenue dashboard
 async function getAllOrders(req, res) {
-  const { startDate, endDate } = req.query;
-
-  const filter = { restaurant: req.restaurantId };
-  if (startDate || endDate) {
-    filter.createdAt = {};
-    if (startDate) filter.createdAt.$gte = new Date(startDate);
-    if (endDate) filter.createdAt.$lte = new Date(endDate);
-  }
-
-  const orders = await Order.find(filter)
-    .populate('table', 'tableNumber tableId area')
+  const orders = await Order.find({ restaurant: req.restaurantId, ...dateFilter(req.query) })
+    .populate('table', TABLE_FIELDS)
     .sort({ createdAt: -1 });
 
   res.json({ success: true, orders });
@@ -280,27 +258,23 @@ async function getAllOrders(req, res) {
 // GET /api/orders/open-tabs — chef/admin only. Every table with unpaid orders, combined into one running bill.
 async function getOpenTabs(req, res) {
   const orders = await Order.find({ restaurant: req.restaurantId, status: { $in: UNPAID_STATUSES } })
-    .populate('table', 'tableNumber tableId area')
+    .populate('table', TABLE_FIELDS)
     .sort({ createdAt: 1 });
 
-  const tabsByTable = new Map();
+  const tabs = {}; // table id → its running bill
   for (const order of orders) {
     if (!order.table) continue;
-    const key = order.table._id.toString();
-    if (!tabsByTable.has(key)) {
-      tabsByTable.set(key, { table: order.table, orders: [], totalAmount: 0 });
-    }
-    const tab = tabsByTable.get(key);
+    const tab = (tabs[order.table._id] ||= { table: order.table, orders: [], totalAmount: 0 });
     tab.orders.push(order);
     tab.totalAmount += order.totalAmount;
   }
 
-  res.json({ success: true, tabs: Array.from(tabsByTable.values()) });
+  res.json({ success: true, tabs: Object.values(tabs) });
 }
 
 // Everything the cashier needs to print the bill.
 function printableBill({ name, address, gstin, fssai, logoUrl }, table, orders, { billNo, discount, payMode, date = new Date() }) {
-  const totalAmount = orders.reduce((sum, o) => sum + o.totalAmount, 0);
+  const totalAmount = sumOf(orders);
   return { restaurant: { name, address, gstin, fssai, logoUrl }, billNo, date, tableNumber: table.tableNumber, area: table.area, items: orders.flatMap((o) => o.items), totalAmount, discount, payable: totalAmount - discount, payMode };
 }
 
@@ -308,18 +282,14 @@ function printableBill({ name, address, gstin, fssai, logoUrl }, table, orders, 
 // table as paid in one go and frees the table for the next customer.
 async function checkoutTable(req, res) {
   const table = await Table.findOne({ _id: req.params.tableId, restaurant: req.restaurantId });
-  if (!table) {
-    return res.status(404).json({ success: false, message: 'Table not found' });
-  }
+  if (!table) return fail(res, 404, 'Table not found');
 
   // Only the orders the cashier's screen showed (orderIds), so an order placed while the
   // customer was paying stays unpaid instead of being marked paid without the money.
   const filter = { table: table._id, status: { $in: UNPAID_STATUSES } };
   const seen = req.body?.orderIds;
   if (seen !== undefined) {
-    if (!Array.isArray(seen) || !seen.every((id) => typeof id === 'string')) {
-      return res.status(400).json({ success: false, message: 'orderIds must be a list of order ids' });
-    }
+    if (!Array.isArray(seen) || !seen.every((id) => typeof id === 'string')) return fail(res, 400, 'orderIds must be a list of order ids');
     filter._id = { $in: seen };
   }
 
@@ -328,8 +298,8 @@ async function checkoutTable(req, res) {
   const paperNo = typeof offlineNo === 'string' ? offlineNo.slice(0, 30) : undefined;
   let sentBefore = async () => null;
   if (billId !== undefined) {
-    if (typeof billId !== 'string' || !/^[\w-]{8,64}$/.test(billId)) return res.status(400).json({ success: false, message: 'Bad bill id' });
-    if (!seen || !Array.isArray(clientIds) || !clientIds.every((id) => typeof id === 'string')) return res.status(400).json({ success: false, message: 'Bad bill' });
+    if (typeof billId !== 'string' || !/^[\w-]{8,64}$/.test(billId)) return fail(res, 400, 'Bad bill id');
+    if (!seen || !Array.isArray(clientIds) || !clientIds.every((id) => typeof id === 'string')) return fail(res, 400, 'Bad bill');
     // Already settled by an earlier try: the same bill again, nothing changes (only the paper number is added).
     sentBefore = async () => {
       const paid = await Order.find({ restaurant: req.restaurantId, billClientId: billId }).sort({ createdAt: 1 });
@@ -354,17 +324,15 @@ async function checkoutTable(req, res) {
     const all = await Order.find({ restaurant: req.restaurantId, $or: filter.$or }).select('status billNo');
     const nos = [...new Set(all.filter((o) => o.status === 'paid' && o.billNo).map((o) => o.billNo))];
     const why = nos.length ? `already paid (Bill ${nos.join(', ')})` : all.some((o) => o.status === 'cancelled') ? 'cancelled' : 'moved or changed';
-    return res.status(409).json({ success: false, message: `An order on this bill was ${why} on another device. Check Payments again.` });
+    return fail(res, 409, `An order on this bill was ${why} on another device. Check Payments again.`);
   }
-  if (orders.length === 0) {
-    return res.status(400).json({ success: false, message: 'This table has no unpaid orders' });
-  }
-  const totalAmount = orders.reduce((sum, o) => sum + o.totalAmount, 0);
+  if (orders.length === 0) return fail(res, 400, 'This table has no unpaid orders');
+  const totalAmount = sumOf(orders);
 
   const discount = parseDiscount(req.body?.discount, totalAmount);
-  if (typeof discount === 'string') return res.status(400).json({ success: false, message: discount });
+  if (typeof discount === 'string') return fail(res, 400, discount);
   const payMode = req.body?.payMode;
-  if (!PAY_MODES.includes(payMode)) return res.status(400).json({ success: false, message: 'Pick how the customer paid: Cash, UPI or Card' });
+  if (!PAY_MODES.includes(payMode)) return fail(res, 400, 'Pick how the customer paid: Cash, UPI or Card');
 
   const orderIds = orders.map((o) => o._id);
   await useIngredients(orderIds); // orders settled straight from "placed" were still cooked
@@ -374,7 +342,7 @@ async function checkoutTable(req, res) {
   const settled = await Order.updateMany({ _id: { $in: orderIds }, status: { $in: UNPAID_STATUSES } }, { status: 'paid', billNo, payMode, settledBy: req.user._id, settledByName: req.user.name, billClientId: billId, ...(paperNo ? { offlineNo: paperNo } : {}) });
   if (!settled.modifiedCount) { // the same bill arrived twice at once, or another counter was faster
     const first = await sentBefore();
-    return first ? res.json(first) : res.status(409).json({ success: false, message: 'This bill was just paid on another device. Check Payments again.' });
+    return first ? res.json(first) : fail(res, 409, 'This bill was just paid on another device. Check Payments again.');
   }
   if (discount) await Order.updateOne({ _id: orderIds[0] }, { discount });
 
@@ -387,9 +355,7 @@ async function checkoutTable(req, res) {
 
   await logAction(req, 'bill.paid', `Bill ${billNo}${paperNo ? ` (${paperNo})` : ''}, Table ${table.tableNumber}: ₹${totalAmount - discount} by ${payMode.toUpperCase()}${discount ? ` (discount ₹${discount} on ₹${totalAmount})` : ''}${Number.isFinite(printedTotal) && Math.abs(printedTotal - (totalAmount - discount)) >= 0.01 ? `, but the paper bill said ₹${printedTotal}` : ''}`);
 
-  const io = getIO();
-  io.to(kitchenRoom(req.restaurantId)).emit(PAYMENT_UPDATED, { table, totalAmount, orderIds });
-  io.to(`table:${table.tableId}`).emit(PAYMENT_UPDATED, { table, totalAmount, orderIds });
+  tell(req.restaurantId, table.tableId, PAYMENT_UPDATED, { table, totalAmount, orderIds });
 
   const bill = printableBill(restaurant, table, orders, { billNo, discount, payMode });
   res.json({ success: true, table, paidOrderIds: orderIds, totalAmount, stillUnpaid, bill });
@@ -399,17 +365,15 @@ async function checkoutTable(req, res) {
 // table to another (customers changed tables, or two tables are joined into one bill).
 async function moveTable(req, res) {
   const { from, to } = req.body;
-  if (typeof from !== 'string' || typeof to !== 'string' || from === to) {
-    return res.status(400).json({ success: false, message: 'Pick two different tables' });
-  }
+  if (typeof from !== 'string' || typeof to !== 'string' || from === to) return fail(res, 400, 'Pick two different tables');
   const [src, dst] = await Promise.all([
     Table.findOne({ _id: from, restaurant: req.restaurantId }),
     Table.findOne({ _id: to, restaurant: req.restaurantId }),
   ]);
-  if (!src || !dst) return res.status(404).json({ success: false, message: 'Table not found' });
+  if (!src || !dst) return fail(res, 404, 'Table not found');
 
   const moved = await Order.updateMany({ table: src._id, status: { $in: UNPAID_STATUSES } }, { table: dst._id });
-  if (!moved.modifiedCount) return res.status(400).json({ success: false, message: `Table ${src.tableNumber} has no open orders` });
+  if (!moved.modifiedCount) return fail(res, 400, `Table ${src.tableNumber} has no open orders`);
   src.status = 'available';
   dst.status = 'occupied';
   await Promise.all([src.save(), dst.save()]);
