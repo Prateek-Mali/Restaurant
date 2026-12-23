@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import authService from '../../services/authService';
+import { apiMessage } from '../../utils/apiMessage';
 
 // Forgot password (no token in the link): ask for the email.
 // Reset (opened from the email, ?token=…): set a new password.
@@ -25,7 +26,7 @@ export function ResetPassword() {
     try {
       setDone(token ? await authService.resetPassword(token, password) : await authService.forgotPassword(email));
     } catch (err) {
-      setError(err.response?.data?.message || 'Something went wrong. Please try again.');
+      setError(apiMessage(err, 'Something went wrong. Please try again.'));
     }
     setBusy(false);
   }

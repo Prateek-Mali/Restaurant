@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import superService from '../../services/superService';
-import { C, Card, PageTitle, apiMessage, ErrorText } from './ui';
+import { C, Card, PageTitle, ErrorText } from './ui';
+import { apiMessage } from '../../utils/apiMessage';
 
 export function Errors() {
   const [errors, setErrors] = useState(null);

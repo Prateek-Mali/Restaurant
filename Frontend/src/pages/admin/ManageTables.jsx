@@ -6,6 +6,7 @@ import { LocationSetting } from '../../components/admin/LocationSetting';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';
 import { TablesTmc } from './TablesTmc';
+import { apiMessage } from '../../utils/apiMessage';
 
 const field = { height: 42, padding: '0 12px', border: '1px solid var(--border-strong, #D1D5DB)', borderRadius: 10, fontSize: 'var(--fs-14, 14px)', color: 'var(--text, #1F2937)', background: '#FFFFFF', fontFamily: 'inherit', boxSizing: 'border-box' };
 
@@ -43,7 +44,7 @@ export function ManageTables() {
       setTables((prev) => [...prev, table].sort((a, b) => a.tableNumber - b.tableNumber));
       setNumber('');
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not add the table.');
+      setError(apiMessage(err, 'Could not add the table.'));
     } finally {
       setAdding(false);
     }
@@ -60,7 +61,7 @@ export function ManageTables() {
     try {
       replace(await tableService.setSeats(table._id, n));
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not change the table type.');
+      setError(apiMessage(err, 'Could not change the table type.'));
     }
   }
 
@@ -70,7 +71,7 @@ export function ManageTables() {
       await tableService.deleteTable(table._id);
       setTables((prev) => prev.filter((t) => t._id !== table._id));
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not delete the table.');
+      setError(apiMessage(err, 'Could not delete the table.'));
     }
   }
 

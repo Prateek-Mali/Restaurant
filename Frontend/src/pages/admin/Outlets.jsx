@@ -2,7 +2,7 @@ import { useAuth } from '../../hooks/useAuth';
 import reportService from '../../services/reportService';
 import { billList, orderList } from '../../utils/offlineOrders';
 import { Earnings } from '../super/Earnings';
-import { apiMessage } from '../super/ui';
+import { apiMessage } from '../../utils/apiMessage';
 
 // An owner's restaurants side by side, and a button to open the admin of another one.
 export function Outlets() {

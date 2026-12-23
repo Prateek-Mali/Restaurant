@@ -12,6 +12,7 @@ import { useIsNew } from '../../hooks/useLook';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { D } from '../../components/tmc/Customer';
 import { StaffButton, TableBadge, MessageCard } from '../../components/tmc/Staff';
+import { apiMessage } from '../../utils/apiMessage';
 
 const MODES = [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']];
 const NO_DISCOUNT = { type: 'amount', value: '' };
@@ -129,7 +130,7 @@ export function Payments() {
       await orderService.moveTable(tab.table._id, target._id);
       loadTabs();
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not move the orders.');
+      setError(apiMessage(err, 'Could not move the orders.'));
     }
   }
 

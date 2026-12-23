@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import superService from '../../services/superService';
-import { Btn, C, Card, ErrorText, Field, FormEnd, Modal, PageTitle, StatusBadge, apiMessage, dateInput, dateText, rupees } from './ui';
+import { Btn, C, Card, ErrorText, Field, FormEnd, Modal, PageTitle, StatusBadge, dateInput, dateText, rupees } from './ui';
+import { apiMessage } from '../../utils/apiMessage';
 import { ErrorList } from './Errors';
 import { STAFF_ROLES, roleLabel } from '../../utils/roles';
 

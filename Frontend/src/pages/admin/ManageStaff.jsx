@@ -6,6 +6,7 @@ import { ClassicHead, RowActions } from '../../components/admin/Classic';
 import { roleLabel } from '../../utils/roles';
 import { useIsNew } from '../../hooks/useLook';
 import { StaffTmc } from './StaffTmc';
+import { apiMessage } from '../../utils/apiMessage';
 
 const badge = { fontSize: 'var(--fs-11-5, 11.5px)', fontWeight: 600, padding: '3px 8px', borderRadius: 999, display: 'inline-block', width: 'fit-content' };
 const EMPTY_FORM = { name: '', email: '', role: 'chef', password: '' };
@@ -48,7 +49,7 @@ export function ManageStaff() {
       setForm(EMPTY_FORM);
       await loadStaff();
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not create staff member');
+      setError(apiMessage(err, 'Could not create staff member'));
     } finally {
       setSaving(false);
     }

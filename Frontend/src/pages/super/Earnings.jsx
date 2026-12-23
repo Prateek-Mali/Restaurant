@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import superService from '../../services/superService';
-import { C, Card, PageTitle, ErrorText, apiMessage, rupees } from './ui';
+import { C, Card, PageTitle, ErrorText, rupees } from './ui';
+import { apiMessage } from '../../utils/apiMessage';
 import { WaveChart, ChartStyle, useChartStyle } from '../../components/admin/WaveChart';
 
 // Earnings of every restaurant: filters on top, the key numbers, one line per restaurant, then a table.

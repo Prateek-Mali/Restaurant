@@ -9,6 +9,7 @@ import { D, bare } from '../../components/tmc/Customer';
 import { GREEN, IconBox, PURPLE, Panel, RED, Segments } from '../../components/tmc/Admin';
 import { WaveChart, ChartStyle, useChartStyle, WAVE } from '../../components/admin/WaveChart';
 import { PRESETS, daysAgo, day, isoRange, loadPlateCost, plateCostOf, paidFor, summarize, downloadExcel, net, pct } from './Reports';
+import { apiMessage } from '../../utils/apiMessage';
 
 // Reports in the TMC 2nd design ("Restaurant admin → Reports"): metric tabs over a tappable bar
 // chart, what time you earned, number cards, where every ₹100 goes, top dishes, and tables.
@@ -192,7 +193,7 @@ function CashCheck({ from, to, cashOn, unknownOn }) {
       setChecks([c, ...checks.filter((x) => x.day !== to)].sort((a, b) => b.day.localeCompare(a.day)));
       setMsg('Saved');
     } catch (err) {
-      setMsg(err.response?.data?.message || 'Could not save. Check the internet and try again.');
+      setMsg(apiMessage(err, 'Could not save. Check the internet and try again.'));
     }
     setBusy(false);
   }

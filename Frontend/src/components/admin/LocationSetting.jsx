@@ -3,6 +3,7 @@ import tableService from '../../services/tableService';
 import { getBestLocation } from '../../utils/location';
 import { useIsNew } from '../../hooks/useLook';
 import { LocationTmc } from './LocationTmc';
+import { apiMessage } from '../../utils/apiMessage';
 
 // Admin sets the restaurant's spot once; then customer QR orders are taken only near it.
 // children: other cards the 2nd design shows beside the map.
@@ -32,7 +33,7 @@ export function LocationSetting({ children }) {
       setLoc(l);
       setRadius(l.radius || 100);
     } catch (err) {
-      setMsg(err.response?.data?.message || 'Could not save');
+      setMsg(apiMessage(err, 'Could not save'));
     }
     setBusy(false);
   }

@@ -4,6 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
 import { StockTmc, change, logMoney } from './StockTmc';
+import { apiMessage } from '../../utils/apiMessage';
 
 const UNITS = ['g', 'kg', 'ml', 'L', 'pcs'];
 const EMPTY = { name: '', unit: 'g', stock: '', alertAt: '', cost: '', supplierName: '', supplierPhone: '' };
@@ -47,7 +48,7 @@ export function Ingredients() {
       load();
       return true;
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not save. Please try again.');
+      setError(apiMessage(err, 'Could not save. Please try again.'));
     }
   }
 

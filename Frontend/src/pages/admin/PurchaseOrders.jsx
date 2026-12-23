@@ -5,6 +5,7 @@ import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { AMBER, Empty, ErrorLine, Field, GREEN, Panel, Pill, RED, col, field, line, small } from '../../components/tmc/Admin';
 import ingredientService, { qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { apiMessage } from '../../utils/apiMessage';
 
 const when = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 const total = (o, k) => o.items.reduce((s, i) => s + i[k] * (i.cost || 0), 0);
@@ -42,7 +43,7 @@ export function PurchaseOrders({ items, restaurantName, onReceived }) {
       await load();
       return true;
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not save. Please check the internet and try again.');
+      setError(apiMessage(err, 'Could not save. Please check the internet and try again.'));
       return false;
     } finally {
       setBusy(false);

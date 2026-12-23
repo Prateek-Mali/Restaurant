@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import superService from '../../services/superService';
-import { Btn, C, Card, ErrorText, Field, FormEnd, Modal, PageTitle, StatusBadge, apiMessage, dateText, rupees, timeAgo } from './ui';
+import { Btn, C, Card, ErrorText, Field, FormEnd, Modal, PageTitle, StatusBadge, dateText, rupees, timeAgo } from './ui';
+import { apiMessage } from '../../utils/apiMessage';
 
 const EMPTY = { name: '', city: '', ownerName: '', ownerPhone: '', ownerEmail: '', paidUntil: '', adminName: '', adminEmail: '', adminPassword: '' };
 

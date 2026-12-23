@@ -5,6 +5,7 @@ import { AppRoutes } from './routes/AppRoutes';
 import { AuthProvider } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
 import { CartProvider } from './context/CartContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import './styles/global.css';
 import './utils/theme';
 import './styles/tmc.css';
@@ -14,14 +15,16 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorke
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <SocketProvider>
-          <CartProvider>
-            <AppRoutes />
-          </CartProvider>
-        </SocketProvider>
-      </AuthProvider>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <SocketProvider>
+            <CartProvider>
+              <AppRoutes />
+            </CartProvider>
+          </SocketProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   </React.StrictMode>
 );

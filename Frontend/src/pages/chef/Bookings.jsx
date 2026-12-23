@@ -6,6 +6,7 @@ import { useSocket } from '../../hooks/useSocket';
 import { useIsNew } from '../../hooks/useLook';
 import { BookingsTmc } from '../admin/BookingsTmc';
 import { OnOff } from '../../components/admin/Classic';
+import { apiMessage } from '../../utils/apiMessage';
 
 // Calendar of table bookings.
 // Day view: one column per table (plus "Any table"). Week view: one column per day.
@@ -152,7 +153,7 @@ export function Bookings() {
       setPanel(null);
       load();
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not save');
+      setError(apiMessage(err, 'Could not save'));
     }
   }
 

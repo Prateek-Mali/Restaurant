@@ -18,6 +18,7 @@ import { getBestLocation } from '../../utils/location';
 import { useIsNew } from '../../hooks/useLook';
 import { MenuList, MenuLoading } from '../../components/tmc/MenuList';
 import { D, bare, CallWaiterButton, BrowseButton, BrowseRow, Sheet, WaiterChoices, VegMarkNew } from '../../components/tmc/Customer';
+import { apiMessage } from '../../utils/apiMessage';
 
 export function Menu() {
   const { tableId } = useParams();
@@ -105,7 +106,7 @@ export function Menu() {
       await tableService.callWaiter(tableId, reason);
       setCallMsg(isNew ? 'Done. A waiter is coming to your table.' : 'Waiter called 👍 Someone is coming.');
     } catch (err) {
-      setCallMsg(err.response?.data?.message || 'Could not call the waiter. Please wave to the staff.');
+      setCallMsg(apiMessage(err, 'Could not call the waiter. Please wave to the staff.'));
     }
     setTimeout(() => setCallMsg(''), 5000);
   }

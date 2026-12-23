@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import reservationService from '../../services/reservationService';
 import { useIsNew } from '../../hooks/useLook';
 import { MainButton } from '../../components/tmc/Customer';
+import { apiMessage } from '../../utils/apiMessage';
 
 // Public "Book a table" page. The customer sends a request; staff confirm it on their Bookings screen.
 const field = { width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 12, border: '1.5px solid var(--border, #EDE6DC)', background: '#fff', fontSize: 15, color: 'var(--text, #1F1A17)', fontFamily: 'inherit' };
@@ -35,7 +36,7 @@ export function BookTable() {
       });
       setDone(true);
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not send. Please check your internet and try again.');
+      setError(apiMessage(err, 'Could not send. Please check your internet and try again.'));
     }
     setSending(false);
   }

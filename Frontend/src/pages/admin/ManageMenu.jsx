@@ -7,6 +7,7 @@ import ingredientService from '../../services/ingredientService';
 import { useIsNew } from '../../hooks/useLook';
 import { MenuTmc } from './MenuTmc';
 import { DishTmc } from './DishTmc';
+import { apiMessage } from '../../utils/apiMessage';
 
 // Category is a path now: section → group → (subgroup, for Mains only).
 const EMPTY_FORM = {
@@ -111,7 +112,7 @@ export function ManageMenu() {
     } catch (err) {
       // Surface the server's reason ("subgroup for mains/veg must be one of…")
       // instead of silently closing and losing the admin's input.
-      setFormError(err.response?.data?.message || 'Could not save this item. Please try again.');
+      setFormError(apiMessage(err, 'Could not save this item. Please try again.'));
     } finally {
       setSaving(false);
     }
