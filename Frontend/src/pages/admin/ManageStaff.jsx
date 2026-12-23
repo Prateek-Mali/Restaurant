@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import authService from '../../services/authService';
 import { useAuth } from '../../hooks/useAuth';
 import { StaffForm } from '../../components/admin/StaffForm';
+import { ClassicHead, RowActions } from '../../components/admin/Classic';
 import { roleLabel } from '../../utils/roles';
 import { useIsNew } from '../../hooks/useLook';
 import { StaffTmc } from './StaffTmc';
 
+const badge = { fontSize: 'var(--fs-11-5, 11.5px)', fontWeight: 600, padding: '3px 8px', borderRadius: 999, display: 'inline-block', width: 'fit-content' };
 const EMPTY_FORM = { name: '', email: '', role: 'chef', password: '' };
 
 export function ManageStaff() {
@@ -66,24 +68,9 @@ export function ManageStaff() {
   if (isNew)
     return <StaffTmc staff={staff} loading={loading} selfId={currentUser?.id} form={form} setForm={setForm} onSave={handleSave} saving={saving} error={error} onToggle={handleToggleActive} onRemove={handleRemove} />;
 
-  const activeCount = staff.filter((p) => p.active).length;
-
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-        <div>
-          <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Staff</div>
-          <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginTop: 4 }}>
-            {staff.length} accounts · {activeCount} active
-          </div>
-        </div>
-        <div
-          onClick={openAddForm}
-          style={{ padding: '11px 18px', background: 'var(--accent, #DC2626)', color: '#fff', borderRadius: 12, fontWeight: 600, fontSize: 'var(--fs-13-5, 13.5px)', cursor: 'pointer' }}
-        >
-          + Add staff
-        </div>
-      </div>
+      <ClassicHead title="Staff" sub={`${staff.length} accounts · ${staff.filter((p) => p.active).length} active`} action="+ Add staff" onAction={openAddForm} />
 
       {loading ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Loading staff…</div>
@@ -97,85 +84,27 @@ export function ManageStaff() {
             <div>Actions</div>
           </div>
 
-          {staff.map((p) => {
-            const isSelf = p._id === currentUser?.id;
-            const confirming = confirmRemoveId === p._id;
-            return (
-              <div
-                key={p._id}
-                style={{ display: 'grid', gridTemplateColumns: '1.6fr 1.8fr 0.8fr 0.9fr 1.2fr', padding: '14px 20px', borderTop: '1px solid var(--border, #E5E7EB)', alignItems: 'center' }}
-              >
-                <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 600, fontSize: 'var(--fs-14, 14px)', color: 'var(--text, #1F2937)' }}>{p.name}</div>
-                <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>{p.email}</div>
-                <div
-                  style={{
-                    fontSize: 'var(--fs-11-5, 11.5px)',
-                    fontWeight: 600,
-                    padding: '3px 8px',
-                    borderRadius: 999,
-                    display: 'inline-block',
-                    width: 'fit-content',
-                    background: p.role === 'admin' ? 'var(--accent-light, #FEECEC)' : 'var(--blue-bg, #E9EEF6)',
-                    color: p.role === 'admin' ? 'var(--accent-dark, #B91C1C)' : 'var(--blue, #3B6FA6)',
-                  }}
-                >
-                  {roleLabel(p.role)}
-                </div>
-                <div
-                  style={{
-                    fontSize: 'var(--fs-11-5, 11.5px)',
-                    fontWeight: 600,
-                    padding: '3px 8px',
-                    borderRadius: 999,
-                    display: 'inline-block',
-                    width: 'fit-content',
-                    background: p.active ? 'var(--green-bg, #DCFCE7)' : 'var(--soft, #F3F4F6)',
-                    color: p.active ? 'var(--green, #15803D)' : 'var(--muted, #6B7280)',
-                  }}
-                >
-                  {p.active ? 'Active' : 'Inactive'}
-                </div>
-
-                {confirming ? (
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                    <div
-                      onClick={() => handleRemove(p._id)}
-                      style={{ fontSize: 'var(--fs-12, 12px)', fontWeight: 700, color: '#fff', background: 'var(--accent, #DC2626)', padding: '5px 9px', borderRadius: 7, cursor: 'pointer' }}
-                    >
-                      Remove
-                    </div>
-                    <div onClick={() => setConfirmRemoveId(null)} style={{ fontSize: 'var(--fs-12, 12px)', fontWeight: 600, color: 'var(--muted, #6B7280)', cursor: 'pointer' }}>
-                      Cancel
-                    </div>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', gap: 14 }}>
-                    <div onClick={() => handleToggleActive(p._id)} style={{ fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 600, color: 'var(--text, #1F2937)', cursor: 'pointer', textDecoration: 'underline' }}>
-                      {p.active ? 'Deactivate' : 'Activate'}
-                    </div>
-                    {!isSelf && (
-                      <div onClick={() => setConfirmRemoveId(p._id)} style={{ fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 600, color: 'var(--faint, #9CA3AF)', cursor: 'pointer', textDecoration: 'underline' }}>
-                        Remove
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          {staff.map((p) => (
+            <div key={p._id} style={{ display: 'grid', gridTemplateColumns: '1.6fr 1.8fr 0.8fr 0.9fr 1.2fr', padding: '14px 20px', borderTop: '1px solid var(--border, #E5E7EB)', alignItems: 'center' }}>
+              <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 600, fontSize: 'var(--fs-14, 14px)', color: 'var(--text, #1F2937)' }}>{p.name}</div>
+              <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>{p.email}</div>
+              <div style={{ ...badge, ...(p.role === 'admin' ? { background: 'var(--accent-light, #FEECEC)', color: 'var(--accent-dark, #B91C1C)' } : { background: 'var(--blue-bg, #E9EEF6)', color: 'var(--blue, #3B6FA6)' }) }}>{roleLabel(p.role)}</div>
+              <div style={{ ...badge, ...(p.active ? { background: 'var(--green-bg, #DCFCE7)', color: 'var(--green, #15803D)' } : { background: 'var(--soft, #F3F4F6)', color: 'var(--muted, #6B7280)' }) }}>{p.active ? 'Active' : 'Inactive'}</div>
+              <RowActions
+                action={p.active ? 'Deactivate' : 'Activate'}
+                onAction={() => handleToggleActive(p._id)}
+                danger={p._id !== currentUser?.id && 'Remove'}
+                confirming={confirmRemoveId === p._id}
+                onAsk={() => setConfirmRemoveId(p._id)}
+                onCancel={() => setConfirmRemoveId(null)}
+                onDanger={() => handleRemove(p._id)}
+              />
+            </div>
+          ))}
         </div>
       )}
 
-      {formOpen && (
-        <StaffForm
-          form={form}
-          onChange={setForm}
-          onCancel={() => setFormOpen(false)}
-          onSave={handleSave}
-          saving={saving}
-          error={error}
-        />
-      )}
+      {formOpen && <StaffForm form={form} onChange={setForm} onCancel={() => setFormOpen(false)} onSave={handleSave} saving={saving} error={error} />}
     </div>
   );
 }

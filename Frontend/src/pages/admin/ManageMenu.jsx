@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import menuService from '../../services/menuService';
 import { MenuItemTable } from '../../components/admin/MenuItemTable';
 import { MenuItemForm } from '../../components/admin/MenuItemForm';
+import { ClassicHead } from '../../components/admin/Classic';
 import ingredientService from '../../services/ingredientService';
 import { useIsNew } from '../../hooks/useLook';
 import { MenuTmc } from './MenuTmc';
@@ -33,9 +34,8 @@ export function ManageMenu() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
-  const [formMode, setFormMode] = useState('add');
   const [form, setForm] = useState(EMPTY_FORM);
-  const [editingId, setEditingId] = useState(null);
+  const [editingId, setEditingId] = useState(null); // null = a new dish
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -54,17 +54,16 @@ export function ManageMenu() {
       .finally(() => setLoading(false));
   }
 
-  function openAddForm() {
-    setFormMode('add');
-    setForm(EMPTY_FORM);
-    setEditingId(null);
+  function openForm(dish, id) {
+    setForm(dish);
+    setEditingId(id);
     setFormError('');
     setFormOpen(true);
   }
+  const openAddForm = () => openForm(EMPTY_FORM, null);
 
   function openEditForm(item) {
-    setFormMode('edit');
-    setForm({
+    const dish = {
       name: item.name,
       description: item.description || '',
       nameHi: item.nameHi || '',
@@ -82,10 +81,8 @@ export function ManageMenu() {
       addons: item.addons || [],
       areaPrices: item.areaPrices || [],
       station: item.station || '',
-    });
-    setEditingId(item._id);
-    setFormError('');
-    setFormOpen(true);
+    };
+    openForm(dish, item._id);
   }
 
   async function handleSave() {
@@ -96,7 +93,7 @@ export function ManageMenu() {
         ...form,
         price: Number(form.price) || 0,
         // Empty box = stock not tracked.
-        stock: form.stock === '' || form.stock === null ? null : Math.max(0, Math.floor(Number(form.stock)) || 0),
+        stock: form.stock === '' ? null : Math.max(0, Math.floor(Number(form.stock)) || 0),
         // Sections without a cuisine level must send null, not '' — the server
         // rejects a stray subgroup on e.g. Starters.
         subgroup: form.subgroup || null,
@@ -107,11 +104,8 @@ export function ManageMenu() {
         addons: form.addons.filter((a) => String(a.name).trim()).map((a) => ({ name: String(a.name).trim(), price: Number(a.price) || 0 })),
         areaPrices: form.areaPrices.filter((a) => String(a.area).trim()).map((a) => ({ area: String(a.area).trim(), price: Number(a.price) || 0 })),
       };
-      if (formMode === 'add') {
-        await menuService.createMenuItem(payload);
-      } else {
-        await menuService.updateMenuItem(editingId, payload);
-      }
+      if (editingId) await menuService.updateMenuItem(editingId, payload);
+      else await menuService.createMenuItem(payload);
       setFormOpen(false);
       await loadItems();
     } catch (err) {
@@ -133,31 +127,18 @@ export function ManageMenu() {
     setItems((prev) => prev.filter((i) => i._id !== id));
   }
 
+  const formProps = { mode: editingId ? 'edit' : 'add', form, ingredients, onChange: setForm, onCancel: () => setFormOpen(false), onSave: handleSave, saving, error: formError };
+
   if (isNew)
     return formOpen ? (
-      <DishTmc mode={formMode} form={form} ingredients={ingredients} onChange={setForm} onCancel={() => setFormOpen(false)} onSave={handleSave} saving={saving} error={formError} />
+      <DishTmc {...formProps} />
     ) : (
       <MenuTmc items={items} loading={loading} onAdd={openAddForm} onEdit={openEditForm} onToggle={handleToggle} onDelete={handleDelete} />
     );
 
-  const availableCount = items.filter((i) => i.isAvailable).length;
-
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-        <div>
-          <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Menu items</div>
-          <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginTop: 4 }}>
-            {items.length} items · {availableCount} available
-          </div>
-        </div>
-        <div
-          onClick={openAddForm}
-          style={{ padding: '11px 18px', background: 'var(--accent, #DC2626)', color: '#fff', borderRadius: 12, fontWeight: 600, fontSize: 'var(--fs-13-5, 13.5px)', cursor: 'pointer' }}
-        >
-          + Add item
-        </div>
-      </div>
+      <ClassicHead title="Menu items" sub={`${items.length} items · ${items.filter((i) => i.isAvailable).length} available`} action="+ Add item" onAction={openAddForm} />
 
       {loading ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Loading menu…</div>
@@ -165,18 +146,7 @@ export function ManageMenu() {
         <MenuItemTable items={items} onToggle={handleToggle} onEdit={openEditForm} onDelete={handleDelete} />
       )}
 
-      {formOpen && (
-        <MenuItemForm
-          mode={formMode}
-          form={form}
-          ingredients={ingredients}
-          onChange={setForm}
-          onCancel={() => setFormOpen(false)}
-          onSave={handleSave}
-          saving={saving}
-          error={formError}
-        />
-      )}
+      {formOpen && <MenuItemForm {...formProps} />}
     </div>
   );
 }
