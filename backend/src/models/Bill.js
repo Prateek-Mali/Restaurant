@@ -29,6 +29,11 @@ const billSchema = new mongoose.Schema(
     clientId: text, // the cashier device's own id for this bill, so one sent twice is saved once
     offlineNo: text, // number on the paper bill printed without internet
     printedTotal: { type: Number, default: undefined }, // only when the paper bill showed another total
+    // Set once, by an admin (billController.cancelBill). The bill keeps its number and leaves the sales.
+    cancelled: {
+      type: new mongoose.Schema({ at: Date, by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, byName: String, reason: String, after: { type: String, enum: ['returned', 'again'] } }, { _id: false }),
+      default: undefined,
+    },
     // The restaurant's details on that day.
     seller: { name: text, address: text, gstin: text, fssai: text, logoUrl: text },
   },
@@ -38,5 +43,17 @@ const billSchema = new mongoose.Schema(
 billSchema.index({ restaurant: 1, billNo: 1 }, { unique: true });
 billSchema.index({ restaurant: 1, clientId: 1 }, { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } });
 billSchema.index({ restaurant: 1, paidAt: -1 });
+
+// Nobody can delete or edit a bill, not even by a mistake in our own code. Only two things may be
+// added later: the number of the paper bill, and the cancellation.
+const no = (what) => () => { throw new Error(`Bills can't be ${what}`); };
+billSchema.pre(['deleteMany', 'findOneAndDelete'], no('deleted'));
+billSchema.pre('deleteOne', { document: true, query: true }, no('deleted'));
+billSchema.pre(['replaceOne', 'findOneAndReplace', 'bulkWrite'], no('changed'));
+billSchema.pre('save', function onlyNew() { if (!this.isNew) no('changed')(); });
+billSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate'], function onlyAdd() {
+  const { $set = {}, $setOnInsert, ...rest } = this.getUpdate();
+  if (![...Object.keys($set), ...Object.keys(rest)].every((k) => ['offlineNo', 'cancelled'].includes(k))) no('changed')();
+});
 
 module.exports = mongoose.model('Bill', billSchema);

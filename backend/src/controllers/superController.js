@@ -12,6 +12,7 @@ const CashCheck = require('../models/CashCheck');
 const Expense = require('../models/Expense');
 const Photo = require('../models/Photo');
 const Settings = require('../models/Settings');
+const { billsToSave, writeBills } = require('../utils/billsCsv');
 const { httpError } = require('../utils/tenant');
 
 // Everything here is for the platform owner (role superadmin) only.
@@ -190,7 +191,23 @@ async function saveSettings(req, res) {
   res.json({ success: true, settings });
 }
 
-// DELETE /api/super/restaurants/:id — removes the restaurant and ALL its data.
+// GET /api/super/restaurants/:id/bills — every bill as a CSV file.
+async function downloadBills(req, res) {
+  const { _id } = await findRestaurant(req.params.id);
+  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="bills.csv"' });
+  try {
+    const billsSaved = await writeBills(_id, (text) => res.write(text) || new Promise((go) => { res.once('drain', go); res.once('close', go); }));
+    if (res.destroyed) return; // the download was stopped
+    await Restaurant.updateOne({ _id }, { billsSaved }); // before the end, so a full file always counts
+    res.end();
+  } catch (err) {
+    if (!res.headersSent) throw err;
+    console.error(err);
+    res.destroy(); // a broken file must look broken, not finished
+  }
+}
+
+// DELETE /api/super/restaurants/:id — removes the restaurant and its data, but never its bills.
 // The caller must send the exact restaurant name as confirmName, so a stray
 // click can't wipe a customer.
 async function deleteRestaurant(req, res) {
@@ -199,6 +216,8 @@ async function deleteRestaurant(req, res) {
     throw httpError(400, 'Type the restaurant name exactly to confirm deletion');
   }
 
+  if ((restaurant.billsSaved || 0) !== (await billsToSave(restaurant._id))) throw httpError(409, 'Download all bills first');
+
   // An owner of several outlets keeps their login: move it to another outlet, then unlink this one.
   for (const owner of await User.find({ restaurant: restaurant._id, role: 'admin', 'outlets.1': { $exists: true } })) {
     owner.restaurant = owner.outlets.find((o) => !o.equals(restaurant._id));
@@ -206,11 +225,12 @@ async function deleteRestaurant(req, res) {
   }
   await User.updateMany({ outlets: restaurant._id }, { $pull: { outlets: restaurant._id } });
 
+  // Bill and ActivityLog are left out on purpose: they are kept for 8 years.
   const everything = [Order, MenuItem, Table, User, ErrorLog, Ingredient, StockLog, CashCheck, Expense, PurchaseOrder, Photo];
   await Promise.all(everything.map((model) => model.deleteMany({ restaurant: restaurant._id })));
   await Restaurant.deleteOne({ _id: restaurant._id });
 
-  res.json({ success: true, message: `${restaurant.name} and all its data were deleted` });
+  res.json({ success: true, message: `${restaurant.name} was deleted. Its bills are kept.` });
 }
 
 // POST /api/super/restaurants/:id/staff — add another login to a restaurant.
@@ -379,6 +399,7 @@ module.exports = {
   getRestaurant,
   updateRestaurant,
   deleteRestaurant,
+  downloadBills,
   addStaff,
   updateStaff,
   deleteStaff,

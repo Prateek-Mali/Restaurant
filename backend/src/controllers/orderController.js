@@ -4,6 +4,7 @@ const Restaurant = require('../models/Restaurant');
 const MenuItem = require('../models/MenuItem');
 const { getIO, kitchenRoom } = require('../config/socket');
 const { resolveTableContext, locationProblem, metresBetween } = require('../utils/tenant');
+const mongoose = require('mongoose');
 const Bill = require('../models/Bill');
 const { saveBill, madeAtOf } = require('../utils/bills');
 const { useIngredients } = require('../utils/inventory');
@@ -69,6 +70,12 @@ function buildLine(menuItem, requested, area) {
 }
 
 // Optional discount on a whole bill: { type: 'amount' | 'percent', value }. Returns ₹ off, or an error string.
+// One line as printed on a quick bill, or null if it is not a proper line.
+function printedLine(p, { quantity }) {
+  const ok = p && typeof p.name === 'string' && p.name.trim() && Number.isFinite(p.price) && p.price >= 0 && p.price <= 1e6 && p.quantity === quantity && Number.isInteger(quantity) && quantity >= 1 && quantity <= 50;
+  return ok ? { name: p.name.trim().slice(0, 200), price: p.price, quantity } : null;
+}
+
 function parseDiscount(d, totalAmount) {
   if (d == null) return 0;
   const { type, value } = d;
@@ -427,19 +434,35 @@ async function uploadOfflineBills(req, res) {
     }
     const fail = (error) => results.push({ clientId, error });
 
-    const done = await Order.findOne({ restaurant: req.restaurantId, clientId }).select('billNo');
+    const mine = { restaurant: req.restaurantId, clientId };
+    const done = (await Bill.findOne(mine).select('billNo')) || (await Order.findOne(mine).select('billNo')); // no Bill: made before the bill book
     if (done) { results.push({ clientId, billNo: done.billNo }); continue; } // sent before: skip
 
-    if (typeof b.tableId !== 'string' || !Array.isArray(b.items) || !b.items.length || b.items.length > 100) { fail('Bad bill'); continue; }
-    const table = await Table.findOne({ _id: b.tableId, restaurant: req.restaurantId }).catch(() => null);
-    if (!table) { fail('Table not found'); continue; }
+    if (!mongoose.isValidObjectId(b.tableId) || typeof b.tableId !== 'string' || !Array.isArray(b.items) || !b.items.length || b.items.length > 100) { fail('Bad bill'); continue; }
+    // The customer already paid what the bill said. So if the table or a dish was deleted, or a price
+    // changed meanwhile, the bill is saved as it was printed, and the activity log says so.
+    const printed = Array.isArray(b.lines) ? b.lines : [];
+    let changed = '';
+    let table = await Table.findById(b.tableId);
+    if (!table && Number.isInteger(b.tableNumber)) {
+      table = { _id: b.tableId, tableNumber: b.tableNumber, area: typeof b.area === 'string' ? b.area.slice(0, 60) : undefined };
+      changed = 'the table was deleted';
+    }
+    if (!table || (table.restaurant && !table.restaurant.equals(req.restaurantId))) { fail('Table not found'); continue; }
 
-    const menuItems = await MenuItem.find({ _id: { $in: b.items.map((i) => String(i?.menuItem)) }, restaurant: req.restaurantId }).catch(() => []);
+    const ids = b.items.map((i) => String(i?.menuItem));
+    if (!ids.every((id) => mongoose.isValidObjectId(id)) || (await MenuItem.exists({ _id: { $in: ids }, restaurant: { $ne: req.restaurantId } }))) { fail('Bad bill'); continue; }
+    const menuItems = await MenuItem.find({ _id: { $in: ids }, restaurant: req.restaurantId });
     const map = new Map(menuItems.map((m) => [String(m._id), m]));
     const lines = [];
-    for (const requested of b.items) {
-      const m = map.get(String(requested?.menuItem));
-      const line = m ? buildLine(m, requested, table.area) : 'A dish on this bill was deleted from the menu';
+    for (const [i, requested] of b.items.entries()) {
+      const m = map.get(ids[i]);
+      let line = m ? buildLine(m, requested, table.area) : 'A dish on this bill was deleted from the menu';
+      const paper = printedLine(printed[i], requested);
+      if (paper && (typeof line === 'string' || line.price !== paper.price)) {
+        line = { menuItem: ids[i], ...(m && { station: m.station || '' }), ...(typeof line === 'object' && line), ...paper };
+        changed ||= m ? `the menu price of ${m.name} changed` : `${paper.name} was deleted from the menu`;
+      }
       if (typeof line === 'string') { lines.length = 0; fail(line); break; }
       lines.push(line);
     }
@@ -470,7 +493,7 @@ async function uploadOfflineBills(req, res) {
     // Dish stock counts: take what was sold; at 0 the dish shows sold out.
     for (const l of lines) await MenuItem.updateOne({ _id: l.menuItem, stock: { $ne: null } }, { $inc: { stock: -l.quantity } });
     await MenuItem.updateMany({ _id: { $in: lines.map((l) => l.menuItem) }, stock: { $lte: 0 } }, { stock: 0, isAvailable: false });
-    await logAction(req, 'bill.quick', `Quick bill ${order.billNo}${offlineNo ? ` (${offlineNo})` : ''}, Table ${table.tableNumber}: ₹${total - discount} by ${payMode.toUpperCase()}${discount ? ` (discount ₹${discount})` : ''}${paperSaid(b.printedTotal, total - discount)}`);
+    await logAction(req, 'bill.quick', `Quick bill ${order.billNo}${offlineNo ? ` (${offlineNo})` : ''}, Table ${table.tableNumber}: ₹${total - discount} by ${payMode.toUpperCase()}${discount ? ` (discount ₹${discount})` : ''}${changed ? `, saved as printed because ${changed}` : ''}${paperSaid(b.printedTotal, total - discount)}`);
     results.push({ clientId, billNo: order.billNo });
   }
   if (results.some((r) => r.billNo)) getIO().to(kitchenRoom(req.restaurantId)).emit(PAYMENT_UPDATED, { offline: true });

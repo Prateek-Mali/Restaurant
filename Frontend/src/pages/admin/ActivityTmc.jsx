@@ -4,7 +4,7 @@ import { AMBER, BLUE, Empty, GREEN, IconBox, IconInput, PageHead, Panel, PURPLE,
 
 // What each saved action is called. The first word of the tag picks the icon when a tag is not listed.
 const ACTION = {
-  'bill.paid': 'Bill paid', 'bill.quick': 'Quick bill', 'order.cancel': 'Order cancelled', 'order.paid': 'Order marked paid',
+  'bill.paid': 'Bill paid', 'bill.quick': 'Quick bill', 'bill.cancel': 'Bill cancelled', 'order.cancel': 'Order cancelled', 'order.paid': 'Order marked paid',
   'menu.add': 'Dish added', 'menu.edit': 'Dish changed', 'menu.delete': 'Dish deleted', 'menu.availability': 'Menu switch',
   'cash.check': 'Cash counted', 'expense.add': 'Expense added', 'expense.change': 'Expense changed', 'expense.delete': 'Expense deleted', 'stock.count': 'Stock counted', 'stock.cost': 'Cost changed', 'stock.waste': 'Stock wasted', 'stock.delete': 'Ingredient deleted',
   'table.add': 'Table added', 'table.move': 'Table moved', 'table.area': 'Area changed', 'table.newqr': 'New QR made', 'table.seats': 'Table type changed', 'table.plan': 'Floor plan changed', 'table.delete': 'Table deleted',
@@ -19,6 +19,7 @@ const PAID_BY = { CASH: 'Cash', UPI: 'UPI', CARD: 'Card' };
 // The saved line turned into a title with the main fact, and a line below it.
 // A line that does not match (older wording) keeps the plain name and its full text.
 const READ = [
+  [/^bill\.cancel/, /^Bill (\d+), (Table \S+): ₹([\d.]+) cancelled, (.*)$/, (m) => [`Bill ${m[1].padStart(4, '0')} cancelled, ${rupees(m[3])}`, `${m[2]}, ${m[4]}`]],
   [/^bill\./, /^(?:Quick bill|Bill) (\S+?)(?: \([^)]*\))?, (Table \S+): ₹([\d.]+) by (\w+)(.*)$/, (m) => [`Bill ${m[1].padStart(4, '0')} paid, ${rupees(m[3])}`, `${m[2]}, ${PAID_BY[m[4]] || m[4]}${m[5]}`]],
   [/^order\.cancel/, /^(Table \S+): (.*) \(₹([\d.]+)\), was .*$/, (m) => [`Order cancelled, ${rupees(m[3])}`, `${m[1]}, ${m[2]}`]],
   [/^blocked\./, /^(Table \S+): phone was (\d+) m away.*, limit (\d+) m$/, (m) => [`Customer order blocked, ${m[2]} m away`, `${m[1]}, outside the ${m[3]} m circle`]],
@@ -92,7 +93,7 @@ export function ActivityTmc({ logs, shown, kinds, people, kind, setKind, who, se
           })}
         </Panel>
       ))}
-      {logs?.length > 0 && <span style={small}>Shows the last 300 actions. Each one is kept for 1 year.</span>}
+      {logs?.length > 0 && <span style={small}>Shows the last 300 actions. Each one is kept for 8 years.</span>}
     </div>
   );
 }

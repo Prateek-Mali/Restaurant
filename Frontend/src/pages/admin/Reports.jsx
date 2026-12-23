@@ -6,6 +6,7 @@ import reportService from '../../services/reportService';
 import { StatCard } from '../../components/admin/StatCard';
 import { ReportCharts } from '../../components/admin/ReportCharts';
 import { Problem } from '../../components/Problem';
+import { saveFile } from '../../utils/saveFile';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useExpenses } from '../../hooks/useExpenses';
 import { useIsNew } from '../../hooks/useLook';
@@ -189,11 +190,7 @@ export async function downloadExcel(list, from, to, expenses) {
   ];
   const cell = (v) => `"${String(v).replace(/"/g, '""')}"`;
   const blob = new Blob(['\uFEFF' + lines.map((l) => l.map(cell).join(',')).join('\n')], { type: 'text/csv' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `sales-${from}-to-${to}.csv`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  saveFile(blob, `sales-${from}-to-${to}.csv`);
 }
 
 // Ink and Chilli draw the 2nd design (ReportsTmc); Classic keeps this page.

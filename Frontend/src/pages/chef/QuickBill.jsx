@@ -85,11 +85,11 @@ export function QuickBill() {
 
   // Upload waiting bills. Returns { clientId: billNo } for the ones the server saved.
   async function sync() {
-    const waiting = load(queueKey, []).filter((b) => !b.error);
+    const waiting = load(queueKey, []).filter((b) => !b.error).slice(0, 20); // 20 at a time: the server takes no huge uploads
     if (syncing.current || !waiting.length || !navigator.onLine) return {};
     syncing.current = true;
     try {
-      const { results } = await orderService.uploadOfflineBills(waiting.map(({ lines: _l, tableNumber: _t, area: _a, ...b }) => b));
+      const { results } = await orderService.uploadOfflineBills(waiting);
       const saved = Object.fromEntries(results.filter((r) => r.billNo).map((r) => [r.clientId, r.billNo]));
       const failed = Object.fromEntries(results.filter((r) => r.error).map((r) => [r.clientId, r.error]));
       setQueueSaved((q) => q.filter((b) => !saved[b.clientId]).map((b) => (failed[b.clientId] ? { ...b, error: failed[b.clientId] } : b)));
