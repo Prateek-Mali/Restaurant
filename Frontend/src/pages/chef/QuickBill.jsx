@@ -212,11 +212,8 @@ export function QuickBill() {
 
       {bill && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-          <style>{'@media print { body * { visibility: hidden; } .bill-print, .bill-print * { visibility: visible; } .bill-print { position: absolute; left: 0; top: 0; width: 80mm; } }'}</style>
           <div style={{ background: '#fff', borderRadius: 16, padding: 20, width: 340, maxHeight: '90vh', overflowY: 'auto' }}>
-            <div className="bill-print">
-              <BillPrint bill={bill} />
-            </div>
+            <BillPrint bill={bill} />
             <SendBill bill={bill} />
             <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
               <div onClick={() => window.print()} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: 'var(--text, #111111)', color: '#fff', fontWeight: 800, fontSize: 'var(--fs-13-5, 13.5px)', cursor: 'pointer' }}>

@@ -186,9 +186,8 @@ export function Payments() {
   const oldBtn = { flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, fontSize: 13.5, cursor: 'pointer' };
   const billModal = bill && (
     <div style={{ position: 'fixed', inset: 0, background: isNew ? 'rgba(27,26,23,0.55)' : 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-      <style>{'@media print { body * { visibility: hidden; } .bill-print, .bill-print * { visibility: visible; } .bill-print { position: absolute; left: 0; top: 0; width: 80mm; } }'}</style>
       <div style={{ background: '#fff', borderRadius: isNew ? 18 : 16, padding: 20, width: 340, maxHeight: '90vh', overflowY: 'auto' }}>
-        <div className="bill-print"><BillPrint bill={bill} /></div>
+        <BillPrint bill={bill} />
         <SendBill bill={bill} />
         <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
           {isNew ? (
