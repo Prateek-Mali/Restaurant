@@ -21,7 +21,7 @@ async function createIngredient(req, res) {
   res.status(201).json({ success: true, ingredient });
 }
 
-const log = (req, ingredient, type, qty, note) =>
+const log = (req, ingredient, type, qty, note, extra) =>
   StockLog.create({
     restaurant: req.restaurantId,
     ingredient: ingredient._id,
@@ -32,6 +32,7 @@ const log = (req, ingredient, type, qty, note) =>
     cost: ingredient.cost || 0,
     note,
     by: req.user.name,
+    ...extra,
   });
 
 // PUT /api/ingredients/:id — edit, or set stock to the real counted amount
@@ -44,7 +45,7 @@ async function updateIngredient(req, res) {
   });
   const change = ingredient.stock - before.stock;
   if (req.body.stock !== undefined && change) {
-    await log(req, ingredient, 'count', change);
+    await log(req, ingredient, 'count', change, undefined, { was: before.stock });
     await logAction(req, 'stock.count', `${ingredient.name}: ${before.stock} → ${ingredient.stock} ${ingredient.unit} (counted)`);
   }
   if (req.body.cost !== undefined && before.cost !== ingredient.cost) await logAction(req, 'stock.cost', `${ingredient.name}: cost ₹${before.cost} → ₹${ingredient.cost} per ${ingredient.unit}`);
@@ -52,12 +53,12 @@ async function updateIngredient(req, res) {
 }
 
 // Goods received: stock + qty (atomic, safe while orders cook), new cost if given. null = no such ingredient.
-async function receive(req, id, qty, cost, note) {
+async function receive(req, id, qty, cost, supplier) {
   const update = { $inc: { stock: qty } };
   if (cost > 0) update.$set = { cost };
   const ingredient = await Ingredient.findOneAndUpdate({ _id: id, restaurant: req.restaurantId }, update, { new: true });
   if (!ingredient) return null;
-  await log(req, ingredient, 'received', qty, note);
+  await log(req, ingredient, 'received', qty, supplier ? `From ${supplier}` : undefined, { supplier: supplier || ingredient.supplierName });
   await logAction(req, 'stock.received', `${ingredient.name}: ${qty} ${ingredient.unit} received`);
   return ingredient;
 }
@@ -123,7 +124,7 @@ async function receivePurchaseOrder(req, res) {
   for (const item of order.items) {
     const l = lines.get(String(item.ingredient));
     if (!l || !(l.qty > 0)) continue;
-    if (!(await receive(req, item.ingredient, l.qty, l.cost, order.supplierName ? `From ${order.supplierName}` : undefined))) continue;
+    if (!(await receive(req, item.ingredient, l.qty, l.cost, order.supplierName))) continue;
     item.received = l.qty;
     if (l.cost > 0) item.cost = l.cost;
   }

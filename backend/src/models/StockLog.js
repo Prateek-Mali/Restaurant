@@ -10,6 +10,8 @@ const stockLogSchema = new mongoose.Schema(
     unit: { type: String, required: true },
     type: { type: String, enum: ['received', 'waste', 'count'], required: true },
     qty: { type: Number, required: true }, // received/waste: amount; count: change (+ found, − missing)
+    was: { type: Number }, // count: what the app expected before the count
+    supplier: { type: String }, // received: who it came from
     cost: { type: Number, default: 0 }, // ₹ per unit at that time
     note: { type: String, trim: true, maxlength: 200 },
     by: { type: String }, // staff name

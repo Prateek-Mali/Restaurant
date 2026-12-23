@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import orderService from '../../services/orderService';
 import menuService from '../../services/menuService';
 import reportService from '../../services/reportService';
+import ingredientService, { qtyText } from '../../services/ingredientService';
 import { thumb } from '../../components/customer/MenuItemCard';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { WaveChart, ChartStyle, useChartStyle, WAVE } from '../../components/admin/WaveChart';
@@ -164,6 +165,161 @@ function Share({ rows }) {
   ));
 }
 
+const RED = '#A3341F';
+const GREEN = '#1E6B41';
+const Hint = ({ children }) => <span style={{ color: MUT, fontSize: 16, marginTop: -6 }}>{children}</span>;
+const stamp = (d) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const gap = (n) => (Math.abs(n) < 0.5 ? <span style={{ color: GREEN, fontWeight: 700 }}>Correct</span> : <span style={{ color: n < 0 ? RED : INK, fontWeight: 700 }}>{rs(Math.abs(n))} {n < 0 ? 'missing' : 'extra'}</span>);
+
+// Opening + cash sales − paid out should be in the drawer at night. cashOn: day → ₹ cash from the bills.
+// ponytail: a bill counts on the day it was ordered, like the rest of Reports; save the payment time if midnight bills matter.
+function CashCheck({ from, to, cashOn, unknownOn }) {
+  const [checks, setChecks] = useState(null);
+  const [form, setForm] = useState({});
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const fill = (c) => setForm(c ? { opening: String(c.opening), paidOut: String(c.paidOut), counted: String(c.counted), note: c.note } : { opening: '', paidOut: '', counted: '', note: '' });
+  useEffect(() => {
+    let on = true;
+    setChecks(null);
+    setMsg('');
+    reportService.getCash(from, to).then((l) => { if (on) { setChecks(l); fill(l.find((c) => c.day === to)); } }).catch(() => { if (on) { setChecks([]); fill(); setMsg('Could not load the cash checks. Please reload the page.'); } });
+    return () => { on = false; };
+  }, [from, to]);
+  if (!checks) return null;
+  const should = (c) => Number(c.opening || 0) + (cashOn[c.day || to] || 0) - Number(c.paidOut || 0);
+  const saved = checks.some((c) => c.day === to);
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMsg('');
+    try {
+      const c = await reportService.saveCash(to, { opening: Number(form.opening || 0), paidOut: Number(form.paidOut || 0), counted: Number(form.counted), note: form.note });
+      setChecks([c, ...checks.filter((x) => x.day !== to)].sort((a, b) => b.day.localeCompare(a.day)));
+      setMsg('Saved');
+    } catch (err) {
+      setMsg(err.response?.data?.message || 'Could not save. Check the internet and try again.');
+    }
+    setBusy(false);
+  }
+  const box = (k, label, required) => (
+    <label style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: '1 1 150px', minWidth: 0, fontWeight: 600 }}>
+      {label}
+      <input type="number" inputMode="decimal" min="0" max="10000000" step="0.01" placeholder="₹0" required={required} value={form[k]} onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setMsg(''); }} style={{ font: 'inherit', width: '100%', minHeight: 48, boxSizing: 'border-box', padding: '0 12px', borderRadius: 12, border: `1.5px solid ${LINE}`, color: INK, background: '#FFFFFF' }} />
+    </label>
+  );
+  return (
+    <Panel icon="cash" title="Day-end cash check">
+      <Hint>{long(to)}{from !== to ? ', the last day you picked' : ''}. Count the cash in the drawer at closing time.</Hint>
+      <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          {box('opening', 'Cash in the morning')}
+          {box('paidOut', 'Cash paid out')}
+          {box('counted', 'Cash counted now', true)}
+        </div>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontWeight: 600 }}>
+          Note
+          <input maxLength={200} placeholder="What was the cash paid out for?" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} style={{ font: 'inherit', width: '100%', minHeight: 48, boxSizing: 'border-box', padding: '0 12px', borderRadius: 12, border: `1.5px solid ${LINE}`, color: INK, background: '#FFFFFF' }} />
+        </label>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ flex: '1 1 260px' }}>Cash sales {rs(cashOn[to] || 0)}. Should be in the drawer: <b>{rs(should(form))}</b>{form.counted !== '' && <>. {gap(Number(form.counted) - should(form))}</>}</span>
+          {msg && <span role="status" style={{ fontWeight: 600, color: msg === 'Saved' ? GREEN : RED }}>{msg}</span>}
+          <button type="submit" disabled={busy} style={{ ...bare, minHeight: 48, padding: '0 20px', borderRadius: 12, fontWeight: 600, background: A, color: '#FFFFFF', opacity: busy ? 0.6 : 1 }}>{saved ? 'Save again' : 'Save cash check'}</button>
+        </div>
+        {unknownOn[to] > 0 && <span style={{ color: RED, fontSize: 16 }}>{rs(unknownOn[to])} was marked paid without choosing cash, UPI or card, so it is not counted here.</span>}
+      </form>
+      {checks.length > 0 && (
+        <Table
+          maxHeight={420}
+          cols={[['Day', '18%'], ['Result', '22%'], ['Counted', '15%'], ['Should be', '15%'], ['Cash sales', '16%'], ['Paid out', '14%']]}
+          rows={checks.map((c) => [short(c.day)[1], gap(c.counted - should(c)), rs(c.counted), rs(should(c)), rs(cashOn[c.day] || 0), rs(c.paidOut)])}
+        />
+      )}
+    </Panel>
+  );
+}
+
+// "₹0.34 per g" is hard to read, so small units are shown per kg / litre.
+const perUnit = (cost, unit) => { const big = { g: 'kg', ml: 'L' }[unit]; const v = big ? cost * 1000 : cost; return `₹${v.toLocaleString('en-IN', { maximumFractionDigits: 2 })} per ${big || unit}`; };
+
+// Missing stock (from counts) and supplier spending (from goods received). Prices are compared from prevFrom on.
+function StockReports({ prevFrom, from, to }) {
+  const [log, setLog] = useState(null);
+  const [now, setNow] = useState({}); // ingredient id → its supplier today, for lines saved before suppliers were stored
+  const [bad, setBad] = useState(false);
+  useEffect(() => {
+    let on = true;
+    setLog(null);
+    setBad(false);
+    Promise.all([ingredientService.history(new Date(`${prevFrom}T00:00:00`).toISOString(), new Date(`${to}T23:59:59.999`).toISOString()), ingredientService.getAll()])
+      .then(([h, l]) => { if (on) { setLog(h); setNow(Object.fromEntries(l.map((i) => [i._id, i.supplierName]))); } })
+      .catch(() => { if (on) { setLog([]); setBad(true); } });
+    return () => { on = false; };
+  }, [prevFrom, to]);
+  if (!log) return null;
+  if (bad) return <Panel icon="stock" title="Missing stock and suppliers"><span role="alert" style={{ color: RED, fontWeight: 600 }}>Could not load the stock history. Please reload the page.</span></Panel>;
+  const inside = log.filter((l) => day(new Date(l.createdAt)) >= from);
+  const counts = inside.filter((l) => l.type === 'count');
+  const worth = (l) => l.qty * (l.cost || 0);
+  const missing = counts.reduce((t, l) => t + Math.max(0, -worth(l)), 0);
+
+  const buys = inside.filter((l) => l.type === 'received');
+  const by = {};
+  buys.forEach((l) => {
+    const name = (l.supplier || (l.note || '').replace(/^From /, '') || now[l.ingredient] || '').trim() || 'No supplier name';
+    const r = (by[name.toLowerCase()] = by[name.toLowerCase()] || { name, times: 0, spent: 0 });
+    r.times += 1;
+    r.spent += worth(l);
+  });
+  const suppliers = Object.values(by).sort((a, b) => b.spent - a.spent);
+  const noPrice = buys.filter((l) => !l.cost).length;
+  // First and latest price paid for each ingredient; the log is newest first.
+  const price = {};
+  log.filter((l) => l.type === 'received' && l.cost > 0).forEach((l) => {
+    const p = (price[l.ingredient] = price[l.ingredient] || { name: l.name, unit: l.unit, last: l.cost, inside: day(new Date(l.createdAt)) >= from });
+    if (p.unit === l.unit) p.first = l.cost;
+  });
+  const up = Object.values(price).filter((p) => p.inside && p.last > p.first * 1.001).sort((a, b) => b.last / b.first - a.last / a.first);
+  const cut = log.length >= 1000 && <Hint>Only the newest 1,000 stock entries are used. Pick fewer days to see everything.</Hint>;
+
+  return (
+    <>
+      <Panel icon="count-stock" title="Missing stock">
+        <Hint>What the app expected against what you counted on the Stock page.</Hint>
+        {cut}
+        {counts.length ? (
+          <Table
+            maxHeight={420}
+            cols={[['Item', '52%'], ['Difference', '26%'], ['Worth', '22%']]}
+            rows={counts.map((l) => [
+              <span key="n" style={{ whiteSpace: 'normal' }}>{l.name}<span style={{ display: 'block', color: MUT, fontSize: 16, fontWeight: 500 }}>{l.was === undefined ? '' : `Expected ${qtyText(l.was)}, counted ${qtyText(l.was + l.qty)}. `}{short(day(new Date(l.createdAt)))[1]}</span></span>,
+              <span key="d" style={{ color: l.qty < 0 ? RED : INK }}>{l.qty < 0 ? '−' : '+'}{qtyText(Math.abs(l.qty))} {l.unit}</span>,
+              l.cost ? rs(worth(l)) : 'No cost',
+            ])}
+            foot={['Missing', '', rs(missing)]}
+          />
+        ) : <span style={{ color: MUT }}>No differences found by a stock count in these dates. Count your items on the Stock page to check.</span>}
+      </Panel>
+      <Panel icon="received" title="Supplier spending">
+        {suppliers.length ? (
+          <>
+            <Hint>From goods received on the Stock page{noPrice ? `. ${noPrice} ${noPrice === 1 ? 'delivery' : 'deliveries'} had no price` : ''}</Hint>
+            {cut}
+            <Table maxHeight={420} cols={[['Supplier', '46%'], ['Items', '20%'], ['Spent', '34%']]} rows={suppliers.map((r) => [<span key="n" style={{ whiteSpace: 'normal' }}>{r.name}</span>, r.times, rs(r.spent)])} foot={['Total', buys.length, rs(suppliers.reduce((t, r) => t + r.spent, 0))]} />
+            {up.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span style={{ fontWeight: 700 }}>Price went up</span>
+                {up.slice(0, 8).map((p) => <span key={p.name}><b>{p.name}</b>: {perUnit(p.first, p.unit)} to {perUnit(p.last, p.unit)}, <span style={{ color: RED, fontWeight: 600 }}>up {Math.round((p.last / p.first - 1) * 100)}%</span></span>)}
+                <Hint>Compared with the first price paid since {short(prevFrom)[1]}</Hint>
+              </div>
+            )}
+          </>
+        ) : <span style={{ color: MUT }}>No goods received in these dates</span>}
+      </Panel>
+    </>
+  );
+}
+
 export function ReportsTmc() {
   const [per, setPer] = useState('Last 7 days');
   const [from, setFrom] = useState(daysAgo(6));
@@ -308,11 +464,25 @@ export function ReportsTmc() {
       types[t] = (types[t] || 0) + i.price * i.quantity;
     });
   });
+  const cashOn = {}; // day → ₹ cash from paid bills
+  const unknownOn = {};
+  S.pays.forEach(([k, v]) => { const d = k.split('|')[0]; cashOn[d] = (cashOn[d] || 0) + v.cash; unknownOn[d] = (unknownOn[d] || 0) + v.other; });
+  // Who took the orders, by login (two waiters can share a name).
+  const taken = {};
+  inRange.forEach((o) => { const k = o.takenBy || o.takenByName || ''; const r = (taken[k] = taken[k] || { name: o.takenByName || 'Not recorded', o: 0, s: 0 }); r.o += 1; r.s += amt(o); });
+  const takers = Object.values(taken).sort((a, b) => b.s - a.s);
+  // Kitchen time in minutes. The middle value, so one forgotten order does not spoil it.
+  const mins = (a, b) => Math.max(0, (new Date(b) - new Date(a)) / 60000);
+  const middle = (l) => { const x = [...l].sort((a, b) => a - b); return x.length ? (x[(x.length - 1) >> 1] + x[x.length >> 1]) / 2 : null; };
+  const took = (m) => (m === null ? '—' : m >= 60 ? `${Math.floor(Math.round(m) / 60)} h ${Math.round(m) % 60} min` : m < 1 ? 'under 1 min' : `${Math.round(m)} min`);
+  const cooked = inRange.filter((o) => o.readyAt);
+  const started = cooked.filter((o) => o.cookingAt);
+  const slow = [...cooked].sort((a, b) => mins(b.createdAt, b.readyAt) - mins(a.createdAt, a.readyAt)).slice(0, 5);
   const rank = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]);
   const unsold = menu.filter((m) => m.isAvailable && !sold.has(m._id));
   const lost = cancelled.filter((o) => day(new Date(o.createdAt)) >= from);
   const offs = inRange.filter((o) => o.discount > 0);
-  const when = (o) => new Date(o.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const when = (o) => stamp(o.createdAt);
 
   const tab = (f) => {
     const v = val(T, f);
@@ -576,6 +746,37 @@ export function ReportsTmc() {
               ) : <span style={{ color: MUT }}>No discounts in these dates</span>}
             </Panel>
           </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(400px, 100%), 1fr))', gap: 16 }}>
+            <Panel icon="people" title="Sales by waiter">
+              {takers.length ? (
+                <>
+                  <Hint>Who took each order. Orders from before this report show as Not recorded.</Hint>
+                  <Table maxHeight={420} cols={[['Taken by', '50%'], ['Orders', '20%'], ['Sales', '30%']]} rows={takers.map((r) => [<span key="n" style={{ whiteSpace: 'normal' }}>{r.name}</span>, r.o, rs(r.s)])} foot={['Total', inRange.length, rs(S.sales)]} />
+                </>
+              ) : <span style={{ color: MUT }}>No orders in these dates</span>}
+            </Panel>
+            <Panel icon="kitchen" title="Kitchen time">
+              {cooked.length ? (
+                <>
+                  <Hint>Usual time over {cooked.length} {cooked.length === 1 ? 'order' : 'orders'} the kitchen marked ready</Hint>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 }}>
+                    {[['Order to ready', middle(cooked.map((o) => mins(o.createdAt, o.readyAt)))], ['Before cooking', middle(started.map((o) => mins(o.createdAt, o.cookingAt)))], ['Cooking', middle(started.map((o) => mins(o.cookingAt, o.readyAt)))]].map(([t, v]) => (
+                      <div key={t} style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '12px 14px', borderRadius: 14, background: SOFT }}>
+                        <span style={{ fontSize: 16, color: MUT, fontWeight: 500 }}>{t}</span>
+                        <span style={{ ...num, fontWeight: 700, fontSize: 21 }}>{took(v)}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <span style={{ fontWeight: 700 }}>Slowest orders</span>
+                  <Table cols={[['Order', '60%'], ['Took', '40%']]} rows={slow.map((o) => [<span key="o" style={{ whiteSpace: 'normal' }}>Table {o.table?.tableNumber ?? '—'}<span style={{ display: 'block', color: MUT, fontSize: 16, fontWeight: 500 }}>{when(o)}</span></span>, took(mins(o.createdAt, o.readyAt))])} />
+                </>
+              ) : <span style={{ color: MUT }}>No times yet. They are saved when the kitchen marks an order as cooking and then ready.</span>}
+            </Panel>
+            <StockReports prevFrom={prevFrom} from={from} to={to} />
+          </div>
+
+          <CashCheck from={from} to={to} cashOn={cashOn} unknownOn={unknownOn} />
 
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'stretch' }}>
             <Panel icon="cash" title="Cash, UPI and card by cashier" style={{ flex: '3 1 560px' }}>

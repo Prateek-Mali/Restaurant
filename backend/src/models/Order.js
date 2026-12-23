@@ -47,6 +47,12 @@ const orderSchema = new mongoose.Schema(
     offlineNo: { type: String, default: undefined },
     // Table bill: the cashier device's own id for the bill (on all its orders), so a bill sent twice is settled once.
     billClientId: { type: String, default: undefined },
+    // Who took the order: a staff name, or 'Customer (QR)'. Empty on orders older than this field.
+    takenBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: undefined },
+    takenByName: { type: String, default: undefined },
+    // Kitchen times, for the kitchen time report.
+    cookingAt: { type: Date, default: undefined },
+    readyAt: { type: Date, default: undefined },
     // When staff took this order, if it reached the server later (no internet). Shown to the kitchen.
     offlineAt: { type: Date, default: undefined },
   },
