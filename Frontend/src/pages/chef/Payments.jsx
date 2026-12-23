@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useAuth } from '../../hooks/useAuth';
+import { billList, orderList, remember, seen, sendBill } from '../../utils/offlineOrders';
 import { ServerNote } from '../../components/chef/ServerNote';
 import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
@@ -11,9 +13,30 @@ import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { D } from '../../components/tmc/Customer';
 import { StaffButton, TableBadge, MessageCard } from '../../components/tmc/Staff';
 
+// The server's open bills, plus orders still waiting on this device, minus what this device already took payment for.
+function withThisDevice(tabs, rid) {
+  const paid = new Set(billList.all(rid).flatMap((b) => [...b.body.orderIds, ...b.body.clientIds]));
+  const next = tabs.map((t) => ({ ...t, orders: t.orders.filter((o) => !paid.has(o._id) && !paid.has(o.clientId)) }));
+  const have = new Set(tabs.flatMap((t) => t.orders.map((o) => o.clientId)));
+  const tables = seen(rid).tables;
+  for (const o of orderList.all(rid)) {
+    const table = tables.find((t) => t.tableId === o.tableId);
+    if (!table || !o.bill || o.error || paid.has(o.clientId) || have.has(o.clientId)) continue;
+    const order = { _id: o.clientId, waiting: true, createdAt: o.madeAt, items: o.bill, totalAmount: o.bill.reduce((s, i) => s + i.price * i.quantity, 0) };
+    const tab = next.find((t) => t.table._id === table._id);
+    if (tab) tab.orders.push(order);
+    else next.push({ table, orders: [order] });
+  }
+  return next.filter((t) => t.orders.length);
+}
+
 export function Payments() {
   const socket = useSocket();
-  const [tabs, setTabs] = useState([]);
+  const { user } = useAuth();
+  const rid = user.restaurant.id;
+  const [loaded, setTabs] = useState([]); // open bills as the server last gave them
+  const [, redraw] = useState(0);
+  const tabs = withThisDevice(loaded, rid);
   const [loading, setLoading] = useState(true);
   const [confirmingTableId, setConfirmingTableId] = useState(null);
   const [checkingOutId, setCheckingOutId] = useState(null);
@@ -32,12 +55,29 @@ export function Payments() {
       .then((list) => {
         setTabs(list);
         setOffline(false);
+        remember(rid, { tabs: Object.fromEntries(list.map((t) => [t.table._id, t])), tabsAt: Date.now() });
       })
-      .catch(() => setOffline(true));
+      .catch(() => {
+        setOffline(true);
+        setTabs((now) => (now.length ? now : Object.values(seen(rid).tabs))); // opened without internet: the last picture
+      });
   }
 
   useEffect(() => {
     loadTabs().finally(() => setLoading(false));
+    // Name, address and GST number for a bill printed without internet.
+    tableService
+      .getAllTables()
+      .then((t) => t[0] && tableService.resolveTable(t[0].tableId))
+      .then((i) => i && remember(rid, { info: { name: i.restaurantName, address: i.address, gstin: i.gstin, fssai: i.fssai, logoUrl: i.logoUrl } }))
+      .catch(() => {});
+    // An order or bill of this device was saved or sent: show the change.
+    const changed = () => {
+      redraw((n) => n + 1);
+      if (navigator.onLine) loadTabs();
+    };
+    window.addEventListener('owQueue', changed);
+    return () => window.removeEventListener('owQueue', changed);
   }, []);
 
   useEffect(() => {
@@ -95,23 +135,35 @@ export function Payments() {
 
   async function handleCheckout(tab, payMode) {
     const tableMongoId = tab.table._id;
-    const { orders, discount } = billFor(tab);
+    const { orders, discount, total, off, payable } = billFor(tab);
+    // Checked here too: without internet the server can't say no in time.
+    if (discount && (discount.value > (discount.type === 'percent' ? 100 : total))) return setError('The discount is more than the bill.');
     setCheckingOutId(tableMongoId);
     setError('');
     try {
-      const result = await orderService.checkoutTable(tableMongoId, orders.map((o) => o._id), discount, payMode);
-      setBill(result.bill);
+      const print = { restaurant: seen(rid).info || { name: user.restaurant.name }, tableNumber: tab.table.tableNumber, area: tab.table.area, items: orders.flatMap((o) => o.items), totalAmount: total, discount: off, payable, payMode };
+      const { sent, refused, offline: paper } = await sendBill(rid, { table: tab.table, orders, payable, discount, payMode, print });
+      if (refused) {
+        setError(refused);
+        loadTabs();
+        return;
+      }
+      setBill(sent ? sent.bill : paper);
       setDisc((p) => ({ ...p, [tableMongoId]: undefined }));
       setSkipped({}); // orders left open start ticked again
-      if (result.stillUnpaid) loadTabs();
-      else setTabs((prev) => prev.filter((t) => t.table._id !== tableMongoId));
-    } catch (err) {
-      setError(err.response?.data?.message || 'Could not settle this bill. Please try again.');
+      setMode((p) => ({ ...p, [tableMongoId]: undefined }));
+      if (sent?.stillUnpaid) loadTabs();
+      else if (sent) setTabs((prev) => prev.filter((t) => t.table._id !== tableMongoId));
+    } catch {
+      setError('Could not save this bill on this device. Please try again.');
     } finally {
       setCheckingOutId(null);
       setConfirmingTableId(null);
     }
   }
+
+  const at = seen(rid).tabsAt;
+  const note = `Can't reach the server. You can still take payment: bills are saved on this device and upload by themselves.${at ? ` These bills are from ${new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : ''} Newer orders on other phones don't show here, so ask the waiter first.`;
 
   const billModal = bill && (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(27,26,23,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
@@ -130,8 +182,8 @@ export function Payments() {
     const open = tabs.reduce((s, t) => s + t.orders.reduce((n, o) => n + o.totalAmount, 0), 0);
     const row = { display: 'flex', justifyContent: 'space-between', gap: 10 };
     return (
-      <div style={{ padding: '20px 24px 28px', boxSizing: 'border-box', color: D.ink }}>
-        <ServerNote show={offline} />
+      <div style={{ padding: '20px clamp(14px, 4vw, 24px) 28px', boxSizing: 'border-box', color: D.ink }}>
+        <ServerNote show={offline}>{note}</ServerNote>
         <h1 style={{ margin: 0, fontWeight: 700, letterSpacing: '-.01em', fontSize: 30 }}>Payments</h1>
         <div style={{ color: D.mut, marginBottom: 18 }}>
           {tabs.length ? `${tabs.length} ${tabs.length === 1 ? 'table' : 'tables'} still to pay, ${formatCurrency(open)} open` : 'Every table is paid'}
@@ -184,8 +236,8 @@ export function Payments() {
                     <div style={row}><span>GST 5% (included)</span><span>{formatCurrency(gst)}</span></div>
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
-                    <StaffButton kind="second" icon="move" onClick={() => handleMove(tab)} style={{ flex: 1 }}>Move / merge</StaffButton>
-                    <StaffButton kind="second" icon="discount" aria-pressed={!!discOpen[id]} onClick={() => setDiscOpen((p) => ({ ...p, [id]: !p[id] }))} style={{ flex: 1 }}>Discount</StaffButton>
+                    <StaffButton kind="second" icon="move" onClick={() => handleMove(tab)} style={{ flex: 1, padding: '0 8px' }}>Move / merge</StaffButton>
+                    <StaffButton kind="second" icon="discount" aria-pressed={!!discOpen[id]} onClick={() => setDiscOpen((p) => ({ ...p, [id]: !p[id] }))} style={{ flex: 1, padding: '0 8px' }}>Discount</StaffButton>
                   </div>
                   {discOpen[id] && (
                     <div style={{ display: 'flex', gap: 8 }}>
@@ -200,7 +252,7 @@ export function Payments() {
                     <div style={{ fontWeight: 600, marginBottom: 6 }}>How did the customer pay?</div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
                       {[['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']].map(([m, label]) => (
-                        <StaffButton key={m} kind={mode[id] === m ? 'main' : 'second'} icon={m} aria-pressed={mode[id] === m} onClick={() => setMode((p) => ({ ...p, [id]: m }))}>{label}</StaffButton>
+                        <StaffButton key={m} kind={mode[id] === m ? 'main' : 'second'} icon={m} aria-pressed={mode[id] === m} onClick={() => setMode((p) => ({ ...p, [id]: m }))} style={{ padding: '0 6px' }}>{label}</StaffButton>
                       ))}
                     </div>
                   </div>
@@ -223,7 +275,7 @@ export function Payments() {
       <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 26, color: 'var(--text, #111111)', marginBottom: 4 }}>
         Payments
       </div>
-      <ServerNote show={offline} />
+      <ServerNote show={offline}>{note}</ServerNote>
       <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginBottom: 22 }}>
         Tables with an open bill — confirm here once a customer has paid (cash or otherwise)
       </div>

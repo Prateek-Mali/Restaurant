@@ -78,6 +78,7 @@ export function OrderPad() {
         tableId,
         tableName: `Table ${table.tableNumber}${table.area ? `, ${table.area}` : ''}`,
         items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons })),
+        bill: lineList.map((l) => ({ name: l.label, price: l.price, quantity: l.quantity })), // to bill it before it is sent
         lines: lineList.map((l) => `${l.quantity}× ${l.label}`),
       });
       if (!refused) {

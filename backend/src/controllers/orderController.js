@@ -294,6 +294,12 @@ async function getOpenTabs(req, res) {
   res.json({ success: true, tabs: Array.from(tabsByTable.values()) });
 }
 
+// Everything the cashier needs to print the bill.
+function printableBill({ name, address, gstin, fssai, logoUrl }, table, orders, { billNo, discount, payMode, date = new Date() }) {
+  const totalAmount = orders.reduce((sum, o) => sum + o.totalAmount, 0);
+  return { restaurant: { name, address, gstin, fssai, logoUrl }, billNo, date, tableNumber: table.tableNumber, area: table.area, items: orders.flatMap((o) => o.items), totalAmount, discount, payable: totalAmount - discount, payMode };
+}
+
 // PATCH /api/orders/checkout/:tableId — chef/admin only. Marks every unpaid order for a
 // table as paid in one go and frees the table for the next customer.
 //
@@ -317,7 +323,40 @@ async function checkoutTable(req, res) {
     }
     filter._id = { $in: seen };
   }
+
+  // Bills carry the cashier device's own id, because they may be made without internet and sent later.
+  const { clientId: billId, clientIds = [], offlineNo, printedTotal } = req.body || {};
+  const paperNo = typeof offlineNo === 'string' ? offlineNo.slice(0, 30) : undefined;
+  let sentBefore = async () => null;
+  if (billId !== undefined) {
+    if (typeof billId !== 'string' || !/^[\w-]{8,64}$/.test(billId)) return res.status(400).json({ success: false, message: 'Bad bill id' });
+    if (!seen || !Array.isArray(clientIds) || !clientIds.every((id) => typeof id === 'string')) return res.status(400).json({ success: false, message: 'Bad bill' });
+    // Already settled by an earlier try: the same bill again, nothing changes (only the paper number is added).
+    sentBefore = async () => {
+      const paid = await Order.find({ restaurant: req.restaurantId, billClientId: billId }).sort({ createdAt: 1 });
+      if (!paid.length) return null;
+      if (paperNo && !paid[0].offlineNo) await Order.updateMany({ restaurant: req.restaurantId, billClientId: billId }, { offlineNo: paperNo });
+      const bill = printableBill(await Restaurant.findById(req.restaurantId), table, paid, { billNo: paid[0].billNo, discount: paid.reduce((s, o) => s + (o.discount || 0), 0), payMode: paid[0].payMode });
+      const stillUnpaid = await Order.countDocuments({ table: table._id, status: { $in: UNPAID_STATUSES } });
+      return { success: true, table, paidOrderIds: paid.map((o) => o._id), totalAmount: bill.totalAmount, stillUnpaid, bill };
+    };
+    const before = await sentBefore();
+    if (before) return res.json(before);
+    // clientIds: orders this device took offline; it knows them only by their own id.
+    delete filter._id;
+    filter.$or = [{ _id: { $in: seen } }, { clientId: { $in: clientIds } }];
+  }
   const orders = await Order.find(filter).sort({ createdAt: 1 });
+  // All or nothing: the customer paid for exactly these orders. If another device already billed, moved
+  // or cancelled one, a person must look, or the money and the bills would not match.
+  if (billId !== undefined && orders.length !== seen.length + clientIds.length) {
+    const first = await sentBefore(); // or this same bill was settled a moment ago
+    if (first) return res.json(first);
+    const all = await Order.find({ restaurant: req.restaurantId, $or: filter.$or }).select('status billNo');
+    const nos = [...new Set(all.filter((o) => o.status === 'paid' && o.billNo).map((o) => o.billNo))];
+    const why = nos.length ? `already paid (Bill ${nos.join(', ')})` : all.some((o) => o.status === 'cancelled') ? 'cancelled' : 'moved or changed';
+    return res.status(409).json({ success: false, message: `An order on this bill was ${why} on another device. Check Payments again.` });
+  }
   if (orders.length === 0) {
     return res.status(400).json({ success: false, message: 'This table has no unpaid orders' });
   }
@@ -333,7 +372,11 @@ async function checkoutTable(req, res) {
   // Next bill number, taken atomically so two counters never get the same one.
   const restaurant = await Restaurant.findByIdAndUpdate(req.restaurantId, { $inc: { billSeq: 1 } }, { new: true });
   const billNo = restaurant.billSeq;
-  await Order.updateMany({ _id: { $in: orderIds }, status: { $in: UNPAID_STATUSES } }, { status: 'paid', billNo, payMode, settledBy: req.user._id, settledByName: req.user.name });
+  const settled = await Order.updateMany({ _id: { $in: orderIds }, status: { $in: UNPAID_STATUSES } }, { status: 'paid', billNo, payMode, settledBy: req.user._id, settledByName: req.user.name, billClientId: billId, ...(paperNo ? { offlineNo: paperNo } : {}) });
+  if (!settled.modifiedCount) { // the same bill arrived twice at once, or another counter was faster
+    const first = await sentBefore();
+    return first ? res.json(first) : res.status(409).json({ success: false, message: 'This bill was just paid on another device. Check Payments again.' });
+  }
   if (discount) await Order.updateOne({ _id: orderIds[0] }, { discount });
 
   // Free the table only if nothing is left to pay.
@@ -343,15 +386,13 @@ async function checkoutTable(req, res) {
     await table.save();
   }
 
-  await logAction(req, 'bill.paid', `Bill ${billNo}, Table ${table.tableNumber}: ₹${totalAmount - discount} by ${payMode.toUpperCase()}${discount ? ` (discount ₹${discount} on ₹${totalAmount})` : ''}`);
+  await logAction(req, 'bill.paid', `Bill ${billNo}${paperNo ? ` (${paperNo})` : ''}, Table ${table.tableNumber}: ₹${totalAmount - discount} by ${payMode.toUpperCase()}${discount ? ` (discount ₹${discount} on ₹${totalAmount})` : ''}${Number.isFinite(printedTotal) && Math.abs(printedTotal - (totalAmount - discount)) >= 0.01 ? `, but the paper bill said ₹${printedTotal}` : ''}`);
 
   const io = getIO();
   io.to(kitchenRoom(req.restaurantId)).emit(PAYMENT_UPDATED, { table, totalAmount, orderIds });
   io.to(`table:${table.tableId}`).emit(PAYMENT_UPDATED, { table, totalAmount, orderIds });
 
-  // Everything the cashier needs to print the bill.
-  const { name, address, gstin, fssai, logoUrl } = restaurant;
-  const bill = { restaurant: { name, address, gstin, fssai, logoUrl }, billNo, date: new Date(), tableNumber: table.tableNumber, area: table.area, items: orders.flatMap((o) => o.items), totalAmount, discount, payable: totalAmount - discount, payMode };
+  const bill = printableBill(restaurant, table, orders, { billNo, discount, payMode });
   res.json({ success: true, table, paidOrderIds: orderIds, totalAmount, stillUnpaid, bill });
 }
 
