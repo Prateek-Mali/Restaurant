@@ -5,6 +5,8 @@ import menuService from '../../services/menuService';
 import tableService from '../../services/tableService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { BillPrint } from '../../components/BillPrint';
+import { useIsNew } from '../../hooks/useLook';
+import { QuickBillTmc } from './QuickBillTmc';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 
 // Quick bill: the cashier taps dishes and prints a bill, with or without internet.
@@ -34,6 +36,7 @@ function nextOfflineNo() {
 
 export function QuickBill() {
   const { user } = useAuth();
+  const isNew = useIsNew();
   const rid = user?.restaurant?.id || 'x';
   const cacheKey = `qbMenu:${rid}`;
   const queueKey = `qbQueue:${rid}`;
@@ -182,7 +185,59 @@ export function QuickBill() {
   const failed = queue.filter((b) => b.error);
   const q = search.trim().toLowerCase();
   const dishes = (cache?.menu || []).filter((m) => !q || m.name.toLowerCase().includes(q) || (m.nameHi || '').includes(q));
+  function pickTable(tableId) {
+    const next = { ...cache, tableId };
+    setCache(next);
+    save(cacheKey, next);
+    setLines([]);
+    refreshMenu(tableId);
+  }
+  const tapDish = (m) => (m.variants?.length || m.addons?.length ? setPicking(m) : addLine(m));
+  const removeFailed = (id) => setQueueSaved((qq) => qq.filter((x) => x.clientId !== id));
   const box = { background: '#fff', border: '1px solid var(--soft, #F3F4F6)', borderRadius: 16, padding: 16 };
+
+  const popups = (
+    <>
+      {picking && (
+        <OptionPicker
+          item={picking}
+          buttonLabel="Add to bill"
+          onClose={() => setPicking(null)}
+          onAdd={(item, choice) => {
+            addLine(item, choice);
+            setPicking(null);
+          }}
+        />
+      )}
+
+      {bill && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
+          <style>{'@media print { body * { visibility: hidden; } .bill-print, .bill-print * { visibility: visible; } .bill-print { position: absolute; left: 0; top: 0; width: 80mm; } }'}</style>
+          <div style={{ background: '#fff', borderRadius: 16, padding: 20, width: 340, maxHeight: '90vh', overflowY: 'auto' }}>
+            <div className="bill-print">
+              <BillPrint bill={bill} />
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+              <div onClick={() => window.print()} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: 'var(--text, #111111)', color: '#fff', fontWeight: 800, fontSize: 'var(--fs-13-5, 13.5px)', cursor: 'pointer' }}>
+                Print bill
+              </div>
+              <div onClick={() => setBill(null)} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', color: 'var(--muted, #6B7280)', fontWeight: 700, fontSize: 'var(--fs-13-5, 13.5px)', cursor: 'pointer' }}>
+                Done
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  if (isNew)
+    return (
+      <>
+        <QuickBillTmc {...{ cache, table, dishes, lines, search, setSearch, changeQty, disc, setDisc, total, off, payMode, setPayMode, online, waiting, failed, error }} onTable={pickTable} onDish={tapDish} onRemove={removeFailed} onPaid={makeBill} />
+        {popups}
+      </>
+    );
 
   return (
     <div style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 20px 40px', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
@@ -205,7 +260,7 @@ export function QuickBill() {
               <span>
                 {b.offlineNo} · {b.lines.map((l) => `${l.quantity}× ${l.name}`).join(', ')} — <i>{b.error}</i>
               </span>
-              <span onClick={() => setQueueSaved((qq) => qq.filter((x) => x.clientId !== b.clientId))} style={{ color: 'var(--accent-dark, #B91C1C)', fontWeight: 700, cursor: 'pointer' }}>
+              <span onClick={() => removeFailed(b.clientId)} style={{ color: 'var(--accent-dark, #B91C1C)', fontWeight: 700, cursor: 'pointer' }}>
                 Remove
               </span>
             </div>
@@ -222,13 +277,7 @@ export function QuickBill() {
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search dish" style={{ flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-14, 14px)' }} />
               <select
                 value={cache.tableId}
-                onChange={(e) => {
-                  const next = { ...cache, tableId: e.target.value };
-                  setCache(next);
-                  save(cacheKey, next);
-                  setLines([]);
-                  refreshMenu(e.target.value);
-                }}
+                onChange={(e) => pickTable(e.target.value)}
                 title="Bill on this table"
                 style={{ padding: '8px', borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-13, 13px)' }}
               >
@@ -244,7 +293,7 @@ export function QuickBill() {
               {dishes.map((m) => (
                 <div
                   key={m._id}
-                  onClick={() => (m.variants?.length || m.addons?.length ? setPicking(m) : addLine(m))}
+                  onClick={() => tapDish(m)}
                   style={{ border: '1px solid var(--soft, #F3F4F6)', borderRadius: 12, padding: '10px 12px', cursor: 'pointer', background: '#FFFFFF' }}
                 >
                   <div style={{ fontSize: 'var(--fs-13-5, 13.5px)', fontWeight: 700 }}>{m.name}</div>
@@ -306,36 +355,7 @@ export function QuickBill() {
         </div>
       )}
 
-      {picking && (
-        <OptionPicker
-          item={picking}
-          buttonLabel="Add to bill"
-          onClose={() => setPicking(null)}
-          onAdd={(item, choice) => {
-            addLine(item, choice);
-            setPicking(null);
-          }}
-        />
-      )}
-
-      {bill && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-          <style>{'@media print { body * { visibility: hidden; } .bill-print, .bill-print * { visibility: visible; } .bill-print { position: absolute; left: 0; top: 0; width: 80mm; } }'}</style>
-          <div style={{ background: '#fff', borderRadius: 16, padding: 20, width: 340, maxHeight: '90vh', overflowY: 'auto' }}>
-            <div className="bill-print">
-              <BillPrint bill={bill} />
-            </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-              <div onClick={() => window.print()} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: 'var(--text, #111111)', color: '#fff', fontWeight: 800, fontSize: 'var(--fs-13-5, 13.5px)', cursor: 'pointer' }}>
-                Print bill
-              </div>
-              <div onClick={() => setBill(null)} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', color: 'var(--muted, #6B7280)', fontWeight: 700, fontSize: 'var(--fs-13-5, 13.5px)', cursor: 'pointer' }}>
-                Done
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {popups}
     </div>
   );
 }

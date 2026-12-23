@@ -18,6 +18,7 @@ export function ManageTables() {
   const [adding, setAdding] = useState(false);
   const [number, setNumber] = useState('');
   const [area, setArea] = useState('');
+  const [seats, setSeats] = useState(4); // table type for the next new table
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -37,7 +38,7 @@ export function ManageTables() {
     setError('');
     setAdding(true);
     try {
-      let table = await tableService.createTable(Number(number) || nextNumber);
+      let table = await tableService.createTable(Number(number) || nextNumber, seats);
       if (area.trim()) table = await tableService.setArea(table._id, area.trim());
       setTables((prev) => [...prev, table].sort((a, b) => a.tableNumber - b.tableNumber));
       setNumber('');
@@ -52,6 +53,15 @@ export function ManageTables() {
     const value = window.prompt('Area for this table, e.g. AC hall or Rooftop (empty = normal prices)', table.area || '');
     if (value === null) return;
     replace(await tableService.setArea(table._id, value.trim()));
+  }
+
+  async function handleSeats(table, n) {
+    setError('');
+    try {
+      replace(await tableService.setSeats(table._id, n));
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not change the table type.');
+    }
   }
 
   async function handleDelete(table) {
@@ -69,7 +79,7 @@ export function ManageTables() {
   if (isNew)
     return (
       <>
-        <TablesTmc {...{ tables, loading, error, number, setNumber, nextNumber, area, setArea, areas, adding }} restaurantName={user?.restaurant?.name} onAdd={handleAddTable} onArea={handleArea} onView={setViewingTable} onRegenerate={regenerate} onDelete={handleDelete} />
+        <TablesTmc {...{ tables, loading, error, number, setNumber, nextNumber, area, setArea, seats, setSeats, areas, adding }} restaurantName={user?.restaurant?.name} onAdd={handleAddTable} onArea={handleArea} onSeats={handleSeats} onView={setViewingTable} onRegenerate={regenerate} onDelete={handleDelete} />
         {viewingTable && <QRCodeModal table={viewingTable} onClose={() => setViewingTable(null)} />}
       </>
     );

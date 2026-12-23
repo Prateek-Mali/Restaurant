@@ -12,6 +12,7 @@ import { TmcIcon } from '../tmc/TmcIcon';
 const ICONS = {
   dashboard: 'M3 3h7v7H3zM14 3h7v4h-7zM14 11h7v10h-7zM3 14h7v7H3z',
   floor: 'M4 10h16M6 10v9M18 10v9M8 6h8a2 2 0 0 1 2 2v2H6V8a2 2 0 0 1 2-2z',
+  'quick-bill': 'M13 3 5 13h6l-1 8 9-11h-6z',
   menu: 'M4 3v7a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V3M6 12v9M17 3c-1.7 0-3 2-3 5s1.3 4 3 4v9M17 3v18',
   tables: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 19h2v2h-2zM14 19h2',
   bookings: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
@@ -33,6 +34,7 @@ export function Icon({ name, size = 18 }) {
 const NAV_ITEMS = [
   { to: '/admin', label: 'Dashboard', icon: 'dashboard', end: true },
   { to: '/admin/floor', label: 'Live tables', icon: 'floor' },
+  { to: '/admin/quick-bill', label: 'Quick bill', icon: 'quick-bill' },
   { to: '/admin/menu', label: 'Menu', icon: 'menu' },
   { to: '/admin/tables', label: 'Tables & QR', icon: 'tables' },
   { to: '/admin/bookings', label: 'Bookings', icon: 'bookings' },

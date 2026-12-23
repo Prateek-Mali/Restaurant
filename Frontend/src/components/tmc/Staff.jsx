@@ -177,7 +177,37 @@ export function MessageCard({ icon = 'offline', title, text, action }) {
   );
 }
 
-// Table on the floor: the table drawing with 4 chairs, coloured by state, number and icon inside.
+// The table drawing by type: 2 seats = round, 4 = square, 6 = long.
+export const TABLE_TYPES = [[2, 'Round, 2 seats'], [4, 'Square, 4 seats'], [6, 'Long, 6 seats']];
+const TOP_WIDTH = { 2: 68, 4: 96, 6: 124 };
+export function TableShape({ seats = 4, chair = D.bd, top = '#FFFFFF', edge = 'var(--faint, #8C877B)', height = 104 }) {
+  const w = TOP_WIDTH[seats] || TOP_WIDTH[4];
+  const side = seats / 2;
+  const gap = side === 3 ? 37 : 46;
+  const xs = Array.from({ length: side }, (_, i) => 57 + (i - (side - 1) / 2) * gap);
+  return (
+    <svg width="100%" height={height} viewBox="0 0 140 104" aria-hidden="true">
+      {xs.flatMap((x) => [4, 88].map((y) => <rect key={`${x}-${y}`} x={x} y={y} width="26" height="12" rx="6" fill={chair} />))}
+      <rect x={70 - w / 2} y="18" width={w} height="68" rx={seats === 2 ? 34 : 16} fill={top} stroke={edge} strokeWidth="2" />
+    </svg>
+  );
+}
+
+// Pick a table's type by its drawing.
+export function TableTypePicker({ value = 4, onChange, label = 'Table type' }) {
+  return (
+    <div role="group" aria-label={label} style={{ display: 'flex', gap: 8 }}>
+      {TABLE_TYPES.map(([n, name]) => (
+        <button key={n} type="button" aria-pressed={n === value} aria-label={name} title={name} onClick={() => n !== value && onChange(n)} style={{ ...bare, flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '8px 4px 6px', borderRadius: 12, fontSize: 15, fontWeight: n === value ? 700 : 500, color: D.ink, background: n === value ? D.linen : '#FFFFFF', boxShadow: `inset 0 0 0 ${n === value ? `2px ${D.a}` : `1.5px ${D.line}`}` }}>
+          <TableShape seats={n} height={40} chair={n === value ? D.ink : D.bd} />
+          {n} seats
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Table on the floor: the table drawing coloured by state, number and icon inside.
 const FLOOR = {
   free: { chair: 'var(--border-strong, #C9C4B8)', top: '#FFFFFF', edge: 'var(--faint, #8C877B)', ink: D.ink, icon: 'add' },
   kitchen: { chair: D.brass, top: D.brass, edge: D.brass, ink: D.ink, icon: 'kitchen' },
@@ -185,17 +215,12 @@ const FLOOR = {
   eating: { chair: D.ink, top: D.ink, edge: D.ink, ink: '#FFFFFF', icon: 'eating' },
   reserved: { chair: D.mut, top: D.linen, edge: D.mut, ink: D.ink, icon: 'booking' },
 };
-export function FloorTable({ state = 'free', number, big, small, onClick, ring }) {
+export function FloorTable({ state = 'free', seats = 4, number, big, small, onClick, ring }) {
   const f = FLOOR[state] || FLOOR.free;
   return (
     <button type="button" onClick={onClick} style={{ ...bare, ...card, width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: 14, color: D.ink, outline: ring ? '2px solid #5F4A86' : 'none', outlineOffset: 2 }}>
       <div style={{ position: 'relative', width: 140, maxWidth: '100%', height: 104 }}>
-        <svg width="100%" height="104" viewBox="0 0 140 104" aria-hidden="true">
-          {[[34, 4], [80, 4], [34, 88], [80, 88]].map(([x, y]) => (
-            <rect key={`${x}${y}`} x={x} y={y} width="26" height="12" rx="6" fill={f.chair} />
-          ))}
-          <rect x="22" y="18" width="96" height="68" rx="16" fill={f.top} stroke={f.edge} strokeWidth="2" />
-        </svg>
+        <TableShape seats={seats} chair={f.chair} top={f.top} edge={f.edge} />
         <div style={{ position: 'absolute', inset: '18px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: f.ink }}>
           <span style={{ fontWeight: 700, fontSize: 22, fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>{number}</span>
           <TmcIcon name={f.icon} size={22} stroke={2} />

@@ -10,6 +10,7 @@ const {
   resolveTable,
   regenerateQR,
   setArea,
+  setSeats,
   deleteTable,
   callWaiter,
   getLocation,
@@ -36,6 +37,7 @@ router.post('/', createTable);
 router.get('/:id', getTableById);
 router.patch('/:id/regenerate-qr', regenerateQR);
 router.patch('/:id/area', setArea);
+router.patch('/:id/seats', setSeats);
 router.delete('/:id', deleteTable);
 
 module.exports = router;

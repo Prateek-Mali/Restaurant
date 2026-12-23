@@ -49,20 +49,23 @@ async function withFreshQR(table) {
   return { ...table.toObject(), qrCodeUrl: await generateTableQR(table.tableId) };
 }
 
+const SEATS = [2, 4, 6]; // table types: round, square, long
+
 // POST /api/tables — admin-only
 async function createTable(req, res) {
-  const { tableNumber } = req.body;
+  const { tableNumber, seats } = req.body;
 
   if (!tableNumber) {
     return res.status(400).json({ success: false, message: 'tableNumber is required' });
   }
+  if (seats !== undefined && !SEATS.includes(seats)) return res.status(400).json({ success: false, message: 'Table type must be 2, 4 or 6 seats' });
 
   const existing = await Table.findOne({ restaurant: req.restaurantId, tableNumber });
   if (existing) {
     return res.status(409).json({ success: false, message: 'A table with this number already exists' });
   }
 
-  const table = await Table.create({ restaurant: req.restaurantId, tableNumber, tableId: uuidv4() });
+  const table = await Table.create({ restaurant: req.restaurantId, tableNumber, seats, tableId: uuidv4() });
   await logAction(req, 'table.add', `Added Table ${table.tableNumber}`);
 
   res.status(201).json({ success: true, table: await withFreshQR(table) });
@@ -163,6 +166,16 @@ async function setArea(req, res) {
   res.json({ success: true, table: await withFreshQR(table) });
 }
 
+// PATCH /api/tables/:id/seats { seats: 2 | 4 | 6 } — admin-only. Sets the table's type.
+async function setSeats(req, res) {
+  const { seats } = req.body || {};
+  if (!SEATS.includes(seats)) return res.status(400).json({ success: false, message: 'Table type must be 2, 4 or 6 seats' });
+  const table = await Table.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, { seats }, { new: true });
+  if (!table) return res.status(404).json({ success: false, message: 'Table not found' });
+  await logAction(req, 'table.seats', `Table ${table.tableNumber}: ${seats} seats`);
+  res.json({ success: true, table: await withFreshQR(table) });
+}
+
 // DELETE /api/tables/:id — admin-only
 async function deleteTable(req, res) {
   const table = await Table.findOneAndDelete({ _id: req.params.id, restaurant: req.restaurantId });
@@ -173,4 +186,4 @@ async function deleteTable(req, res) {
   res.json({ success: true, message: 'Table deleted' });
 }
 
-module.exports = { checkNear, setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, createTable, getAllTables, getTableById, resolveTable, regenerateQR, setArea, deleteTable };
+module.exports = { checkNear, setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, createTable, getAllTables, getTableById, resolveTable, regenerateQR, setArea, setSeats, deleteTable };

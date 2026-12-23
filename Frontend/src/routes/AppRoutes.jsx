@@ -110,6 +110,7 @@ export function AppRoutes() {
         <Route path="tables" element={<ManageTables />} />
         <Route path="bookings" element={<Bookings />} />
         <Route path="floor" element={<TakeOrder />} />
+        <Route path="quick-bill" element={<QuickBill />} />
         <Route path="staff" element={<ManageStaff />} />
         <Route path="reports" element={<Reports />} />
         <Route path="activity" element={<Activity />} />
