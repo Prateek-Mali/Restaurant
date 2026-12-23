@@ -17,6 +17,7 @@ import { ResetPassword } from '../pages/chef/ResetPassword';
 import { Dashboard } from '../pages/admin/Dashboard';
 import { ManageMenu } from '../pages/admin/ManageMenu';
 import { ManageTables } from '../pages/admin/ManageTables';
+import { FloorPlan } from '../pages/admin/FloorPlan';
 import { ManageStaff } from '../pages/admin/ManageStaff';
 import { Reports } from '../pages/admin/Reports';
 import { Activity } from '../pages/admin/Activity';
@@ -139,6 +140,7 @@ export function AppRoutes() {
         <Route index element={<Dashboard />} />
         <Route path="menu" element={<ManageMenu />} />
         <Route path="tables" element={<ManageTables />} />
+        <Route path="floor-plan" element={<FloorPlan />} />
         <Route path="bookings" element={<Bookings />} />
         <Route path="floor" element={<TakeOrder />} />
         <Route path="floor/:tableId" element={<OrderPad />} />

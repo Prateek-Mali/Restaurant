@@ -7,6 +7,8 @@ const createTable = (tableNumber, seats) => api.post('/tables', { tableNumber, s
 const regenerateQR = (id) => api.patch(`/tables/${id}/regenerate-qr`).then((r) => r.data.table);
 const setArea = (id, area) => api.patch(`/tables/${id}/area`, { area }).then((r) => r.data.table);
 const setSeats = (id, seats) => api.patch(`/tables/${id}/seats`, { seats }).then((r) => r.data.table);
+const getFloorPlan = () => api.get('/tables/floor-plan').then((r) => ({ room: r.data.room, tables: r.data.tables }));
+const saveFloorPlan = ({ room, tables }) => api.put('/tables/floor-plan', { room, tables: tables.map(({ _id, x, y, turn }) => ({ _id, x, y, turn })) });
 const deleteTable = (id) => api.delete(`/tables/${id}`);
 const getQrOrdering = () => api.get('/tables/qr-ordering').then((r) => r.data.qrOrdering);
 const setQrOrdering = (on) => api.patch('/tables/qr-ordering', { on }).then((r) => r.data.qrOrdering);
@@ -17,4 +19,4 @@ const setTheme = (theme) => api.patch('/tables/theme', { theme }).then((r) => r.
 // Early warning on the menu: is this phone close enough to order?
 const checkNear = (tableId, location) => api.post(`/tables/resolve/${tableId}/near`, location).then((r) => r.data);
 
-export default { checkNear, setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, getAllTables, resolveTable, createTable, regenerateQR, setArea, setSeats, deleteTable };
+export default { checkNear, setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, getAllTables, resolveTable, createTable, regenerateQR, setArea, setSeats, getFloorPlan, saveFloorPlan, deleteTable };

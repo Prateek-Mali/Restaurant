@@ -2,6 +2,7 @@ const { logAction } = require('../utils/activity');
 const Restaurant = require('../models/Restaurant');
 const { v4: uuidv4 } = require('uuid');
 const Table = require('../models/Table');
+const ActivityLog = require('../models/ActivityLog');
 const { generateTableQR } = require('../utils/generateQR');
 const { resolveTableContext, locationProblem } = require('../utils/tenant');
 const { getIO, kitchenRoom } = require('../config/socket');
@@ -203,7 +204,9 @@ async function saveFloorPlan(req, res) {
     await Table.bulkWrite(plan.map((t) => ({ updateOne: { filter: { _id: t._id, restaurant: req.restaurantId }, update: t.x === null ? { $unset: { x: 1, y: 1 }, $set: { turn: t.turn } } : { $set: { x: t.x, y: t.y, turn: t.turn } } } })));
   }
   await Restaurant.updateOne({ _id: req.restaurantId }, { floorPlan: Object.fromEntries(PARTS.map((k) => [k, room[k]])) });
-  await logAction(req, 'table.plan', `Floor plan saved, ${plan.length} tables`);
+  // Every drag saves, so one line per person in 10 minutes is enough for the Activity page.
+  const justLogged = await ActivityLog.exists({ restaurant: req.restaurantId, user: req.user._id, action: 'table.plan', createdAt: { $gt: new Date(Date.now() - 10 * 60 * 1000) } });
+  if (!justLogged) await logAction(req, 'table.plan', `Floor plan changed, ${plan.length} tables`);
   res.json({ success: true });
 }
 

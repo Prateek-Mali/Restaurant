@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { IconButton, StaffButton, TableBadge, TableTypePicker } from '../../components/tmc/Staff';
 import { AMBER, Empty, ErrorLine, Field, GREEN, PageHead, Panel, Pill, RED, col, field, page, small } from '../../components/tmc/Admin';
 import { LocationSetting } from '../../components/admin/LocationSetting';
@@ -6,9 +7,12 @@ import { printQr } from '../../components/admin/TableCard';
 
 // Tables & QR screen of the 2nd design. ManageTables.jsx holds the data and the saving.
 export function TablesTmc({ tables, loading, error, restaurantName, number, setNumber, nextNumber, area, setArea, seats, setSeats, areas, adding, onAdd, onArea, onSeats, onView, onRegenerate, onDelete }) {
+  const navigate = useNavigate();
   return (
     <div style={page}>
-      <PageHead title="Tables & QR" sub={loading ? 'Loading tables…' : `${tables.length} tables, ${tables.filter((t) => t.status === 'occupied').length} in use`} />
+      <PageHead title="Tables & QR" sub={loading ? 'Loading tables…' : `${tables.length} tables, ${tables.filter((t) => t.status === 'occupied').length} in use`}>
+        <StaffButton kind="second" icon="table" onClick={() => navigate('/admin/floor-plan')}>Floor plan</StaffButton>
+      </PageHead>
       <ErrorLine>{error}</ErrorLine>
 
       <LocationSetting>
