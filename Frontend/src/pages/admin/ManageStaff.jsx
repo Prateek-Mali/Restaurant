@@ -81,7 +81,7 @@ export function ManageStaff() {
       {loading ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Loading staff…</div>
       ) : (
-        <div style={{ background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, overflow: 'hidden' }}>
+        <div className="admin-table" style={{ background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, overflow: 'hidden' }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1.8fr 0.8fr 0.9fr 1.2fr', padding: '12px 20px', background: 'var(--soft, #F3F4F6)', fontSize: 'var(--fs-12, 12px)', fontWeight: 600, color: 'var(--muted, #6B7280)', textTransform: 'uppercase', letterSpacing: 0.3 }}>
             <div>Name</div>
             <div>Email</div>

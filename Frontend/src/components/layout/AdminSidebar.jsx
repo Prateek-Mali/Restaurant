@@ -66,10 +66,19 @@ export function AdminLayout() {
   }
   const name = user?.restaurant?.name || 'Restaurant';
   const isNew = useIsNew();
+  const [menuOpen, setMenuOpen] = useState(false); // phones only: the side menu slides in
 
   return (
-    <div style={{ minHeight: '100vh', width: '100%', fontFamily: 'var(--font, Inter), system-ui, sans-serif', background: 'var(--bg, #F7F7F7)', display: 'flex', color: 'var(--text, #1F2937)' }}>
-      <aside style={{ width: 268, flexShrink: 0, background: 'var(--side-bg, #FFFFFF)', color: 'var(--side-text, inherit)', borderRight: '1px solid var(--side-line, var(--border, #E5E7EB))', boxSizing: 'border-box', position: 'sticky', top: 0, height: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div className="admin-shell" onKeyDown={(e) => e.key === 'Escape' && setMenuOpen(false)} style={{ minHeight: '100vh', width: '100%', fontFamily: 'var(--font, Inter), system-ui, sans-serif', background: 'var(--bg, #F7F7F7)', display: 'flex', color: 'var(--text, #1F2937)' }}>
+      {/* Top bar and backdrop show only on phones (styles/tmc.css, .admin-*). */}
+      <div className="admin-topbar">
+        <button type="button" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
+        <span>{name}</span>
+      </div>
+      {menuOpen && <div className="admin-backdrop" onClick={() => setMenuOpen(false)} />}
+      <aside className={`admin-side${menuOpen ? ' open' : ''}`} style={{ width: 268, flexShrink: 0, background: 'var(--side-bg, #FFFFFF)', color: 'var(--side-text, inherit)', borderRight: '1px solid var(--side-line, var(--border, #E5E7EB))', boxSizing: 'border-box', position: 'sticky', top: 0, height: '100vh', display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 18px', borderBottom: '1px solid var(--side-line, var(--border, #EEEEEE))' }}>
           {isNew ? <BarLogo name={name} /> : <div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--side-on-bg, var(--accent, #DC2626))', color: 'var(--side-on-text, #fff)', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{initials(name)}</div>}
           <div style={{ minWidth: 0 }}>
@@ -78,7 +87,7 @@ export function AdminLayout() {
           </div>
         </div>
 
-        <nav style={{ padding: '12px', flex: 1, overflowY: 'auto' }}>
+        <nav onClick={() => setMenuOpen(false)} style={{ padding: '12px', flex: 1, overflowY: 'auto' }}>
           {NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}
@@ -114,7 +123,7 @@ export function AdminLayout() {
         </div>
       </aside>
 
-      <main style={{ flex: 1, padding: '44px 48px', boxSizing: 'border-box', minWidth: 0 }}>
+      <main className="admin-main" style={{ flex: 1, padding: '44px 48px', boxSizing: 'border-box', minWidth: 0 }}>
         <div style={{ maxWidth: 1280, margin: '0 auto' }}>
           <Outlet />
         </div>

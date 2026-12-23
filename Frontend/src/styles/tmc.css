@@ -86,3 +86,18 @@ to{transform:scaleY(1.12) skewX(5deg)}
    .tmc-bare: a field drawn by its own box (the menu search) keeps no line of its own. */
 [data-tmc] .tmc-bare:focus{outline:0}
 [data-tmc] ::placeholder{color:var(--faint,#8C877B)}
+
+/* Admin on phones (all looks): the side menu slides in from a slim top bar. !important beats inline styles. */
+.admin-topbar,.admin-backdrop{display:none}
+@media (max-width:800px){
+.admin-shell{flex-direction:column}
+.admin-topbar{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:40;padding:6px 10px;background:var(--side-bg,#FFFFFF);color:var(--side-text,inherit);border-bottom:1px solid var(--side-line,var(--border,#E5E7EB));font-weight:600;font-size:17px}
+.admin-topbar button{width:44px;height:44px;flex-shrink:0;border:0;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer}
+.admin-topbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-backdrop{display:block;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.5)}
+.admin-side{position:fixed !important;left:0;z-index:60;height:100dvh !important;visibility:hidden;transform:translateX(-100%);transition:transform .2s,visibility .2s}
+.admin-side.open{visibility:visible;transform:none}
+.admin-main{padding:20px 14px !important;width:100%}
+.admin-table{overflow-x:auto !important}
+.admin-table>div{min-width:720px;box-sizing:border-box}
+}
