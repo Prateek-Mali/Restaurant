@@ -14,7 +14,16 @@ const activityLogSchema = new mongoose.Schema(
 );
 
 activityLogSchema.index({ restaurant: 1, createdAt: -1 });
-// Kept for 1 year, then removed by MongoDB itself.
-activityLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 365 * 24 * 3600 });
+// Kept for 8 years, then removed by MongoDB itself.
+const KEEP = 8 * 365.25 * 24 * 3600;
+activityLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: KEEP });
 
-module.exports = mongoose.model('ActivityLog', activityLogSchema);
+const ActivityLog = mongoose.model('ActivityLog', activityLogSchema);
+
+// A database made when it was 1 year keeps that until told otherwise: creating the index again does not change it.
+ActivityLog.keepLonger = () =>
+  mongoose.connection.db.command({ collMod: ActivityLog.collection.name, index: { keyPattern: { createdAt: 1 }, expireAfterSeconds: KEEP } }).catch((err) => {
+    if (!['NamespaceNotFound', 'IndexNotFound'].includes(err.codeName)) console.error('Activity log still expires early:', err.message); // not found: a new database, made with 8 years
+  });
+
+module.exports = ActivityLog;

@@ -1,3 +1,4 @@
+import { Guests } from '../../components/chef/Guests';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -70,7 +71,7 @@ export function SeeBar({ count, amount, label, target, above }) {
 }
 
 // Quick bill screen of the 2nd design. QuickBill.jsx holds the data, the saving and the upload.
-export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, onTable, onDish, changeQty, disc, setDisc, total, off, payMode, setPayMode, online, waiting, menuNote, failed, onRemove, onPaid, error }) {
+export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, onTable, onDish, changeQty, disc, setDisc, total, off, payMode, setPayMode, guests, setGuests, online, waiting, menuNote, failed, onRemove, onPaid, error }) {
   const narrow = useNarrow();
   const inAdmin = useLocation().pathname.startsWith('/admin'); // the admin frame has its own margins and no bottom menu
   const stacked = useNarrow(inAdmin ? 1120 : 870); // no room for the bill beside the dishes
@@ -154,6 +155,7 @@ export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, o
               <div style={{ ...row, fontWeight: 700 }}><span style={{ fontSize: 21 }}>Total</span><span style={{ fontSize: 28, fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(pay)}</span></div>
             </div>
 
+            <Guests value={guests} onChange={setGuests} />
             <Segments options={[['cash', 'Cash', 'cash'], ['upi', 'UPI', 'upi'], ['card', 'Card', 'card']]} value={payMode} onChange={setPayMode} />
             <StaffButton kind="kitchen" icon="print" disabled={!lines.length} onClick={() => { setDiscOpen(false); onPaid(); }}>Paid, make bill</StaffButton>
             <ErrorLine>{error}</ErrorLine>

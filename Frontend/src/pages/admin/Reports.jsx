@@ -6,6 +6,8 @@ import reportService from '../../services/reportService';
 import { StatCard } from '../../components/admin/StatCard';
 import { ReportCharts } from '../../components/admin/ReportCharts';
 import { Problem } from '../../components/Problem';
+import { saveFile } from '../../utils/saveFile';
+import { halfTaxOf } from '../../utils/whatsapp';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useExpenses } from '../../hooks/useExpenses';
 import { useIsNew } from '../../hooks/useLook';
@@ -32,6 +34,13 @@ const row = { display: 'flex', justifyContent: 'space-between', gap: 12, padding
 const muted = { color: 'var(--muted, #6B7280)' };
 const input = { padding: '8px 10px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 'var(--fs-13-5, 13.5px)', background: '#FFFFFF' };
 
+// A sale counts on the day the bill was paid, like on the Bills page. Not paid yet: the time of the order.
+export const soldAt = (o) => new Date(o.paidAt || o.createdAt);
+const isPaid = (o) => o.status === 'paid';
+// The orders of a report: { paid, unpaid, cancelled }. Only paid ones are sales.
+export const sortOrders = (all) => ({ paid: all.filter(isPaid), unpaid: all.filter((o) => !isPaid(o) && o.status !== 'cancelled'), cancelled: all.filter((o) => o.status === 'cancelled') });
+export const totalOf = (list) => list.reduce((s, o) => s + paidFor(o), 0);
+
 // Both days in full, as the start and end times the server expects.
 export const isoRange = (from, to) => ({ startDate: new Date(`${from}T00:00:00`).toISOString(), endDate: new Date(`${to}T23:59:59.999`).toISOString() });
 
@@ -49,29 +58,26 @@ export const paidFor = (o) => o.totalAmount - (o.discount || 0); // what the cus
 export const net = (amount) => amount / 1.05; // menu prices include 5% GST
 export const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
-// Totals used by the Reports page and the Excel file. Cancelled orders must already be removed.
+// Totals used by the Reports page and the Excel file. list: paid orders only.
 // plateCost (from loadPlateCost) adds raw cost and profit; profit = sales without GST − raw cost.
 export function summarize(list, plateCost = {}) {
-  const sales = list.reduce((s, o) => s + paidFor(o), 0);
+  const sales = totalOf(list);
   const discounts = list.reduce((s, o) => s + (o.discount || 0), 0);
   let rawCost = 0;
-  const paid = list.filter((o) => o.status === 'paid').reduce((s, o) => s + paidFor(o), 0);
-  const gst = sales - net(sales);
   const byDay = {};
   const byDish = {};
   const byTable = {};
   const byPay = {}; // "day|who settled" → ₹ per payment type
-  const bills = new Set();
+  const bills = {}; // bill number (or the order, when it has none) → ₹
   list.forEach((o) => {
-    const d = day(new Date(o.createdAt));
+    const d = day(soldAt(o));
     const amount = paidFor(o);
-    if (o.status === 'paid') {
-      const k = `${d}|${o.settledByName || (o.payMode === 'online' ? 'Online payment' : 'Not recorded')}`;
-      const pay = (byPay[k] ||= { cash: 0, upi: 0, card: 0, online: 0, other: 0, total: 0 });
-      pay[MODES.includes(o.payMode) ? o.payMode : 'other'] += amount;
-      pay.total += amount;
-      if (o.billNo) bills.add(o.billNo);
-    }
+    const k = `${d}|${o.settledByName || (o.payMode === 'online' ? 'Online payment' : 'Not recorded')}`;
+    const pay = (byPay[k] ||= { cash: 0, upi: 0, card: 0, online: 0, other: 0, total: 0 });
+    pay[MODES.includes(o.payMode) ? o.payMode : 'other'] += amount;
+    pay.total += amount;
+    const bill = o.billNo || o._id;
+    bills[bill] = (bills[bill] || 0) + amount;
     const onDay = (byDay[d] ||= { orders: 0, amount: 0, cost: 0 });
     onDay.orders += 1;
     onDay.amount += amount;
@@ -88,29 +94,30 @@ export function summarize(list, plateCost = {}) {
       dish.cost += c;
     });
   });
+  // GST is rounded on each bill, as it is printed, and then added up.
+  const halfTax = Object.values(bills).reduce((s, amount) => s + halfTaxOf(amount), 0);
+  const numbers = list.map((o) => o.billNo).filter(Boolean);
   Object.values(byDish).forEach((v) => (v.profit = net(v.amount) - v.cost));
   const newest = (a, b) => b[0].localeCompare(a[0]);
   const biggest = (a, b) => b[1].amount - a[1].amount;
   return {
     sales,
     discounts,
-    paid,
-    gst,
+    gst: halfTax * 2,
     rawCost,
-    profit: net(sales) - rawCost,
+    profit: sales - halfTax * 2 - rawCost,
     days: Object.entries(byDay).sort(newest),
     dishes: Object.entries(byDish).sort(biggest),
     tables: Object.entries(byTable).sort(biggest),
     pays: Object.entries(byPay).sort(newest),
     // GST for filing: paid bills only. Prices include 5% GST (CGST 2.5% + SGST 2.5%), SAC 996331.
-    // ponytail: dated by order time, not payment time; a bill paid after midnight on the last day can shift months.
     filing: {
-      invoices: bills.size,
-      first: bills.size ? Math.min(...bills) : null,
-      last: bills.size ? Math.max(...bills) : null,
-      value: paid,
-      taxable: net(paid),
-      halfTax: (paid - net(paid)) / 2,
+      invoices: new Set(numbers).size,
+      first: numbers.reduce((a, b) => Math.min(a, b), Infinity),
+      last: numbers.reduce((a, b) => Math.max(a, b), 0),
+      value: sales,
+      taxable: sales - halfTax * 2,
+      halfTax,
     },
   };
 }
@@ -120,11 +127,11 @@ export const COST_WARNING = 'Recipe costs did not load, so raw material cost sho
 
 // One file that opens in Excel: summary, table-wise, dish-wise, day-wise, then every order.
 // ponytail: CSV, so one sheet and no formulas; switch to real .xlsx if owners need tabs.
-export async function downloadExcel(list, from, to, expenses) {
+export async function downloadExcel(list, from, to, expenses, unpaid) {
   const plateCost = await loadPlateCost().catch(() => null);
   if (!plateCost && !window.confirm(`${COST_WARNING} Download the file anyway?`)) return;
   if (!expenses.list && !window.confirm('Expenses did not load, so the file will not have them. Download it anyway?')) return;
-  const { sales, discounts, paid, gst, rawCost, profit, days, dishes, tables, pays, filing } = summarize(list, plateCost || {});
+  const { sales, discounts, gst, rawCost, profit, days, dishes, tables, pays, filing } = summarize(list, plateCost || {});
   const money = (n) => n.toFixed(2);
   const lines = [
     [`Sales report ${from} to ${to}`],
@@ -137,8 +144,7 @@ export async function downloadExcel(list, from, to, expenses) {
     ['Sales without GST', money(sales - gst)],
     ['Orders', list.length],
     ['Average order', money(list.length ? sales / list.length : 0)],
-    ['Paid', money(paid)],
-    ['Not paid yet', money(sales - paid)],
+    ['Not paid yet (not in the sales)', money(unpaid)],
     ['Raw material cost (from recipes)', money(rawCost)],
     ['Profit before expenses (sales without GST - raw cost)', money(profit)],
     ...(expenses.list ? [['Expenses', money(expenses.total)], ['Profit after expenses', money(profit - expenses.total)]] : [['Expenses', 'did not load']]),
@@ -150,7 +156,7 @@ export async function downloadExcel(list, from, to, expenses) {
     ['SAC code', '996331 (restaurant service)'],
     ['GST rate', '5% (CGST 2.5% + SGST 2.5%)'],
     ['Bills (invoices)', filing.invoices],
-    ['Bill numbers', filing.first ? `${filing.first} to ${filing.last}` : '-'],
+    ['Bill numbers', filing.invoices ? `${filing.first} to ${filing.last}` : '-'],
     ['Total invoice value (incl. GST)', money(filing.value)],
     ['Taxable value', money(filing.taxable)],
     ['CGST 2.5%', money(filing.halfTax)],
@@ -169,10 +175,10 @@ export async function downloadExcel(list, from, to, expenses) {
     ['DAY BY DAY', 'Orders', 'Amount'],
     ...days.map(([d, v]) => [d, v.orders, money(v.amount)]),
     [],
-    ['ALL ORDERS'],
+    ['ALL PAID ORDERS (date and time of payment)'],
     ['Date', 'Time', 'Table', 'Bill no', 'Items', 'Amount', 'Discount', 'Status', 'Paid by', 'Settled by'],
     ...list.map((o) => {
-      const t = new Date(o.createdAt);
+      const t = soldAt(o);
       return [
         day(t),
         t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -189,11 +195,7 @@ export async function downloadExcel(list, from, to, expenses) {
   ];
   const cell = (v) => `"${String(v).replace(/"/g, '""')}"`;
   const blob = new Blob(['\uFEFF' + lines.map((l) => l.map(cell).join(',')).join('\n')], { type: 'text/csv' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `sales-${from}-to-${to}.csv`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  saveFile(blob, `sales-${from}-to-${to}.csv`);
 }
 
 // Ink and Chilli draw the 2nd design (ReportsTmc); Classic keeps this page.
@@ -204,7 +206,7 @@ export function Reports() {
 function OldReports() {
   const [from, setFrom] = useState(daysAgo(6));
   const [to, setTo] = useState(daysAgo(0));
-  const [orders, setOrders] = useState(null);
+  const [data, setData] = useState(null); // { paid, unpaid }
   const [plateCost, setPlateCost] = useState({});
   const [sortBy, setSortBy] = useState('amount');
   const [failed, setFailed] = useState(false); // orders did not load
@@ -217,19 +219,20 @@ function OldReports() {
   useEffect(loadCosts, []);
 
   function loadOrders() {
-    setOrders(null);
+    setData(null);
     setFailed(false);
     // ponytail: totals worked out in the browser; move to a server sum if a range has many thousands of orders.
     orderService
-      .getAllOrders(isoRange(from, to))
-      .then((all) => setOrders(all.filter((o) => o.status !== 'cancelled')))
+      .getAllOrders({ ...isoRange(from, to), by: 'sold' })
+      .then((all) => setData(sortOrders(all)))
       .catch(() => setFailed(true));
   }
   useEffect(loadOrders, [from, to]);
 
-  const list = orders || [];
+  const list = data?.paid || [];
+  const unpaid = totalOf(data?.unpaid || []);
   const expenses = useExpenses(from, to);
-  const { sales, discounts, paid, gst, rawCost, profit, days, dishes, tables, pays, filing } = summarize(list, plateCost);
+  const { sales, discounts, gst, rawCost, profit, days, dishes, tables, pays, filing } = summarize(list, plateCost);
   const [mail, setMail] = useState('');
   async function emailSummary() {
     setMail('Sending…');
@@ -249,9 +252,8 @@ function OldReports() {
     { label: 'Total sales', value: formatCurrency(sales) },
     { label: 'Orders', value: String(list.length) },
     { label: 'Average order', value: formatCurrency(list.length ? sales / list.length : 0) },
-    { label: 'Paid', value: formatCurrency(paid) },
     { label: 'Discounts given', value: formatCurrency(discounts) },
-    { label: 'Not paid yet', value: formatCurrency(sales - paid) },
+    { label: 'Not paid yet (not in the sales)', value: formatCurrency(unpaid) },
     { label: 'GST in sales (5%)', value: formatCurrency(gst) },
     { label: 'Raw material cost', value: formatCurrency(rawCost) },
     { label: `Profit before expenses (food cost ${pct(rawCost, net(sales))}%)`, value: formatCurrency(profit) },
@@ -262,7 +264,7 @@ function OldReports() {
   return (
     <div>
       <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)', marginBottom: 4 }}>Reports</div>
-      <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginBottom: 18 }}>Sales for any dates. Cancelled orders are left out. Profit = sales without GST minus raw material cost from recipes (rent, salary and others come from the Expenses page).</div>
+      <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginBottom: 18 }}>Sales for any dates, on the day the bill was paid. Cancelled and unpaid orders are left out. Profit = sales without GST minus raw material cost from recipes (rent, salary and others come from the Expenses page).</div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 20 }}>
         {PRESETS.map(([label, range]) => {
@@ -285,7 +287,7 @@ function OldReports() {
         <span style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-13, 13px)' }}>to</span>
         <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} style={input} />
         <button
-          onClick={() => downloadExcel(list, from, to, expenses)}
+          onClick={() => downloadExcel(list, from, to, expenses, unpaid)}
           disabled={!list.length}
           style={{ ...input, marginLeft: 'auto', cursor: list.length ? 'pointer' : 'default', fontWeight: 600, background: 'var(--accent, #DC2626)', color: '#FFFFFF', border: 0, opacity: list.length ? 1 : 0.5 }}
         >
@@ -299,9 +301,9 @@ function OldReports() {
 
       {expenses.failed && <Problem onRetry={expenses.reload}>Could not load the expenses. Check the internet and try again.</Problem>}
       {costFailed && <Problem onRetry={loadCosts}>{COST_WARNING}</Problem>}
-      {orders === null && failed ? (
+      {data === null && failed ? (
         <Problem onRetry={loadOrders}>Could not load the orders for these dates. Check the internet and try again.</Problem>
-      ) : orders === null ? (
+      ) : data === null ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Loading report…</div>
       ) : (
         <>

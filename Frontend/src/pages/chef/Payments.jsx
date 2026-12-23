@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { billList, orderList, remember, seen, sendBill } from '../../utils/offlineOrders';
+import { Guests, guestCount } from '../../components/chef/Guests';
 import { ServerNote } from '../../components/chef/ServerNote';
 import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
 import { BillPrint } from '../../components/BillPrint';
+import { SendBill } from '../../components/SendBill';
 import tableService from '../../services/tableService';
 import { useIsNew } from '../../hooks/useLook';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
@@ -56,6 +58,7 @@ export function Payments() {
   const [checkingOutId, setCheckingOutId] = useState(null);
   const [skipped, setSkipped] = useState({}); // order ids NOT in this bill (split bill)
   const [disc, setDisc] = useState({}); // table id → { type: 'amount' | 'percent', value }
+  const [guests, setGuests] = useState({}); // table id → how many people, as typed
   const [bill, setBill] = useState(null); // last settled bill, shown for printing
   const [error, setError] = useState('');
   const [offline, setOffline] = useState(false);
@@ -156,7 +159,7 @@ export function Payments() {
     setError('');
     try {
       const print = { restaurant: seen(rid).info || { name: user.restaurant.name }, tableNumber: tab.table.tableNumber, area: tab.table.area, items: orders.flatMap((o) => o.items), totalAmount: total, discount: off, payable, payMode };
-      const { sent, refused, offline: paper } = await sendBill(rid, { table: tab.table, orders, payable, discount, payMode, print });
+      const { sent, refused, offline: paper } = await sendBill(rid, { table: tab.table, orders, payable, discount, payMode, guests: guestCount(guests[tableMongoId]), print });
       if (refused) {
         setError(refused);
         loadTabs();
@@ -164,6 +167,7 @@ export function Payments() {
       }
       setBill(sent ? sent.bill : paper);
       setDisc((p) => ({ ...p, [tableMongoId]: undefined }));
+      setGuests((p) => ({ ...p, [tableMongoId]: undefined }));
       setSkipped({}); // orders left open start ticked again
       setMode((p) => ({ ...p, [tableMongoId]: undefined }));
       if (sent?.stillUnpaid) loadTabs();
@@ -182,9 +186,9 @@ export function Payments() {
   const oldBtn = { flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, fontSize: 13.5, cursor: 'pointer' };
   const billModal = bill && (
     <div style={{ position: 'fixed', inset: 0, background: isNew ? 'rgba(27,26,23,0.55)' : 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-      <style>{'@media print { body * { visibility: hidden; } .bill-print, .bill-print * { visibility: visible; } .bill-print { position: absolute; left: 0; top: 0; width: 80mm; } }'}</style>
       <div style={{ background: '#fff', borderRadius: isNew ? 18 : 16, padding: 20, width: 340, maxHeight: '90vh', overflowY: 'auto' }}>
-        <div className="bill-print"><BillPrint bill={bill} /></div>
+        <BillPrint bill={bill} />
+        <SendBill bill={bill} />
         <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
           {isNew ? (
             <>
@@ -268,6 +272,7 @@ export function Payments() {
                       </select>
                     </div>
                   )}
+                  <Guests value={guests[id] || ''} onChange={(v) => setGuests((p) => ({ ...p, [id]: v }))} />
                   <div>
                     <div style={{ fontWeight: 600, marginBottom: 6 }}>How did the customer pay?</div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
@@ -361,6 +366,10 @@ export function Payments() {
                     <option value="amount">₹</option>
                     <option value="percent">%</option>
                   </select>
+                </div>
+
+                <div style={{ marginBottom: 10, fontSize: 13, color: 'var(--muted, #6B7280)' }}>
+                  <Guests value={guests[tab.table._id] || ''} onChange={(v) => setGuests((p) => ({ ...p, [tab.table._id]: v }))} />
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 16, color: 'var(--text, #111111)', padding: '10px 0', borderTop: '1px solid var(--border, #E5E7EB)', marginBottom: 12 }}>

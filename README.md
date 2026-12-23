@@ -231,6 +231,21 @@ Vercel can't host the backend — it runs serverless functions, which can't hold
 
 ---
 
+## Backup and old bills
+
+Run these in `backend/`. They use the database in `backend/.env`.
+
+```bash
+npm run backup                                  # whole database in one encrypted file in backups/ (asks for a password)
+npm run restore -- ../backups/<name>.backup     # puts it in a new test database on this computer and compares everything
+node scripts/old-bills.js                       # test run: how many bills the old paid orders would make
+node scripts/old-bills.js --save                # makes them; back up first, bills can't be deleted
+```
+
+- Backup needs [MongoDB Database Tools](https://www.mongodb.com/docs/database-tools/). Restore also needs MongoDB running on this computer; it refuses any other place.
+- Without the password a backup can't be opened. Keep a copy of the file outside this computer.
+- Never commit a backup: this repo is public (`backups/` is in `.gitignore`).
+
 ## Status
 
 Working end to end and deployed.

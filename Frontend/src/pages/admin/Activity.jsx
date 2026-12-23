@@ -48,7 +48,7 @@ export function Activity() {
   return (
     <div>
       <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)', marginBottom: 4 }}>Staff activity</div>
-      <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginBottom: 18 }}>Who cancelled an order, gave a discount, marked a bill paid, or changed prices and stock. Newest first, last 300 actions, kept for 1 year.</div>
+      <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginBottom: 18 }}>Who cancelled an order, gave a discount, marked a bill paid, or changed prices and stock. Newest first, last 300 actions, kept for 8 years.</div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
         <select value={kind} onChange={(e) => setKind(e.target.value)} style={input}>
@@ -75,7 +75,7 @@ export function Activity() {
             <span style={{ width: 150 }}>
               <b>{l.name || '—'}</b> <span style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-12, 12px)' }}>{l.role}</span>
             </span>
-            <span style={{ flex: 1, minWidth: 220, color: l.action === 'order.cancel' ? 'var(--accent-dark, #B91C1C)' : 'var(--text, #1F2937)' }}>{l.details}</span>
+            <span style={{ flex: 1, minWidth: 220, color: l.action.endsWith('.cancel') ? 'var(--accent-dark, #B91C1C)' : 'var(--text, #1F2937)' }}>{l.details}</span>
           </div>
         ))}
       </div>

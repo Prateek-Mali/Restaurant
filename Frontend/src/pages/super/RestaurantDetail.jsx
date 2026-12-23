@@ -5,6 +5,7 @@ import { Btn, C, Card, ErrorText, Field, FormEnd, Modal, PageTitle, StatusBadge,
 import { Problem } from '../../components/Problem';
 import { useAction } from '../../hooks/useAction';
 import { useCopy } from '../../hooks/useCopy';
+import { saveFile } from '../../utils/saveFile';
 import { apiMessage } from '../../utils/apiMessage';
 import { ErrorList } from './Errors';
 import { STAFF_ROLES, roleLabel } from '../../utils/roles';
@@ -179,7 +180,7 @@ export function RestaurantDetail() {
           <Card style={{ borderColor: C.accentSoft }}>
             <SectionTitle>Delete restaurant</SectionTitle>
             <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.body, marginBottom: 12 }}>
-              Permanently deletes {restaurant.name} with all its tables, menu, orders, payments and logins. This can't be undone. To pause it instead, use Suspend.
+              Permanently deletes {restaurant.name} with all its tables, menu, orders and logins. Only its bills are kept. This can't be undone. To pause it instead, use Suspend.
             </div>
             <Btn kind="danger" onClick={() => setModal('delete')}>Delete permanently…</Btn>
           </Card>
@@ -389,6 +390,19 @@ function DeleteRestaurant({ restaurant, onClose, onDeleted }) {
   const [typed, setTyped] = useState('');
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [bills, setBills] = useState(''); // '' | 'busy' | 'saved'
+
+  async function download() {
+    setBills('busy');
+    setError('');
+    try {
+      saveFile(await superService.downloadBills(restaurant._id), `bills-${restaurant.name.replace(/[^\w-]+/g, '-')}.csv`);
+      setBills('saved');
+    } catch (err) {
+      setError(apiMessage(err, 'Could not download the bills. Check the internet and try again.'));
+      setBills('');
+    }
+  }
 
   async function submit(e) {
     e.preventDefault();
@@ -406,10 +420,12 @@ function DeleteRestaurant({ restaurant, onClose, onDeleted }) {
     <Modal title={`Delete ${restaurant.name}?`} onClose={onClose}>
       <form onSubmit={submit}>
         <div style={{ fontSize: 'var(--fs-13-5, 13.5px)', color: C.body, marginBottom: 14 }}>
-          This permanently deletes every table, menu item, order, payment and login of this restaurant. Type <b>{restaurant.name}</b> to confirm.
+          This permanently deletes every table, menu item, order and login of this restaurant. Its bills stay in the database, but this app can't show them any more, so keep the file.
         </div>
+        <Btn kind="dark" onClick={download} disabled={bills === 'busy'} style={{ width: '100%', minHeight: 44, marginBottom: 14 }}>{bills === 'busy' ? 'Downloading…' : bills ? 'Downloaded. Download again' : '1. Download all bills'}</Btn>
+        <div style={{ fontSize: 'var(--fs-13-5, 13.5px)', color: C.body, marginBottom: 14 }}>2. Type <b>{restaurant.name}</b> to confirm.</div>
         <Field label="Restaurant name" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />
-        <FormEnd error={error} onCancel={onClose} disabled={typed !== restaurant.name || deleting}>{deleting ? 'Deleting…' : 'Delete permanently'}</FormEnd>
+        <FormEnd error={error} onCancel={onClose} disabled={bills !== 'saved' || typed !== restaurant.name || deleting}>{deleting ? 'Deleting…' : 'Delete permanently'}</FormEnd>
       </form>
     </Modal>
   );

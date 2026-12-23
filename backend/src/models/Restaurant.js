@@ -44,6 +44,8 @@ const restaurantSchema = new mongoose.Schema(
     categories: [{ _id: false, section: { type: String, required: true }, key: { type: String, required: true }, label: { type: String, required: true, trim: true, maxlength: 40 } }],
     // Last bill number given out. Each settled bill takes the next one (1, 2, 3…).
     billSeq: { type: Number, default: 0 },
+    // How many bills the super admin downloaded (see utils/billsCsv.js). Deleting the restaurant needs all of them.
+    billsSaved: { type: Number, default: undefined },
     // Pickup tokens: 1, 2, 3… starting again each day (India date).
     tokenDay: { type: String, default: '' },
     tokenSeq: { type: Number, default: 0 },

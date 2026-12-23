@@ -1,5 +1,6 @@
 const Order = require('../models/Order');
 const Ingredient = require('../models/Ingredient');
+const { soldIn } = require('./dateFilter');
 
 const IST = 5.5 * 3600 * 1000;
 // Start of today in India (midnight IST), as a real Date.
@@ -14,29 +15,30 @@ const rupees = (n) => `₹${(Math.round(n * 100) / 100).toLocaleString('en-IN')}
 // Today's numbers for one restaurant: sales, how they were paid, cancels, top dishes, low stock.
 async function buildDailySummary(restaurantId, now = new Date()) {
   const start = startOfIndianDay(now);
-  const orders = await Order.find({ restaurant: restaurantId, createdAt: { $gte: start, $lte: now } }).lean();
-  const live = orders.filter((o) => o.status !== 'cancelled');
+  const orders = await Order.find({ restaurant: restaurantId, ...soldIn({ $gte: start, $lte: now }) }).lean();
+  const paid = orders.filter((o) => o.status === 'paid');
+  const unpaid = orders.filter((o) => !['paid', 'cancelled'].includes(o.status));
   const cancelled = orders.filter((o) => o.status === 'cancelled');
   const amt = (o) => o.totalAmount - (o.discount || 0);
 
   const pay = {};
-  live.filter((o) => o.status === 'paid').forEach((o) => {
+  paid.forEach((o) => {
     const k = o.payMode || 'not recorded';
     pay[k] = (pay[k] || 0) + amt(o);
   });
   const dishes = {};
-  live.forEach((o) => o.items.forEach((i) => (dishes[i.name] = (dishes[i.name] || 0) + i.quantity)));
+  paid.forEach((o) => o.items.forEach((i) => (dishes[i.name] = (dishes[i.name] || 0) + i.quantity)));
   const low = await Ingredient.find({ restaurant: restaurantId, $expr: { $lte: ['$stock', '$alertAt'] }, alertAt: { $gt: 0 } }).select('name stock unit').lean();
 
-  const sales = live.reduce((s, o) => s + amt(o), 0);
+  const sales = paid.reduce((s, o) => s + amt(o), 0);
   return {
     date: new Date(start.getTime() + IST).toISOString().slice(0, 10),
-    orders: live.length,
-    bills: new Set(live.filter((o) => o.billNo).map((o) => o.billNo)).size,
+    orders: paid.length,
+    bills: new Set(paid.filter((o) => o.billNo).map((o) => o.billNo)).size,
     sales,
-    discounts: live.reduce((s, o) => s + (o.discount || 0), 0),
+    discounts: paid.reduce((s, o) => s + (o.discount || 0), 0),
     gst: sales - sales / 1.05,
-    unpaid: live.filter((o) => o.status !== 'paid').reduce((s, o) => s + amt(o), 0),
+    unpaid: unpaid.reduce((s, o) => s + amt(o), 0),
     pay,
     cancelled: { count: cancelled.length, amount: cancelled.reduce((s, o) => s + o.totalAmount, 0) },
     topDishes: Object.entries(dishes).sort((a, b) => b[1] - a[1]).slice(0, 5),

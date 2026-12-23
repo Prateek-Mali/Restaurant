@@ -19,3 +19,7 @@ frontend/build/
 
 # logs
 *.log
+
+# database backups: this repo is public, never commit one
+backups/
+*.backup

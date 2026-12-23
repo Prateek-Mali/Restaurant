@@ -10,7 +10,7 @@ import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { D, bare } from '../../components/tmc/Customer';
 import { GREEN, IconBox, PURPLE, Panel, RED, Segments } from '../../components/tmc/Admin';
 import { WaveChart, ChartStyle, useChartStyle, WAVE } from '../../components/admin/WaveChart';
-import { PRESETS, daysAgo, day, isoRange, loadPlateCost, plateCostOf, paidFor, summarize, downloadExcel, net, pct, COST_WARNING } from './Reports';
+import { PRESETS, daysAgo, day, isoRange, soldAt, sortOrders, totalOf, loadPlateCost, plateCostOf, paidFor, summarize, downloadExcel, net, pct, COST_WARNING } from './Reports';
 import { Problem } from '../../components/Problem';
 import { apiMessage } from '../../utils/apiMessage';
 
@@ -43,8 +43,8 @@ const ap = (h) => (h % 24 < 12 ? 'am' : 'pm');
 const hourShort = (h) => `${h12(h)} ${ap(h)}`;
 const hourName = (h) => `${h12(h)}${ap(h) !== ap(h + 1) ? ` ${ap(h)}` : ''} to ${h12(h + 1)} ${ap(h + 1)}`;
 
-const dateOf = (o) => day(new Date(o.createdAt));
-const hourOf = (o) => new Date(o.createdAt).getHours();
+const dateOf = (o) => day(soldAt(o));
+const hourOf = (o) => soldAt(o).getHours();
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const series = (n, fn) => Array.from({ length: n }, (_, i) => fn(i));
 
@@ -170,7 +170,6 @@ const stamp = (d) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month
 const gap = (n) => (Math.abs(n) < 0.5 ? <span style={{ color: GREEN, fontWeight: 700 }}>Correct</span> : <span style={{ color: n < 0 ? RED : INK, fontWeight: 700 }}>{rs(Math.abs(n))} {n < 0 ? 'missing' : 'extra'}</span>);
 
 // Opening + cash sales − paid out should be in the drawer at night. cashOn: day → ₹ cash from the bills.
-// ponytail: a bill counts on the day it was ordered, like the rest of Reports; save the payment time if midnight bills matter.
 function CashCheck({ from, to, cashOn, unknownOn }) {
   const [checks, setChecks] = useState(null);
   const [form, setForm] = useState({});
@@ -323,8 +322,7 @@ export function ReportsTmc() {
   const [per, setPer] = useState('Last 7 days');
   const [from, setFrom] = useState(daysAgo(6));
   const [to, setTo] = useState(daysAgo(0));
-  const [all, setAll] = useState(null); // this period and the one before, cancelled left out
-  const [cancelled, setCancelled] = useState([]);
+  const [all, setAll] = useState(null); // this period and the one before: { paid, unpaid, cancelled }
   const [menu, setMenu] = useState([]);
   const [plateCost, setPlateCost] = useState({});
   const [met, setMet] = useState('s');
@@ -363,11 +361,8 @@ export function ReportsTmc() {
     setFailed(false);
     pickBar(null);
     orderService
-      .getAllOrders(isoRange(prevFrom, to))
-      .then((l) => {
-        setAll(l.filter((o) => o.status !== 'cancelled'));
-        setCancelled(l.filter((o) => o.status === 'cancelled'));
-      })
+      .getAllOrders({ ...isoRange(prevFrom, to), by: 'sold' })
+      .then((l) => setAll(sortOrders(l)))
       .catch(() => setFailed(true));
   }
   useEffect(loadOrders, [prevFrom, to]);
@@ -397,7 +392,8 @@ export function ReportsTmc() {
     }
   }
 
-  const orders = all || [];
+  const orders = all?.paid || [];
+  const unpaid = totalOf((all?.unpaid || []).filter((o) => dateOf(o) >= from));
   const expenses = useExpenses(from, to);
   const inRange = orders.filter((o) => dateOf(o) >= from);
   const before = orders.filter((o) => { const d = dateOf(o); return d < from && d < prevEnd && (!one || month || d === prevFrom); });
@@ -449,7 +445,7 @@ export function ReportsTmc() {
   const heat = series(7, () => ({}));
   inRange.forEach((o) => { const d = new Date(o.createdAt); const w = heat[d.getDay()]; w[d.getHours()] = (w[d.getHours()] || 0) + 1; });
   const heatMax = Math.max(0, ...heat.flatMap((w) => Object.values(w)));
-  const hours = inRange.map(hourOf);
+  const hours = inRange.map((o) => new Date(o.createdAt).getHours());
   const hourCols = hours.length ? series(Math.max(...hours) - Math.min(...hours) + 1, (i) => Math.min(...hours) + i) : [];
   const photo = Object.fromEntries(menu.filter((m) => m.imageUrl).map((m) => [m.name, thumb(m.imageUrl)]));
   const byId = Object.fromEntries(menu.map((m) => [m._id, m]));
@@ -482,7 +478,7 @@ export function ReportsTmc() {
   const slow = [...cooked].sort((a, b) => mins(b.createdAt, b.readyAt) - mins(a.createdAt, a.readyAt)).slice(0, 5);
   const rank = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]);
   const unsold = menu.filter((m) => m.isAvailable && !sold.has(m._id));
-  const lost = cancelled.filter((o) => dateOf(o) >= from);
+  const lost = (all?.cancelled || []).filter((o) => dateOf(o) >= from);
   const offs = inRange.filter((o) => o.discount > 0);
 
   const tab = (f) => {
@@ -511,21 +507,21 @@ export function ReportsTmc() {
   const dateBox = (k, label, value) => <input className="tmc-bare" type="date" aria-label={label} value={value} max={daysAgo(0)} onChange={(e) => pickDate(k, e.target.value)} style={{ ...picker, width: 140, padding: 0 }} />;
   const arrow = (label, icon, to) => <button type="button" aria-label={label} onClick={() => pickBar(to)} style={{ ...bare, width: 46, height: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 12, background: SOFT }}><TmcIcon name={icon} size={20} /></button>;
   const legend = (colour, text, borderRadius = 4) => <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 13, height: 13, borderRadius, background: colour }} />{text}</span>;
-  const tiles = [['Paid', S.paid, GREEN, 'yes'], ['Not paid yet', S.sales - S.paid, RED, 'time'], ['Discounts', S.discounts, PURPLE, 'discount'], ['GST', S.gst, MUT, 'reports'], ['Raw material', S.rawCost, '#8A5300', 'stock']];
+  const tiles = [['Paid', S.sales, GREEN, 'yes'], ['Not paid yet', unpaid, RED, 'time'], ['Discounts', S.discounts, PURPLE, 'discount'], ['GST', S.gst, MUT, 'reports'], ['Raw material', S.rawCost, '#8A5300', 'stock']];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18, color: INK, fontSize: 17, lineHeight: 1.4 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 220 }}>
           <h1 style={{ margin: 0, fontWeight: 700, letterSpacing: '-.01em', fontSize: 30, lineHeight: 1.15 }}>Reports</h1>
-          <span style={{ color: MUT }}>{one ? long(from) : `${long(from)} to ${long(to)}`}</span>
+          <span style={{ color: MUT }}>{one ? long(from) : `${long(from)} to ${long(to)}`}. Sales count on the day the bill was paid; orders not paid yet are not in them.</span>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {mail && <span style={{ color: MUT }}>{mail}</span>}
           <button type="button" onClick={emailSummary} style={tool}>
             <TmcIcon name="email" size={19} />Email today's summary
           </button>
-          <button type="button" disabled={!inRange.length} onClick={() => downloadExcel(inRange, from, to, expenses)} style={{ ...tool, border: 0, background: A, color: '#FFFFFF', opacity: inRange.length ? 1 : 0.5 }}>
+          <button type="button" disabled={!inRange.length} onClick={() => downloadExcel(inRange, from, to, expenses, unpaid)} style={{ ...tool, border: 0, background: A, color: '#FFFFFF', opacity: inRange.length ? 1 : 0.5 }}>
             <TmcIcon name="download" size={19} />Download Excel
           </button>
         </div>

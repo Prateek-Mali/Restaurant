@@ -14,6 +14,7 @@ router.post('/restaurants', c.createRestaurant);
 router.get('/restaurants/:id', c.getRestaurant);
 router.patch('/restaurants/:id', c.updateRestaurant);
 router.delete('/restaurants/:id', c.deleteRestaurant);
+router.get('/restaurants/:id/bills', c.downloadBills);
 router.post('/restaurants/:id/renew', c.renewRestaurant);
 
 router.post('/restaurants/:id/staff', c.addStaff);

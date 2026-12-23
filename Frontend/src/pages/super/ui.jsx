@@ -41,9 +41,10 @@ const BTN = {
   danger: { background: '#fff', color: C.accentInk, border: `1.5px solid ${C.accentSoft}` },
 };
 
-export function Btn({ kind = 'ghost', disabled, onClick, children, type = 'button', style }) {
+export function Btn({ kind = 'ghost', disabled, onClick, children, type = 'button', style, ...rest }) {
   return (
     <button
+      {...rest}
       type={type}
       disabled={disabled}
       onClick={onClick}
