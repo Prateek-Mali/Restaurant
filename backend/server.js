@@ -26,3 +26,10 @@ process.on('unhandledRejection', (reason) => {
   console.error('Unhandled rejection:', reason);
   recordError({ source: 'process', message: String(reason?.message || reason), stack: reason?.stack });
 });
+
+// A deploy or restart asks the server to stop: take no new visitors and give running requests 5 seconds,
+// so a payment is not cut in the middle (the database would hold the next bills back for up to a minute).
+process.on('SIGTERM', () => {
+  server.close();
+  setTimeout(() => process.exit(0), 5000);
+});

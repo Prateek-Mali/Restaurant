@@ -4,6 +4,7 @@ import orderService from '../../services/orderService';
 import menuService from '../../services/menuService';
 import tableService from '../../services/tableService';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { Guests, guestCount } from '../../components/chef/Guests';
 import { Problem } from '../../components/Problem';
 import { BillPrint } from '../../components/BillPrint';
 import { useIsNew } from '../../hooks/useLook';
@@ -46,6 +47,7 @@ export function QuickBill() {
   const [search, setSearch] = useState('');
   const [picking, setPicking] = useState(null);
   const [disc, setDisc] = useState({ type: 'amount', value: '' });
+  const [guests, setGuests] = useState('');
   const [bill, setBill] = useState(null);
   const [error, setError] = useState('');
   const [noMenu, setNoMenu] = useState(false); // the last try to load the menu failed
@@ -152,6 +154,8 @@ export function QuickBill() {
       madeAt: new Date().toISOString(),
       offlineNo: nextOfflineNo(),
       payMode,
+      guests: guestCount(guests),
+      printedTotal: total - off,
       lines: lines.map(({ name, price, quantity }) => ({ name, price, quantity })),
       tableNumber: table.tableNumber,
       area: table.area,
@@ -172,6 +176,7 @@ export function QuickBill() {
       payMode,
     });
     setLines([]);
+    setGuests('');
     setDisc({ type: 'amount', value: '' });
   }
 
@@ -228,7 +233,7 @@ export function QuickBill() {
   if (isNew)
     return (
       <>
-        <QuickBillTmc {...{ cache, table, dishes, lines, search, setSearch, changeQty, disc, setDisc, total, off, payMode, setPayMode, online, waiting, menuNote, failed, error }} onTable={pickTable} onDish={tapDish} onRemove={removeFailed} onPaid={makeBill} />
+        <QuickBillTmc {...{ cache, table, dishes, lines, search, setSearch, changeQty, disc, setDisc, total, off, payMode, setPayMode, guests, setGuests, online, waiting, menuNote, failed, error }} onTable={pickTable} onDish={tapDish} onRemove={removeFailed} onPaid={makeBill} />
         {popups}
       </>
     );
@@ -327,6 +332,7 @@ export function QuickBill() {
               <span>{off > 0 ? `Total (${formatCurrency(total)} − ${formatCurrency(off)})` : 'Total'}</span>
               <span>{formatCurrency(total - off)}</span>
             </div>
+            <div style={{ marginBottom: 10, fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}><Guests value={guests} onChange={setGuests} /></div>
             <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
               {[['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']].map(([mode, label]) => (
                 <div

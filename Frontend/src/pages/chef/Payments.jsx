@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { billList, orderList, remember, seen, sendBill } from '../../utils/offlineOrders';
+import { Guests, guestCount } from '../../components/chef/Guests';
 import { ServerNote } from '../../components/chef/ServerNote';
 import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
@@ -56,6 +57,7 @@ export function Payments() {
   const [checkingOutId, setCheckingOutId] = useState(null);
   const [skipped, setSkipped] = useState({}); // order ids NOT in this bill (split bill)
   const [disc, setDisc] = useState({}); // table id → { type: 'amount' | 'percent', value }
+  const [guests, setGuests] = useState({}); // table id → how many people, as typed
   const [bill, setBill] = useState(null); // last settled bill, shown for printing
   const [error, setError] = useState('');
   const [offline, setOffline] = useState(false);
@@ -156,7 +158,7 @@ export function Payments() {
     setError('');
     try {
       const print = { restaurant: seen(rid).info || { name: user.restaurant.name }, tableNumber: tab.table.tableNumber, area: tab.table.area, items: orders.flatMap((o) => o.items), totalAmount: total, discount: off, payable, payMode };
-      const { sent, refused, offline: paper } = await sendBill(rid, { table: tab.table, orders, payable, discount, payMode, print });
+      const { sent, refused, offline: paper } = await sendBill(rid, { table: tab.table, orders, payable, discount, payMode, guests: guestCount(guests[tableMongoId]), print });
       if (refused) {
         setError(refused);
         loadTabs();
@@ -164,6 +166,7 @@ export function Payments() {
       }
       setBill(sent ? sent.bill : paper);
       setDisc((p) => ({ ...p, [tableMongoId]: undefined }));
+      setGuests((p) => ({ ...p, [tableMongoId]: undefined }));
       setSkipped({}); // orders left open start ticked again
       setMode((p) => ({ ...p, [tableMongoId]: undefined }));
       if (sent?.stillUnpaid) loadTabs();
@@ -268,6 +271,7 @@ export function Payments() {
                       </select>
                     </div>
                   )}
+                  <Guests value={guests[id] || ''} onChange={(v) => setGuests((p) => ({ ...p, [id]: v }))} />
                   <div>
                     <div style={{ fontWeight: 600, marginBottom: 6 }}>How did the customer pay?</div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
@@ -361,6 +365,10 @@ export function Payments() {
                     <option value="amount">₹</option>
                     <option value="percent">%</option>
                   </select>
+                </div>
+
+                <div style={{ marginBottom: 10, fontSize: 13, color: 'var(--muted, #6B7280)' }}>
+                  <Guests value={guests[tab.table._id] || ''} onChange={(v) => setGuests((p) => ({ ...p, [tab.table._id]: v }))} />
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 16, color: 'var(--text, #111111)', padding: '10px 0', borderTop: '1px solid var(--border, #E5E7EB)', marginBottom: 12 }}>

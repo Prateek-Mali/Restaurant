@@ -63,9 +63,9 @@ export const sendOrder = (rid, order) => sendNew(orderList, rid, { ...order, cli
 
 const needsOrders = (rid, b) => orderList.all(rid).some((o) => b.body.clientIds.includes(o.clientId));
 // bill: { table, orders, payable, discount, payMode, print }. Not sent? It gets a paper number: { offlineNo }.
-export async function sendBill(rid, { table, orders, payable, discount, payMode, print }) {
+export async function sendBill(rid, { table, orders, payable, discount, payMode, guests, print }) {
   const clientId = newId();
-  const body = { orderIds: orders.filter((o) => !o.waiting).map((o) => o._id), clientIds: orders.filter((o) => o.waiting).map((o) => o._id), discount, payMode, clientId, printedTotal: payable };
+  const body = { orderIds: orders.filter((o) => !o.waiting).map((o) => o._id), clientIds: orders.filter((o) => o.waiting).map((o) => o._id), discount, payMode, guests, clientId, printedTotal: payable };
   // Orders of this bill that are still on this device go up first, however old they are.
   body.clientIds.forEach((id) => orderList.patch(rid, id, { sendAnyway: true }));
   if (body.clientIds.length) await sendWaiting(rid);
@@ -75,7 +75,7 @@ export async function sendBill(rid, { table, orders, payable, discount, payMode,
   else result = await sendNew(billList, rid, b, postBill);
   if (result.sent || result.refused) return result;
   const offlineNo = nextOfflineNo();
-  billList.patch(rid, clientId, { offlineNo, body: { ...body, offlineNo } });
+  billList.patch(rid, clientId, { offlineNo, body: { ...body, offlineNo, madeAt: b.madeAt } }); // the time it was paid, not the time it is sent
   return { offline: { ...print, billNo: offlineNo, date: b.madeAt } };
 }
 
