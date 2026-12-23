@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import superService from '../../services/superService';
-import { Btn, C, Card, ErrorText, Field, FormEnd, Modal, PageTitle, StatusBadge, dateText, rupees, timeAgo } from './ui';
+import { Btn, C, Card, Field, FormEnd, Modal, PageTitle, StatusBadge, dateText, rupees, timeAgo } from './ui';
+import { Problem } from '../../components/Problem';
+import { useAction } from '../../hooks/useAction';
 import { apiMessage } from '../../utils/apiMessage';
 
 const EMPTY = { name: '', city: '', ownerName: '', ownerPhone: '', ownerEmail: '', paidUntil: '', adminName: '', adminEmail: '', adminPassword: '' };
@@ -13,6 +15,7 @@ export function Restaurants() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [adding, setAdding] = useState(false);
+  const { run, busy, problem } = useAction();
 
   function load() {
     return Promise.all([superService.listRestaurants(), superService.getHealth()])
@@ -21,7 +24,7 @@ export function Restaurants() {
         setHealth(h);
         setLoadError('');
       })
-      .catch((err) => setLoadError(apiMessage(err, 'Could not load restaurants')))
+      .catch((err) => setLoadError(apiMessage(err, 'Could not load the restaurants. Check the internet and try again.')))
       .finally(() => setLoading(false));
   }
 
@@ -32,14 +35,14 @@ export function Restaurants() {
   async function toggleSuspend(r) {
     const next = r.status === 'suspended' ? 'active' : 'suspended';
     if (next === 'suspended' && !window.confirm(`Suspend ${r.name}? Their staff are signed out and customers can't order until you resume.`)) return;
-    await superService.updateRestaurant(r._id, { status: next });
-    load();
+    if (await run(() => superService.updateRestaurant(r._id, { status: next }), `Could not ${next === 'active' ? 'resume' : 'suspend'} ${r.name}.`, r._id)) load();
   }
 
   const todayRevenue = restaurants.reduce((sum, r) => sum + r.stats.revenueToday, 0);
 
   return (
     <div>
+      {problem}
       <PageTitle
         title="Restaurants"
         subtitle="Every restaurant on your platform, with live numbers"
@@ -61,9 +64,9 @@ export function Restaurants() {
         </div>
       )}
 
-      <ErrorText>{loadError}</ErrorText>
+      {loadError && <Problem onRetry={load}>{loadError}</Problem>}
 
-      <Card style={{ padding: 0, overflow: 'hidden' }}>
+      {(!loadError || restaurants.length > 0) && <Card style={{ padding: 0, overflow: 'hidden' }}>
         {loading ? (
           <div style={{ padding: 24, color: C.muted, fontSize: 'var(--fs-14, 14px)' }}>Loading…</div>
         ) : restaurants.length === 0 ? (
@@ -94,7 +97,7 @@ export function Restaurants() {
                   <td style={{ ...cell, color: r.stats.errors24h ? C.accentInk : C.muted, fontWeight: r.stats.errors24h ? 700 : 400 }}>{r.stats.errors24h}</td>
                   <td style={{ ...cell, whiteSpace: 'nowrap', textAlign: 'right' }}>
                     <Btn onClick={() => navigate(`/super/restaurants/${r._id}`)} style={{ marginRight: 6 }}>Manage</Btn>
-                    <Btn kind={r.status === 'suspended' ? 'dark' : 'danger'} onClick={() => toggleSuspend(r)}>
+                    <Btn kind={r.status === 'suspended' ? 'dark' : 'danger'} disabled={busy(r._id)} onClick={() => toggleSuspend(r)}>
                       {r.status === 'suspended' ? 'Resume' : 'Suspend'}
                     </Btn>
                   </td>
@@ -104,7 +107,7 @@ export function Restaurants() {
           </table>
           </div>
         )}
-      </Card>
+      </Card>}
 
       {adding && (
         <AddRestaurant
@@ -152,7 +155,7 @@ function AddRestaurant({ onClose, onCreated }) {
       });
       onCreated(restaurant);
     } catch (err) {
-      setError(apiMessage(err, 'Could not create the restaurant'));
+      setError(apiMessage(err, 'Could not create the restaurant. Check the internet and try again.'));
     } finally {
       setSaving(false);
     }

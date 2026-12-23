@@ -1,24 +1,30 @@
 import { useEffect, useState } from 'react';
 import superService from '../../services/superService';
-import { C, Card, PageTitle, ErrorText } from './ui';
+import { C, Card, PageTitle } from './ui';
+import { Problem } from '../../components/Problem';
 import { apiMessage } from '../../utils/apiMessage';
 
 export function Errors() {
   const [errors, setErrors] = useState(null);
   const [loadError, setLoadError] = useState('');
 
-  useEffect(() => {
+  function load() {
+    setLoadError('');
     superService
       .listErrors()
       .then(setErrors)
-      .catch((err) => setLoadError(apiMessage(err, 'Could not load errors')));
-  }, []);
+      .catch((err) => setLoadError(apiMessage(err, 'Could not load the errors. Check the internet and try again.')));
+  }
+  useEffect(load, []);
 
   return (
     <div>
       <PageTitle title="Errors" subtitle="Server errors from every restaurant, newest first. Kept for 30 days." />
-      <ErrorText>{loadError}</ErrorText>
-      <Card>{errors ? <ErrorList errors={errors} showRestaurant /> : <div style={{ color: C.muted, fontSize: 'var(--fs-14, 14px)' }}>Loading…</div>}</Card>
+      {loadError ? (
+        <Problem onRetry={load}>{loadError}</Problem>
+      ) : (
+        <Card>{errors ? <ErrorList errors={errors} showRestaurant /> : <div style={{ color: C.muted, fontSize: 'var(--fs-14, 14px)' }}>Loading…</div>}</Card>
+      )}
     </div>
   );
 }
