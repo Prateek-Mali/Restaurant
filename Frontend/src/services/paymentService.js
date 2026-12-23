@@ -5,9 +5,4 @@ async function getRevenueSummary() {
   return data;
 }
 
-async function initiatePayment(orderId, method) {
-  const { data } = await api.post('/payments/initiate', { orderId, method });
-  return data;
-}
-
-export default { getRevenueSummary, initiatePayment };
+export default { getRevenueSummary };

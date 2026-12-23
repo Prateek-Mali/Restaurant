@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import orderService from '../../services/orderService';
-import paymentService from '../../services/paymentService';
 import tableService from '../../services/tableService';
 import { useSocket } from '../../hooks/useSocket';
 import { CustomerHeader, initials } from '../../components/layout/CustomerHeader';
@@ -18,8 +17,6 @@ export function Bill() {
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [paying, setPaying] = useState(false);
-  const [error, setError] = useState('');
   const [justPaid, setJustPaid] = useState(false);
   const [restaurantName, setRestaurantName] = useState('');
   const [upiId, setUpiId] = useState(null);
@@ -78,31 +75,6 @@ export function Bill() {
   }, [socket, tableId]);
 
   const grandTotal = orders.reduce((sum, o) => sum + o.totalAmount, 0);
-
-  // TODO(payments): this is where the Razorpay checkout modal goes — see
-  // docs/ADDING_PAYMENTS.md §4 Step 5. Today it just calls initiate, gets a 503
-  // (no gateway keys configured), and shows the pay-at-counter fallback below.
-  //
-  // ⚠️ Note `orders[0]` — that's only the FIRST round of a multi-round tab. It's a
-  // placeholder, NOT a pattern to build on. Wiring a real modal to it would charge
-  // ₹350 on a ₹550 bill. Make the endpoint tab-scoped first, then pass `tableId`.
-  //
-  // Once verify succeeds, do NOT reset the UI here — the `payment_updated` socket
-  // listener above already handles it.
-  async function handlePay() {
-    setPaying(true);
-    setError('');
-    try {
-      await paymentService.initiatePayment(orders[0]._id, 'card');
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          'Online payment is not set up yet. Please pay at the counter — the staff will confirm it.'
-      );
-    } finally {
-      setPaying(false);
-    }
-  }
 
   if (loading) {
     return <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', padding: 24, color: 'var(--muted, #6B6259)' }}>Loading bill…</div>;
@@ -188,8 +160,7 @@ export function Bill() {
               <strong style={{ fontSize: 28, lineHeight: 1.2 }}>{formatCurrency(grandTotal)}</strong>
             </div>
           </div>
-          <p style={{ margin: '14px 4px 0', color: mut }}>After paying, show the screen to the staff.</p>
-          {error && <p style={{ margin: '10px 4px 0', color: '#A3341F', fontWeight: 600 }}>{error}</p>}
+          {upiId && <p style={{ margin: '14px 4px 0', color: mut }}>After paying, show the screen to the staff.</p>}
         </div>
         <div className="no-print" style={{ flexShrink: 0, padding: '12px 18px 16px', borderTop: '1px solid var(--border, #E9E6DF)', display: 'flex', flexDirection: 'column', gap: 6 }}>
           {upiId ? (
@@ -198,7 +169,7 @@ export function Bill() {
               <span style={{ textAlign: 'center', color: mut, fontSize: 16 }}>Opens GPay, PhonePe or Paytm</span>
             </>
           ) : (
-            <MainButton price={paying ? null : grandTotal} disabled={paying} onClick={handlePay}>{paying ? 'Processing…' : 'Pay now'}</MainButton>
+            <p style={{ margin: 0, padding: '10px 0', textAlign: 'center', fontWeight: 600, fontSize: 18 }}>Please pay {formatCurrency(grandTotal)} at the counter</p>
           )}
           <button onClick={() => window.print()} style={{ font: 'inherit', fontWeight: 600, minHeight: 44, border: 0, background: 'transparent', color: 'var(--text, #1B1A17)', cursor: 'pointer' }}>Print bill</button>
         </div>
@@ -269,8 +240,6 @@ export function Bill() {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted, #57534E)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z" /></svg>
           Print bill
         </button>
-
-        {error && <div style={{ marginTop: 14, fontSize: 14, color: 'var(--accent-dark, #B91C1C)', fontWeight: 500 }}>{error}</div>}
       </div>
 
       <div className="no-print" style={{ flexShrink: 0, padding: '14px 20px 28px', boxSizing: 'border-box', background: 'var(--bg, #FFFBF5)', borderTop: '1px solid var(--border, #EDE6DC)' }}>
@@ -279,7 +248,7 @@ export function Bill() {
           // ponytail: no auto-confirm — the cashier marks it paid after seeing the money arrive.
           <>
             <a
-              href={`upi://pay?pa=${upiId}&pn=${encodeURIComponent(restaurantName || 'Restaurant')}&am=${grandTotal.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Table ${tableNumber} bill`)}`}
+              href={upiLink}
               style={{ display: 'block', textDecoration: 'none', background: 'var(--accent, #DC2626)', color: '#fff', textAlign: 'center', padding: 16, borderRadius: 12, fontWeight: 600, fontSize: 17 }}
             >
               Pay {formatCurrency(grandTotal)} with UPI
@@ -291,21 +260,7 @@ export function Bill() {
             </div>
           </>
         ) : (
-        <div
-          onClick={paying ? undefined : handlePay}
-          style={{
-            background: paying ? 'var(--border, #EDE6DC)' : 'var(--accent, #DC2626)',
-            color: paying ? 'var(--muted, #6B6259)' : '#fff',
-            textAlign: 'center',
-            padding: 16,
-            borderRadius: 12,
-            fontWeight: 600,
-            fontSize: 17,
-            cursor: paying ? 'default' : 'pointer',
-          }}
-        >
-          {paying ? 'Processing…' : `Pay now · ${formatCurrency(grandTotal)}`}
-        </div>
+          <div style={{ textAlign: 'center', padding: '10px 0', fontWeight: 600, fontSize: 17, color: 'var(--text, #1F1A17)' }}>Please pay {formatCurrency(grandTotal)} at the counter</div>
         )}
       </div>
     </div>

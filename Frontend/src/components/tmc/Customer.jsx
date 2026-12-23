@@ -189,25 +189,6 @@ export function CartLineNew({ line, onInc, onDec, onEdit }) {
   );
 }
 
-// Bill lines: linen paper card; the total is 28 bold.
-export function BillLines({ rows, total, totalLabel = 'Total', head }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, background: D.soft, borderRadius: 16, padding: '20px 18px', width: '100%', boxSizing: 'border-box', color: D.ink }}>
-      {head}
-      {rows.map(([label, value, quiet], i) => (
-        <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, color: quiet ? D.mut : D.ink }}>
-          <span>{label}</span>
-          <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{value}</span>
-        </div>
-      ))}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 4 }}>
-        <span style={{ fontWeight: 600, fontSize: 18 }}>{totalLabel}</span>
-        <strong style={{ fontSize: 28, lineHeight: 1.2 }}>{formatCurrency(total)}</strong>
-      </div>
-    </div>
-  );
-}
-
 const STEPS = ['Placed', 'Cooking', 'Ready', 'Served'];
 
 // Order progress: four 5 px bars, yellow up to now.
@@ -348,22 +329,6 @@ export function BrowseRow({ photo, name, inside, count, onClick }) {
       </span>
       <span style={{ color: D.mut }}>{count}</span>
     </button>
-  );
-}
-
-// People picker: 48 square, corner 12.
-export function PeoplePicker({ value, onPick, max = 12 }) {
-  return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-      {Array.from({ length: max }, (_, i) => i + 1).map((n) => {
-        const on = Number(value) === n;
-        return (
-          <button key={n} type="button" aria-pressed={on} onClick={() => onPick(n)} style={{ ...bare, fontWeight: 600, fontSize: 17, width: 48, height: 48, borderRadius: 12, background: on ? D.a : '#FFFFFF', color: on ? '#FFFFFF' : D.ink, border: on ? 0 : `1px solid ${D.bd}` }}>
-            {n}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 
