@@ -1,7 +1,7 @@
 {
   "buildCommand": "cd Frontend && npm install && npm run build",
   "outputDirectory": "Frontend/dist",
-  "redirects": [{ "source": "/", "destination": "/home.html", "permanent": false }],
+  "redirects": [{ "source": "/", "destination": "/r/6b28cbad8bca37e7a3de5642", "permanent": false }],
   "rewrites": [
     { "source": "/api/photos/:id", "destination": "https://restaurant-t2vj.onrender.com/api/photos/:id" },
     { "source": "/(.*)", "destination": "/index.html" }
