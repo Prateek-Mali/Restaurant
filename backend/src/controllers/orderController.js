@@ -32,7 +32,7 @@ const itemsText = (items) => items.map((i) => `${i.quantity}× ${i.name}`).join(
 // Live update for the kitchen and cashier screens and for the table's own phones.
 function tell(restaurantId, tableId, event, data) {
   getIO().to(kitchenRoom(restaurantId)).emit(event, data);
-  getIO().to(`table:${tableId}`).emit(event, data);
+  if (tableId) getIO().to(`table:${tableId}`).emit(event, data); // no id: the table was deleted, so no phone to tell
 }
 
 // One order line priced from the menu (size and add-ons come in as names only).
@@ -128,12 +128,12 @@ async function placeOrder(req, res) {
 
   // Only this restaurant's dishes: an id from another restaurant's menu is treated
   // as nonexistent, so nobody can order across restaurants.
-  const menuItems = await MenuItem.find({ _id: { $in: items.map((i) => i.menuItem) }, restaurant: restaurant._id });
+  const menuItems = await MenuItem.find({ _id: { $in: items.map((i) => i?.menuItem) }, restaurant: restaurant._id });
   const menuItemMap = new Map(menuItems.map((m) => [m._id.toString(), m]));
 
   const orderItems = [];
   for (const requested of items) {
-    const menuItem = menuItemMap.get(requested.menuItem);
+    const menuItem = menuItemMap.get(requested?.menuItem); // an empty line gets the same reply as an unknown dish
     if (!menuItem || !menuItem.isAvailable) {
       return fail(res, 400, menuItem ? `${menuItem.name} is sold out right now` : 'A dish in your cart is no longer on the menu');
     }
@@ -241,7 +241,7 @@ async function updateOrderStatus(req, res) {
     await MenuItem.updateMany({ _id: { $in: order.items.map((i) => i.menuItem) }, stock: { $gt: 0 } }, { isAvailable: true });
   }
 
-  tell(req.restaurantId, order.table.tableId, ORDER_STATUS_UPDATED, order);
+  tell(req.restaurantId, order.table?.tableId, ORDER_STATUS_UPDATED, order);
 
   res.json({ success: true, order });
 }
