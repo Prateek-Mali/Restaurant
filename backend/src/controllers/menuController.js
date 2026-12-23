@@ -1,5 +1,6 @@
 const { logAction } = require('../utils/activity');
 const MenuItem = require('../models/MenuItem');
+const Order = require('../models/Order');
 const { MENU_TAXONOMY, categoryPath } = require('../config/menuTaxonomy');
 const { resolveTableContext, httpError } = require('../utils/tenant');
 
@@ -19,6 +20,22 @@ async function getTaxonomy(req, res) {
   res.json({ success: true, taxonomy: MENU_TAXONOMY });
 }
 
+// The most ordered dishes of the last 60 days: Map of dish id -> place (1 is the top). A dish
+// needs 3 sold, so a new restaurant doesn't call its only order popular.
+// ponytail: counted on every menu open; cache it for a few minutes if a restaurant gets very busy.
+async function popularDishes(restaurantId) {
+  const since = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
+  const top = await Order.aggregate([
+    { $match: { restaurant: restaurantId, status: { $ne: 'cancelled' }, createdAt: { $gte: since } } },
+    { $unwind: '$items' },
+    { $group: { _id: '$items.menuItem', sold: { $sum: '$items.quantity' } } },
+    { $match: { sold: { $gte: 3 } } },
+    { $sort: { sold: -1, _id: 1 } },
+    { $limit: 8 },
+  ]);
+  return new Map(top.map((d, i) => [String(d._id), i + 1]));
+}
+
 // GET /api/menu?tableId= — public. The menu of the restaurant that owns the
 // scanned table. Optional ?section= &group= &subgroup= filters.
 async function getMenu(req, res) {
@@ -31,12 +48,16 @@ async function getMenu(req, res) {
   if (group) filter.group = group;
   if (subgroup) filter.subgroup = subgroup;
 
-  const items = await MenuItem.find(filter).select('-recipe').sort(SORT); // recipes are the owner's business
+  const [items, popular] = await Promise.all([
+    MenuItem.find(filter).select('-recipe').sort(SORT), // recipes are the owner's business
+    popularDishes(restaurant._id).catch(() => new Map()), // only decoration: the menu must open without it
+  ]);
   // Each customer sees the price for their table's area; the area list itself stays private.
   const priced = items.map((i) => {
     const out = withPath(i);
     out.price = i.priceIn(table.area);
     delete out.areaPrices;
+    if (popular.has(String(i._id))) out.popular = popular.get(String(i._id));
     return out;
   });
   res.json({ success: true, items: priced });

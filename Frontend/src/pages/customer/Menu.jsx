@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import menuService from '../../services/menuService';
 import tableService from '../../services/tableService';
@@ -16,7 +16,8 @@ import { lineKey } from '../../context/CartContext';
 import { applyTheme } from '../../utils/theme';
 import { getBestLocation } from '../../utils/location';
 import { useIsNew } from '../../hooks/useLook';
-import { D, bare, CallWaiterButton, PhotoCategory, BrowseButton, BrowseRow, Sheet, WaiterChoices, VegMarkNew } from '../../components/tmc/Customer';
+import { MenuList, MenuLoading } from '../../components/tmc/MenuList';
+import { D, bare, CallWaiterButton, BrowseButton, BrowseRow, Sheet, WaiterChoices, VegMarkNew } from '../../components/tmc/Customer';
 
 export function Menu() {
   const { tableId } = useParams();
@@ -27,6 +28,8 @@ export function Menu() {
   const { user } = useAuth();
   const isNew = useIsNew();
   const [browsing, setBrowsing] = useState(false); // New look: Browse sheet open
+  const [badPhotos, setBadPhotos] = useState(() => new Set()); // dishes whose photo link is dead
+  const goTo = useRef(null); // New look: scrolls the menu to a group
 
   const [table, setTable] = useState(null);
   const [items, setItems] = useState([]);
@@ -117,6 +120,7 @@ export function Menu() {
   }, [taxonomy, selection]);
 
   if (loading || taxonomyLoading || !selection) {
+    if (isNew) return <MenuLoading />;
     return <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', padding: 24, fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--muted, #6B6259)' }}>Loading menu…</div>;
   }
 
@@ -137,39 +141,25 @@ export function Menu() {
       // Searching looks across the whole menu, not just the open category.
       (q
         ? `${i.name} ${i.description || ''} ${i.nameHi || ''} ${i.descriptionHi || ''}`.toLowerCase().includes(q)
-        : i.section === selection.section &&
-          i.group === selection.group &&
-          // No subgroup picked means "All" within this group.
-          (!selection.subgroup || i.subgroup === selection.subgroup))
+        : isNew || // the New look shows the whole menu in one scroll
+          (i.section === selection.section &&
+            i.group === selection.group &&
+            // No subgroup picked means "All" within this group.
+            (!selection.subgroup || i.subgroup === selection.subgroup)))
   );
 
 
-  // Categories: in the TMC look a sticky white strip of photo circles, then the group chips.
-  const catTabs = q ? null : (
-    <div style={isNew ? { position: 'sticky', top: 0, zIndex: 20, background: '#FFFFFF' } : undefined}>
-      {isNew && (
-        <div style={{ display: 'flex', gap: 2, padding: '4px 10px 0', overflowX: 'auto', scrollbarWidth: 'none', background: '#FFFFFF', borderBottom: `1px solid ${D.line}` }}>
-          {getSections(taxonomy).map((sec) => (
-            <PhotoCategory
-              key={sec.key}
-              label={sec.label}
-              photo={items.find((i) => i.section === sec.key && i.imageUrl)?.imageUrl}
-              on={sec.key === selection.section}
-              onClick={() => setSelection({ section: sec.key, group: getGroups(taxonomy, sec.key)[0]?.key ?? '', subgroup: null })}
-            />
-          ))}
-        </div>
-      )}
-      <CategoryTabs
-        hideSections={isNew}
-        taxonomy={taxonomy}
-        section={selection.section}
-        group={selection.group}
-        subgroup={selection.subgroup}
-        onChange={setSelection}
-      />
-    </div>
-  );
+  const hasPhoto = (i) => Boolean(i.imageUrl) && !badPhotos.has(i._id);
+  const noteBadPhoto = (id) => setBadPhotos((old) => (old.has(id) ? old : new Set(old).add(id)));
+  const cardProps = (item) => ({
+    item,
+    lang,
+    quantity: lineList.filter((l) => l.menuItem._id === item._id).reduce((n, l) => n + l.quantity, 0),
+    onAdd: paused ? undefined : (d) => (d.variants?.length || d.addons?.length ? setPicking(d) : addItem(d)),
+    onOpen: paused ? undefined : setPicking,
+    onInc: () => incItem(lineKey(item)),
+    onDec: () => decItem(lineKey(item)),
+  });
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: isNew ? '#FFFFFF' : 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
@@ -208,7 +198,7 @@ export function Menu() {
         </div>
       )}
 
-      {!isNew && catTabs}
+      {!isNew && !q && <CategoryTabs taxonomy={taxonomy} section={selection.section} group={selection.group} subgroup={selection.subgroup} onChange={setSelection} />}
 
       {isNew ? (
         <div style={{ display: 'flex', gap: 8, padding: '10px 18px 6px', alignItems: 'center' }}>
@@ -252,34 +242,32 @@ export function Menu() {
       </div>
       )}
 
-      {isNew && catTabs}
-
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: isNew ? '22px 18px 12px' : '14px 18px 10px' }}>
-        <div style={isNew ? { fontFamily: 'var(--font-head, inherit)', fontWeight: 700, letterSpacing: '-.01em', fontSize: 24, lineHeight: 1.15, color: D.ink } : { fontWeight: 600, fontSize: 20, color: 'var(--text, #1F1A17)' }}>{q ? 'Search results' : getGroups(taxonomy, selection.section).find((g) => g.key === selection.group)?.label}</div>
-        <div style={{ fontSize: isNew ? 16 : 13.5, color: 'var(--muted, #6B6259)' }}>{filteredItems.length} {filteredItems.length === 1 ? 'dish' : 'dishes'}</div>
-      </div>
-
-      <div style={{ flex: 1, overflowY: 'auto', padding: '0 18px 90px', boxSizing: 'border-box' }}>
-        {filteredItems.length === 0 ? (
-          <div style={{ color: 'var(--muted, #6B6259)', fontSize: 13, padding: '24px 0' }}>{q ? 'No dish matches your search.' : 'Nothing here yet — try another category.'}</div>
-        ) : (
-          <div style={isNew ? { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '20px 14px' } : undefined}>
-          {filteredItems.map((item, idx) => (
-            <MenuItemCard
-              key={item._id}
-              lead={idx === 0}
-              item={item}
-              quantity={lineList.filter((l) => l.menuItem._id === item._id).reduce((n, l) => n + l.quantity, 0)}
-              onAdd={paused ? undefined : (d) => (d.variants?.length || d.addons?.length ? setPicking(d) : addItem(d))}
-              lang={lang}
-              onOpen={paused ? undefined : setPicking}
-              onInc={() => incItem(lineKey(item))}
-              onDec={() => decItem(lineKey(item))}
-            />
-          ))}
+      {isNew ? (
+        <div style={{ flex: 1 }}>
+          <MenuList
+            {...{ taxonomy, vegOnly, selection, hasPhoto, goRef: goTo }}
+            items={filteredItems}
+            searching={Boolean(q)}
+            onSelect={setSelection}
+            onBadPhoto={noteBadPhoto}
+            cardProps={(item) => ({ ...cardProps(item), photo: hasPhoto(item) ? item.imageUrl : null, onBadPhoto: noteBadPhoto })}
+          />
+        </div>
+      ) : (
+        <>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '14px 18px 10px' }}>
+            <div style={{ fontWeight: 600, fontSize: 20, color: 'var(--text, #1F1A17)' }}>{q ? 'Search results' : getGroups(taxonomy, selection.section).find((g) => g.key === selection.group)?.label}</div>
+            <div style={{ fontSize: 13.5, color: 'var(--muted, #6B6259)' }}>{filteredItems.length} {filteredItems.length === 1 ? 'dish' : 'dishes'}</div>
           </div>
-        )}
-      </div>
+          <div style={{ flex: 1, overflowY: 'auto', padding: '0 18px 90px', boxSizing: 'border-box' }}>
+            {filteredItems.length === 0 ? (
+              <div style={{ color: 'var(--muted, #6B6259)', fontSize: 13, padding: '24px 0' }}>{q ? 'No dish matches your search.' : 'Nothing here yet — try another category.'}</div>
+            ) : (
+              filteredItems.map((item) => <MenuItemCard key={item._id} {...cardProps(item)} />)
+            )}
+          </div>
+        </>
+      )}
 
       {picking && (
         <OptionPicker
@@ -309,14 +297,13 @@ export function Menu() {
               return (
                 <BrowseRow
                   key={`${sec.key}/${g.key}`}
-                  photo={inGroup.find((i) => i.imageUrl)?.imageUrl}
+                  photo={inGroup.find(hasPhoto)?.imageUrl}
                   name={g.label}
                   inside={g.hint || inGroup.slice(0, 3).map((i) => i.name).join(', ')}
                   count={inGroup.length}
                   onClick={() => {
-                    setSelection({ section: sec.key, group: g.key, subgroup: null });
-                    setSearch('');
                     setBrowsing(false);
+                    goTo.current?.(sec.key, g.key);
                   }}
                 />
               );

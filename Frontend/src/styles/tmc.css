@@ -69,7 +69,18 @@ to{transform:scaleY(1.12) skewX(5deg)}
 @keyframes tmc-pulse{50%{opacity:.35}
 }
 
-@media (prefers-reduced-motion:reduce){.tmc-pan,.tmc-f1,.tmc-f2,.tmc-f3,.tmc-f4,.tmc-f5,.tmc-f6,.tmc-fl,.tmc-st,.tmc-dome,.tmc-tick,.tmc-ln,.tmc-dot{animation:none}
+/* Customer menu: small answers to a tap, and the loading shapes. */
+.tmc-press{transition:transform .12s ease-out}
+.tmc-press:active{transform:scale(.9)}
+.tmc-pop{animation:tmc-pop .2s ease-out}
+.tmc-rise{animation:tmc-rise .25s ease-out}
+.tmc-load{animation:tmc-pulse 1.6s ease-in-out infinite}
+@keyframes tmc-pop{from{transform:scale(.8)}
+}
+@keyframes tmc-rise{from{transform:translateY(24px);opacity:0}
+}
+
+@media (prefers-reduced-motion:reduce){.tmc-pop,.tmc-rise,.tmc-load,.tmc-pan,.tmc-f1,.tmc-f2,.tmc-f3,.tmc-f4,.tmc-f5,.tmc-f6,.tmc-fl,.tmc-st,.tmc-dome,.tmc-tick,.tmc-ln,.tmc-dot{animation:none}
 }
 
 
