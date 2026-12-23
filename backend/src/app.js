@@ -26,7 +26,7 @@ const DB_STATES = ['disconnected', 'connected', 'connecting', 'disconnecting'];
 
 app.get('/api/health', (req, res) => {
   const dbState = DB_STATES[mongoose.connection.readyState] || 'unknown';
-  res.json({ success: true, message: 'OK', database: dbState });
+  res.json({ success: true, message: 'OK', database: dbState, version: process.env.RENDER_GIT_COMMIT?.slice(0, 7) }); // version: which code Render is running
 });
 
 app.use('/api/auth', authRoutes);

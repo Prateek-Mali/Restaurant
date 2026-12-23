@@ -7,6 +7,7 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { BillPrint } from '../../components/BillPrint';
 import { useIsNew } from '../../hooks/useLook';
 import { QuickBillTmc } from './QuickBillTmc';
+import { nextOfflineNo } from '../../utils/offlineOrders';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 
 // Quick bill: the cashier taps dishes and prints a bill, with or without internet.
@@ -21,18 +22,6 @@ const load = (key, fallback) => {
 };
 const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
-
-// Offline bill numbers: this device's own series, e.g. OFF-K7Q-0004.
-function nextOfflineNo() {
-  let device = localStorage.getItem('qbDevice');
-  if (!device) {
-    device = Math.random().toString(36).slice(2, 5).toUpperCase();
-    localStorage.setItem('qbDevice', device);
-  }
-  const n = Number(localStorage.getItem('qbSeq') || 0) + 1;
-  localStorage.setItem('qbSeq', String(n));
-  return `OFF-${device}-${String(n).padStart(4, '0')}`;
-}
 
 export function QuickBill() {
   const { user } = useAuth();

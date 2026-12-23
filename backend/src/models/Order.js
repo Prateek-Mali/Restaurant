@@ -45,6 +45,8 @@ const orderSchema = new mongoose.Schema(
     settledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: undefined },
     settledByName: { type: String, default: undefined },
     offlineNo: { type: String, default: undefined },
+    // Table bill: the cashier device's own id for the bill (on all its orders), so a bill sent twice is settled once.
+    billClientId: { type: String, default: undefined },
     // When staff took this order, if it reached the server later (no internet). Shown to the kitchen.
     offlineAt: { type: Date, default: undefined },
   },
@@ -59,5 +61,6 @@ orderSchema.pre('validate', function calculateTotal(next) {
 // Fast count of a table's recent orders (order limit).
 orderSchema.index({ table: 1, createdAt: -1 });
 orderSchema.index({ restaurant: 1, clientId: 1 }, { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } });
+orderSchema.index({ restaurant: 1, billClientId: 1 }, { partialFilterExpression: { billClientId: { $type: 'string' } } });
 
 module.exports = mongoose.model('Order', orderSchema);
