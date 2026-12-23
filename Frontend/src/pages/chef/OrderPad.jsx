@@ -7,6 +7,7 @@ import { useCart } from '../../hooks/useCart';
 import { useNarrow } from '../../hooks/useNarrow';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { remember, seen, sendOrder } from '../../utils/offlineOrders';
+import { Problem } from '../../components/Problem';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 import { D } from '../../components/tmc/Customer';
 import { StaffButton } from '../../components/tmc/Staff';
@@ -31,6 +32,7 @@ export function OrderPad() {
   const [picking, setPicking] = useState(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [tries, setTries] = useState(0);
 
   // The cart is shared with the menu screen: start empty when the table changes.
   useEffect(() => {
@@ -57,12 +59,12 @@ export function OrderPad() {
       .catch((err) => {
         if (!current || (known && !(err.response?.status < 500))) return; // no internet: the saved menu stays
         setMenu(null);
-        setError('Could not load the menu. Check the internet and open the table again.');
+        setError('Could not load the menu. Check the internet and try again.');
       });
     return () => {
       current = false;
     };
-  }, [tableId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tableId, tries]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const table = tables.find((t) => t.tableId === tableId);
   const q = search.trim().toLowerCase();
@@ -101,7 +103,7 @@ export function OrderPad() {
       </PageHead>
 
       {!menu || !table ? (
-        <Panel>{error ? <ErrorLine>{error}</ErrorLine> : <Empty>{menu ? 'This table is not in your restaurant. To order here as a customer, sign out first.' : 'Loading the menu…'}</Empty>}</Panel>
+        <Panel>{error ? <Problem onRetry={() => setTries(tries + 1)} style={{ margin: 0 }}>{error}</Problem> : <Empty>{menu ? 'This table is not in your restaurant. To order here as a customer, sign out first.' : 'Loading the menu…'}</Empty>}</Panel>
       ) : (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'flex-start' }}>
           <div style={{ ...col, gap: 14, flex: '1 1 480px' }}>
