@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import reportService from '../../services/reportService';
+import { useIsNew } from '../../hooks/useLook';
+import { ActivityTmc } from './ActivityTmc';
 
 // Staff action log: who cancelled, gave a discount, changed a price or stock, and when.
 const KINDS = {
@@ -10,12 +12,14 @@ const KINDS = {
   stock: 'Stock',
   table: 'Tables',
   qr: 'QR ordering',
+  booking: 'Bookings',
   account: 'Logins',
 };
 const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, padding: 20 };
 const input = { padding: '8px 10px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 'var(--fs-13-5, 13.5px)', background: '#FFFFFF' };
 
 export function Activity() {
+  const isNew = useIsNew();
   const [logs, setLogs] = useState(null);
   const [kind, setKind] = useState('');
   const [who, setWho] = useState('');
@@ -29,6 +33,8 @@ export function Activity() {
   const shown = (logs || []).filter(
     (l) => (!kind || l.action.split('.')[0] === kind) && (!who || l.name === who) && (!q || `${l.details} ${l.name}`.toLowerCase().includes(q.toLowerCase()))
   );
+
+  if (isNew) return <ActivityTmc {...{ logs, shown, people, kind, setKind, who, setWho, q, setQ }} kinds={KINDS} />;
 
   return (
     <div>

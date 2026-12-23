@@ -14,11 +14,11 @@ export const STATUS = {
   reserved: { word: 'Reserved', color: '#5F4A86', icon: 'booking' },
   noshow: { word: 'No-show', color: D.mut, icon: 'no-show' },
 };
-export function StatusLabel({ status, children }) {
+export function StatusLabel({ status, icon, children }) {
   const s = STATUS[status] || STATUS.noshow;
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', fontWeight: 600, fontSize: 16, padding: '5px 11px', borderRadius: 99, color: s.color, background: D.soft }}>
-      <TmcIcon name={s.icon} size={16} stroke={2.2} />
+      <TmcIcon name={icon || s.icon} size={16} stroke={2.2} />
       {children || s.word}
     </span>
   );
@@ -230,7 +230,7 @@ export function TokenTile({ number, ready }) {
 export function RankBar({ photo, name, right, share }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-      {photo ? <img src={photo} alt="" style={{ width: 40, height: 40, borderRadius: 9, objectFit: 'cover', flexShrink: 0, display: 'block' }} /> : <span style={{ width: 40, height: 40, borderRadius: 9, background: D.soft, flexShrink: 0 }} />}
+      {photo ? <img src={photo} alt="" onError={(e) => (e.target.style.visibility = 'hidden')} style={{ width: 40, height: 40, borderRadius: 9, objectFit: 'cover', flexShrink: 0, display: 'block' }} /> : <span style={{ width: 40, height: 40, borderRadius: 9, background: D.soft, flexShrink: 0 }} />}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
           <strong style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</strong>

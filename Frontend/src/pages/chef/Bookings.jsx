@@ -3,6 +3,8 @@ import reservationService from '../../services/reservationService';
 import tableService from '../../services/tableService';
 import { useAuth } from '../../hooks/useAuth';
 import { useSocket } from '../../hooks/useSocket';
+import { useIsNew } from '../../hooks/useLook';
+import { BookingsTmc } from '../admin/BookingsTmc';
 
 // Calendar of table bookings.
 // Day view: one column per table (plus "Any table"). Week view: one column per day.
@@ -96,6 +98,7 @@ function OnlineSwitch({ restaurantId }) {
 }
 
 export function Bookings() {
+  const isNew = useIsNew();
   const { user } = useAuth();
   const socket = useSocket();
   const [view, setView] = useState('day');
@@ -171,13 +174,35 @@ export function Bookings() {
   const today = ymd(now);
   const nowTop = ((minutesOf(now) - START * 60) / 60) * HOUR;
 
-  function openAdd(col, e) {
-    const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
-    const mins = Math.min(END * 60 - 30, START * 60 + Math.round(((y / HOUR) * 60) / 30) * 30);
+  // Add a booking at this minute of the day (rounded to the half hour).
+  function openAddAt(col, minute) {
+    const mins = Math.min(END * 60 - 30, Math.round(minute / 30) * 30);
     const time = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
     setError('');
     setPanel({ add: { name: '', phone: '', people: 2, date: ymd(col.date), time, table: col.table, note: '' } });
   }
+
+  const openAdd = (col, e) => openAddAt(col, START * 60 + ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR) * 60);
+  function openNew() {
+    setError('');
+    setPanel({ add: { name: '', phone: '', people: 2, date: ymd(day), time: '20:00', table: '', note: '' } });
+  }
+
+  if (isNew)
+    return (
+      <BookingsTmc
+        {...{ view, setView, day, setDay, addDays, columns, lanes, minutesOf, START, END, LENGTH, now, list, requests, tables, error }}
+        restaurantId={user?.role === 'admin' && user.restaurant?.id}
+        isToday={(d) => ymd(d) === today}
+        selected={panel?.r}
+        onSelect={(r) => { setError(''); setPanel({ r }); }}
+        onAddAt={openAddAt}
+        onNew={openNew}
+        onSave={save}
+      >
+        {panel?.add && <Panel key="add" panel={panel} tables={tables} error={error} onClose={() => setPanel(null)} onSave={save} />}
+      </BookingsTmc>
+    );
 
   return (
     <div style={{ padding: '20px 24px', background: 'var(--bg, #F7F7F7)', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
@@ -221,10 +246,7 @@ export function Bookings() {
         </div>
         <input type="date" aria-label="Go to date" value={ymd(day)} onChange={(e) => e.target.value && setDay(midnight(new Date(`${e.target.value}T00:00`)))} style={input} />
         <button
-          onClick={() => {
-            setError('');
-            setPanel({ add: { name: '', phone: '', people: 2, date: ymd(day), time: '20:00', table: '', note: '' } });
-          }}
+          onClick={openNew}
           style={{ ...smallBtn, background: 'var(--accent, #DC2626)', color: '#fff', border: 0, padding: '9px 14px' }}
         >
           + New booking

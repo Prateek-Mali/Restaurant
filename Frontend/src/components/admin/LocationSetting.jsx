@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 import tableService from '../../services/tableService';
 import { getBestLocation } from '../../utils/location';
+import { useIsNew } from '../../hooks/useLook';
+import { LocationTmc } from './LocationTmc';
 
 // Admin sets the restaurant's spot once; then customer QR orders are taken only near it.
-export function LocationSetting() {
+// children: other cards the 2nd design shows beside the map.
+export function LocationSetting({ children }) {
+  const isNew = useIsNew();
   const [loc, setLoc] = useState(null);
   const [radius, setRadius] = useState(100);
   const [msg, setMsg] = useState('');
@@ -18,8 +22,8 @@ export function LocationSetting() {
       })
       .catch(() => {});
   }, []);
-  if (!loc) return null;
-  const on = loc.lat != null;
+  if (!loc && !isNew) return null;
+  const on = loc?.lat != null;
 
   async function save(body) {
     setBusy(true);
@@ -56,6 +60,13 @@ export function LocationSetting() {
       }
     );
   }
+
+  if (isNew)
+    return (
+      <LocationTmc {...{ loc, on, setRadius, busy, msg }} radius={Number(radius) || 100} onHere={useHere} onSave={() => save({ lat: loc.lat, lng: loc.lng, radius: Number(radius) })} onOff={() => save({ off: true })}>
+        {children}
+      </LocationTmc>
+    );
 
   const btn = { padding: '9px 14px', borderRadius: 10, border: '1px solid var(--border-strong, #D1D5DB)', background: '#fff', color: 'var(--muted, #374151)', fontWeight: 500, fontSize: 'var(--fs-14, 14px)', cursor: 'pointer', fontFamily: 'inherit' };
   const r = Number(radius) || 100;

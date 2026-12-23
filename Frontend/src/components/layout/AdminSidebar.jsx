@@ -43,7 +43,7 @@ const NAV_ITEMS = [
 ];
 
 // The design's icon for each menu row (New look).
-const NEW_ICON = { floor: 'take-order', tables: 'qr-code', bookings: 'booking', staff: 'people', activity: 'open-list', logout: 'sign-out' };
+const NEW_ICON = { floor: 'table', tables: 'qr-code', bookings: 'booking', staff: 'people', activity: 'time', logout: 'sign-out' };
 
 const initials = (name = '') => { const w = name.split(/\s+/).filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join('') : w[0] || 'R').slice(0, 3).toUpperCase(); };
 
@@ -78,12 +78,12 @@ export function AdminLayout() {
         <span>{name}</span>
       </div>
       {menuOpen && <div className="admin-backdrop" onClick={() => setMenuOpen(false)} />}
-      <aside className={`admin-side${menuOpen ? ' open' : ''}`} style={{ width: 268, flexShrink: 0, background: 'var(--side-bg, #FFFFFF)', color: 'var(--side-text, inherit)', borderRight: '1px solid var(--side-line, var(--border, #E5E7EB))', boxSizing: 'border-box', position: 'sticky', top: 0, height: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <aside className={`admin-side${menuOpen ? ' open' : ''}`} style={{ width: isNew ? 236 : 268, flexShrink: 0, background: 'var(--side-bg, #FFFFFF)', color: 'var(--side-text, inherit)', borderRight: '1px solid var(--side-line, var(--border, #E5E7EB))', boxSizing: 'border-box', position: 'sticky', top: 0, height: '100vh', display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 18px', borderBottom: '1px solid var(--side-line, var(--border, #EEEEEE))' }}>
           {isNew ? <BarLogo name={name} /> : <div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--side-on-bg, var(--accent, #DC2626))', color: 'var(--side-on-text, #fff)', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{initials(name)}</div>}
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: isNew ? 500 : 600, fontFamily: isNew ? 'var(--font-head, serif)' : 'inherit', fontSize: isNew ? 17 : 15.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
-            <div style={{ fontSize: 12.5, color: 'var(--side-muted, var(--muted, #6B7280))' }}>Admin console</div>
+            <div style={{ fontWeight: isNew ? 700 : 600, fontFamily: isNew ? 'var(--font-head, serif)' : 'inherit', fontSize: isNew ? 17 : 15.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
+            <div style={{ fontSize: isNew ? 16 : 12.5, color: 'var(--side-muted, var(--muted, #6B7280))' }}>Admin console</div>
           </div>
         </div>
 
@@ -105,6 +105,7 @@ export function AdminLayout() {
                 textDecoration: 'none',
                 background: isActive ? 'var(--side-on-bg, var(--accent-light, #FEF2F2))' : 'transparent',
                 color: isActive ? 'var(--side-on-text, var(--accent-dark, #B91C1C))' : 'var(--side-muted, var(--muted, #4B5563))',
+                ...(isNew && { minHeight: 44, boxSizing: 'border-box', padding: '0 14px', borderRadius: 12, fontSize: 17, fontWeight: isActive ? 700 : 500, ...(!isActive && { color: '#FFFFFF' }) }),
               })}
             >
               {isNew ? <TmcIcon name={NEW_ICON[item.icon] || item.icon} size={21} /> : <Icon name={item.icon} />}
