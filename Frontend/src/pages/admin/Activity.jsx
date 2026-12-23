@@ -14,6 +14,7 @@ const KINDS = {
   table: 'Tables',
   qr: 'QR ordering',
   booking: 'Bookings',
+  message: 'Customer messages',
   login: 'Sign-ins',
   account: 'Email & password',
 };

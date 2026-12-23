@@ -46,10 +46,16 @@ function StaffToPad({ children }) {
   return children;
 }
 
+// The public website is one ready-made page, public/home.html. Vercel sends "/" there itself (vercel.json).
+function Website() {
+  window.location.replace('/home.html');
+  return null;
+}
+
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/chef/login" replace />} />
+      <Route path="/" element={<Website />} />
 
       <Route path="/chef/login" element={<ChefLogin />} />
       <Route path="/forgot-password" element={<ResetPassword />} />

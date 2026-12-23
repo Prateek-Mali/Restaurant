@@ -3,6 +3,8 @@ const Reservation = require('../models/Reservation');
 const Restaurant = require('../models/Restaurant');
 const { getIO, kitchenRoom } = require('../config/socket');
 const Table = require('../models/Table');
+const MenuItem = require('../models/MenuItem');
+const ActivityLog = require('../models/ActivityLog');
 const { logAction } = require('../utils/activity');
 const { startOfIndianDay } = require('../utils/dailySummary');
 const { fail } = require('../utils/fail');
@@ -83,18 +85,37 @@ async function openRestaurant(id) {
 async function publicInfo(req, res) {
   const r = await openRestaurant(req.params.restaurantId);
   if (!r) return fail(res, 404, 'Restaurant not found');
-  res.json({ success: true, name: r.name, on: r.onlineBooking === true });
+  const dishes = await MenuItem.find({ restaurant: r._id, isAvailable: true }).select('name price');
+  res.json({ success: true, name: r.name, on: r.onlineBooking === true, prices: Object.fromEntries(dishes.map((d) => [d.name, d.price])) });
+}
+
+// A booking holds its table for 90 minutes, the length drawn on the Bookings page.
+// ponytail: two people asking for one table in the same instant can both get through; staff confirm each request.
+const HOLD = 90 * 60 * 1000;
+const heldTables = (restaurant, at) =>
+  Reservation.distinct('table', { restaurant, table: { $ne: null }, status: { $in: ['requested', 'booked', 'seated'] }, at: { $gt: new Date(+at - HOLD), $lt: new Date(+at + HOLD) } });
+
+// GET /api/reservations/public/:restaurantId/tables?at=ISO — which tables are free then (home page).
+async function publicTables(req, res) {
+  const r = await openRestaurant(req.params.restaurantId);
+  if (!r) return fail(res, 404, 'Restaurant not found');
+  const at = new Date(req.query.at);
+  if (typeof req.query.at !== 'string' || Number.isNaN(at.getTime())) return fail(res, 400, 'Pick a date and time');
+  const [tables, held] = await Promise.all([Table.find({ restaurant: r._id }).sort({ tableNumber: 1 }), heldTables(r._id, at)]);
+  const taken = new Set(held.map(String));
+  res.json({ success: true, tables: tables.map((t) => ({ n: t.tableNumber, seats: t.seats || 4, area: t.area || '', booked: taken.has(String(t._id)) })) });
 }
 
 // POST /api/reservations/public/:restaurantId — a customer asks for a table; staff confirm it.
 // ponytail: per-visitor limit kept in memory (resets on restart): 3 requests an hour.
 const recent = new Map();
+const lastHour = (map, ip) => (map.get(ip) || []).filter((t) => Date.now() - t < 3600 * 1000);
 async function publicRequest(req, res) {
   const r = await openRestaurant(req.params.restaurantId);
   if (!r) return fail(res, 404, 'Restaurant not found');
   if (!r.onlineBooking) return fail(res, 403, 'This restaurant is not taking online bookings right now. Please call them.');
 
-  const { name, phone, people, at, note } = req.body || {};
+  const { name, phone, people, at, note, table } = req.body || {}; // table = its number, optional
   if (typeof name !== 'string' || !name.trim()) return fail(res, 400, 'Enter your name');
   if (typeof phone !== 'string' || !/^\+?[\d\s-]{8,16}$/.test(phone.trim())) return fail(res, 400, 'Enter a valid phone number');
   if (!Number.isInteger(people) || people < 1 || people > 50) return fail(res, 400, 'People must be 1 to 50');
@@ -105,14 +126,52 @@ async function publicRequest(req, res) {
   if (when > Date.now() + 60 * DAY) return fail(res, 400, 'You can book up to 60 days ahead');
 
   const now = Date.now();
-  const mine = (recent.get(req.ip) || []).filter((t) => now - t < 3600 * 1000);
+  const mine = lastHour(recent, req.ip);
   if (mine.length >= 3) return fail(res, 429, 'Too many booking requests. Please call the restaurant.');
   const waiting = await Reservation.countDocuments({ restaurant: r._id, status: 'requested', createdAt: { $gte: new Date(now - DAY) } });
   if (waiting >= 100) return fail(res, 429, 'Too many booking requests today. Please call the restaurant.');
 
-  const booking = await Reservation.create({ restaurant: r._id, name, phone, people, at: when, note: note || '', status: 'requested', source: 'online', by: 'Online' });
+  let chosen = null;
+  if (table !== undefined) {
+    chosen = Number.isInteger(table) && (await Table.findOne({ restaurant: r._id, tableNumber: table }));
+    if (!chosen) return fail(res, 400, 'Table not found. Choose another table.');
+    if ((chosen.seats || 4) < people) return fail(res, 400, 'That table is too small. Choose another table.');
+    if ((await heldTables(r._id, when)).some((id) => id.equals(chosen._id))) return fail(res, 409, 'That table was just taken. Choose another table.');
+  }
+
+  const booking = await Reservation.create({ restaurant: r._id, name, phone, people, at: when, table: chosen?._id || null, note: note || '', status: 'requested', source: 'online', by: 'Online' });
   recent.set(req.ip, [...mine, now]);
   getIO().to(kitchenRoom(r._id)).emit('booking_request', { id: String(booking._id), name: booking.name, people, at: booking.at });
+  res.status(201).json({ success: true, id: booking._id });
+}
+
+// POST /api/reservations/public/:restaurantId/:id/cancel { phone } — the customer cancels their own request.
+async function publicCancel(req, res) {
+  const { restaurantId, id } = req.params;
+  const phone = req.body?.phone;
+  if (typeof phone !== 'string' || !mongoose.isValidObjectId(id) || !mongoose.isValidObjectId(restaurantId)) return fail(res, 400, 'Bad request');
+  const b = await Reservation.findOneAndUpdate(
+    { _id: id, restaurant: restaurantId, phone: phone.trim(), source: 'online', status: { $in: ['requested', 'booked'] } },
+    { status: 'cancelled' }
+  );
+  if (!b) return fail(res, 404, 'Could not find this booking. Please call the restaurant.');
+  await logAction({ restaurantId, user: { name: 'Online' } }, 'booking.edit', `${b.name} (${when(b.at)}): cancelled by the customer`);
+  res.json({ success: true });
+}
+
+// POST /api/reservations/public/:restaurantId/message { name, reach, text } — shown on the admin's Activity page.
+const wrote = new Map();
+async function publicMessage(req, res) {
+  const r = await openRestaurant(req.params.restaurantId);
+  if (!r) return fail(res, 404, 'Restaurant not found');
+  const { name, reach, text } = req.body || {};
+  if (![name, reach, text].every((v) => typeof v === 'string' && v.trim())) return fail(res, 400, 'Enter your name, phone or email, and message');
+  if (name.length > 60 || reach.length > 80) return fail(res, 400, 'Name, phone or email is too long');
+  if (text.length > 1000) return fail(res, 400, 'Message is too long (1000 letters max)');
+  const mine = lastHour(wrote, req.ip);
+  if (mine.length >= 3) return fail(res, 429, 'Too many messages. Please call the restaurant.');
+  await ActivityLog.create({ restaurant: r._id, name: name.trim(), action: 'message.new', details: `${reach.trim()}: ${text.trim()}` });
+  wrote.set(req.ip, [...mine, Date.now()]);
   res.status(201).json({ success: true });
 }
 
@@ -139,4 +198,4 @@ async function updateReservation(req, res) {
   res.json({ success: true, reservation: r });
 }
 
-module.exports = { getReservations, createReservation, updateReservation, getOnline, setOnline, publicInfo, publicRequest };
+module.exports = { getReservations, createReservation, updateReservation, getOnline, setOnline, publicInfo, publicTables, publicRequest, publicCancel, publicMessage };
