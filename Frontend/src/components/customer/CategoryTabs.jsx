@@ -6,11 +6,11 @@ import { useIsNew } from '../../hooks/useLook';
 // Subgroups include an "All" option — someone browsing for "any veg dish" shouldn't
 // have to guess a cuisine first.
 // hideSections: the New look shows sections as photo categories on the menu page instead.
-export function CategoryTabs({ taxonomy, section, group, subgroup, onChange, hideSections }) {
+export function CategoryTabs({ taxonomy, section, group, subgroup, onChange, hideSections, hideSubgroups }) {
   const sections = getSections(taxonomy);
   const groups = getGroups(taxonomy, section);
   const subgroups = getSubgroups(taxonomy, section, group);
-  const showSubgroups = needsSubgroup(taxonomy, section, group);
+  const showSubgroups = !hideSubgroups && needsSubgroup(taxonomy, section, group);
 
   // Selecting a parent resets its children, otherwise you'd be left filtering Veg
   // dishes by a Non-Veg-only cuisine and see an empty list.

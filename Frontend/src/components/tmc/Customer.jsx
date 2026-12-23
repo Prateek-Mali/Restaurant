@@ -72,46 +72,76 @@ export function RoundButton({ icon, label, onClick }) {
   );
 }
 
-// A dish. Lead dish: full width, photo 176. Small dish: two in a row, photo 132.
-// The plus becomes the number (on black) once it is in the cart; sold out is grey with a white label.
-export function DishCard({ item, quantity = 0, onAdd, onOpen, lead, lang }) {
+// The round plus on a dish. In the cart it becomes less / number / more; a dish with sizes or
+// add-ons shows its number and opens the sheet again.
+function AddControl({ item, quantity, hasOptions, onAdd, onInc, onDec, style }) {
+  const round = { ...bare, width: 44, height: 44, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 17 };
+  const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
+  const shell = { boxShadow: '0 2px 8px rgba(27,26,23,.22)', flexShrink: 0, ...style };
+  if (quantity > 0 && !hasOptions) {
+    return (
+      <div className="tmc-pop" onClick={(e) => e.stopPropagation()} style={{ ...shell, display: 'flex', alignItems: 'center', borderRadius: 22, background: D.a, color: '#FFFFFF' }}>
+        <button type="button" className="tmc-press" aria-label={`One less ${item.name}`} onClick={stop(onDec)} style={{ ...round, width: 40 }}><TmcIcon name="less" size={17} stroke={2.4} /></button>
+        <span aria-live="polite" style={{ minWidth: 14, textAlign: 'center', fontWeight: 700, fontSize: 17 }}>{quantity}</span>
+        <button type="button" className="tmc-press" aria-label={`One more ${item.name}`} onClick={stop(onInc)} style={{ ...round, width: 40 }}><TmcIcon name="add" size={17} stroke={2.4} /></button>
+      </div>
+    );
+  }
+  return (
+    <button type="button" className="tmc-press" aria-label={quantity ? `${quantity} ${item.name} in cart, add more` : `Add ${item.name}`} onClick={stop(() => onAdd(item))} style={{ ...round, ...shell, background: quantity ? D.a : '#FFFFFF', color: quantity ? '#FFFFFF' : D.ink }}>
+      {quantity || <TmcIcon name="add" size={20} stroke={2.2} />}
+    </button>
+  );
+}
+
+// A dish. Lead: full width, photo 200. Card: two in a row, photo 132. Tile: in the Popular row.
+// Without a photo it is a row with a line above, never an empty grey box. Sold out is grey.
+export function DishCard({ item, quantity = 0, onAdd, onInc, onDec, onOpen, lead, tile, lang, photo = item.imageUrl, onBadPhoto }) {
   const hi = lang === 'hi';
   const sold = !item.isAvailable;
   const hasOptions = item.variants?.length > 0 || item.addons?.length > 0;
   const price = item.variants?.length ? Math.min(...item.variants.map((v) => v.price)) : item.price;
   const name = (hi && item.nameHi) || item.name;
   const other = hi ? item.nameHi && item.name : item.nameHi;
-  const h = lead ? 176 : 132;
+  const desc = (hi && item.descriptionHi) || item.description;
+  const row = !photo && !tile;
+  const open = onOpen && !sold ? () => onOpen(item) : undefined;
+  const add = !sold && onAdd && <AddControl {...{ item, quantity, hasOptions, onAdd, onInc, onDec }} style={row ? undefined : { position: 'absolute', right: 8, bottom: 8 }} />;
+  const tag = { position: 'absolute', left: 8, background: '#FFFFFF', borderRadius: 99, padding: '4px 11px', fontWeight: 600, color: D.ink };
+  const words = (
+    <div onClick={open} style={{ display: 'flex', gap: 7, alignItems: 'flex-start', flex: 1, minWidth: 0, cursor: open ? 'pointer' : 'default' }}>
+      <div style={{ paddingTop: 4, display: 'flex' }}><VegMarkNew isVeg={item.isVeg} /></div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontWeight: 600, fontSize: lead ? 19 : 17, lineHeight: 1.3, color: D.ink }}>{name}</div>
+        {other && !tile && <div style={{ color: D.mut, fontSize: 15 }}>{other}</div>}
+        {(lead || row) && desc && (
+          <div style={{ color: D.mut, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{desc}</div>
+        )}
+        <div style={{ fontWeight: 600, color: D.ink, paddingTop: 1 }}>
+          {formatCurrency(price)}
+          {item.variants?.length ? <span style={{ fontWeight: 500, color: D.mut }}> onwards</span> : ''}
+        </div>
+        {item.stock != null && item.stock <= 5 && !sold && <div style={{ fontSize: 15, color: '#A3341F' }}>Only {item.stock} left</div>}
+      </div>
+    </div>
+  );
+  if (row) {
+    return (
+      <div style={{ gridColumn: 'span 2', display: 'flex', alignItems: 'center', gap: 14, paddingTop: 16, borderTop: `1px solid ${D.line}` }}>
+        {words}
+        {sold ? <span style={{ color: D.mut, fontWeight: 600 }}>Sold out</span> : add}
+      </div>
+    );
+  }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 9, width: '100%', minWidth: 0, gridColumn: lead ? 'span 2' : undefined }}>
-      <div onClick={onOpen && !sold ? () => onOpen(item) : undefined} style={{ position: 'relative', height: h, borderRadius: 14, overflow: 'hidden', background: D.soft, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: onOpen && !sold ? 'pointer' : 'default' }}>
-        <span style={{ fontFamily: 'var(--font-head, inherit)', fontWeight: 700, fontSize: 40, color: D.bd }}>{item.name?.[0]?.toUpperCase()}</span>
-        {item.imageUrl && (
-          <img src={thumb(item.imageUrl)} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = 'none')} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block', filter: sold ? 'grayscale(1) opacity(.55)' : undefined }} />
-        )}
-        {sold ? (
-          <span style={{ position: 'absolute', left: 8, bottom: 8, background: '#FFFFFF', borderRadius: 99, padding: '4px 11px', fontWeight: 600, fontSize: 16, color: D.ink }}>Sold out</span>
-        ) : onAdd ? (
-          <button type="button" aria-label={quantity ? `${quantity} in cart, add one more` : `Add ${item.name}`} onClick={(e) => { e.stopPropagation(); onAdd(item); }} style={{ ...bare, position: 'absolute', right: 8, bottom: 8, width: 44, height: 44, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 17, boxShadow: '0 2px 8px rgba(27,26,23,.22)', background: quantity ? D.a : '#FFFFFF', color: quantity ? '#FFFFFF' : D.ink }}>
-            {quantity ? quantity : <TmcIcon name="add" size={20} stroke={2.2} />}
-          </button>
-        ) : null}
+      <div onClick={open} style={{ position: 'relative', height: lead ? 200 : 132, borderRadius: 14, overflow: 'hidden', background: D.soft, display: 'flex', alignItems: 'center', justifyContent: 'center', color: D.bd, cursor: open ? 'pointer' : 'default' }}>
+        <TmcIcon name="food-ready" size={40} stroke={1.3} />
+        {photo && <img src={thumb(photo)} alt="" loading="lazy" onError={() => onBadPhoto?.(item._id)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block', filter: sold ? 'grayscale(1) opacity(.55)' : undefined }} />}
+        {item.popular && !tile && !sold && <span style={{ ...tag, top: 8, fontSize: 14, padding: '3px 10px' }}>Popular</span>}
+        {sold ? <span style={{ ...tag, bottom: 8, fontSize: 16 }}>Sold out</span> : add}
       </div>
-      <div style={{ display: 'flex', gap: 7, alignItems: 'flex-start' }}>
-        <div style={{ paddingTop: 4, display: 'flex' }}><VegMarkNew isVeg={item.isVeg} /></div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 600, fontSize: 17, lineHeight: 1.3, color: D.ink }}>{name}</div>
-          {other && <div style={{ color: D.mut, fontSize: 15 }}>{other}</div>}
-          {lead && ((hi && item.descriptionHi) || item.description) && (
-            <div style={{ color: D.mut, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{(hi && item.descriptionHi) || item.description}</div>
-          )}
-          <div style={{ fontWeight: 500, color: D.ink, paddingTop: 1 }}>
-            {formatCurrency(price)}
-            {hasOptions && item.variants?.length ? ' onwards' : ''}
-          </div>
-          {item.stock != null && item.stock <= 5 && !sold && <div style={{ fontSize: 15, color: '#A3341F' }}>Only {item.stock} left</div>}
-        </div>
-      </div>
+      {words}
     </div>
   );
 }
@@ -121,8 +151,8 @@ export function CartBarNew({ totalQuantity, subtotal, onClick, onBrowse }) {
   return (
     <div style={{ position: 'sticky', bottom: 14, padding: '0 12px', boxSizing: 'border-box', zIndex: 30, display: 'flex', gap: 8 }}>
       {onBrowse && <BrowseButton onClick={onBrowse} />}
-      <button type="button" onClick={onClick} style={{ ...bare, display: 'flex', alignItems: 'center', gap: 11, fontWeight: 600, fontSize: 17, flex: 1, minWidth: 0, minHeight: 58, borderRadius: 16, background: D.a, color: '#FFFFFF', padding: '0 16px', boxShadow: '0 4px 16px rgba(27,26,23,.25)' }}>
-        <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, minWidth: 27, height: 27, padding: '0 6px', boxSizing: 'border-box', borderRadius: 14, fontSize: 16, background: D.brass, color: 'var(--side-on-text, #1B1A17)' }}>{totalQuantity}</span>
+      <button type="button" className="tmc-rise" onClick={onClick} style={{ ...bare, display: 'flex', alignItems: 'center', gap: 11, fontWeight: 600, fontSize: 17, flex: 1, minWidth: 0, minHeight: 58, borderRadius: 16, background: D.a, color: '#FFFFFF', padding: '0 16px', boxShadow: '0 4px 16px rgba(27,26,23,.25)' }}>
+        <span key={totalQuantity} className="tmc-pop" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, minWidth: 27, height: 27, padding: '0 6px', boxSizing: 'border-box', borderRadius: 14, fontSize: 16, background: D.brass, color: 'var(--side-on-text, #1B1A17)' }}>{totalQuantity}</span>
         <span style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>View cart</span>
         <span style={{ fontWeight: 700 }}>{formatCurrency(subtotal)}</span>
       </button>
@@ -283,13 +313,13 @@ export function AddOn({ name, price, checked, onToggle }) {
 }
 
 // Photo category: 50 round photo, yellow line under the open one.
-export function PhotoCategory({ label, photo, on, onClick }) {
+export function PhotoCategory({ label, photo, onBadPhoto, on, onClick }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick} style={{ ...bare, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '4px 0 9px', minWidth: 68, flex: '1 0 68px', fontSize: 15, fontWeight: on ? 600 : 500, color: on ? D.ink : D.mut, boxShadow: on ? `inset 0 -2.5px 0 ${D.brass}` : 'none' }}>
       <span style={{ width: 50, height: 50, borderRadius: 25, overflow: 'hidden', background: D.soft, display: 'flex', alignItems: 'center', justifyContent: 'center', color: D.mut, fontWeight: 600 }}>
-        {photo ? <img src={thumb(photo)} alt="" onError={(e) => { e.currentTarget.replaceWith(label[0]); }} style={{ width: 50, height: 50, objectFit: 'cover', display: 'block' }} /> : label[0]}
+        {photo ? <img src={thumb(photo)} alt="" onError={onBadPhoto} style={{ width: 50, height: 50, objectFit: 'cover', display: 'block' }} /> : label[0]}
       </span>
-      <span style={{ maxWidth: 76, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+      <span style={{ maxWidth: 88, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
     </button>
   );
 }
