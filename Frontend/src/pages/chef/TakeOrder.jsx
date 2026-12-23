@@ -112,13 +112,14 @@ export function TakeOrder() {
     <div style={{ padding: isNew && inAdmin ? 0 : 'clamp(14px, 4vw, 24px)', background: 'var(--bg, #F7F7F7)', minHeight: isNew && inAdmin ? 0 : 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
       {isNew ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginBottom: 18, fontSize: 17 }}>
-          <PageHead title="Live tables" sub="Tap a table to take an order">
+          <PageHead title={inAdmin ? 'Live tables' : 'Tables'} sub="Tap a table to take an order">
+            {user?.role === 'admin' && <StaffButton kind="second" icon="edit" onClick={() => navigate('/admin/tables')}>Table types</StaffButton>}
             <StaffButton icon="booking" onClick={() => navigate(inAdmin ? '/admin/bookings' : '/chef/bookings')}>Table booking</StaffButton>
           </PageHead>
           <div style={{ display: 'flex', gap: '10px 18px', flexWrap: 'wrap' }}>
             {Object.entries(SWATCH).map(([k, [bg, ink, icon]]) => (
               <span key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 16 }}>
-                <span style={{ width: 30, height: 30, borderRadius: 9, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', background: bg, color: ink, border: k === 'free' || k === 'reserved' ? '1.5px solid var(--faint, #8C877B)' : 0 }}><TmcIcon name={icon} size={17} /></span>
+                <span style={{ width: 30, height: 30, borderRadius: 9, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', background: bg, color: ink, border: k === 'free' ? '1.5px solid var(--faint, #8C877B)' : 0 }}><TmcIcon name={icon} size={17} /></span>
                 {k === 'reserved' ? 'Reserved' : STATES[k].label} {k === 'reserved' ? Object.keys(booked).length : counts[k]}
               </span>
             ))}
@@ -174,6 +175,7 @@ export function TakeOrder() {
                   return (
                     <FloorTable
                       key={t._id}
+                      seats={t.seats}
                       state={!tab && b ? 'reserved' : stateOf(tab)}
                       number={`T${t.tableNumber}`}
                       big={tab ? rupees(tab.totalAmount) : b ? new Date(b.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Free'}
@@ -221,9 +223,9 @@ export function TakeOrder() {
             <span style={{ fontWeight: 700, fontSize: 18 }}>Table {view.tableNumber} {viewTab ? { kitchen: 'is in the kitchen', ready: 'has food ready', eating: 'is eating' }[stateOf(viewTab)] : viewBooking ? 'is reserved' : 'is free'}</span>
             <span style={{ fontSize: 16, color: 'var(--side-muted, #C9C4B8)' }}>{viewTab ? `${viewTab.orders.length} ${viewTab.orders.length === 1 ? 'order' : 'orders'}, ${rupees(viewTab.totalAmount)} so far` : viewBooking ? `${viewBooking.name}, ${new Date(viewBooking.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'No open orders'}</span>
           </span>
-          <StaffButton kind="second" icon="take-order" onClick={() => setDetails(true)}>{viewTab ? 'See orders' : 'See booking'}</StaffButton>
-          <StaffButton kind={viewTab && canBill ? 'second' : 'onblack'} icon="add" onClick={() => navigate(`/menu/${view.tableId}`)}>{viewTab ? 'Add items' : 'Take order'}</StaffButton>
-          {canBill && viewTab && <StaffButton kind="onblack" icon="money" onClick={() => navigate('/chef/payments')}>Bill this table</StaffButton>}
+          <StaffButton kind="onblack" icon="take-order" onClick={() => setDetails(true)}>{viewTab ? 'See orders' : 'See booking'}</StaffButton>
+          <StaffButton kind="second" icon="add" onClick={() => navigate(`/menu/${view.tableId}`)}>{viewTab ? 'Add items' : 'Take order'}</StaffButton>
+          {canBill && viewTab && <StaffButton kind="second" icon="money" onClick={() => navigate('/chef/payments')}>Bill this table</StaffButton>}
           <button type="button" aria-label="Close" onClick={() => setView(null)} style={{ width: 44, height: 44, border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', display: 'grid', placeItems: 'center' }}><TmcIcon name="close" size={20} /></button>
         </div>
       )}

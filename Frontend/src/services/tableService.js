@@ -15,8 +15,8 @@ async function resolveTable(tableId) {
   return data.table;
 }
 
-async function createTable(tableNumber) {
-  const { data } = await api.post('/tables', { tableNumber });
+async function createTable(tableNumber, seats) {
+  const { data } = await api.post('/tables', { tableNumber, seats });
   return data.table;
 }
 
@@ -27,6 +27,11 @@ async function regenerateQR(id) {
 
 async function setArea(id, area) {
   const { data } = await api.patch(`/tables/${id}/area`, { area });
+  return data.table;
+}
+
+async function setSeats(id, seats) {
+  const { data } = await api.patch(`/tables/${id}/seats`, { seats });
   return data.table;
 }
 
@@ -64,4 +69,4 @@ async function checkNear(tableId, location) {
   return data;
 }
 
-export default { checkNear, setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, getAllTables, resolveTable, createTable, regenerateQR, setArea, deleteTable };
+export default { checkNear, setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, getAllTables, resolveTable, createTable, regenerateQR, setArea, setSeats, deleteTable };

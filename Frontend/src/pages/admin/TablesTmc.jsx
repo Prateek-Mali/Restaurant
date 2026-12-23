@@ -1,11 +1,11 @@
-import { IconButton, StaffButton, TableBadge } from '../../components/tmc/Staff';
+import { IconButton, StaffButton, TableBadge, TableTypePicker } from '../../components/tmc/Staff';
 import { AMBER, Empty, ErrorLine, Field, GREEN, PageHead, Panel, Pill, RED, col, field, page, small } from '../../components/tmc/Admin';
 import { LocationSetting } from '../../components/admin/LocationSetting';
 import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
 import { printQr } from '../../components/admin/TableCard';
 
 // Tables & QR screen of the 2nd design. ManageTables.jsx holds the data and the saving.
-export function TablesTmc({ tables, loading, error, restaurantName, number, setNumber, nextNumber, area, setArea, areas, adding, onAdd, onArea, onView, onRegenerate, onDelete }) {
+export function TablesTmc({ tables, loading, error, restaurantName, number, setNumber, nextNumber, area, setArea, seats, setSeats, areas, adding, onAdd, onArea, onSeats, onView, onRegenerate, onDelete }) {
   return (
     <div style={page}>
       <PageHead title="Tables & QR" sub={loading ? 'Loading tables…' : `${tables.length} tables, ${tables.filter((t) => t.status === 'occupied').length} in use`} />
@@ -21,6 +21,8 @@ export function TablesTmc({ tables, loading, error, restaurantName, number, setN
               <datalist id="table-areas">{areas.map((a) => <option key={a} value={a} />)}</datalist>
               <StaffButton type="submit" icon="add" disabled={adding} style={{ minHeight: 48 }}>{adding ? 'Adding…' : 'Add'}</StaffButton>
             </div>
+            <span style={{ fontWeight: 600, fontSize: 16 }}>Table type</span>
+            <TableTypePicker label="Type of the new table" value={seats} onChange={setSeats} />
             <span style={small}>Empty area means normal prices.</span>
           </form>
         </Panel>
@@ -40,6 +42,7 @@ export function TablesTmc({ tables, loading, error, restaurantName, number, setN
                 </div>
                 <Pill icon={busy ? 'eating' : 'yes'} color={busy ? AMBER : GREEN}>{busy ? 'In use' : 'Free'}</Pill>
               </div>
+              <TableTypePicker label={`Type of table ${t.tableNumber}`} value={t.seats} onChange={(n) => onSeats(t, n)} />
               <div style={{ ...col, alignItems: 'center', gap: 12, textAlign: 'center', borderRadius: 14, padding: '18px 14px', background: 'var(--side-bg, #1B1A17)', color: '#FFFFFF' }}>
                 <span style={{ fontWeight: 700, fontSize: 19 }}>{restaurantName}</span>
                 <img src={t.qrCodeUrl} alt={`QR for table ${t.tableNumber}`} style={{ width: 132, height: 132, padding: 8, borderRadius: 12, background: '#FFFFFF', display: 'block' }} />

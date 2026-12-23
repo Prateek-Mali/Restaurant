@@ -8,6 +8,8 @@ const tableSchema = new mongoose.Schema({
   status: { type: String, enum: ['available', 'occupied'], default: 'available' },
   // e.g. "AC hall", "Rooftop". Dishes can have a different price per area; empty = normal prices.
   area: { type: String, trim: true, maxlength: 30, default: '' },
+  // Table type: 2 = round, 4 = square, 6 = long. Only changes how it is drawn on the floor screen.
+  seats: { type: Number, enum: [2, 4, 6], default: 4 },
   createdAt: { type: Date, default: Date.now },
 });
 

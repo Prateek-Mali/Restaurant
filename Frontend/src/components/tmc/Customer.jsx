@@ -19,7 +19,7 @@ export const D = {
 // The design's button reset.
 export const bare = { font: 'inherit', border: 0, color: 'inherit', background: 'transparent', cursor: 'pointer', padding: 0, boxSizing: 'border-box' };
 
-const thumb = (url) => (url?.includes('Special:FilePath') && !url.includes('?') ? `${url}?width=480` : url);
+export const thumb = (url) => (url?.includes('Special:FilePath') && !url.includes('?') ? `${url}?width=480` : url);
 
 // Veg: green square with a dot. Non-veg: brown-red square with a triangle. 14 to 16.
 export function VegMarkNew({ isVeg, size = 14 }) {
