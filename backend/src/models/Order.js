@@ -31,7 +31,7 @@ const orderSchema = new mongoose.Schema(
     stockUsed: { type: Boolean, default: false },
     // Set when the cashier settles the bill. All orders of one bill share the number.
     billNo: { type: Number, default: null },
-    paidAt: { type: Date, default: undefined }, // empty on orders paid before the Bill record existed
+    paidAt: { type: Date, default: undefined }, // empty on orders paid before the bill book, until scripts/old-bills.js runs
     // Location check: how far the ordering phone was from the restaurant spot, and its GPS accuracy (metres).
     distanceM: { type: Number, default: undefined },
     gpsAccuracyM: { type: Number, default: undefined },

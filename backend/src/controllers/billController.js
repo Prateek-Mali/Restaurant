@@ -13,6 +13,7 @@ const { fail } = require('../utils/fail');
 const { httpError } = require('../utils/tenant');
 
 const PAGE = 30;
+const isId = (v) => /^[a-f\d]{24}$/.test(v);
 
 // India days (YYYY-MM-DD, both included) → a database range.
 function daysRange(from, to) {
@@ -32,14 +33,14 @@ function wanted({ no, from, to, table, mode, staff, show }) {
   return {
     ...((from || to) && { paidAt: daysRange(from, to) }),
     ...(table && { tableNumber: Number(table) }),
-    ...(mode && { payMode: String(mode) }),
+    ...(mode && { payMode: mode === 'none' ? null : String(mode) }),
     ...(staff && { settledBy: new mongoose.Types.ObjectId(String(staff)) }),
     ...(show === 'paid' && { cancelled: null }),
     ...(show === 'cancelled' && { cancelled: { $ne: null } }),
   };
 }
 
-const ZERO = { bills: 0, cancelled: 0, guests: 0, noGuests: 0, sales: 0, gst: 0, discount: 0, cash: 0, upi: 0, card: 0 };
+const ZERO = { bills: 0, cancelled: 0, guests: 0, noGuests: 0, sales: 0, gst: 0, discount: 0, cash: 0, upi: 0, card: 0, other: 0 };
 
 const rounded = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 100) / 100 : v]));
 
@@ -48,7 +49,7 @@ function addUp(_id) {
   const paid = { $eq: [{ $ifNull: ['$cancelled', null] }, null] };
   const sum = (value, when = paid) => ({ $sum: { $cond: [when, value, 0] } });
   const by = (mode) => sum('$payable', { $and: [paid, { $eq: ['$payMode', mode] }] });
-  return { $group: { _id, bills: sum(1), cancelled: sum(1, { $not: [paid] }), guests: sum({ $ifNull: ['$guests', 0] }), noGuests: sum({ $cond: [{ $gt: ['$guests', 0] }, 0, 1] }), first: { $min: '$billNo' }, last: { $max: '$billNo' }, sales: sum('$payable'), gst: sum({ $add: ['$cgst', '$sgst'] }), discount: sum('$discount'), cash: by('cash'), upi: by('upi'), card: by('card') } };
+  return { $group: { _id, bills: sum(1), cancelled: sum(1, { $not: [paid] }), guests: sum({ $ifNull: ['$guests', 0] }), noGuests: sum({ $cond: [{ $gt: ['$guests', 0] }, 0, 1] }), first: { $min: '$billNo' }, last: { $max: '$billNo' }, sales: sum('$payable'), gst: sum({ $add: ['$cgst', '$sgst'] }), discount: sum('$discount'), cash: by('cash'), upi: by('upi'), card: by('card'), other: sum('$payable', { $and: [paid, { $not: [{ $in: ['$payMode', ['cash', 'upi', 'card']] }] }] }) } }; // other: online, or not recorded on an old order
 }
 
 // Totals of all bills that match, not only the page on screen.
@@ -57,14 +58,15 @@ async function totalsOf(match) {
   return t ? rounded(t) : ZERO;
 }
 
-// GET /api/bills — admin. Newest first, 30 at a time; before = the last bill number already shown.
+// GET /api/bills — admin. Newest first, 30 at a time; before = the last bill already shown: its number, or its id when it has none (old ones, at the end).
 // The first page also brings the totals.
 async function listBills(req, res) {
   const match = { restaurant: req.restaurantId, ...wanted(req.query) };
-  const before = Number(req.query.before);
+  const before = String(req.query.before || '');
+  const older = isId(before) ? { billNo: null, _id: { $lt: before } } : Number(before) > 0 && { $or: [{ billNo: { $lt: Number(before) } }, { billNo: null }] };
   const [bills, totals] = await Promise.all([
-    Bill.find(before > 0 ? { $and: [match, { billNo: { $lt: before } }] } : match).sort({ billNo: -1 }).limit(PAGE + 1).lean(),
-    before > 0 ? undefined : totalsOf(match),
+    Bill.find(older ? { $and: [match, older] } : match).sort({ billNo: -1, _id: -1 }).limit(PAGE + 1).lean(),
+    older ? undefined : totalsOf(match),
   ]);
   res.json({ success: true, bills: bills.slice(0, PAGE), more: bills.length > PAGE, totals });
 }
@@ -136,7 +138,7 @@ const downloadCsv = (req, res) => {
   return sendBills(res, req.restaurantId, { range: daysRange(from, to), dishes: rows === 'dishes' });
 };
 
-// PATCH /api/bills/:billNo/cancel { reason, after } — admin. The bill stays, with its number, marked cancelled.
+// PATCH /api/bills/:billNo/cancel { reason, after } — admin. An old bill without a number: its id instead. The bill stays, with its number, marked cancelled.
 // after 'returned': the money was given back, its orders are cancelled, so every sales total leaves them out.
 // after 'again': its orders are unpaid again, to be billed with a new number.
 async function cancelBill(req, res) {
@@ -144,13 +146,13 @@ async function cancelBill(req, res) {
   const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 200) : '';
   if (reason.length < 3) return fail(res, 400, 'Write why you cancel this bill');
   if (!['returned', 'again'].includes(after)) return fail(res, 400, 'Pick what happens next: money returned, or bill again');
-  const which = { restaurant: req.restaurantId, billNo: Number(req.params.billNo) || 0 };
+  const which = { restaurant: req.restaurantId, ...(isId(req.params.billNo) ? { _id: req.params.billNo } : { billNo: Number(req.params.billNo) || 0 }) };
 
   const bill = await mongoose.connection.transaction(async (session) => {
     const cancelled = { at: new Date(), by: req.user._id, byName: req.user.name, reason, after };
     const done = await Bill.findOneAndUpdate({ ...which, cancelled: null }, { cancelled }, { new: true, session });
     if (!done) throw (await Bill.exists(which)) ? httpError(409, 'This bill is already cancelled') : httpError(404, 'Bill not found');
-    const paid = { _id: { $in: done.orders }, restaurant: req.restaurantId, status: 'paid', billNo: done.billNo };
+    const paid = { _id: { $in: done.orders }, restaurant: req.restaurantId, status: 'paid', billNo: done.billNo ?? null };
     if (after === 'again') {
       const table = await Table.findOneAndUpdate({ _id: done.table, restaurant: req.restaurantId }, { status: 'occupied' }, { session });
       if (!table) throw httpError(409, 'The table of this bill was deleted, so it can\'t be billed again. Choose "Money returned".');
@@ -166,7 +168,7 @@ async function cancelBill(req, res) {
     return done;
   });
 
-  await logAction(req, 'bill.cancel', `Bill ${bill.billNo}, Table ${bill.tableNumber}: ₹${bill.payable} cancelled, ${after === 'again' ? 'to bill again' : 'money returned'}. Reason: ${reason}`);
+  await logAction(req, 'bill.cancel', `Bill ${bill.billNo || 'without a number'}, Table ${bill.tableNumber ?? 'not recorded'}: ₹${bill.payable} cancelled, ${after === 'again' ? 'to bill again' : 'money returned'}. Reason: ${reason}`);
   getIO().to(kitchenRoom(req.restaurantId)).emit(PAYMENT_UPDATED, { cancelled: true });
   res.json({ success: true, bill });
 }

@@ -21,11 +21,12 @@ function year(back) {
 const DATES = [...PRESETS, year(0), year(1)];
 
 const cash = (gap) => (gap === undefined ? <span style={{ color: C.muted }}>Not counted</span> : Math.abs(gap) < 0.5 ? <span style={{ color: C.good }}>Correct</span> : <span style={{ color: gap < 0 ? C.accentInk : C.ink }}>{formatCurrency(Math.abs(gap))} {gap < 0 ? 'missing' : 'extra'}</span>);
-const COLUMNS = [
+const OTHER = 'Other or not recorded';
+const ALL_COLUMNS = [
   ['Bills', (d) => d.bills],
   ['Guests', (d) => d.guests || (d.bills ? 'Not recorded' : 0)],
   ['Bill numbers', (d) => (d.first ? (d.first === d.last ? no(d.first) : `${no(d.first)} to ${no(d.last)}`) : '')],
-  ...[['Sales', 'sales'], ['Discount', 'discount'], ['GST', 'gst'], ['Cash', 'cash'], ['UPI', 'upi'], ['Card', 'card']].map(([name, k]) => [name, (d) => formatCurrency(d[k])]),
+  ...[['Sales', 'sales'], ['Discount', 'discount'], ['GST', 'gst'], ['Cash', 'cash'], ['UPI', 'upi'], ['Card', 'card'], [OTHER, 'other']].map(([name, k]) => [name, (d) => formatCurrency(d[k])]),
   ['Cancelled bills', (d) => d.cancelled],
   ['Expenses', (d) => formatCurrency(d.expenses)],
   ['Cash check', (d) => (d.total ? '' : cash(d.cashGap))],
@@ -59,7 +60,8 @@ export function DayBook({ input }) {
   const download = (rows) => run(async () => saveFile(await billService.csv(from, to, rows), `${rows}-${from}-to-${to}.csv`), 'Could not download the file.', 'file');
 
   const days = data?.days || [];
-  const total = days.reduce((t, d) => { ['bills', 'guests', 'sales', 'discount', 'gst', 'cash', 'upi', 'card', 'cancelled', 'expenses'].forEach((k) => (t[k] = (t[k] || 0) + d[k])); return t; }, { total: true });
+  const total = days.reduce((t, d) => { ['bills', 'guests', 'sales', 'discount', 'gst', 'cash', 'upi', 'card', 'other', 'cancelled', 'expenses'].forEach((k) => (t[k] = (t[k] || 0) + d[k])); return t; }, { total: true });
+  const columns = ALL_COLUMNS.filter(([name]) => name !== OTHER || total.other > 0);
   const warn = data && [
     data.missingCount > 0 && `Bill ${data.missingCount === 1 ? 'number' : 'numbers'} missing: ${data.missing.map(no).join(', ')}${data.missingCount > data.missing.length ? ` and ${data.missingCount - data.missing.length} more` : ''}. Every number should have a bill, so check this.`,
     ...data.different.map((d) => `${dayName(d.day)}: bills say ${formatCurrency(d.bills)}, but paid orders say ${formatCurrency(d.sales)}. Check this day.`),
@@ -95,18 +97,18 @@ export function DayBook({ input }) {
           <Card key={d.day} style={{ padding: '12px 16px', marginBottom: 8, color: C.ink }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontWeight: 700, marginBottom: 6 }}><span>{d.total ? d.day : dayName(d.day)}</span><span>{formatCurrency(d.sales)}</span></div>
             <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: '1fr auto', gap: '3px 12px' }}>
-              {COLUMNS.filter(([name]) => name !== 'Sales').map(([name, get]) => [name, get(d)]).filter(([, v]) => v !== '').map(([name, v]) => [<dt key={name} style={quiet}>{name}</dt>, <dd key={`${name}v`} style={{ margin: 0, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{v}</dd>])}
+              {columns.filter(([name]) => name !== 'Sales').map(([name, get]) => [name, get(d)]).filter(([, v]) => v !== '').map(([name, v]) => [<dt key={name} style={quiet}>{name}</dt>, <dd key={`${name}v`} style={{ margin: 0, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{v}</dd>])}
             </dl>
           </Card>
         ))
       ) : (
         <Card style={{ padding: 0, overflowX: 'auto' }}>
           <table style={{ borderCollapse: 'collapse', width: '100%', color: C.ink, fontVariantNumeric: 'tabular-nums', fontSize: 'var(--fs-13, 13px)' }}>
-            <thead><tr>{['Day', ...COLUMNS.map(([name]) => name)].map((h, i) => <th key={h} scope="col" style={{ ...cell(i), color: C.muted, fontWeight: 600 }}>{h}</th>)}</tr></thead>
+            <thead><tr>{['Day', ...columns.map(([name]) => name)].map((h, i) => <th key={h} scope="col" style={{ ...cell(i), color: C.muted, fontWeight: 600 }}>{h}</th>)}</tr></thead>
             <tbody>
-              {days.map((d) => <tr key={d.day}><th scope="row" style={cell(0)}>{dayName(d.day)}</th>{COLUMNS.map(([name, get]) => <td key={name} style={cell(1)}>{get(d)}</td>)}</tr>)}
+              {days.map((d) => <tr key={d.day}><th scope="row" style={cell(0)}>{dayName(d.day)}</th>{columns.map(([name, get]) => <td key={name} style={cell(1)}>{get(d)}</td>)}</tr>)}
             </tbody>
-            <tfoot><tr><th scope="row" style={{ ...cell(0), fontWeight: 700 }}>Total</th>{COLUMNS.map(([name, get]) => <td key={name} style={{ ...cell(1), fontWeight: 700 }}>{get(total)}</td>)}</tr></tfoot>
+            <tfoot><tr><th scope="row" style={{ ...cell(0), fontWeight: 700 }}>Total</th>{columns.map(([name, get]) => <td key={name} style={{ ...cell(1), fontWeight: 700 }}>{get(total)}</td>)}</tr></tfoot>
           </table>
         </Card>
       ))}

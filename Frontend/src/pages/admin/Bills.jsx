@@ -13,7 +13,9 @@ const MODE = { cash: 'Cash', upi: 'UPI', card: 'Card' };
 const AFTER = { returned: 'Money returned', again: 'Billed again' };
 const DATES = { today: ['Today', 0, 0], yesterday: ['Yesterday', 1, 1], week: ['Last 7 days', 6, 0], month: ['Last 30 days', 29, 0], all: ['All dates'], pick: ['Pick dates'] };
 const SHOW = { '': 'All bills', paid: 'Only paid', cancelled: 'Only cancelled' };
-const no = (b) => String(b.billNo).padStart(4, '0');
+const no = (b) => (b.billNo ? String(b.billNo).padStart(4, '0') : 'without a number');
+const tableOf = (b) => (b.tableNumber === undefined ? 'Table not recorded' : `Table ${b.tableNumber}`);
+const modeOf = (b) => MODE[b.payMode] || b.payMode || 'Payment mode not recorded';
 const when = (d) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const quiet = { color: C.muted, fontSize: 'var(--fs-13, 13px)' };
 const input = { font: 'inherit', fontSize: 16, color: C.ink, minHeight: 44, width: '100%', boxSizing: 'border-box', padding: '0 10px', borderRadius: 10, border: `1.5px solid ${C.line}`, background: '#FFFFFF' };
@@ -78,11 +80,12 @@ function BillList() {
   );
   const t = totals;
   const numbers = t && !typed && state !== 'failed' && [
-    ['Bills', t.bills, t.cancelled && `${t.cancelled} cancelled, not added`],
+    ['Bills', t.bills, t.cancelled > 0 && `${t.cancelled} cancelled, not added`],
     ['Guests', t.guests || 'Not recorded', t.guests > 0 && t.noGuests > 0 && `Not recorded on ${t.noGuests} ${t.noGuests === 1 ? 'bill' : 'bills'}`],
     ['Sales', formatCurrency(t.sales)], ['GST in sales', formatCurrency(t.gst)], ['Discount', formatCurrency(t.discount)],
     ['Cash', formatCurrency(t.cash)], ['UPI', formatCurrency(t.upi)], ['Card', formatCurrency(t.card)],
-  ];
+    t.other > 0 && ['Other or not recorded', formatCurrency(t.other)],
+  ].filter(Boolean);
 
   return (
     <div>
@@ -92,7 +95,7 @@ function BillList() {
         {f.dates === 'pick' && !typed && <input type="date" aria-label="From" required max={f.to} value={f.from} onChange={(e) => e.target.value && set('from')(e)} style={input} />}
         {f.dates === 'pick' && !typed && <input type="date" aria-label="To" required min={f.from} value={f.to} onChange={(e) => e.target.value && set('to')(e)} style={input} />}
         {pick('Table', 'table', [['', 'All tables'], ...options.tables.map((n) => [n, `Table ${n}`])])}
-        {pick('Paid by', 'mode', [['', 'All payments'], ...Object.entries(MODE)])}
+        {pick('Paid by', 'mode', [['', 'All payments'], ...Object.entries(MODE), ['none', 'Not recorded']])}
         {pick('Staff', 'staff', [['', 'All staff'], ...options.staff.map((s) => [s._id, s.name])])}
         {pick('Paid or cancelled', 'show', Object.entries(SHOW))}
       </div>
@@ -112,17 +115,17 @@ function BillList() {
         {bills.map((b, i) => (
           <button key={b._id} type="button" onClick={() => setOpen(b)} style={{ font: 'inherit', textAlign: 'left', width: '100%', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 16, padding: '12px 0', border: 0, borderTop: i ? `1px solid ${C.line}` : 0, color: C.ink }}>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: 'block', fontWeight: 700 }}>Bill {no(b)}, Table {b.tableNumber}</span>
-              <span style={{ ...quiet, display: 'block' }}>{when(b.paidAt)}, {MODE[b.payMode] || b.payMode}{b.settledByName ? `, ${b.settledByName}` : ''}</span>
+              <span style={{ display: 'block', fontWeight: 700 }}>Bill {no(b)}, {tableOf(b)}</span>
+              <span style={{ ...quiet, display: 'block' }}>{when(b.paidAt)}, {modeOf(b)}{b.settledByName ? `, ${b.settledByName}` : ''}{b.fromOldOrders ? '. Made from old orders' : ''}</span>
               {b.cancelled && <span style={{ display: 'block', color: C.accentInk, fontSize: 'var(--fs-13, 13px)', overflowWrap: 'anywhere' }}><b>Cancelled</b>: {b.cancelled.reason}</span>}
             </span>
             <span style={{ fontWeight: 700, textDecoration: b.cancelled ? 'line-through' : 'none' }}>{formatCurrency(b.payable)}</span>
           </button>
         ))}
         {state === 'loading' && <div style={{ ...quiet, padding: '14px 0' }}>Loading…</div>}
-        {state === 'failed' && <Problem onRetry={() => load(bills.at(-1)?.billNo)}>Could not load the bills. Check the internet and try again.</Problem>}
+        {state === 'failed' && <Problem onRetry={() => load(bills.at(-1))}>Could not load the bills. Check the internet and try again.</Problem>}
       </Card>
-      {state === 'ready' && more && <Btn style={{ marginTop: 14, minHeight: 44 }} onClick={() => load(bills.at(-1).billNo)}>Show older bills</Btn>}
+      {state === 'ready' && more && <Btn style={{ marginTop: 14, minHeight: 44 }} onClick={() => load(bills.at(-1))}>Show older bills</Btn>}
       {open && <OneBill bill={open} onClose={() => setOpen(null)} onCancelled={() => { setOpen(null); load(); }} />}
     </div>
   );
@@ -135,12 +138,13 @@ function OneBill({ bill, onClose, onCancelled }) {
   const c = bill.cancelled;
   const paper = { ...bill, restaurant: bill.seller, date: bill.paidAt };
   const facts = [
-    ['First order', when(bill.orderedAt)], ['Paid', when(bill.paidAt)], ['Guests', bill.guests || 'Not recorded'], ['Settled by', bill.settledByName || 'Not recorded'],
+    ['First order', when(bill.orderedAt)], ['Paid', bill.fromOldOrders ? 'Time not recorded' : when(bill.paidAt)], ['Paid by', modeOf(bill)], ['Guests', bill.guests || 'Not recorded'], ['Settled by', bill.settledByName || 'Not recorded'],
     bill.offlineNo && ['Number on paper bill', bill.offlineNo], bill.printedTotal !== undefined && ['Total on paper bill', formatCurrency(bill.printedTotal)],
     c && ['Cancelled', `${when(c.at)}, ${c.byName}`], c && ['After that', AFTER[c.after]], c && ['Reason', c.reason],
   ].filter(Boolean);
   return (
     <Modal title={`Bill ${no(bill)}`} onClose={onClose} width={400}>
+      {bill.fromOldOrders && <div style={{ ...quiet, marginBottom: 12 }}>Made from old orders. The restaurant's name, address and GSTIN were copied when this record was made, so they may have been different on that day.</div>}
       <dl style={{ margin: '0 0 16px', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 16px', color: C.ink }}>
         {facts.map(([k, v]) => [<dt key={k} style={quiet}>{k}</dt>, <dd key={`${k}v`} style={{ margin: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>{v}</dd>])}
       </dl>
@@ -166,7 +170,7 @@ function CancelBill({ bill, onClose, onDone }) {
     setBusy(true);
     setError('');
     try {
-      onDone(await billService.cancel(bill.billNo, { reason, after }));
+      onDone(await billService.cancel(bill, { reason, after }));
     } catch (err) {
       setError(apiMessage(err, 'Could not cancel the bill. Check the internet and try again.'));
       setBusy(false);
@@ -183,7 +187,7 @@ function CancelBill({ bill, onClose, onDone }) {
     <Modal title={`Cancel bill ${no(bill)}, ${formatCurrency(bill.payable)}?`} onClose={busy ? undefined : onClose}>
       <form onSubmit={submit}>
         {choice('returned', 'Money returned', 'You gave the money back. The bill leaves your sales.')}
-        {choice('again', 'Bill again', `The bill was wrong. Its orders go back to Payments, Table ${bill.tableNumber}, and get a new bill number.`)}
+        {choice('again', 'Bill again', `The bill was wrong. Its orders go back to Payments, ${tableOf(bill)}, and get a new bill number.`)}
         <Field label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="Wrong table" />
         <div style={{ ...quiet, marginBottom: 12 }}>This can't be undone. The bill stays in the list as Cancelled.</div>
         <ErrorText>{error}</ErrorText>

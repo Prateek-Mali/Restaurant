@@ -19,10 +19,10 @@ export function BillPrint({ bill, mark }) {
         {r.gstin && <div>GSTIN: {r.gstin}</div>}
         {r.fssai && <div>FSSAI: {r.fssai}</div>}
         <div style={{ fontWeight: 700, marginTop: 4 }}>
-          {r.gstin ? 'Tax Invoice' : 'Bill'} No. {bill.billNo}
+          {r.gstin ? 'Tax Invoice' : 'Bill'}{bill.billNo ? ` No. ${bill.billNo}` : ''}
         </div>
         <div>
-          Table {bill.tableNumber}{bill.area ? ` · ${bill.area}` : ''} · {new Date(bill.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+          {bill.tableNumber === undefined ? '' : `Table ${bill.tableNumber}`}{bill.area ? ` · ${bill.area}` : ''}{bill.tableNumber === undefined ? '' : ' · '}{new Date(bill.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
         </div>
       </div>
       {bill.items.map((it, i) => (

@@ -7,7 +7,7 @@ const cell = (v) => `"${String(typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ?
 const dishes = (items) => items.map((i) => `${i.quantity} x ${i.name} @ ${i.price}`).join('; ');
 
 const COLUMNS = [
-  ['Bill no', (b) => b.billNo], ['Status', (b) => b.status || (b.cancelled ? 'Cancelled' : 'Paid')], ['Paid at', (b) => time(b.paidAt)], ['Ordered at', (b) => time(b.orderedAt)],
+  ['Bill no', (b) => b.billNo], ['Status', (b) => (b.cancelled ? 'Cancelled' : b.fromOldOrders ? 'Paid, from an old order' : 'Paid')], ['Paid at', (b) => (b.fromOldOrders ? '' : time(b.paidAt))], ['Ordered at', (b) => time(b.orderedAt)],
   ['Table', (b) => b.tableNumber], ['Area', (b) => b.area], ['Guests', (b) => b.guests], ['Dishes', (b) => dishes(b.items)],
   ['Total', (b) => b.totalAmount], ['Discount', (b) => b.discount], ['Paid amount', (b) => b.payable], ['Taxable', (b) => b.taxable], ['CGST', (b) => b.cgst], ['SGST', (b) => b.sgst],
   ['Pay mode', (b) => b.payMode], ['Settled by', (b) => b.settledByName], ['Paper bill no', (b) => b.offlineNo], ['Total on paper bill', (b) => b.printedTotal],
@@ -23,9 +23,9 @@ const DISH_COLUMNS = [
   ...pick('Pay mode', 'Settled by'),
 ];
 
-// Orders paid before the bill book existed have no Bill, so they are written from the order itself.
+// Orders paid before the bill book existed have no Bill until scripts/old-bills.js makes it, so they are written from the order itself.
 const oldPaid = (restaurant) => ({ restaurant, status: 'paid', paidAt: { $exists: false } });
-const oldRow = (o) => ({ billNo: o.billNo, status: 'Paid, from an old order', orderedAt: o.createdAt, tableNumber: o.table?.tableNumber, area: o.table?.area, items: o.items, totalAmount: o.totalAmount, discount: o.discount || 0, payable: o.totalAmount - (o.discount || 0), payMode: o.payMode, settledByName: o.settledByName, offlineNo: o.offlineNo });
+const oldRow = (o) => ({ billNo: o.billNo, fromOldOrders: true, orderedAt: o.createdAt, tableNumber: o.table?.tableNumber, area: o.table?.area, items: o.items, totalAmount: o.totalAmount, discount: o.discount || 0, payable: o.totalAmount - (o.discount || 0), payMode: o.payMode, settledByName: o.settledByName, offlineNo: o.offlineNo });
 
 // How much there is to save. A cancelled bill counts twice, so a cancel after the download shows too.
 async function billsToSave(restaurant) {
@@ -69,4 +69,4 @@ async function sendBills(res, restaurant, { done, ...options } = {}) {
   }
 }
 
-module.exports = { billsToSave, sendBills };
+module.exports = { billsToSave, oldPaid, sendBills };

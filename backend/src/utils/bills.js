@@ -43,13 +43,16 @@ function saveBill({ restaurantId, user, table, discount, payMode, paidAt = new D
         clientId,
         offlineNo: offlineNo || undefined,
         printedTotal: Number.isFinite(printedTotal) && Math.abs(printedTotal - payable) >= 0.01 ? printedTotal : undefined,
-        seller: { name: seller.name, address: seller.address || undefined, gstin: seller.gstin || undefined, fssai: seller.fssai || undefined, logoUrl: seller.logoUrl || undefined },
+        seller: sellerOf(seller),
       }],
       { session }
     );
     return bill;
   });
 }
+
+// The restaurant's details, copied on the bill.
+const sellerOf = (r) => ({ name: r.name, address: r.address || undefined, gstin: r.gstin || undefined, fssai: r.fssai || undefined, logoUrl: r.logoUrl || undefined });
 
 // Guests are optional, and a wrong number never stops a payment: it is just left out.
 const guestsOf = (n) => (Number.isInteger(n) && n >= 1 && n <= 500 ? n : undefined);
@@ -60,4 +63,4 @@ function madeAtOf(value, now = new Date()) {
   return t > now - 7 * 864e5 && t <= now ? t : now;
 }
 
-module.exports = { saveBill, madeAtOf };
+module.exports = { saveBill, madeAtOf, gstOf, round, sellerOf };

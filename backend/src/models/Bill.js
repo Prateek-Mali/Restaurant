@@ -1,15 +1,21 @@
 const mongoose = require('mongoose');
 
 // The permanent record of one paid bill: a full copy, so later changes to the menu, the tables
-// or the restaurant never change it. Made only by saveBill (utils/bills.js), together with its orders.
+// or the restaurant never change it. Made by saveBill (utils/bills.js), together with its orders.
+// fromOldOrders: made later by scripts/old-bills.js, with the restaurant's details of that day; what the
+// old orders did not record is empty here.
 const text = { type: String, default: undefined };
 const money = { type: Number, required: true, min: 0 };
+
+const isNew = function isNew() { return !this.fromOldOrders; };
 
 const billSchema = new mongoose.Schema(
   {
     restaurant: { type: mongoose.Schema.Types.ObjectId, ref: 'Restaurant', required: true },
-    billNo: { type: Number, required: true },
-    paidAt: { type: Date, required: true }, // when the customer paid; a bill made without internet keeps its own time
+    fromOldOrders: { type: Boolean, default: undefined },
+    billNo: { type: Number, required: isNew },
+    paidAt: { type: Date, required: true }, // when the customer paid; a bill made without internet keeps its own time.
+    // fromOldOrders: the time of the last order, as the time of payment was not saved
     orderedAt: { type: Date, required: true }, // the first order on the bill
     table: { type: mongoose.Schema.Types.ObjectId, ref: 'Table' },
     tableNumber: mongoose.Schema.Types.Mixed, // as it was on that day
@@ -22,7 +28,7 @@ const billSchema = new mongoose.Schema(
     taxable: money, // payable = taxable + cgst + sgst
     cgst: money,
     sgst: money,
-    payMode: { type: String, required: true },
+    payMode: { type: String, required: isNew },
     settledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     settledByName: text,
     orders: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Order' }],
@@ -40,7 +46,7 @@ const billSchema = new mongoose.Schema(
   { timestamps: { createdAt: true, updatedAt: false } }
 );
 
-billSchema.index({ restaurant: 1, billNo: 1 }, { unique: true });
+billSchema.index({ restaurant: 1, billNo: 1 }, { unique: true, partialFilterExpression: { billNo: { $type: 'number' } } });
 billSchema.index({ restaurant: 1, clientId: 1 }, { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } });
 billSchema.index({ restaurant: 1, paidAt: -1 });
 
