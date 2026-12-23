@@ -131,12 +131,17 @@ async function publicRequest(req, res) {
   const waiting = await Reservation.countDocuments({ restaurant: r._id, status: 'requested', createdAt: { $gte: new Date(now - DAY) } });
   if (waiting >= 100) return fail(res, 429, 'Too many booking requests today. Please call the restaurant.');
 
+  // No table picked: give the smallest free one that fits. None fits or none free: staff choose.
+  const held = (await heldTables(r._id, when)).map(String);
   let chosen = null;
-  if (table !== undefined) {
+  if (table === undefined) {
+    const fits = await Table.find({ restaurant: r._id }).sort({ tableNumber: 1 });
+    chosen = fits.filter((t) => (t.seats || 4) >= people && !held.includes(String(t._id))).sort((a, b) => (a.seats || 4) - (b.seats || 4))[0] || null;
+  } else {
     chosen = Number.isInteger(table) && (await Table.findOne({ restaurant: r._id, tableNumber: table }));
     if (!chosen) return fail(res, 400, 'Table not found. Choose another table.');
     if ((chosen.seats || 4) < people) return fail(res, 400, 'That table is too small. Choose another table.');
-    if ((await heldTables(r._id, when)).some((id) => id.equals(chosen._id))) return fail(res, 409, 'That table was just taken. Choose another table.');
+    if (held.includes(String(chosen._id))) return fail(res, 409, 'That table was just taken. Choose another table.');
   }
 
   const booking = await Reservation.create({ restaurant: r._id, name, phone, people, at: when, table: chosen?._id || null, note: note || '', status: 'requested', source: 'online', by: 'Online' });
