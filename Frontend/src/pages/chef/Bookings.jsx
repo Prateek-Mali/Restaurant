@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useSocket } from '../../hooks/useSocket';
 import { useIsNew } from '../../hooks/useLook';
 import { BookingsTmc } from '../admin/BookingsTmc';
+import { OnOff } from '../../components/admin/Classic';
 
 // Calendar of table bookings.
 // Day view: one column per table (plus "Any table"). Week view: one column per day.
@@ -21,11 +22,7 @@ const addDays = (d, n) => {
   x.setDate(x.getDate() + n);
   return x;
 };
-const midnight = (d) => {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
-};
+const midnight = (d) => new Date(new Date(d).setHours(0, 0, 0, 0));
 const clock = (d) => new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const hourLabel = (h) => (h === 12 ? 'Noon' : h === 24 ? '12 AM' : h > 12 ? `${h - 12} PM` : `${h} AM`);
 const minutesOf = (d) => new Date(d).getHours() * 60 + new Date(d).getMinutes();
@@ -40,6 +37,11 @@ const COLORS = {
 const input = { padding: '9px 11px', borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-14, 14px)', background: '#fff', fontFamily: 'inherit', color: 'var(--text, #111111)', boxSizing: 'border-box' };
 const pill = (active) => ({ border: 0, padding: '7px 16px', borderRadius: 8, fontWeight: 700, fontSize: 'var(--fs-13-5, 13.5px)', cursor: 'pointer', fontFamily: 'inherit', background: active ? '#fff' : 'transparent', color: active ? 'var(--text, #111111)' : 'var(--muted, #6B7280)', boxShadow: active ? '0 1px 3px rgba(0,0,0,0.12)' : 'none' });
 const smallBtn = { ...input, padding: '7px 12px', fontSize: 'var(--fs-13, 13px)', fontWeight: 700, cursor: 'pointer' };
+const solidBtn = (background) => ({ ...smallBtn, background, color: '#fff', border: 0 });
+const DARK = 'var(--text, #111111)';
+const muted = { color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-13, 13px)' };
+const redText = { color: 'var(--accent-dark, #B91C1C)', fontSize: 'var(--fs-13, 13px)', fontWeight: 600 };
+const cut = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
 
 // Side-by-side lanes for bookings that overlap in one column.
 function lanes(list) {
@@ -84,15 +86,7 @@ function OnlineSwitch({ restaurantId }) {
           </button>
         </div>
       )}
-      <div
-        onClick={async () => setOn(await reservationService.setOnline(!on))}
-        role="switch"
-        aria-checked={on}
-        aria-label="Online booking"
-        style={{ width: 44, height: 24, borderRadius: 999, background: on ? 'var(--green, #15803D)' : 'var(--border, #E5E7EB)', display: 'flex', alignItems: 'center', justifyContent: on ? 'flex-end' : 'flex-start', padding: 2, cursor: 'pointer', boxSizing: 'border-box', flexShrink: 0 }}
-      >
-        <div style={{ width: 20, height: 20, borderRadius: 999, background: '#fff' }} />
-      </div>
+      <OnOff on={on} onClick={async () => setOn(await reservationService.setOnline(!on))} size={44} aria-label="Online booking" />
     </div>
   );
 }
@@ -111,13 +105,12 @@ export function Bookings() {
   const [now, setNow] = useState(new Date());
   const scroller = useRef(null);
 
-  const first = view === 'day' ? day : addDays(day, -day.getDay());
-  const days = view === 'day' ? [day] : [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(first, i));
+  const days = view === 'day' ? [day] : [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(day, i - day.getDay()));
   const key = `${view}${ymd(day)}`;
 
   async function load() {
     try {
-      const [l, q] = await Promise.all([reservationService.getRange(ymd(days[0]), ymd(days[days.length - 1])), reservationService.getRequests()]);
+      const [l, q] = await Promise.all([reservationService.getRange(ymd(days[0]), ymd(days.at(-1))), reservationService.getRequests()]);
       setList(l);
       setRequests(q);
     } catch {
@@ -172,21 +165,26 @@ export function Bookings() {
       : days.map((d) => ({ key: ymd(d), title: d.toLocaleDateString([], { weekday: 'short' }), num: d.getDate(), date: d, table: '', match: (r) => ymd(new Date(r.at)) === ymd(d) }));
 
   const today = ymd(now);
-  const nowTop = ((minutesOf(now) - START * 60) / 60) * HOUR;
+  const topOf = (d) => ((minutesOf(d) - START * 60) / 60) * HOUR; // px from the top of the calendar
+  const nowTop = topOf(now);
+  const nowShown = nowTop >= 0 && nowTop <= (END - START) * HOUR;
+
+  // Open the side panel: { r: booking } or { add: form }.
+  function open(next) {
+    setError('');
+    setPanel(next);
+  }
+  const openForm = (date, time, table) => open({ add: { name: '', phone: '', people: 2, date: ymd(date), time, table, note: '' } });
+  const openNew = () => openForm(day, '20:00', '');
 
   // Add a booking at this minute of the day (rounded to the half hour).
   function openAddAt(col, minute) {
     const mins = Math.min(END * 60 - 30, Math.round(minute / 30) * 30);
     const time = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
-    setError('');
-    setPanel({ add: { name: '', phone: '', people: 2, date: ymd(col.date), time, table: col.table, note: '' } });
+    openForm(col.date, time, col.table);
   }
 
   const openAdd = (col, e) => openAddAt(col, START * 60 + ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR) * 60);
-  function openNew() {
-    setError('');
-    setPanel({ add: { name: '', phone: '', people: 2, date: ymd(day), time: '20:00', table: '', note: '' } });
-  }
 
   if (isNew)
     return (
@@ -195,7 +193,7 @@ export function Bookings() {
         restaurantId={user?.role === 'admin' && user.restaurant?.id}
         isToday={(d) => ymd(d) === today}
         selected={panel?.r}
-        onSelect={(r) => { setError(''); setPanel({ r }); }}
+        onSelect={(r) => open({ r })}
         onAddAt={openAddAt}
         onNew={openNew}
         onSave={save}
@@ -221,7 +219,7 @@ export function Bookings() {
                 </span>
                 <a href={`tel:${r.phone}`} style={{ color: 'var(--accent, #DC2626)', fontWeight: 600 }}>{r.phone}</a>
                 <span style={{ flex: 1 }} />
-                <button onClick={() => save({ status: 'booked' }, r._id)} style={{ ...smallBtn, background: 'var(--text, #111111)', color: '#fff', border: 0 }}>Confirm</button>
+                <button onClick={() => save({ status: 'booked' }, r._id)} style={solidBtn(DARK)}>Confirm</button>
                 <button onClick={() => save({ status: 'cancelled' }, r._id)} style={smallBtn}>Reject</button>
               </div>
             ))}
@@ -245,12 +243,7 @@ export function Bookings() {
           <button aria-label="Next" onClick={() => setDay(addDays(day, view === 'day' ? 1 : 7))} style={smallBtn}>›</button>
         </div>
         <input type="date" aria-label="Go to date" value={ymd(day)} onChange={(e) => e.target.value && setDay(midnight(new Date(`${e.target.value}T00:00`)))} style={input} />
-        <button
-          onClick={openNew}
-          style={{ ...smallBtn, background: 'var(--accent, #DC2626)', color: '#fff', border: 0, padding: '9px 14px' }}
-        >
-          + New booking
-        </button>
+        <button onClick={openNew} style={{ ...solidBtn('var(--accent, #DC2626)'), padding: '9px 14px' }}>+ New booking</button>
       </div>
 
       {/* Calendar grid */}
@@ -265,7 +258,7 @@ export function Bookings() {
                   {hourLabel(START + i)}
                 </div>
               ))}
-              {days.some((d) => ymd(d) === today) && nowTop >= 0 && nowTop <= (END - START) * HOUR && (
+              {days.some((d) => ymd(d) === today) && nowShown && (
                 <div style={{ position: 'absolute', top: nowTop - 7, right: 6, fontSize: 'var(--fs-11, 11px)', fontWeight: 800, color: '#E5483B', background: '#fff' }}>{clock(now)}</div>
               )}
             </div>
@@ -294,23 +287,21 @@ export function Bookings() {
                   title="Tap to add a booking here"
                   style={{ position: 'relative', height: (END - START) * HOUR, cursor: 'copy', background: `repeating-linear-gradient(to bottom, #F3F4F6 0, #F3F4F6 1px, transparent 1px, transparent ${HOUR}px)` }}
                 >
-                  {isToday && nowTop >= 0 && nowTop <= (END - START) * HOUR && (
+                  {isToday && nowShown && (
                     <div style={{ position: 'absolute', left: 0, right: 0, top: nowTop, height: 2, background: '#E5483B', zIndex: 1, pointerEvents: 'none' }} />
                   )}
                   {items.map(({ r, lane, of }) => {
                     const c = COLORS[r.status];
-                    const top = Math.max(0, ((minutesOf(r.at) - START * 60) / 60) * HOUR);
                     return (
                       <div
                         key={r._id}
                         onClick={(e) => {
                           e.stopPropagation();
-                          setError('');
-                          setPanel({ r });
+                          open({ r });
                         }}
                         style={{
                           position: 'absolute',
-                          top: top + 1,
+                          top: Math.max(0, topOf(r.at)) + 1,
                           height: (LENGTH / 60) * HOUR - 3,
                           left: `calc(${(lane / of) * 100}% + 3px)`,
                           width: `calc(${100 / of}% - 6px)`,
@@ -327,8 +318,8 @@ export function Bookings() {
                           textDecoration: r.status === 'cancelled' ? 'line-through' : 'none',
                         }}
                       >
-                        <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</div>
-                        <div style={{ fontSize: 'var(--fs-11-5, 11.5px)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 800, ...cut }}>{r.name}</div>
+                        <div style={{ fontSize: 'var(--fs-11-5, 11.5px)', ...cut }}>
                           {clock(r.at)} · {r.people}p{view === 'week' && r.table ? ` · T${r.table.tableNumber}` : ''}
                         </div>
                         <div style={{ fontSize: 'var(--fs-10-5, 10.5px)', fontWeight: 700, opacity: 0.85 }}>{c.label}{r.source === 'online' ? ' · online' : ''}</div>
@@ -341,8 +332,8 @@ export function Bookings() {
           })}
         </div>
       </div>
-      {list === null && <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-13, 13px)', marginTop: 8 }}>Loading…</div>}
-      {list && view === 'day' && tables.length === 0 && <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-13, 13px)', marginTop: 8 }}>No tables yet. The admin adds them under Manage Tables.</div>}
+      {list === null && <div style={{ ...muted, marginTop: 8 }}>Loading…</div>}
+      {list && view === 'day' && tables.length === 0 && <div style={{ ...muted, marginTop: 8 }}>No tables yet. The admin adds them under Manage Tables.</div>}
 
       {panel && <Panel key={panel.r?._id || 'add'} panel={panel} tables={tables} error={error} onClose={() => setPanel(null)} onSave={save} />}
     </div>
@@ -387,10 +378,10 @@ function Panel({ panel, tables, error, onClose, onSave }) {
             </div>
             {tableSelect(form.table, set('table'))}
             <input maxLength={200} placeholder="Note (birthday, high chair…)" value={form.note} onChange={set('note')} style={input} />
-            {error && <div style={{ color: 'var(--accent-dark, #B91C1C)', fontSize: 'var(--fs-13, 13px)', fontWeight: 600 }}>{error}</div>}
+            {error && <div style={redText}>{error}</div>}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button type="button" onClick={onClose} style={smallBtn}>Close</button>
-              <button type="submit" style={{ ...smallBtn, background: 'var(--text, #111111)', color: '#fff', border: 0 }}>Save booking</button>
+              <button type="submit" style={solidBtn(DARK)}>Save booking</button>
             </div>
           </form>
         ) : (
@@ -411,17 +402,17 @@ function Panel({ panel, tables, error, onClose, onSave }) {
             <div style={{ fontSize: 'var(--fs-12, 12px)', color: 'var(--muted, #6B7280)' }}>{r.source === 'online' ? 'Booked online by the customer' : `Taken by ${r.by || 'staff'}`}</div>
             <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 700, color: 'var(--muted, #6B7280)', marginTop: 4 }}>Table</div>
             {tableSelect(r.table?._id || '', (e) => onSave({ table: e.target.value || null }, r._id))}
-            {error && <div style={{ color: 'var(--accent-dark, #B91C1C)', fontSize: 'var(--fs-13, 13px)', fontWeight: 600 }}>{error}</div>}
+            {error && <div style={redText}>{error}</div>}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
               {r.status === 'requested' && (
                 <>
-                  <button onClick={() => onSave({ status: 'booked' }, r._id)} style={{ ...smallBtn, background: 'var(--text, #111111)', color: '#fff', border: 0 }}>Confirm</button>
+                  <button onClick={() => onSave({ status: 'booked' }, r._id)} style={solidBtn(DARK)}>Confirm</button>
                   <button onClick={() => onSave({ status: 'cancelled' }, r._id)} style={smallBtn}>Reject</button>
                 </>
               )}
               {r.status === 'booked' && (
                 <>
-                  <button onClick={() => onSave({ status: 'seated' }, r._id)} style={{ ...smallBtn, background: 'var(--green, #15803D)', color: '#fff', border: 0 }}>Seated</button>
+                  <button onClick={() => onSave({ status: 'seated' }, r._id)} style={solidBtn('var(--green, #15803D)')}>Seated</button>
                   <button onClick={() => onSave({ status: 'noshow' }, r._id)} style={smallBtn}>No-show</button>
                   <button onClick={() => onSave({ status: 'cancelled' }, r._id)} style={smallBtn}>Cancel</button>
                 </>

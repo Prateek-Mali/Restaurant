@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import tableService from '../../services/tableService';
 import { useIsNew } from '../../hooks/useLook';
 import { Switch } from '../tmc/Staff';
+import { OnOff } from './Classic';
 import { IconBox, Panel, col, small } from '../tmc/Admin';
 
 // Lets the admin or a waiter pause customer QR ordering. Staff can still take orders.
@@ -41,14 +42,7 @@ export function QrOrderingSwitch() {
           {on ? 'Customers can order from their phone.' : 'Customers see the menu but must ask a waiter. Staff can still order.'}
         </div>
       </div>
-      <div
-        onClick={flip}
-        role="switch"
-        aria-checked={on}
-        style={{ width: 44, height: 24, borderRadius: 999, background: on ? 'var(--green, #15803D)' : 'var(--border, #E5E7EB)', display: 'flex', alignItems: 'center', justifyContent: on ? 'flex-end' : 'flex-start', padding: 2, cursor: 'pointer', boxSizing: 'border-box', flexShrink: 0 }}
-      >
-        <div style={{ width: 20, height: 20, borderRadius: 999, background: '#fff' }} />
-      </div>
+      <OnOff on={on} onClick={flip} size={44} />
     </div>
   );
 }
