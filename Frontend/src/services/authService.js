@@ -5,6 +5,11 @@ async function login(email, password) {
   return data;
 }
 
+async function openOutlet(id) {
+  const { data } = await api.post('/auth/outlet', { id });
+  return data;
+}
+
 async function getMe() {
   const { data } = await api.get('/auth/me');
   return data.user;
@@ -43,4 +48,4 @@ async function resetPassword(token, password) {
   return data.message;
 }
 
-export default { forgotPassword, resetPassword, login, getMe, updateMe, getAllStaff, registerStaff, toggleStaffActive, deleteStaff };
+export default { openOutlet, forgotPassword, resetPassword, login, getMe, updateMe, getAllStaff, registerStaff, toggleStaffActive, deleteStaff };

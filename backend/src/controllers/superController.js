@@ -162,6 +162,13 @@ async function deleteRestaurant(req, res) {
     throw httpError(400, 'Type the restaurant name exactly to confirm deletion');
   }
 
+  // An owner of several outlets keeps their login: move it to another outlet, then unlink this one.
+  for (const owner of await User.find({ restaurant: restaurant._id, role: 'admin', 'outlets.1': { $exists: true } })) {
+    owner.restaurant = owner.outlets.find((o) => !o.equals(restaurant._id));
+    await owner.save();
+  }
+  await User.updateMany({ outlets: restaurant._id }, { $pull: { outlets: restaurant._id } });
+
   const filter = { restaurant: restaurant._id };
   await Promise.all([
     Order.deleteMany(filter),
@@ -201,7 +208,7 @@ async function findStaff(req) {
 // turn a login on or off. Body: { password?, active? }.
 async function updateStaff(req, res) {
   const user = await findStaff(req);
-  const { password, active, name, email, role } = req.body;
+  const { password, active, name, email, role, outlets } = req.body;
   if (name !== undefined) {
     if (typeof name !== 'string' || !name.trim()) throw httpError(400, 'Enter a name');
     user.name = name.trim();
@@ -215,6 +222,11 @@ async function updateStaff(req, res) {
   if (role !== undefined) {
     if (!['admin', 'chef', 'waiter', 'cashier'].includes(role)) throw httpError(400, 'Pick a role');
     user.role = role;
+  }
+  if (outlets !== undefined || user.role !== 'admin') {
+    const others = user.role === 'admin' && Array.isArray(outlets) ? [...new Set(outlets.map(String))].filter((o) => o !== String(user.restaurant)) : [];
+    if (others.some((o) => !mongoose.isValidObjectId(o)) || (await Restaurant.countDocuments({ _id: { $in: others } })) !== others.length) throw httpError(400, 'One of these restaurants does not exist');
+    user.outlets = others.length ? [user.restaurant, ...others] : [];
   }
   if (password !== undefined) {
     if (typeof password !== 'string') throw httpError(400, 'Enter a password');
@@ -239,7 +251,11 @@ async function deleteStaff(req, res) {
 // Sales = what customers paid (after discount, GST included); profit = sales without 5% GST − raw cost.
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const istDay = (d) => new Date(`${d}T00:00:00+05:30`);
-async function getEarnings(req, res) {
+const getEarnings = (req, res) => sendEarnings(req, res);
+// GET /api/reports/outlets?from&to — the same numbers, only for the outlets of this owner.
+const getMyOutlets = (req, res) => sendEarnings(req, res, req.user.outlets.length ? req.user.outlets : [req.user.restaurant]);
+
+async function sendEarnings(req, res, ids) {
   const { from, to } = req.query;
   if (!DAY.test(from || '') || !DAY.test(to || '') || from > to) throw httpError(400, 'Pick a from and to date');
   const start = istDay(from);
@@ -248,10 +264,11 @@ async function getEarnings(req, res) {
   if (span > 400 * 86400000) throw httpError(400, 'Pick at most about a year');
   const prevStart = new Date(start.getTime() - span);
   const sold = { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] };
-  const live = { status: { $ne: 'cancelled' } };
+  const mine = ids ? { restaurant: { $in: ids } } : {};
+  const live = { ...mine, status: { $ne: 'cancelled' } };
 
   const [restaurants, perDay, prev, lines, ingredients, stockMoves] = await Promise.all([
-    Restaurant.find().select('name status').sort({ createdAt: 1 }),
+    Restaurant.find(ids ? { _id: { $in: ids } } : {}).select('name status paidUntil').sort({ createdAt: 1 }),
     Order.aggregate([
       { $match: { ...live, createdAt: { $gte: start, $lt: end } } },
       { $group: { _id: { r: '$restaurant', d: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'Asia/Kolkata' } } }, sales: { $sum: sold }, orders: { $sum: 1 } } },
@@ -262,9 +279,9 @@ async function getEarnings(req, res) {
       { $unwind: '$items' },
       { $group: { _id: { r: '$restaurant', m: '$items.menuItem' }, plates: { $sum: { $multiply: ['$items.quantity', { $ifNull: ['$items.portion', 1] }] } } } },
     ]),
-    Ingredient.find().select('restaurant stock cost'),
+    Ingredient.find(mine).select('restaurant stock cost'),
     StockLog.aggregate([
-      { $match: { createdAt: { $gte: start, $lt: end }, type: { $in: ['received', 'waste'] } } },
+      { $match: { ...mine, createdAt: { $gte: start, $lt: end }, type: { $in: ['received', 'waste'] } } },
       { $group: { _id: { r: '$restaurant', t: '$type' }, value: { $sum: { $multiply: ['$qty', '$cost'] } } } },
     ]),
   ]);
@@ -277,7 +294,7 @@ async function getEarnings(req, res) {
   const days = [];
   for (let t = start.getTime(); t < end.getTime(); t += 86400000) days.push(new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
   const row = {};
-  restaurants.forEach((r) => (row[r._id] = { id: r._id, name: r.name, status: r.status, byDay: Object.fromEntries(days.map((d) => [d, 0])), sales: 0, orders: 0, rawCost: 0, prevSales: 0, stockValue: 0, bought: 0, wasted: 0 }));
+  restaurants.forEach((r) => (row[r._id] = { id: r._id, name: r.name, status: r.status, closed: !!r.blockReason(), byDay: Object.fromEntries(days.map((d) => [d, 0])), sales: 0, orders: 0, rawCost: 0, prevSales: 0, stockValue: 0, bought: 0, wasted: 0 }));
   perDay.forEach((x) => { const r = row[x._id.r]; if (r) { r.byDay[x._id.d] = (r.byDay[x._id.d] || 0) + x.sales; r.sales += x.sales; r.orders += x.orders; } });
   prev.forEach((x) => row[x._id] && (row[x._id].prevSales = x.sales));
   lines.forEach((x) => row[x._id.r] && (row[x._id.r].rawCost += (plate[String(x._id.m)] || 0) * x.plates));
@@ -327,6 +344,7 @@ async function getHealth(req, res) {
 
 module.exports = {
   getEarnings,
+  getMyOutlets,
   listRestaurants,
   createRestaurant,
   getRestaurant,

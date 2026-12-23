@@ -18,6 +18,9 @@ const userSchema = new mongoose.Schema({
       return this.role !== 'superadmin';
     },
   },
+  // An admin who owns several restaurants: all of them, this one included. Empty = just the one above.
+  // Only the super admin can set it. Which one is open now is in the login token (userFromToken).
+  outlets: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Restaurant' }],
   active: { type: Boolean, default: true },
   // Forgot password: hash of the emailed one-time link, and when it stops working.
   resetHash: { type: String, select: false },

@@ -11,4 +11,10 @@ async function sendDailySummary() {
   return data;
 }
 
-export default { getActivity, sendDailySummary };
+// Every outlet of this owner, same numbers as the super admin's Earnings page.
+async function getOutlets(from, to) {
+  const { data } = await api.get('/reports/outlets', { params: { from, to } });
+  return data;
+}
+
+export default { getOutlets, getActivity, sendDailySummary };

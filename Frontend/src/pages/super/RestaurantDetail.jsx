@@ -149,7 +149,7 @@ export function RestaurantDetail() {
               <div key={u._id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: `1px solid ${C.line}` }}>
                 <div style={{ flex: '1 1 180px', minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: 'var(--fs-14, 14px)', color: u.active ? C.ink : C.muted }}>
-                    {u.name} <span style={{ fontSize: 'var(--fs-12, 12px)', fontWeight: 600, color: C.muted }}>· {roleLabel(u.role)}{u.active ? '' : ' · off'}</span>
+                    {u.name} <span style={{ fontSize: 'var(--fs-12, 12px)', fontWeight: 600, color: C.muted }}>· {roleLabel(u.role)}{u.outlets?.length > 1 ? ` · ${u.outlets.length} outlets` : ''}{u.active ? '' : ' · off'}</span>
                   </div>
                   <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: C.muted, overflow: 'hidden', textOverflow: 'ellipsis' }}>{u.email}</div>
                 </div>
@@ -269,6 +269,11 @@ function AddLogin({ restaurantId, onClose, onDone }) {
 // Change a login's name, email (what they sign in with) or role.
 function EditLogin({ restaurantId, user, onClose, onSaved }) {
   const [form, setForm] = useState({ name: user.name, email: user.email, role: user.role });
+  const [others, setOthers] = useState(null); // the other restaurants, for an owner of several
+  const [outlets, setOutlets] = useState((user.outlets || []).filter((o) => o !== restaurantId));
+  useEffect(() => {
+    superService.listRestaurants().then((l) => setOthers(l.filter((r) => r._id !== restaurantId))).catch(() => {});
+  }, [restaurantId]);
   const [error, setError] = useState('');
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -276,7 +281,7 @@ function EditLogin({ restaurantId, user, onClose, onSaved }) {
     e.preventDefault();
     setError('');
     try {
-      await superService.updateStaff(restaurantId, user._id, form);
+      await superService.updateStaff(restaurantId, user._id, { ...form, ...(others && form.role === 'admin' ? { outlets } : {}) });
       onSaved();
     } catch (err) {
       setError(apiMessage(err, 'Could not save'));
@@ -294,6 +299,17 @@ function EditLogin({ restaurantId, user, onClose, onSaved }) {
             <option key={r.value} value={r.value}>{r.label}</option>
           ))}
         </select>
+        {form.role === 'admin' && others?.length > 0 && (
+          <fieldset style={{ border: `1.5px solid ${C.line}`, borderRadius: 10, padding: '6px 12px', margin: '0 0 14px', maxHeight: 200, overflowY: 'auto' }}>
+            <legend style={{ fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: C.body, padding: '0 6px' }}>Also owns (full admin access there too)</legend>
+            {others.map((r) => (
+              <label key={r._id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 'var(--fs-14, 14px)', color: C.ink, cursor: 'pointer' }}>
+                <input type="checkbox" checked={outlets.includes(r._id)} onChange={(e) => setOutlets(e.target.checked ? [...outlets, r._id] : outlets.filter((o) => o !== r._id))} style={{ width: 18, height: 18 }} />
+                {r.name}{r.city ? `, ${r.city}` : ''}
+              </label>
+            ))}
+          </fieldset>
+        )}
         <ErrorText>{error}</ErrorText>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <Btn onClick={onClose}>Cancel</Btn>
