@@ -4,6 +4,8 @@ const Ingredient = require('../models/Ingredient');
 const MenuItem = require('../models/MenuItem');
 const PurchaseOrder = require('../models/PurchaseOrder');
 const StockLog = require('../models/StockLog');
+const { fail } = require('../utils/fail');
+const { dateFilter } = require('../utils/dateFilter');
 
 const FIELDS = ['name', 'unit', 'stock', 'alertAt', 'cost', 'supplierName', 'supplierPhone'];
 const pick = (body) => Object.fromEntries(FIELDS.filter((f) => body[f] !== undefined).map((f) => [f, body[f]]));
@@ -16,7 +18,7 @@ async function getIngredients(req, res) {
 
 // POST /api/ingredients
 async function createIngredient(req, res) {
-  if (!req.body.name) return res.status(400).json({ success: false, message: 'Name is required' });
+  if (!req.body.name) return fail(res, 400, 'Name is required');
   const ingredient = await Ingredient.create({ ...pick(req.body), restaurant: req.restaurantId });
   res.status(201).json({ success: true, ingredient });
 }
@@ -38,7 +40,7 @@ const log = (req, ingredient, type, qty, note, extra) =>
 // PUT /api/ingredients/:id — edit, or set stock to the real counted amount
 async function updateIngredient(req, res) {
   const before = await Ingredient.findOne({ _id: req.params.id, restaurant: req.restaurantId });
-  if (!before) return res.status(404).json({ success: false, message: 'Ingredient not found' });
+  if (!before) return fail(res, 404, 'Ingredient not found');
   const ingredient = await Ingredient.findOneAndUpdate({ _id: before._id, restaurant: req.restaurantId }, pick(req.body), {
     new: true,
     runValidators: true,
@@ -66,9 +68,9 @@ async function receive(req, id, qty, cost, supplier) {
 // PATCH /api/ingredients/:id/add
 async function addStock(req, res) {
   const qty = Number(req.body.qty);
-  if (!(qty > 0)) return res.status(400).json({ success: false, message: 'Quantity must be more than 0' });
+  if (!(qty > 0)) return fail(res, 400, 'Quantity must be more than 0');
   const ingredient = await receive(req, req.params.id, qty, Number(req.body.cost));
-  if (!ingredient) return res.status(404).json({ success: false, message: 'Ingredient not found' });
+  if (!ingredient) return fail(res, 404, 'Ingredient not found');
   res.json({ success: true, ingredient });
 }
 
@@ -96,9 +98,9 @@ function readLines(items) {
 // POST /api/ingredients/purchase-orders { supplierName, supplierPhone, items: [{ ingredient, qty }] }
 async function createPurchaseOrder(req, res) {
   const lines = readLines(req.body.items);
-  if (!lines || [...lines.values()].some((l) => l.qty <= 0)) return res.status(400).json({ success: false, message: 'Pick at least one ingredient, with a quantity above 0' });
+  if (!lines || [...lines.values()].some((l) => l.qty <= 0)) return fail(res, 400, 'Pick at least one ingredient, with a quantity above 0');
   const found = await Ingredient.find({ _id: { $in: [...lines.keys()] }, restaurant: req.restaurantId });
-  if (found.length !== lines.size) return res.status(400).json({ success: false, message: 'One of these ingredients was deleted. Please reload the page.' });
+  if (found.length !== lines.size) return fail(res, 400, 'One of these ingredients was deleted. Please reload the page.');
   const order = await PurchaseOrder.create({
     restaurant: req.restaurantId,
     supplierName: String(req.body.supplierName || ''),
@@ -109,17 +111,17 @@ async function createPurchaseOrder(req, res) {
   res.status(201).json({ success: true, order });
 }
 
+// Only an open order can be closed. null = it was already received or cancelled.
+const closeOrder = (req, status) =>
+  PurchaseOrder.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId, status: 'open' }, { status, closedAt: new Date() }, { new: true });
+
 // PATCH /api/ingredients/purchase-orders/:id/receive { items: [{ ingredient, qty, cost }] } — what really came (0 = did not come)
 async function receivePurchaseOrder(req, res) {
   const lines = readLines(req.body.items);
-  if (!lines || ![...lines.values()].some((l) => l.qty > 0)) return res.status(400).json({ success: false, message: 'Enter how much came' });
+  if (!lines || ![...lines.values()].some((l) => l.qty > 0)) return fail(res, 400, 'Enter how much came');
   // Closing it first means two taps (or two phones) can never add the stock twice.
-  const order = await PurchaseOrder.findOneAndUpdate(
-    { _id: req.params.id, restaurant: req.restaurantId, status: 'open' },
-    { status: 'received', closedAt: new Date() },
-    { new: true }
-  );
-  if (!order) return res.status(409).json({ success: false, message: 'This order is already received or cancelled' });
+  const order = await closeOrder(req, 'received');
+  if (!order) return fail(res, 409, 'This order is already received or cancelled');
   // ponytail: a short delivery closes the order; order the rest again if it is still needed
   for (const item of order.items) {
     const l = lines.get(String(item.ingredient));
@@ -134,22 +136,18 @@ async function receivePurchaseOrder(req, res) {
 
 // PATCH /api/ingredients/purchase-orders/:id/cancel
 async function cancelPurchaseOrder(req, res) {
-  const order = await PurchaseOrder.findOneAndUpdate(
-    { _id: req.params.id, restaurant: req.restaurantId, status: 'open' },
-    { status: 'cancelled', closedAt: new Date() },
-    { new: true }
-  );
-  if (!order) return res.status(409).json({ success: false, message: 'This order is already received or cancelled' });
+  const order = await closeOrder(req, 'cancelled');
+  if (!order) return fail(res, 409, 'This order is already received or cancelled');
   res.json({ success: true, order });
 }
 
 // PATCH /api/ingredients/:id/waste — spoiled or thrown away: stock − qty, with a reason
 async function wasteStock(req, res) {
   const qty = Number(req.body.qty);
-  if (!(qty > 0)) return res.status(400).json({ success: false, message: 'Quantity must be more than 0' });
+  if (!(qty > 0)) return fail(res, 400, 'Quantity must be more than 0');
   const note = typeof req.body.note === 'string' ? req.body.note.slice(0, 200) : undefined;
   const ingredient = await Ingredient.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, { $inc: { stock: -qty } }, { new: true });
-  if (!ingredient) return res.status(404).json({ success: false, message: 'Ingredient not found' });
+  if (!ingredient) return fail(res, 404, 'Ingredient not found');
   await log(req, ingredient, 'waste', qty, note);
   await logAction(req, 'stock.waste', `${ingredient.name}: ${qty} ${ingredient.unit} thrown away${note ? ` (${note})` : ''}`);
   res.json({ success: true, ingredient });
@@ -157,22 +155,15 @@ async function wasteStock(req, res) {
 
 // GET /api/ingredients/history?startDate&endDate — received, waste and count lines, newest first
 async function getHistory(req, res) {
-  const filter = { restaurant: req.restaurantId };
-  const { startDate, endDate } = req.query;
-  if (startDate || endDate) {
-    filter.createdAt = {};
-    if (startDate) filter.createdAt.$gte = new Date(String(startDate));
-    if (endDate) filter.createdAt.$lte = new Date(String(endDate));
-  }
   // ponytail: last 1000 lines only; add paging if a restaurant ever needs more in one range
-  const history = await StockLog.find(filter).sort({ createdAt: -1 }).limit(1000);
+  const history = await StockLog.find({ restaurant: req.restaurantId, ...dateFilter(req.query) }).sort({ createdAt: -1 }).limit(1000);
   res.json({ success: true, history });
 }
 
 // DELETE /api/ingredients/:id — also removes it from every recipe
 async function deleteIngredient(req, res) {
   const ingredient = await Ingredient.findOneAndDelete({ _id: req.params.id, restaurant: req.restaurantId });
-  if (!ingredient) return res.status(404).json({ success: false, message: 'Ingredient not found' });
+  if (!ingredient) return fail(res, 404, 'Ingredient not found');
   await MenuItem.updateMany({ restaurant: req.restaurantId }, { $pull: { recipe: { ingredient: ingredient._id } } });
   await logAction(req, 'stock.delete', `Deleted ingredient ${ingredient.name}`);
   res.json({ success: true });
