@@ -22,7 +22,7 @@ const dayLabel = (d, withYear) => new Date(`${d}T00:00:00`).toLocaleDateString('
 const input = { padding: '9px 10px', border: `1px solid ${C.line}`, borderRadius: 10, fontSize: 'var(--fs-14, 14px)', background: '#fff', fontFamily: 'inherit', color: C.ink };
 
 export function Earnings() {
-  const [chart, setChart] = useChartStyle('earningsChart', 'lines');
+  const [chart, setChart] = useChartStyle();
   const [[from, to], setRange] = useState(PRESETS[1][1]());
   const [only, setOnly] = useState(''); // '' = all restaurants
   const [data, setData] = useState(null);
@@ -100,9 +100,9 @@ export function Earnings() {
           <Card style={{ marginBottom: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
               <div style={{ fontSize: 17, fontWeight: 700, color: C.ink }}>{sales ? `${rupees(sales)} earned, ${period}` : `No earnings, ${period}`}</div>
-              <ChartStyle value={chart} options={[['lines', 'Lines'], ['wave', 'Wave']]} onChange={setChart} />
+              <ChartStyle value={chart} options={[['wave', 'Wave'], ['plain', 'Lines']]} onChange={setChart} />
             </div>
-            <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, margin: '2px 0 12px' }}>Earned per day{lines.length > 1 ? ', one line per restaurant' : ''}. Point at a day to see the amounts.</div>
+            <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, margin: '2px 0 12px' }}>Earned per day{lines.length > 1 ? `, one ${chart === 'wave' ? 'wave' : 'line'} per restaurant` : ''}. Point at a day to see the amounts.</div>
             {lines.length > 1 && chart !== 'wave' && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginBottom: 10 }}>
                 {lines.map((l) => (

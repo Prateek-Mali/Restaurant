@@ -1,9 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
-// Smooth layered area chart ("wave"): striped columns behind, soft waves, and on hover a
-// red dot with a speech-bubble showing every series for that point. Plain SVG, no library.
-// labels: ['1 Dec', ...]; series: [{ name, colour, values: [n, ...] }]; format: n => text
-export function WaveChart({ labels, series, format = String, height = 230 }) {
+// Smooth layered area chart ("wave"): striped columns behind, soft waves, and a red dot with a
+// speech bubble for the day (or hour) you point at. Plain SVG, no library.
+// labels: ['1 Dec', ...]; series: [{ name, colour, values }]; format: n => text; note: i => extra line.
+// With sel + onSel a tap picks a point and its bubble stays (series[0] carries the dot).
+export const WAVE = { main: '#5DB39A', dark: '#3F8F75', before: '#A9A496' };
+const BUBBLE = '#2C6E5A';
+
+export function WaveChart({ labels, series, format = String, height = 230, sel = null, onSel, note, legend = true, title = 'Wave chart' }) {
   const box = useRef(null);
   const [w, setW] = useState(600);
   const [hover, setHover] = useState(null);
@@ -15,71 +19,93 @@ export function WaveChart({ labels, series, format = String, height = 230 }) {
   }, []);
 
   const n = labels.length;
-  if (!n) return null;
-  const pad = { t: 54, b: 30 };
+  const lines = 1 + series.length + (note ? 1 : 0);
+  const pad = { t: onSel ? 34 + 23 * lines : 54, b: 30 }; // room on top for a bubble that stays
   const H = height;
-  const max = Math.max(1, ...series.flatMap((s) => s.values)) * 1.08;
-  const x = (i) => (n === 1 ? w / 2 : (i * w) / (n - 1));
-  const y = (v) => pad.t + (1 - Math.max(0, v) / max) * (H - pad.t - pad.b);
   const base = H - pad.b;
-  // Smooth curve: each step is a cubic with flat handles at the midpoint, so it never overshoots.
+  const max = Math.max(1, ...series.flatMap((s) => s.values)) * 1.04;
+  const slot = w / Math.max(1, n);
+  const x = (i) => (i + 0.5) * slot; // middle of its own column, so labels and stripes line up
+  const y = (v) => pad.t + (1 - Math.max(0, v) / max) * (base - pad.t);
+  // Each step is a cubic with flat handles at the midpoint, so the wave never overshoots a value.
   const curve = (vals) =>
     vals.reduce((d, v, i) => {
-      if (i === 0) return `M${x(0)},${y(v)}`;
+      if (i === 0) return `M0,${y(v)} L${x(0)},${y(v)}`;
       const mx = (x(i - 1) + x(i)) / 2;
       return `${d} C${mx},${y(vals[i - 1])} ${mx},${y(v)} ${x(i)},${y(v)}`;
-    }, '');
-  const area = (vals) => (n === 1 ? `M0,${y(vals[0])} H${w} V${base} H0 Z` : `${curve(vals)} L${w},${base} L0,${base} Z`);
+    }, '') + ` L${w},${y(vals[vals.length - 1])}`;
   // Biggest series at the back, so smaller ones stay visible in front.
   const layers = [...series].sort((a, b) => Math.max(...b.values) - Math.max(...a.values));
-  const front = layers[0];
+  const lead = onSel ? series[0] : layers[0];
   const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(w / 70))));
-  const band = w / Math.max(1, Math.ceil(n / every));
+  const bands = Array.from({ length: Math.ceil(n / every) }, (_, k) => k);
 
-  function move(e) {
+  const at = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
-    const i = n === 1 ? 0 : Math.round(((e.clientX - r.left) / w) * (n - 1));
-    setHover(Math.min(n - 1, Math.max(0, i)));
+    return Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * n)));
+  };
+  function onKeyDown(e) {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    onSel(Math.min(n - 1, Math.max(0, (sel ?? 0) + step)));
   }
 
-  const hx = hover === null ? 0 : x(hover);
-  const hy = hover === null ? 0 : y(front.values[hover]);
-  const tipW = 168;
+  const i = hover ?? sel;
+  const on = i !== null && i < n;
+  const hx = on ? x(i) : 0;
+  const hy = on ? y(lead?.values[i] ?? 0) : 0;
+  const tipW = Math.min(220, w);
   const tipLeft = Math.min(Math.max(hx - tipW / 2, 0), w - tipW);
 
   return (
     <div ref={box} style={{ position: 'relative' }}>
-      <svg width={w} height={H} role="img" aria-label={`${series.map((s) => s.name).join(' and ')} by day`} onPointerMove={move} onPointerLeave={() => setHover(null)} style={{ display: 'block', touchAction: 'pan-y', borderRadius: 10, background: '#F4F4F4' }}>
-        {Array.from({ length: Math.ceil(n / every) }, (_, k) => k % 2 === 0 && <rect key={k} x={k * band} y={0} width={band / 2} height={base} fill="#ECECEE" />)}
-        {layers.map((s, k) => (
-          <path key={s.name} d={area(s.values)} fill={s.colour} fillOpacity={k === 0 ? 0.85 : 0.95} />
-        ))}
-        {Array.from({ length: Math.ceil(n / every) }, (_, k) => (
-          <g key={k}>
-            <rect x={k * band} y={base} width={band} height={pad.b} fill={k % 2 ? '#F4F4F4' : '#E6E6E6'} />
-            <text x={k * band + 10} y={H - 10} fontSize="12" fill="#6B7280">{labels[k * every]}</text>
-          </g>
-        ))}
-        {hover !== null && (
-          <>
-            <line x1={hx} x2={hx} y1={hy} y2={base} stroke="#FFFFFF" strokeOpacity="0.7" strokeDasharray="3 3" />
-            <circle cx={hx} cy={hy} r="7" fill="#C0392B" stroke="#FFFFFF" strokeWidth="2" />
-          </>
-        )}
-      </svg>
-      {hover !== null && (
-        <div style={{ position: 'absolute', left: tipLeft, top: Math.max(0, hy - 14), transform: 'translateY(-100%)', width: tipW, boxSizing: 'border-box', background: front.colour, color: '#FFFFFF', borderRadius: 14, padding: '8px 11px', fontSize: 'var(--fs-13, 13px)', pointerEvents: 'none', boxShadow: '0 6px 16px rgba(0,0,0,0.15)' }}>
-          <div style={{ fontWeight: 700, marginBottom: 2 }}>{labels[hover]}</div>
+      {n > 0 && (
+        <svg
+          width={w}
+          height={H}
+          role="img"
+          aria-label={`${title}${on ? `. ${labels[i]}: ${series.map((s) => `${s.name} ${format(s.values[i])}`).join(', ')}` : ''}`}
+          tabIndex={onSel ? 0 : undefined}
+          onKeyDown={onSel ? onKeyDown : undefined}
+          onPointerMove={(e) => setHover(at(e))}
+          onPointerDown={(e) => setHover(at(e))}
+          onPointerLeave={() => setHover(null)}
+          onClick={(e) => onSel?.(at(e))}
+          style={{ display: 'block', touchAction: 'pan-y', borderRadius: 10, background: '#F4F4F4', cursor: onSel ? 'pointer' : 'default' }}
+        >
+          {bands.map((k) => <rect key={k} x={k * every * slot} y={0} width={(every * slot) / 2} height={base} fill="#EAEAEC" />)}
+          {layers.map((s) => <path key={s.name} d={`${curve(s.values)} V${base} H0 Z`} fill={s.colour} fillOpacity="0.88" />)}
+          {/* the outlines again on top, so a wave hidden behind another can still be followed */}
+          {series.length > 1 && layers.map((s) => <path key={s.name} d={curve(s.values)} fill="none" stroke={s.colour} strokeWidth="2" />)}
+          {bands.map((k) => (
+            <g key={k}>
+              <rect x={k * every * slot} y={base} width={every * slot} height={pad.b} fill={k % 2 ? '#F4F4F4' : '#E4E4E4'} />
+              <text x={k * every * slot + Math.min(8, slot / 4)} y={H - 10} fontSize="12.5" fill="#57534B">{labels[k * every]}</text>
+            </g>
+          ))}
+          {on && (
+            <>
+              <line x1={hx} x2={hx} y1={hy} y2={base} stroke="#FFFFFF" strokeOpacity="0.8" strokeDasharray="3 3" />
+              <circle cx={hx} cy={hy} r="7" fill="#C0392B" stroke="#FFFFFF" strokeWidth="2" />
+            </>
+          )}
+        </svg>
+      )}
+      {on && (
+        <div style={{ position: 'absolute', left: tipLeft, top: hy - 16, transform: 'translateY(-100%)', width: tipW, boxSizing: 'border-box', background: BUBBLE, color: '#FFFFFF', borderRadius: 14, padding: '7px 12px', fontSize: 'var(--fs-13, 13px)', lineHeight: '22px', pointerEvents: 'none', boxShadow: '0 6px 16px rgba(0,0,0,0.15)', zIndex: 5 }}>
+          <div style={{ fontWeight: 700 }}>{labels[i]}</div>
           {series.map((s) => (
-            <div key={s.name} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
-              <b>{format(s.values[hover])}</b>
+            <div key={s.name} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, whiteSpace: 'nowrap' }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}</span>
+              <b>{format(s.values[i])}</b>
             </div>
           ))}
-          <span style={{ position: 'absolute', left: Math.min(Math.max(hx - tipLeft - 7, 10), tipW - 24), bottom: -7, width: 14, height: 14, background: front.colour, transform: 'rotate(45deg)' }} />
+          {note && <div>{note(i)}</div>}
+          <span style={{ position: 'absolute', left: Math.min(Math.max(hx - tipLeft - 7, 10), tipW - 24), bottom: -6, width: 14, height: 14, background: BUBBLE, transform: 'rotate(45deg)', zIndex: -1 }} />
         </div>
       )}
-      {series.length > 1 && (
+      {legend && series.length > 1 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 8, fontSize: 'var(--fs-13, 13px)', color: 'var(--text, #1F2937)' }}>
           {series.map((s) => (
             <span key={s.name} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -106,7 +132,8 @@ export function ChartStyle({ value, options, onChange }) {
   );
 }
 
-export const useChartStyle = (key, fallback) => {
-  const [v, setV] = useState(() => localStorage.getItem(key) || fallback);
-  return [v, (next) => { localStorage.setItem(key, next); setV(next); }];
+// One choice for every chart in the app: 'wave' (default) or 'plain' (that screen's bars or lines).
+export const useChartStyle = () => {
+  const [v, setV] = useState(() => localStorage.getItem('chartStyle') || 'wave');
+  return [v, (next) => { localStorage.setItem('chartStyle', next); setV(next); }];
 };

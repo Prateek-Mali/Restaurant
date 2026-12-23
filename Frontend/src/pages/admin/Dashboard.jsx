@@ -11,6 +11,7 @@ import { StatCard } from '../../components/admin/StatCard';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getElapsedMinutes } from '../../utils/formatElapsedTime';
 import { useIsNew } from '../../hooks/useLook';
+import { WaveChart, ChartStyle, useChartStyle, WAVE } from '../../components/admin/WaveChart';
 import { RankBar } from '../../components/tmc/Staff';
 import menuService from '../../services/menuService';
 import { thumb } from '../../components/customer/MenuItemCard';
@@ -38,6 +39,7 @@ function sumRange(revenueByDate, startOffset, endOffset) {
 
 export function Dashboard() {
   const isNew = useIsNew();
+  const [chart, setChart] = useChartStyle();
   const [revenue, setRevenue] = useState(null);
   const [orders, setOrders] = useState([]);
   const [allOrders, setAllOrders] = useState([]);
@@ -172,18 +174,26 @@ export function Dashboard() {
       </div>
 
       <div style={{ ...card, marginBottom: 24 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 20 }}>
-          <div style={cardTitle}>Sales by hour</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
+          <div style={{ ...cardTitle, flex: 1 }}>Sales by hour</div>
           <div style={{ fontSize: 'var(--fs-14, 14px)', color: 'var(--muted, #4B5563)' }}>{peakHour >= 0 ? `Peak: ${hourLong(peakHour)} (${formatCurrency(byHour[peakHour])})` : 'No sales yet today'}</div>
+          <ChartStyle value={chart} options={[['wave', 'Wave'], ['plain', 'Bars']]} onChange={setChart} />
         </div>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, height: 200 }}>
+        {chart === 'wave' ? (
+          <WaveChart
+            title="Sales by hour"
+            labels={hourBars.map((b) => hourLong(b.hour))}
+            series={[{ name: 'Sales', colour: WAVE.main, values: hourBars.map((b) => b.value) }]}
+            format={formatCurrency}
+          />
+        ) : <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, height: 200 }}>
           {hourBars.map((b) => (
             <div key={b.hour} title={`${hourLong(b.hour)}: ${formatCurrency(b.value)}`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
               <div style={{ width: '100%', height: b.pct, minHeight: 6, background: isNew ? (b.hour === peakHour ? 'var(--brass, #F2A625)' : 'var(--accent, #1B1A17)') : b.hour === peakHour ? 'var(--accent, #DC2626)' : 'var(--border, #E5E7EB)', borderRadius: isNew ? '6px 6px 0 0' : '6px 6px 2px 2px', ...(isNew && !b.value ? { background: 'var(--soft, #F5F3EE)' } : null) }} />
               <div style={{ fontSize: 'var(--fs-12, 12px)', color: 'var(--muted, #6B7280)', marginTop: 8 }}>{hourLabel(b.hour)}</div>
             </div>
           ))}
-        </div>
+        </div>}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 24, marginBottom: 24 }}>

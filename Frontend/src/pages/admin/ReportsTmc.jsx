@@ -4,6 +4,7 @@ import menuService from '../../services/menuService';
 import reportService from '../../services/reportService';
 import { thumb } from '../../components/customer/MenuItemCard';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
+import { WaveChart, ChartStyle, useChartStyle, WAVE } from '../../components/admin/WaveChart';
 import { PRESETS, daysAgo, day, loadPlateCost, summarize, downloadExcel, net, pct } from './Reports';
 
 // Reports in the TMC 2nd design ("Restaurant admin → Reports"): metric tabs over a tappable bar
@@ -176,6 +177,8 @@ export function ReportsTmc() {
   const [cmp, setCmp] = useState(false);
   const [sort, setSort] = useState('amount');
   const [mail, setMail] = useState('');
+  const [chart, setChart] = useChartStyle();
+  const wave = chart === 'wave';
 
   const n = Math.round((toDate(to) - toDate(from)) / 864e5) + 1;
   const one = n === 1;
@@ -344,13 +347,29 @@ export function ReportsTmc() {
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                   {select('take-order', 'Dine in or takeaway', type, setType, [['all', 'All orders'], ['dine', 'Dine in'], ['take', 'Takeaway']])}
                   {select('payments', 'How they paid', pay, setPay, [['all', 'All payments'], ['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card'], ['online', 'Online']])}
+                  <ChartStyle value={chart} options={[['wave', 'Wave'], ['plain', 'Bars']]} onChange={setChart} />
                   <button type="button" aria-pressed={cmp} onClick={() => setCmp(!cmp)} style={{ ...bare, display: 'flex', alignItems: 'center', gap: 8, background: '#FFFFFF', borderRadius: 12, fontWeight: 600, whiteSpace: 'nowrap', border: `1.5px solid ${LINE}`, minHeight: 46, padding: '0 14px' }}>
                     <span style={{ width: 20, height: 20, borderRadius: 6, boxSizing: 'border-box', border: `2px solid ${INK}`, background: cmp ? INK : '#FFFFFF', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{cmp && <TmcIcon name="yes" size={14} stroke={3} />}</span>
                     Compare
                   </button>
                 </div>
               </div>
-              <Bars
+              {wave ? (
+                <WaveChart
+                  title={NAME[met]}
+                  labels={mainRows.map((r) => (one ? `${h12(r.key)} ${ap(r.key)}` : short(r.key)[1]))}
+                  series={[
+                    { name: NAME[met], colour: WAVE.main, values: mainRows.map((r) => val(r, met)) },
+                    ...(cmp ? [{ name: 'Before', colour: WAVE.before, values: mainRows.map((_, i) => (prevRows[i] ? val(prevRows[i], met) : 0)) }] : []),
+                  ]}
+                  format={(v) => fmt(v, met)}
+                  note={(i) => (met === 'o' ? `${rs(mainRows[i].s)} earned` : `${mainRows[i].o} ${mainRows[i].o === 1 ? 'order' : 'orders'}`)}
+                  sel={s1}
+                  onSel={(i) => { setSel(i); setHsel(null); }}
+                  height={320}
+                  legend={false}
+                />
+              ) : <Bars
                 rows={mainRows}
                 prev={cmp ? prevRows : null}
                 m={met}
@@ -358,12 +377,12 @@ export function ReportsTmc() {
                 onSel={(i) => { setSel(i); setHsel(null); }}
                 lab={one ? (r) => [`${h12(r.key)} ${ap(r.key)}`, ''] : (r) => short(r.key)}
                 names={one ? (r) => hourName(r.key) : (r) => long(r.key)}
-              />
+              />}
               <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center', color: MUT, fontSize: 16, fontWeight: 600 }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 13, height: 13, borderRadius: 4, background: A }} />{one ? long(from) : `These ${n} days`}</span>
-                {cmp && <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 13, height: 13, borderRadius: 4, background: PREV }} />{one ? 'Same day, week before' : `${n} days before`}</span>}
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 13, height: 13, borderRadius: 4, background: BRASS }} />The one you tapped</span>
-                <span style={{ marginLeft: 'auto', fontWeight: 400 }}>Tap any bar to see its amount</span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 13, height: 13, borderRadius: 4, background: wave ? WAVE.main : A }} />{one ? long(from) : `These ${n} days`}</span>
+                {cmp && <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 13, height: 13, borderRadius: 4, background: wave ? WAVE.before : PREV }} />{one ? 'Same day, week before' : `${n} days before`}</span>}
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 13, height: 13, borderRadius: wave ? 7 : 4, background: wave ? '#C0392B' : BRASS }} />The one you tapped</span>
+                <span style={{ marginLeft: 'auto', fontWeight: 400 }}>{wave ? 'Tap the wave to see any amount' : 'Tap any bar to see its amount'}</span>
               </div>
             </div>
           </div>
@@ -389,7 +408,18 @@ export function ReportsTmc() {
                   </div>
                 ))}
               </div>
-              <Bars rows={H} m={met} sel={hs} onSel={setHsel} lab={(r) => [`${h12(r.key)} ${ap(r.key)}`, '']} names={(r) => hourName(r.key)} height={230} headroom={1.46} />
+              {wave ? (
+                <WaveChart
+                  title={`${NAME[met]} by hour`}
+                  labels={H.map((r) => `${h12(r.key)} ${ap(r.key)}`)}
+                  series={[{ name: NAME[met], colour: WAVE.dark, values: H.map((r) => val(r, met)) }]}
+                  format={(v) => fmt(v, met)}
+                  note={(i) => (met === 'o' ? `${rs(H[i].s)} earned` : `${H[i].o} ${H[i].o === 1 ? 'order' : 'orders'}`)}
+                  sel={hs}
+                  onSel={setHsel}
+                  height={280}
+                />
+              ) : <Bars rows={H} m={met} sel={hs} onSel={setHsel} lab={(r) => [`${h12(r.key)} ${ap(r.key)}`, '']} names={(r) => hourName(r.key)} height={230} headroom={1.46} />}
             </div>
           )}
 
