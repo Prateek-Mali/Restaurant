@@ -92,9 +92,9 @@ export function Pill({ icon, color = D.ink, background = D.soft, children }) {
     </span>
   );
 }
-export function IconBox({ icon, color = D.ink, size = 44 }) {
+export function IconBox({ icon, color = D.ink, size = 44, background = D.soft }) {
   return (
-    <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, width: size, height: size, borderRadius: 12, color, background: D.soft }}>
+    <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, width: size, height: size, borderRadius: 12, color, background }}>
       <TmcIcon name={icon} size={22} />
     </span>
   );

@@ -6,6 +6,7 @@ import { ChefLogin } from '../pages/chef/ChefLogin';
 import { KitchenDashboard } from '../pages/chef/KitchenDashboard';
 import { Payments } from '../pages/chef/Payments';
 import { TakeOrder } from '../pages/chef/TakeOrder';
+import { OrderPad } from '../pages/chef/OrderPad';
 import { QuickBill } from '../pages/chef/QuickBill';
 import { Bookings } from '../pages/chef/Bookings';
 import { TokenScreen } from '../pages/chef/TokenScreen';
@@ -85,6 +86,14 @@ export function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="tables/:tableId"
+          element={
+            <ProtectedRoute roles={['admin', 'waiter', 'cashier']} redirectTo="/chef">
+              <OrderPad />
+            </ProtectedRoute>
+          }
+        />
       </Route>
 
       {/* Full-screen pickup board for a TV, no menu bar. */}
@@ -110,6 +119,7 @@ export function AppRoutes() {
         <Route path="tables" element={<ManageTables />} />
         <Route path="bookings" element={<Bookings />} />
         <Route path="floor" element={<TakeOrder />} />
+        <Route path="floor/:tableId" element={<OrderPad />} />
         <Route path="quick-bill" element={<QuickBill />} />
         <Route path="staff" element={<ManageStaff />} />
         <Route path="reports" element={<Reports />} />
