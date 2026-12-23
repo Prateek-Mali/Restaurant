@@ -29,6 +29,8 @@ const MENU_TAXONOMY = {
           gujarati: 'Gujarati',
           'street-food': 'Street Food Style',
           'indo-chinese': 'Indo-Chinese',
+          italian: 'Italian',
+          'fast-food': 'Burgers & Sandwiches',
         },
       },
       'non-veg': {
@@ -40,6 +42,8 @@ const MENU_TAXONOMY = {
           bengali: 'Bengali',
           'coastal-goan': 'Coastal / Goan',
           'indo-chinese': 'Indo-Chinese',
+          italian: 'Italian',
+          'fast-food': 'Burgers & Sandwiches',
         },
       },
       bread: {
