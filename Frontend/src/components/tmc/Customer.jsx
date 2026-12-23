@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { TmcIcon } from './TmcIcon';
 import { WAIT_SVG } from './waitArt';
+import { CategoryArt } from './CategoryArt';
 
 export const D = {
   ink: 'var(--text, #1B1A17)',
@@ -312,12 +313,12 @@ export function AddOn({ name, price, checked, onToggle }) {
   );
 }
 
-// Photo category: 50 round photo, yellow line under the open one.
-export function PhotoCategory({ label, photo, onBadPhoto, on, onClick }) {
+// Category tab: a round drawing, yellow line under the open one.
+export function CategoryTab({ section, label, on, onClick }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} style={{ ...bare, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '4px 0 9px', minWidth: 68, flex: '1 0 68px', fontSize: 15, fontWeight: on ? 600 : 500, color: on ? D.ink : D.mut, boxShadow: on ? `inset 0 -2.5px 0 ${D.brass}` : 'none' }}>
-      <span style={{ width: 50, height: 50, borderRadius: 25, overflow: 'hidden', background: D.soft, display: 'flex', alignItems: 'center', justifyContent: 'center', color: D.mut, fontWeight: 600 }}>
-        {photo ? <img src={thumb(photo)} alt="" onError={onBadPhoto} style={{ width: 50, height: 50, objectFit: 'cover', display: 'block' }} /> : label[0]}
+    <button type="button" aria-pressed={on} onClick={onClick} style={{ ...bare, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '4px 0 9px', minWidth: 68, maxWidth: 130, flex: '1 0 68px', fontSize: 15, fontWeight: on ? 600 : 500, color: on ? D.ink : D.mut, boxShadow: on ? `inset 0 -2.5px 0 ${D.brass}` : 'none' }}>
+      <span style={{ width: 58, height: 58, borderRadius: 29, background: on ? 'var(--brass-light, #F9E7C3)' : D.soft, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <CategoryArt section={section} />
       </span>
       <span style={{ maxWidth: 88, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
     </button>

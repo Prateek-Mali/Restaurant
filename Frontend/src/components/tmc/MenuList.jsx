@@ -1,9 +1,9 @@
 // The customer menu of the TMC 2nd design (Ink and Chilli): every dish in one scroll, under a
-// sticky strip of photo categories that follows the scroll. Classic keeps its tabs.
+// sticky strip of drawn categories that follows the scroll. Classic keeps its tabs.
 import { useEffect, useRef } from 'react';
 import { getSections, getGroups, getSubgroups } from '../../hooks/useMenuTaxonomy';
 import { CategoryTabs } from '../customer/CategoryTabs';
-import { D, DishCard, PhotoCategory } from './Customer';
+import { D, DishCard, CategoryTab } from './Customer';
 
 const idOf = (section, group) => `menu-${section}-${group}`;
 const grid = { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '20px 14px' };
@@ -29,7 +29,7 @@ const Head = ({ title, count }) => (
   </div>
 );
 
-export function MenuList({ taxonomy, items, searching, vegOnly, selection, onSelect, hasPhoto, onBadPhoto, cardProps, goRef }) {
+export function MenuList({ taxonomy, items, searching, vegOnly, selection, onSelect, hasPhoto, cardProps, goRef }) {
   const bar = useRef(null);
   const tapped = useRef(false); // a tapped tab stays lit until the customer scrolls by hand
 
@@ -109,11 +109,9 @@ export function MenuList({ taxonomy, items, searching, vegOnly, selection, onSel
 
       <div ref={bar} style={{ position: 'sticky', top: 0, zIndex: 20, background: '#FFFFFF', borderBottom: `1px solid ${D.line}` }}>
         <div style={{ display: 'flex', gap: 2, padding: '4px 10px 0', overflowX: 'auto', scrollbarWidth: 'none', borderBottom: `1px solid ${D.line}` }}>
-          {getSections(shown).map((s) => {
-            const withPhoto = getGroups(shown, s.key).flatMap((g) => inGroup(s.key, g.key)).filter(hasPhoto);
-            const face = withPhoto.find((i) => i.popular) || withPhoto[0];
-            return <PhotoCategory key={s.key} label={s.label} photo={face?.imageUrl} onBadPhoto={() => onBadPhoto(face._id)} on={s.key === selection.section} onClick={() => go(s.key, getGroups(shown, s.key)[0].key)} />;
-          })}
+          {getSections(shown).map((s) => (
+            <CategoryTab key={s.key} section={s.key} label={s.label} on={s.key === selection.section} onClick={() => go(s.key, getGroups(shown, s.key)[0].key)} />
+          ))}
         </div>
         <CategoryTabs hideSections hideSubgroups taxonomy={shown} section={selection.section} group={selection.group} onChange={(to) => go(to.section, to.group)} />
       </div>
