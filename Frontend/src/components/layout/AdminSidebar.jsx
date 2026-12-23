@@ -17,6 +17,7 @@ const ICONS = {
   'quick-bill': 'M13 3 5 13h6l-1 8 9-11h-6z',
   menu: 'M4 3v7a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V3M6 12v9M17 3c-1.7 0-3 2-3 5s1.3 4 3 4v9M17 3v18',
   tables: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 19h2v2h-2zM14 19h2',
+  plan: 'M3 3h18v18H3zM3 9h7M10 3v10M14 21v-7h7',
   bookings: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
   staff: 'M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
   stock: 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8',
@@ -41,6 +42,7 @@ const NAV_ITEMS = [
   { to: '/admin/quick-bill', label: 'Quick bill', icon: 'quick-bill' },
   { to: '/admin/menu', label: 'Menu', icon: 'menu' },
   { to: '/admin/tables', label: 'Tables & QR', icon: 'tables' },
+  { to: '/admin/floor-plan', label: 'Floor plan', icon: 'plan' },
   { to: '/admin/bookings', label: 'Bookings', icon: 'bookings' },
   { to: '/admin/staff', label: 'Staff', icon: 'staff' },
   { to: '/admin/ingredients', label: 'Stock', icon: 'stock' },
@@ -53,7 +55,7 @@ const NAV_ITEMS = [
 const OUTLETS = { to: '/admin/outlets', label: 'My outlets', icon: 'outlets' };
 
 // The design's icon for each menu row (New look).
-const NEW_ICON = { floor: 'table', tables: 'qr-code', bookings: 'booking', staff: 'people', activity: 'time', outlets: 'restaurant', details: 'note', logout: 'sign-out' };
+const NEW_ICON = { floor: 'table', tables: 'qr-code', plan: 'move', bookings: 'booking', staff: 'people', activity: 'time', outlets: 'restaurant', details: 'note', logout: 'sign-out' };
 
 const initials = (name = '') => { const w = name.split(/\s+/).filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join('') : w[0] || 'R').slice(0, 3).toUpperCase(); };
 
