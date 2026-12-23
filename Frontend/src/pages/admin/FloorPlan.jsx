@@ -12,7 +12,7 @@ import '../../styles/site.css';
 const PARTS = [['wash', 'Washrooms'], ['counter', 'Counter'], ['kitchen', 'Kitchen']];
 
 // The owner arranges the tables to match the real room. Customers see this plan when they book.
-// Every change is saved at once. Tables are deleted on the Tables & QR page only, since that kills the printed QR.
+// Every change is saved at once.
 export function FloorPlan() {
   const { user } = useAuth();
   const [plan, setPlan] = useState(null); // { room, tables }
@@ -98,6 +98,16 @@ export function FloorPlan() {
     }, 'Could not add the table.');
   }
 
+  function remove({ _id, tableNumber }) {
+    if (!window.confirm(`Remove Table ${tableNumber}? Its printed QR code will stop working.`)) return;
+    run(async () => {
+      await tableService.deleteTable(_id);
+      setPick(null);
+      change({ ...latest.current, tables: latest.current.tables.filter((t) => t._id !== _id) }); // saves the others where they stand
+      setNote(`Table ${tableNumber} is removed.`);
+    }, 'Could not remove the table.');
+  }
+
   function toggle(part, word) {
     const next = { ...room, [part]: !room[part] };
     const stuck = tables.filter((t) => onRoom(t, next)).map((t) => t.tableNumber);
@@ -136,9 +146,10 @@ export function FloorPlan() {
               <div className="acts">
                 {[2, 4, 6].map((n) => pill(`${n} seats`, chosen.seats === n, () => chosen.seats !== n && setSeats(n)))}
                 {chosen.seats !== 4 && pill('Turn', undefined, () => save({ ...chosen, turn: !chosen.turn }))}
+                <button type="button" className="pill remove" disabled={busy() || state === 'saving'} onClick={() => remove(chosen)}>Remove table</button>
               </div>
             ) : (
-              <p>Tap a table on the plan.</p>
+              <p>Tap a table on the plan to change its seats or remove it.</p>
             )}
           </div>
           <div role="group" aria-label="Show in the room">

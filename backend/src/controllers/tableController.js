@@ -2,6 +2,8 @@ const { logAction } = require('../utils/activity');
 const Restaurant = require('../models/Restaurant');
 const { v4: uuidv4 } = require('uuid');
 const Table = require('../models/Table');
+const Order = require('../models/Order');
+const Reservation = require('../models/Reservation');
 const ActivityLog = require('../models/ActivityLog');
 const { generateTableQR } = require('../utils/generateQR');
 const { resolveTableContext, locationProblem } = require('../utils/tenant');
@@ -210,8 +212,12 @@ async function saveFloorPlan(req, res) {
   res.json({ success: true });
 }
 
-// DELETE /api/tables/:id — admin-only
+// DELETE /api/tables/:id — admin-only. Not while it has an unpaid bill or a coming booking: they would lose their table.
 async function deleteTable(req, res) {
+  const its = { restaurant: req.restaurantId, table: req.params.id };
+  if (await Order.exists({ ...its, status: { $nin: ['paid', 'cancelled'] } })) return fail(res, 409, 'This table has an unpaid bill. Settle the bill first, then remove the table.');
+  const coming = await Reservation.countDocuments({ ...its, status: { $in: ['requested', 'booked', 'seated'] }, at: { $gt: new Date(Date.now() - 2 * 60 * 60 * 1000) } });
+  if (coming) return fail(res, 409, `This table has ${coming} coming ${coming === 1 ? 'booking' : 'bookings'}. Give ${coming === 1 ? 'it' : 'them'} another table on the Bookings page first.`);
   const table = await Table.findOneAndDelete({ _id: req.params.id, restaurant: req.restaurantId });
   if (!table) return fail(res, 404, 'Table not found');
   await logAction(req, 'table.delete', `Deleted Table ${table.tableNumber}`);
