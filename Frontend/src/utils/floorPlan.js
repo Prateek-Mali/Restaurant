@@ -31,4 +31,5 @@ export function onFreePlace(t, tables, room) {
   return null;
 }
 
-export const place = (t) => (t.x < 170 ? 'by the window' : t.y < 380 ? 'near the counter' : 'main hall');
+// Where a table is, in words: the owner's area name if there is one.
+export const place = (t, room) => t.area || (t.x < 170 ? 'by the window' : room.counter && t.y < 380 ? 'near the counter' : 'main hall');

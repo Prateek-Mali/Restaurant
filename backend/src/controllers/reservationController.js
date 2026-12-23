@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Reservation = require('../models/Reservation');
 const Restaurant = require('../models/Restaurant');
@@ -8,6 +9,7 @@ const ActivityLog = require('../models/ActivityLog');
 const { logAction } = require('../utils/activity');
 const { startOfIndianDay } = require('../utils/dailySummary');
 const { fail } = require('../utils/fail');
+const { roomOf, placed } = require('../utils/floorPlan');
 
 const when = (d) => new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
@@ -77,7 +79,7 @@ async function setOnline(req, res) {
 // ---- Public "Book a table" page (no login) ----
 async function openRestaurant(id) {
   if (!mongoose.isValidObjectId(id)) return null;
-  const r = await Restaurant.findById(id).select('name onlineBooking status paidUntil');
+  const r = await Restaurant.findById(id).select('name address onlineBooking status paidUntil floorPlan');
   return r && !r.blockReason() ? r : null;
 }
 
@@ -86,16 +88,16 @@ async function publicInfo(req, res) {
   const r = await openRestaurant(req.params.restaurantId);
   if (!r) return fail(res, 404, 'Restaurant not found');
   const dishes = await MenuItem.find({ restaurant: r._id, isAvailable: true }).select('name price');
-  res.json({ success: true, name: r.name, on: r.onlineBooking === true, prices: Object.fromEntries(dishes.map((d) => [d.name, d.price])) });
+  res.json({ success: true, name: r.name, address: r.address || '', on: r.onlineBooking === true, prices: Object.fromEntries(dishes.map((d) => [d.name, d.price])) });
 }
 
 // A booking holds its table for 90 minutes, the length drawn on the Bookings page.
-// ponytail: two people asking for one table in the same instant can both get through; staff confirm each request.
 const HOLD = 90 * 60 * 1000;
 const heldTables = (restaurant, at) =>
   Reservation.distinct('table', { restaurant, table: { $ne: null }, status: { $in: ['requested', 'booked', 'seated'] }, at: { $gt: new Date(+at - HOLD), $lt: new Date(+at + HOLD) } });
 
-// GET /api/reservations/public/:restaurantId/tables?at=ISO — which tables are free then (home page).
+// GET /api/reservations/public/:restaurantId/tables?at=ISO — the floor plan, and which tables are taken then.
+// Never add tableId here: it is the secret inside the QR code.
 async function publicTables(req, res) {
   const r = await openRestaurant(req.params.restaurantId);
   if (!r) return fail(res, 404, 'Restaurant not found');
@@ -103,19 +105,31 @@ async function publicTables(req, res) {
   if (typeof req.query.at !== 'string' || Number.isNaN(at.getTime())) return fail(res, 400, 'Pick a date and time');
   const [tables, held] = await Promise.all([Table.find({ restaurant: r._id }).sort({ tableNumber: 1 }), heldTables(r._id, at)]);
   const taken = new Set(held.map(String));
-  res.json({ success: true, tables: tables.map((t) => ({ n: t.tableNumber, seats: t.seats || 4, area: t.area || '', booked: taken.has(String(t._id)) })) });
+  const room = roomOf(r);
+  // n: the table's number under the name the home page uses.
+  res.json({ success: true, room, tables: placed(tables, room).map((t) => ({ ...t, n: t.tableNumber, booked: taken.has(String(t._id)) })) });
 }
+
+// Requests are saved one after another, so two people can't both get a table by sending at the same moment.
+// ponytail: one line for the whole server, kept in memory; with several servers this needs a lock in the database.
+let line = Promise.resolve();
+const oneByOne = (job) => {
+  const mine = line.then(job);
+  line = mine.catch(() => {});
+  return mine;
+};
 
 // POST /api/reservations/public/:restaurantId — a customer asks for a table; staff confirm it.
 // ponytail: per-visitor limit kept in memory (resets on restart): 3 requests an hour.
 const recent = new Map();
 const lastHour = (map, ip) => (map.get(ip) || []).filter((t) => Date.now() - t < 3600 * 1000);
-async function publicRequest(req, res) {
+const publicRequest = (req, res) => oneByOne(() => takeRequest(req, res));
+async function takeRequest(req, res) {
   const r = await openRestaurant(req.params.restaurantId);
   if (!r) return fail(res, 404, 'Restaurant not found');
   if (!r.onlineBooking) return fail(res, 403, 'This restaurant is not taking online bookings right now. Please call them.');
 
-  const { name, phone, people, at, note, table } = req.body || {}; // table = its number, optional
+  const { name, phone, people, at, note, table } = req.body || {}; // table = its _id or its number, optional
   if (typeof name !== 'string' || !name.trim()) return fail(res, 400, 'Enter your name');
   if (typeof phone !== 'string' || !/^\+?[\d\s-]{8,16}$/.test(phone.trim())) return fail(res, 400, 'Enter a valid phone number');
   if (!Number.isInteger(people) || people < 1 || people > 50) return fail(res, 400, 'People must be 1 to 50');
@@ -138,16 +152,18 @@ async function publicRequest(req, res) {
     const fits = await Table.find({ restaurant: r._id }).sort({ tableNumber: 1 });
     chosen = fits.filter((t) => (t.seats || 4) >= people && !held.includes(String(t._id))).sort((a, b) => (a.seats || 4) - (b.seats || 4))[0] || null;
   } else {
-    chosen = Number.isInteger(table) && (await Table.findOne({ restaurant: r._id, tableNumber: table }));
+    const which = Number.isInteger(table) ? { tableNumber: table } : typeof table === 'string' && mongoose.isValidObjectId(table) && { _id: table };
+    chosen = which && (await Table.findOne({ ...which, restaurant: r._id }));
     if (!chosen) return fail(res, 400, 'Table not found. Choose another table.');
     if ((chosen.seats || 4) < people) return fail(res, 400, 'That table is too small. Choose another table.');
     if (held.includes(String(chosen._id))) return fail(res, 409, 'That table was just taken. Choose another table.');
   }
 
-  const booking = await Reservation.create({ restaurant: r._id, name, phone, people, at: when, table: chosen?._id || null, note: note || '', status: 'requested', source: 'online', by: 'Online' });
+  const code = crypto.randomBytes(24).toString('hex');
+  const booking = await Reservation.create({ restaurant: r._id, name, phone, people, at: when, table: chosen?._id || null, note: note || '', status: 'requested', source: 'online', by: 'Online', code });
   recent.set(req.ip, [...mine, now]);
   getIO().to(kitchenRoom(r._id)).emit('booking_request', { id: String(booking._id), name: booking.name, people, at: booking.at });
-  res.status(201).json({ success: true, id: booking._id });
+  res.status(201).json({ success: true, id: booking._id, code });
 }
 
 // POST /api/reservations/public/:restaurantId/:id/cancel { phone } — the customer cancels their own request.
@@ -155,13 +171,27 @@ async function publicCancel(req, res) {
   const { restaurantId, id } = req.params;
   const phone = req.body?.phone;
   if (typeof phone !== 'string' || !mongoose.isValidObjectId(id) || !mongoose.isValidObjectId(restaurantId)) return fail(res, 400, 'Bad request');
-  const b = await Reservation.findOneAndUpdate(
-    { _id: id, restaurant: restaurantId, phone: phone.trim(), source: 'online', status: { $in: ['requested', 'booked'] } },
-    { status: 'cancelled' }
-  );
-  if (!b) return fail(res, 404, 'Could not find this booking. Please call the restaurant.');
-  await logAction({ restaurantId, user: { name: 'Online' } }, 'booking.edit', `${b.name} (${when(b.at)}): cancelled by the customer`);
+  await cancelOwn(res, { _id: id, restaurant: restaurantId, phone: phone.trim() });
+}
+async function cancelOwn(res, which) {
+  const b = await Reservation.findOneAndUpdate({ ...which, source: 'online', status: { $in: ['requested', 'booked'] } }, { status: 'cancelled' });
+  if (!b) return fail(res, 404, 'Could not cancel this booking. Please call the restaurant.');
+  await logAction({ restaurantId: b.restaurant, user: { name: 'Online' } }, 'booking.edit', `${b.name} (${when(b.at)}): cancelled by the customer`);
   res.json({ success: true });
+}
+
+// GET /api/reservations/public/booking/:code and POST …/cancel — the customer's private link.
+const isCode = (c) => /^[a-f0-9]{48}$/.test(c);
+async function publicBooking(req, res) {
+  const b = isCode(req.params.code) && (await Reservation.findOne({ code: req.params.code }).populate('table', 'tableNumber seats area'));
+  const r = b && (await openRestaurant(b.restaurant));
+  if (!r) return fail(res, 404, 'Booking not found');
+  const t = b.table && { _id: b.table._id, tableNumber: b.table.tableNumber, seats: b.table.seats || 4, area: b.table.area || '' };
+  res.json({ success: true, restaurant: { id: r._id, name: r.name }, booking: { name: b.name, people: b.people, at: b.at, status: b.status, table: t } });
+}
+async function publicBookingCancel(req, res) {
+  if (!isCode(req.params.code)) return fail(res, 404, 'Booking not found');
+  await cancelOwn(res, { code: req.params.code });
 }
 
 // POST /api/reservations/public/:restaurantId/message { name, reach, text } — shown on the admin's Activity page.
@@ -203,4 +233,4 @@ async function updateReservation(req, res) {
   res.json({ success: true, reservation: r });
 }
 
-module.exports = { getReservations, createReservation, updateReservation, getOnline, setOnline, publicInfo, publicTables, publicRequest, publicCancel, publicMessage };
+module.exports = { getReservations, createReservation, updateReservation, getOnline, setOnline, publicInfo, publicTables, publicRequest, publicCancel, publicBooking, publicBookingCancel, publicMessage };

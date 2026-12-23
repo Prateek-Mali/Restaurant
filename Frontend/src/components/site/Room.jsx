@@ -72,7 +72,8 @@ const WORD = { free: 'available', booked: 'booked', small: 'too small for your p
 
 // stateOf(table) → free, booked, small or mine. onPick: a table was tapped.
 // onMove(table): only for the admin; makes the tables movable by finger, mouse and arrow keys.
-export function Room({ room, tables, stateOf, onPick, onMove }) {
+// dim: the tables are being checked again. No onPick and no onMove: only a picture.
+export function Room({ room, tables, stateOf, onPick, onMove, dim }) {
   const ref = useRef(null);
   const [drag, setDrag] = useState(null); // { t: table while it moves, dx, dy: finger to its middle }
 
@@ -108,7 +109,7 @@ export function Room({ room, tables, stateOf, onPick, onMove }) {
   };
 
   return (
-    <div className={`room ${onMove ? 'edit' : ''}`} ref={ref}>
+    <div className={`room ${onMove ? 'edit' : ''} ${dim ? 'dim' : ''}`} ref={ref}>
       <Walls room={room} />
       {tables.filter((t) => t.x !== null).map((saved) => {
         const held = drag?.t._id === saved._id;
@@ -121,8 +122,9 @@ export function Room({ room, tables, stateOf, onPick, onMove }) {
             type="button"
             className={`spot ${state} ${held ? 'held' : ''} ${held && !fits(t, tables, room) ? 'bad' : ''}`}
             style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, width: `${(w / W) * 100}%`, height: `${(h / H) * 100}%` }}
-            aria-label={onMove ? `Table ${t.tableNumber}, ${t.seats} seats. Drag, or use the arrow keys to move` : `Table ${t.tableNumber}, ${t.seats} seats, ${place(t)}, ${WORD[state]}`}
+            aria-label={onMove ? `Table ${t.tableNumber}, ${t.seats} seats. Drag, or use the arrow keys to move` : `Table ${t.tableNumber}, ${t.seats} seats, ${place(t, room)}, ${WORD[state]}`}
             aria-pressed={state === 'mine'}
+            disabled={!onPick && !onMove}
             onClick={(e) => (!onMove || !e.detail) && onPick?.(saved)} // when moving, onPointerDown has already picked it
             onPointerDown={down(saved)}
             onPointerMove={move}
@@ -137,3 +139,17 @@ export function Room({ room, tables, stateOf, onPick, onMove }) {
     </div>
   );
 }
+
+export const Key = () => (
+  <ul className="key">
+    {[['free', 'Available'], ['mine', 'Your table'], ['booked', 'Booked'], ['small', 'Too small']].map(([s, word]) => (
+      <li key={s}>
+        <svg width="24" height="24" viewBox="-14 -14 28 28" aria-hidden="true">
+          <rect x="-11" y="-11" width="22" height="22" rx="6" fill={TOP[s]} stroke={s === 'free' || s === 'mine' ? '#5B0E1E' : '#A08B76'} strokeWidth="2" strokeDasharray={s === 'small' ? '4 3' : undefined} />
+          {s === 'booked' && <path d="M-7 7 7-7" stroke="#A08B76" strokeWidth="2" />}
+        </svg>
+        {word}
+      </li>
+    ))}
+  </ul>
+);

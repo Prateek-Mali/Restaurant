@@ -232,7 +232,7 @@ export function Bookings() {
             {requests.map((r) => (
               <div key={r._id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 'var(--fs-13-5, 13.5px)' }}>
                 <span style={{ fontWeight: 700, cursor: 'pointer' }} onClick={() => setPanel({ r })}>
-                  {r.name} · {r.people} people · {new Date(r.at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                  {r.name} · {r.people} people · {new Date(r.at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{r.table ? ` · Table ${r.table.tableNumber}` : ''}
                 </span>
                 <a href={`tel:${r.phone}`} style={{ color: 'var(--accent, #DC2626)', fontWeight: 600 }}>{r.phone}</a>
                 <span style={{ flex: 1 }} />

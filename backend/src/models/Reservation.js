@@ -14,10 +14,13 @@ const reservationSchema = new mongoose.Schema(
     status: { type: String, enum: ['requested', 'booked', 'seated', 'cancelled', 'noshow'], default: 'booked' },
     source: { type: String, enum: ['staff', 'online'], default: 'staff' },
     by: { type: String, default: '' },
+    // Secret in the customer's private link. Never sent to staff screens.
+    code: { type: String, select: false },
   },
   { timestamps: true }
 );
 
 reservationSchema.index({ restaurant: 1, at: 1 });
+reservationSchema.index({ code: 1 }, { sparse: true });
 
 module.exports = mongoose.model('Reservation', reservationSchema);
