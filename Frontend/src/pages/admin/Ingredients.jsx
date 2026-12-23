@@ -101,7 +101,7 @@ export function Ingredients() {
   if (isNew)
     return (
       <StockTmc {...{ items, history, days, form, set, editingId, error, low, bySupplier }} setDays={pickDays} units={UNITS} restaurantName={user?.restaurant?.name} onSave={save} onEdit={edit}
-        onCancelEdit={() => { setEditingId(null); setForm(EMPTY); setError(''); }} onReceived={received} onWaste={waste} onCount={count} onRemove={remove} />
+        onCancelEdit={() => { setEditingId(null); setForm(EMPTY); setError(''); }} onReceived={received} onWaste={waste} onCount={count} onRemove={remove} onReload={load} />
     );
 
   return (

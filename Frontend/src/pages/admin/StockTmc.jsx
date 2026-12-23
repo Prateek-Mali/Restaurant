@@ -4,6 +4,7 @@ import { IconButton, StaffButton } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { AMBER, Empty, ErrorLine, Field, GREEN, IconBox, PageHead, Panel, Pill, RED, Segments, Table, col, field, line, page, small, td } from '../../components/tmc/Admin';
 import { qtyText, isLow, whatsappLink } from '../../services/ingredientService';
+import { PurchaseOrders } from './PurchaseOrders';
 import { formatCurrency } from '../../utils/formatCurrency';
 
 const KIND = {
@@ -17,7 +18,7 @@ const when = (d) => new Date(d).toLocaleString([], { day: 'numeric', month: 'sho
 const waButton = { ...bare, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 12, flexShrink: 0, color: GREEN, background: D.soft };
 
 // Ingredients & stock screen of the 2nd design. Ingredients.jsx holds the data and the saving.
-export function StockTmc({ items, history, days, setDays, units, form, set, editingId, error, restaurantName, onSave, onEdit, onCancelEdit, onReceived, onWaste, onCount, onRemove, low, bySupplier }) {
+export function StockTmc({ items, history, days, setDays, units, form, set, editingId, error, restaurantName, onSave, onEdit, onCancelEdit, onReceived, onWaste, onCount, onRemove, low, bySupplier, onReload }) {
   const [open, setOpen] = useState(false); // the add form
   const [all, setAll] = useState(false); // full history
   const card = useRef(null);
@@ -96,6 +97,8 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
         )}
         {history.length > 3 && <StaffButton kind="quiet" icon={all ? 'less' : 'open-list'} style={{ alignSelf: 'flex-start' }} onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${history.length}`}</StaffButton>}
       </Panel>
+
+      <PurchaseOrders items={list} restaurantName={restaurantName} onReceived={onReload} />
 
       {low.length > 0 && (
         <div style={{ ...line, gap: 8 }}>
