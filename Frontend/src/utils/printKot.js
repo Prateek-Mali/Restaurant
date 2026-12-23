@@ -25,6 +25,7 @@ export function printKot(order, restaurantName = '', station) {
     <div class="row"><span>Table ${esc(order.table?.tableNumber ?? '-')}${order.table?.area ? ` · ${esc(order.table.area)}` : ''}</span><span>${time}</span></div>
     ${order.token ? `<div style="font-size:22px;font-weight:bold;text-align:center">TOKEN ${esc(order.token)}</div>` : ''}
     <div>#${esc(order._id.slice(-6).toUpperCase())}</div>
+    ${order.offlineAt ? `<div style="font-weight:bold">Taken ${new Date(order.offlineAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, no internet</div>` : ''}
     <hr /><table>${items}</table><hr />
   </body></html>`;
 

@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
+import { OfflineOrders } from '../chef/OfflineOrders';
 import tableService from '../../services/tableService';
 import { applyTheme, themeName } from '../../utils/theme';
 import { ThemeSwitch } from './ThemeSwitch';
@@ -132,6 +133,7 @@ export function AdminLayout() {
 
       <main className="admin-main" style={{ flex: 1, padding: '44px 48px', boxSizing: 'border-box', minWidth: 0 }}>
         <div style={{ maxWidth: 1280, margin: '0 auto' }}>
+          <OfflineOrders style={{ margin: '0 0 18px' }} />
           <Outlet />
         </div>
       </main>

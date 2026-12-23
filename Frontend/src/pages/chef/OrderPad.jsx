@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import menuService from '../../services/menuService';
-import orderService from '../../services/orderService';
 import tableService from '../../services/tableService';
+import { useAuth } from '../../hooks/useAuth';
 import { useCart } from '../../hooks/useCart';
 import { useNarrow } from '../../hooks/useNarrow';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { remember, seen, sendOrder } from '../../utils/offlineOrders';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 import { D } from '../../components/tmc/Customer';
 import { StaffButton } from '../../components/tmc/Staff';
@@ -16,6 +17,8 @@ import { BillLine, DishGrid, SeeBar, row, tableName } from './QuickBillTmc';
 // Opened from the tables screen. Classic uses the customer menu instead.
 export function OrderPad() {
   const { tableId } = useParams();
+  const { user } = useAuth();
+  const rid = user.restaurant.id;
   const navigate = useNavigate();
   const inAdmin = useLocation().pathname.startsWith('/admin');
   const floor = inAdmin ? '/admin/floor' : '/chef/tables';
@@ -36,15 +39,26 @@ export function OrderPad() {
       sessionStorage.setItem('cartTable', tableId);
     }
     let current = true; // ignore a slow answer for the table we just left
-    setMenu(null);
+    // The menu saved on this phone opens at once (and without internet); the fresh one replaces it.
+    const old = seen(rid);
+    const saved = old.menus[old.tables.find((t) => t.tableId === tableId)?.area || ''];
+    const known = saved && old.tables.some((t) => t.tableId === tableId);
+    setTables(known ? old.tables : []);
+    setMenu(known ? saved : null);
     setError('');
     Promise.all([tableService.getAllTables(), menuService.getMenu(tableId)])
       .then(([t, m]) => {
         if (!current) return;
         setTables(t);
         setMenu(m);
+        const here = t.find((x) => x.tableId === tableId);
+        if (here) remember(rid, { tables: t, menus: { [here.area || '']: m } });
       })
-      .catch(() => current && setError('Could not load the menu. Check the internet and open the table again.'));
+      .catch((err) => {
+        if (!current || (known && !(err.response?.status < 500))) return; // no internet: the saved menu stays
+        setMenu(null);
+        setError('Could not load the menu. Check the internet and open the table again.');
+      });
     return () => {
       current = false;
     };
@@ -60,13 +74,23 @@ export function OrderPad() {
     setSending(true);
     setError('');
     try {
-      await orderService.placeOrder({ tableId, items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons })) });
-      clearCart();
-      navigate(floor);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Could not send the order. Please try again.');
-      setSending(false);
+      const { refused } = await sendOrder(rid, {
+        tableId,
+        tableName: `Table ${table.tableNumber}${table.area ? `, ${table.area}` : ''}`,
+        items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons })),
+        lines: lineList.map((l) => `${l.quantity}× ${l.label}`),
+      });
+      if (!refused) {
+        clearCart();
+        navigate(floor);
+        window.scrollTo(0, 0); // not sent yet? OfflineOrders says so at the top and keeps trying
+        return;
+      }
+      setError(refused);
+    } catch {
+      setError('Could not save the order on this phone. Please try again.');
     }
+    setSending(false);
   }
 
   return (

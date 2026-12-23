@@ -1,10 +1,12 @@
 import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ServerNote } from '../../components/chef/ServerNote';
 import { useLocation, useNavigate } from 'react-router-dom';
 import tableService from '../../services/tableService';
 import orderService from '../../services/orderService';
 import reservationService from '../../services/reservationService';
+import menuService from '../../services/menuService';
+import { remember, seen } from '../../utils/offlineOrders';
 import { useAuth } from '../../hooks/useAuth';
 import { useSocket } from '../../hooks/useSocket';
 import { useIsNew } from '../../hooks/useLook';
@@ -53,6 +55,8 @@ export function TakeOrder() {
   const inAdmin = useLocation().pathname.startsWith('/admin');
   const { user } = useAuth();
   const socket = useSocket();
+  const rid = user?.restaurant?.id;
+  const menusSaved = useRef(false);
   const [tables, setTables] = useState(null);
   const [tabs, setTabs] = useState({}); // table id → { orders, totalAmount }
   const [booked, setBooked] = useState({}); // table id → today's next booking
@@ -66,15 +70,43 @@ export function TakeOrder() {
   async function loadTabs() {
     try {
       const list = await orderService.getOpenTabs();
-      setTabs(Object.fromEntries(list.map((t) => [t.table._id, t])));
+      const next = Object.fromEntries(list.map((t) => [t.table._id, t]));
+      setTabs(next);
       setOffline(false);
+      remember(rid, { tabs: next });
     } catch {
       setOffline(true); // keep the last picture, but say it may be old
     }
   }
 
+  // Keep every area's menu on this phone, so orders can be taken when the internet goes.
+  async function saveMenus(list) {
+    if (menusSaved.current || !isNew) return;
+    menusSaved.current = true;
+    try {
+      const menus = {};
+      for (const t of list) if (!menus[t.area || '']) menus[t.area || ''] = await menuService.getMenu(t.tableId);
+      remember(rid, { tables: list, menus });
+    } catch {
+      menusSaved.current = false; // tried again with the next refresh
+    }
+  }
+
   useEffect(() => {
-    const loadTables = () => tableService.getAllTables().then(setTables).catch(() => setOffline(true));
+    const loadTables = () =>
+      tableService
+        .getAllTables()
+        .then((list) => {
+          setTables(list);
+          saveMenus(list);
+        })
+        .catch(() => {
+          setOffline(true);
+          const old = seen(rid); // opened without internet: the last picture
+          if (!old.tables.length) return;
+          setTables((now) => now || old.tables);
+          setTabs((now) => (Object.keys(now).length ? now : old.tabs));
+        });
     loadTables();
     loadTabs();
     reservationService

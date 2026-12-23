@@ -37,7 +37,7 @@ const orderSchema = new mongoose.Schema(
     // ₹ off the whole bill, saved on the bill's first order only, so summing it over
     // orders gives the right total. Sales = totalAmount − discount.
     discount: { type: Number, default: 0, min: 0 },
-    // Quick bill (works offline): the phone's own id for the bill, so an upload sent twice
+    // Quick bill and staff orders (work offline): the phone's own id, so an upload sent twice
     // is saved once, and the number printed on the paper bill while offline.
     clientId: { type: String, default: undefined },
     // How the bill was paid and who marked it paid (for cash vs UPI per cashier).
@@ -45,6 +45,8 @@ const orderSchema = new mongoose.Schema(
     settledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: undefined },
     settledByName: { type: String, default: undefined },
     offlineNo: { type: String, default: undefined },
+    // When staff took this order, if it reached the server later (no internet). Shown to the kitchen.
+    offlineAt: { type: Date, default: undefined },
   },
   { timestamps: true }
 );

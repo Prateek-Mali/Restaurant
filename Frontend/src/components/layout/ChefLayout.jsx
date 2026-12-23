@@ -4,6 +4,7 @@ import { TmcIcon } from '../tmc/TmcIcon';
 import { useAuth } from '../../hooks/useAuth';
 import { useNarrow } from '../../hooks/useNarrow';
 import { WaiterCalls } from '../chef/WaiterCalls';
+import { OfflineOrders } from '../chef/OfflineOrders';
 
 const TABS = [
   { to: '/chef', label: 'Kitchen Display', short: 'Kitchen', icon: 'kitchen', end: true, roles: ['admin', 'chef', 'waiter'] },
@@ -60,6 +61,7 @@ export function ChefLayout() {
           </button>
         </div>
         <WaiterCalls />
+        <OfflineOrders style={narrow ? { margin: '14px 14px 0' } : undefined} />
         <Outlet />
         {narrow && (
           <nav style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 40, display: 'flex', background: 'var(--side-bg, #1B1A17)', paddingBottom: 'env(safe-area-inset-bottom)' }}>{tabLinks}</nav>
@@ -102,6 +104,7 @@ export function ChefLayout() {
       </div>
 
       <WaiterCalls />
+      <OfflineOrders style={narrow ? { margin: '14px 14px 0' } : undefined} />
       <Outlet />
 
       {narrow && (

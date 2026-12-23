@@ -4,6 +4,9 @@ import { StaffButton, TableBadge, Ticket } from '../tmc/Staff';
 import { useAuth } from '../../hooks/useAuth';
 import { getElapsedColor, getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
 
+// The waiter may already have told the kitchen about an order taken without internet: say so.
+const takenOffline = (o) => o.offlineAt && `Taken ${new Date(o.offlineAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, no internet`;
+
 const ACTION_BY_STATUS = {
   placed: { label: 'Start preparing', bg: '#5FA8E0', next: 'preparing' },
   preparing: { label: 'Mark ready', bg: '#4ADE80', next: 'ready' },
@@ -67,6 +70,7 @@ function OldOrderCard({ order, now, isNew, onAdvance, station }) {
         </div>
       </div>
 
+      {order.offlineAt && <div style={{ color: '#FBBF24', fontSize: 14, fontWeight: 700, marginBottom: 8 }}>{takenOffline(order)}</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 16 }}>
         {order.items.filter((it) => !station || stationOf(it) === station).map((it, idx) => (
           <div key={idx} style={{ fontSize: 14.5, color: 'var(--border-strong, #D1D5DB)' }}>
@@ -120,7 +124,7 @@ function NewOrderCard({ order, now, isNew, onAdvance, station }) {
       badge={<TableBadge token={order.token} status={order.status} label={order.token ? `#${order.token}` : `T${t}`} />}
       time={formatElapsedLabel(min)}
       late={min > 10}
-      where={[order.token ? 'Takeaway' : 'Dine in', order.table?.area].filter(Boolean).join(', ')}
+      where={[order.token ? 'Takeaway' : 'Dine in', order.table?.area, takenOffline(order)].filter(Boolean).join(', ')}
       onReprint={() => printKot(order, user?.restaurant?.name, station)}
       lines={order.items.filter((it) => !station || stationOf(it) === station).map((it) => ({ qty: it.quantity, ...splitName(it.name) }))}
       action={action && <StaffButton kind="kitchen" icon={order.status === 'placed' ? 'kitchen' : order.status === 'preparing' ? 'food-ready' : 'eating'} onClick={() => onAdvance(order._id, action.next)}>{action.label}</StaffButton>}
