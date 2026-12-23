@@ -5,6 +5,7 @@ const { logAction } = require('../utils/activity');
 const Restaurant = require('../models/Restaurant');
 const User = require('../models/User');
 const { buildDailySummary, summaryHtml, sendMail, rupees } = require('../utils/dailySummary');
+const { fail } = require('../utils/fail');
 
 // GET /api/reports/activity?limit — admin: newest staff actions first.
 async function getActivity(req, res) {
@@ -18,7 +19,7 @@ const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !
 // GET /api/reports/cash?from&to — admin: the saved day-end cash checks, newest first.
 async function getCashChecks(req, res) {
   const { from, to } = req.query;
-  if (!isDay(from) || !isDay(to)) return res.status(400).json({ success: false, message: 'Pick the dates' });
+  if (!isDay(from) || !isDay(to)) return fail(res, 400, 'Pick the dates');
   const checks = await CashCheck.find({ restaurant: req.restaurantId, day: { $gte: from, $lte: to } }).sort({ day: -1 });
   res.json({ success: true, checks });
 }
@@ -27,9 +28,9 @@ async function getCashChecks(req, res) {
 async function saveCashCheck(req, res) {
   const { day } = req.params;
   const today = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
-  if (!isDay(day) || day > today) return res.status(400).json({ success: false, message: 'Pick today or an earlier day' });
+  if (!isDay(day) || day > today) return fail(res, 400, 'Pick today or an earlier day');
   const { opening, paidOut, counted } = req.body;
-  if (![opening, paidOut, counted].every((n) => typeof n === 'number' && n >= 0 && n <= 1e7)) return res.status(400).json({ success: false, message: 'Enter the cash amounts, 0 or more' });
+  if (![opening, paidOut, counted].every((n) => typeof n === 'number' && n >= 0 && n <= 1e7)) return fail(res, 400, 'Enter the cash amounts, 0 or more');
   const note = typeof req.body.note === 'string' ? req.body.note.trim().slice(0, 200) : '';
   const before = await CashCheck.findOneAndUpdate({ restaurant: req.restaurantId, day }, { opening, paidOut, counted, note, by: req.user.name }, { upsert: true, runValidators: true });
   const text = (c) => `opening ₹${c.opening}, paid out ₹${c.paidOut}, counted ₹${c.counted}`;
@@ -55,10 +56,10 @@ async function sendMySummary(req, res) {
 async function cronDailySummary(req, res) {
   const secret = process.env.CRON_SECRET;
   const key = String(req.query.key || '');
-  if (!secret) return res.status(503).json({ success: false, message: 'CRON_SECRET is not set' });
+  if (!secret) return fail(res, 503, 'CRON_SECRET is not set');
   const a = Buffer.from(key);
   const b = Buffer.from(secret);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(403).json({ success: false, message: 'Wrong key' });
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return fail(res, 403, 'Wrong key');
 
   const results = [];
   for (const r of await Restaurant.find()) {
