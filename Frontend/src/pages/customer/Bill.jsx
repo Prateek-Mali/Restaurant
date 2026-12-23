@@ -77,6 +77,11 @@ export function Bill() {
     };
   }, [socket, tableId]);
 
+  function retry() {
+    if (failed) loadOrders();
+    if (noInfo) loadInfo();
+  }
+
   const grandTotal = orders.reduce((sum, o) => sum + o.totalAmount, 0);
 
   if (loading) {
@@ -113,7 +118,7 @@ export function Bill() {
       <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
         <CustomerHeader title="Your bill" onBack={() => navigate(`/menu/${tableId}`)} />
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40, textAlign: 'center', color: 'var(--muted, #6B6259)', fontSize: 13 }}>
-          {failed ? <Problem onRetry={loadOrders}>{failed}</Problem> : "You don't have an open bill yet. Order something from the menu to get started."}
+          {failed ? <Problem onRetry={retry}>{failed}</Problem> : "You don't have an open bill yet. Order something from the menu to get started."}
         </div>
       </div>
     );
@@ -121,8 +126,8 @@ export function Bill() {
 
   const problems = (
     <div className="no-print">
-      {failed && <Problem onRetry={loadOrders}>{failed} This bill may be old.</Problem>}
-      {noInfo && <Problem onRetry={loadInfo}>Could not load the restaurant&apos;s name and UPI. Try again, or pay at the counter.</Problem>}
+      {failed && <Problem onRetry={retry}>{failed} This bill may be old.</Problem>}
+      {noInfo && <Problem onRetry={retry}>Could not load the restaurant&apos;s name and UPI. Try again, or pay at the counter.</Problem>}
     </div>
   );
   const tableNumber = orders[0].table?.tableNumber;
