@@ -7,6 +7,7 @@ import { downloadExcel, paidFor } from './Reports';
 import { Link } from 'react-router-dom';
 import ingredientService, { qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { useAuth } from '../../hooks/useAuth';
+import { Problem } from '../../components/Problem';
 import { StatCard } from '../../components/admin/StatCard';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getElapsedMinutes } from '../../utils/formatElapsedTime';
@@ -48,7 +49,8 @@ export function Dashboard() {
   const [photoOf, setPhotoOf] = useState({}); // dish name -> photo, for the top dishes bars (New look)
   const { user } = useAuth();
 
-  useEffect(() => {
+  function load() {
+    setLoading(true);
     ingredientService.getAll().then((list) => setLowStock(list.filter(isLow))).catch(() => {});
     menuService.getAllMenuItems().then((list) => setPhotoOf(Object.fromEntries(list.filter((m) => m.imageUrl).map((m) => [m.name, thumb(m.imageUrl)])))).catch(() => {});
     Promise.all([paymentService.getRevenueSummary(), orderService.getAllOrders(), tableService.getAllTables()])
@@ -57,12 +59,15 @@ export function Dashboard() {
         setAllOrders(all);
         setTables(tableList);
       })
+      .catch(() => {}) // revenue stays null, shown as a problem below
       .finally(() => setLoading(false));
-  }, []);
+  }
+  useEffect(load, []);
 
   if (loading) {
     return <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Loading dashboard…</div>;
   }
+  if (!revenue) return <Problem onRetry={load}>Could not load the dashboard. Check the internet and try again.</Problem>;
 
   const orders = allOrders.slice(0, 6);
   const thisWeek = sumRange(revenue.revenueByDate, 7);
