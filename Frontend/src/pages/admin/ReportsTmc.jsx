@@ -5,22 +5,22 @@ import reportService from '../../services/reportService';
 import ingredientService, { qtyText } from '../../services/ingredientService';
 import { thumb } from '../../components/customer/MenuItemCard';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
+import { D, bare } from '../../components/tmc/Customer';
+import { GREEN, IconBox, PURPLE, Panel, RED, Segments } from '../../components/tmc/Admin';
 import { WaveChart, ChartStyle, useChartStyle, WAVE } from '../../components/admin/WaveChart';
-import { PRESETS, daysAgo, day, loadPlateCost, summarize, downloadExcel, net, pct } from './Reports';
+import { PRESETS, daysAgo, day, isoRange, loadPlateCost, plateCostOf, paidFor, summarize, downloadExcel, net, pct } from './Reports';
 
 // Reports in the TMC 2nd design ("Restaurant admin → Reports"): metric tabs over a tappable bar
 // chart, what time you earned, number cards, where every ₹100 goes, top dishes, and tables.
-const A = 'var(--accent, #1B1A17)';
-const BRASS = 'var(--brass, #F2A625)';
-const INK = 'var(--text, #1B1A17)';
-const MUT = 'var(--muted, #57534B)';
-const LINE = 'var(--border, #E9E6DF)';
-const SOFT = 'var(--soft, #F5F3EE)';
+const { a: A, brass: BRASS, ink: INK, mut: MUT, line: LINE, soft: SOFT } = D;
 const PREV = '#CFCABD';
 const card = { background: '#FFFFFF', border: `1px solid ${LINE}`, borderRadius: 18, boxSizing: 'border-box', minWidth: 0 };
-const bare = { font: 'inherit', border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', padding: 0 };
-const h2 = { margin: 0, fontWeight: 700, letterSpacing: '-.01em', fontSize: 22, lineHeight: 1.2 };
 const num = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
+const white = { background: '#FFFFFF', border: `1.5px solid ${LINE}`, borderRadius: 12 };
+const tool = { ...bare, ...white, minHeight: 44, padding: '0 16px', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, whiteSpace: 'nowrap' };
+const picker = { font: 'inherit', fontWeight: 600, color: INK, background: 'transparent', border: 0, minHeight: 44 };
+const textBox = { ...white, font: 'inherit', width: '100%', minHeight: 48, boxSizing: 'border-box', padding: '0 12px', color: INK };
+const twoCols = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(400px, 100%), 1fr))', gap: 16 };
 
 const rs = (n) => `${n < 0 ? '−' : ''}₹${Math.round(Math.abs(n)).toLocaleString('en-IN')}`;
 const rp = (n) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -36,25 +36,36 @@ const long = (iso) => toDate(iso).toLocaleDateString('en-IN', { weekday: 'long',
 const shift = (iso, n) => { const d = toDate(iso); d.setDate(d.getDate() + n); return day(d); };
 const h12 = (h) => h % 12 || 12;
 const ap = (h) => (h % 24 < 12 ? 'am' : 'pm');
+const hourShort = (h) => `${h12(h)} ${ap(h)}`;
 const hourName = (h) => `${h12(h)}${ap(h) !== ap(h + 1) ? ` ${ap(h)}` : ''} to ${h12(h + 1)} ${ap(h + 1)}`;
 
-function Pills({ items, value, onPick }) {
-  return (
-    <div style={{ display: 'flex', gap: 4, background: SOFT, borderRadius: 14, flexWrap: 'wrap', padding: 4 }}>
-      {items.map(([k, t]) => (
-        <button key={k} type="button" aria-pressed={value === k} onClick={() => onPick(k)} style={{ ...bare, fontWeight: 600, borderRadius: 10, whiteSpace: 'nowrap', flex: '1 0 auto', minHeight: 44, padding: '0 15px', color: value === k ? '#FFFFFF' : INK, background: value === k ? A : 'transparent' }}>
-          {t}
-        </button>
-      ))}
-    </div>
+const dateOf = (o) => day(new Date(o.createdAt));
+const hourOf = (o) => new Date(o.createdAt).getHours();
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const series = (n, fn) => Array.from({ length: n }, (_, i) => fn(i));
+
+const Hint = ({ children }) => <span style={{ color: MUT, fontSize: 16, marginTop: -6 }}>{children}</span>;
+const None = ({ children }) => <span style={{ color: MUT }}>{children}</span>;
+const Under = ({ children }) => <span style={{ display: 'block', color: MUT, fontSize: 16, fontWeight: 500 }}>{children}</span>; // small line under a name
+const wrap = (...text) => <span key="n" style={{ whiteSpace: 'normal' }}>{text}</span>; // a table cell that may use two lines
+const Photo = ({ url }) =>
+  url ? (
+    <img src={url} alt="" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} style={{ width: 42, height: 44, borderRadius: 9, objectFit: 'cover', flexShrink: 0, background: SOFT }} />
+  ) : (
+    <span style={{ width: 42, height: 44, borderRadius: 9, background: SOFT, flexShrink: 0 }} />
   );
-}
+const Tile = ({ label, value, style }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 2, borderRadius: 14, background: SOFT, ...style }}>
+    <span style={{ fontSize: 16, color: MUT, fontWeight: 500 }}>{label}</span>
+    <span style={{ ...num, fontWeight: 700, fontSize: 21 }}>{value}</span>
+  </div>
+);
 
 // Bar chart from the design: grid lines, value over each bar, the tapped bar in brass with a
 // black bubble, optional grey bars for the period before. rows: [{ s, p, o, key }]
 function Bars({ rows, prev, m, sel, onSel, lab, names, height = 300, headroom = 1.3 }) {
   const v = rows.map((r) => val(r, m));
-  const q = prev ? prev.map((r) => val(r, m)) : [];
+  const q = (prev || []).map((r) => val(r, m));
   const mx = Math.max(1, ...v, ...q) * 1.02;
   let st = 10 ** Math.floor(Math.log10(mx / 4));
   st = [1, 2, 2.5, 5, 10].map((x) => x * st).find((x) => mx / x <= 5) || st * 10;
@@ -67,11 +78,10 @@ function Bars({ rows, prev, m, sel, onSel, lab, names, height = 300, headroom = 
   const dense = n > 12;
   const ev = Math.ceil(n / 10);
   const two = !!prev;
-  const aw = m === 'o' ? 34 : 74;
   if (!n) return null;
   return (
     <div style={{ display: 'flex', gap: 12, paddingTop: 6 }}>
-      <div style={{ position: 'relative', width: aw, flexShrink: 0, height }}>
+      <div style={{ position: 'relative', width: m === 'o' ? 34 : 74, flexShrink: 0, height }}>
         {ticks.map((t) => (
           <span key={t} style={{ ...num, fontSize: 16, color: MUT, position: 'absolute', right: 0, bottom: pc(t), transform: 'translateY(50%)' }}>{fmt(t, m)}</span>
         ))}
@@ -134,24 +144,11 @@ function Table({ cols, rows, foot, minWidth, maxHeight }) {
   );
 }
 
-function Panel({ icon, title, children, style, right }) {
-  return (
-    <div style={{ ...card, display: 'flex', flexDirection: 'column', gap: 14, padding: 20, ...style }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <TmcIcon name={icon} size={24} />
-        <h2 style={h2}>{title}</h2>
-        {right && <div style={{ marginLeft: 'auto' }}>{right}</div>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
 function Share({ rows }) {
   const max = Math.max(1, ...rows.map((r) => r[1]));
   return rows.map(([name, v, img], i) => (
     <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-      {img !== undefined && (img ? <img src={img} alt="" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} style={{ width: 42, height: 44, borderRadius: 9, objectFit: 'cover', flexShrink: 0, background: SOFT }} /> : <span style={{ width: 42, height: 44, borderRadius: 9, background: SOFT, flexShrink: 0 }} />)}
+      {img !== undefined && <Photo url={img} />}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
           <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
@@ -165,9 +162,6 @@ function Share({ rows }) {
   ));
 }
 
-const RED = '#A3341F';
-const GREEN = '#1E6B41';
-const Hint = ({ children }) => <span style={{ color: MUT, fontSize: 16, marginTop: -6 }}>{children}</span>;
 const stamp = (d) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const gap = (n) => (Math.abs(n) < 0.5 ? <span style={{ color: GREEN, fontWeight: 700 }}>Correct</span> : <span style={{ color: n < 0 ? RED : INK, fontWeight: 700 }}>{rs(Math.abs(n))} {n < 0 ? 'missing' : 'extra'}</span>);
 
@@ -178,7 +172,7 @@ function CashCheck({ from, to, cashOn, unknownOn }) {
   const [form, setForm] = useState({});
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const fill = (c) => setForm(c ? { opening: String(c.opening), paidOut: String(c.paidOut), counted: String(c.counted), note: c.note } : { opening: '', paidOut: '', counted: '', note: '' });
+  const fill = (c) => setForm({ opening: String(c?.opening ?? ''), paidOut: String(c?.paidOut ?? ''), counted: String(c?.counted ?? ''), note: c?.note ?? '' });
   useEffect(() => {
     let on = true;
     setChecks(null);
@@ -205,7 +199,7 @@ function CashCheck({ from, to, cashOn, unknownOn }) {
   const box = (k, label, required) => (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: '1 1 150px', minWidth: 0, fontWeight: 600 }}>
       {label}
-      <input type="number" inputMode="decimal" min="0" max="10000000" step="0.01" placeholder="₹0" required={required} value={form[k]} onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setMsg(''); }} style={{ font: 'inherit', width: '100%', minHeight: 48, boxSizing: 'border-box', padding: '0 12px', borderRadius: 12, border: `1.5px solid ${LINE}`, color: INK, background: '#FFFFFF' }} />
+      <input type="number" inputMode="decimal" min="0" max="10000000" step="0.01" placeholder="₹0" required={required} value={form[k]} onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setMsg(''); }} style={textBox} />
     </label>
   );
   return (
@@ -219,7 +213,7 @@ function CashCheck({ from, to, cashOn, unknownOn }) {
         </div>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontWeight: 600 }}>
           Note
-          <input maxLength={200} placeholder="What was the cash paid out for?" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} style={{ font: 'inherit', width: '100%', minHeight: 48, boxSizing: 'border-box', padding: '0 12px', borderRadius: 12, border: `1.5px solid ${LINE}`, color: INK, background: '#FFFFFF' }} />
+          <input maxLength={200} placeholder="What was the cash paid out for?" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} style={textBox} />
         </label>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
           <span style={{ flex: '1 1 260px' }}>Cash sales {rs(cashOn[to] || 0)}. Should be in the drawer: <b>{rs(should(form))}</b>{form.counted !== '' && <>. {gap(Number(form.counted) - should(form))}</>}</span>
@@ -251,14 +245,15 @@ function StockReports({ prevFrom, from, to }) {
     let on = true;
     setLog(null);
     setBad(false);
-    Promise.all([ingredientService.history(new Date(`${prevFrom}T00:00:00`).toISOString(), new Date(`${to}T23:59:59.999`).toISOString()), ingredientService.getAll()])
+    const { startDate, endDate } = isoRange(prevFrom, to);
+    Promise.all([ingredientService.history(startDate, endDate), ingredientService.getAll()])
       .then(([h, l]) => { if (on) { setLog(h); setNow(Object.fromEntries(l.map((i) => [i._id, i.supplierName]))); } })
       .catch(() => { if (on) { setLog([]); setBad(true); } });
     return () => { on = false; };
   }, [prevFrom, to]);
   if (!log) return null;
   if (bad) return <Panel icon="stock" title="Missing stock and suppliers"><span role="alert" style={{ color: RED, fontWeight: 600 }}>Could not load the stock history. Please reload the page.</span></Panel>;
-  const inside = log.filter((l) => day(new Date(l.createdAt)) >= from);
+  const inside = log.filter((l) => dateOf(l) >= from);
   const counts = inside.filter((l) => l.type === 'count');
   const worth = (l) => l.qty * (l.cost || 0);
   const missing = counts.reduce((t, l) => t + Math.max(0, -worth(l)), 0);
@@ -267,7 +262,7 @@ function StockReports({ prevFrom, from, to }) {
   const by = {};
   buys.forEach((l) => {
     const name = (l.supplier || (l.note || '').replace(/^From /, '') || now[l.ingredient] || '').trim() || 'No supplier name';
-    const r = (by[name.toLowerCase()] = by[name.toLowerCase()] || { name, times: 0, spent: 0 });
+    const r = (by[name.toLowerCase()] ||= { name, times: 0, spent: 0 });
     r.times += 1;
     r.spent += worth(l);
   });
@@ -276,7 +271,7 @@ function StockReports({ prevFrom, from, to }) {
   // First and latest price paid for each ingredient; the log is newest first.
   const price = {};
   log.filter((l) => l.type === 'received' && l.cost > 0).forEach((l) => {
-    const p = (price[l.ingredient] = price[l.ingredient] || { name: l.name, unit: l.unit, last: l.cost, inside: day(new Date(l.createdAt)) >= from });
+    const p = (price[l.ingredient] ||= { name: l.name, unit: l.unit, last: l.cost, inside: dateOf(l) >= from });
     if (p.unit === l.unit) p.first = l.cost;
   });
   const up = Object.values(price).filter((p) => p.inside && p.last > p.first * 1.001).sort((a, b) => b.last / b.first - a.last / a.first);
@@ -292,20 +287,20 @@ function StockReports({ prevFrom, from, to }) {
             maxHeight={420}
             cols={[['Item', '52%'], ['Difference', '26%'], ['Worth', '22%']]}
             rows={counts.map((l) => [
-              <span key="n" style={{ whiteSpace: 'normal' }}>{l.name}<span style={{ display: 'block', color: MUT, fontSize: 16, fontWeight: 500 }}>{l.was === undefined ? '' : `Expected ${qtyText(l.was)}, counted ${qtyText(l.was + l.qty)}. `}{short(day(new Date(l.createdAt)))[1]}</span></span>,
+              wrap(l.name, <Under key="u">{l.was === undefined ? '' : `Expected ${qtyText(l.was)}, counted ${qtyText(l.was + l.qty)}. `}{short(dateOf(l))[1]}</Under>),
               <span key="d" style={{ color: l.qty < 0 ? RED : INK }}>{l.qty < 0 ? '−' : '+'}{qtyText(Math.abs(l.qty))} {l.unit}</span>,
               l.cost ? rs(worth(l)) : 'No cost',
             ])}
             foot={['Missing', '', rs(missing)]}
           />
-        ) : <span style={{ color: MUT }}>No differences found by a stock count in these dates. Count your items on the Stock page to check.</span>}
+        ) : <None>No differences found by a stock count in these dates. Count your items on the Stock page to check.</None>}
       </Panel>
       <Panel icon="received" title="Supplier spending">
         {suppliers.length ? (
           <>
-            <Hint>From goods received on the Stock page{noPrice ? `. ${noPrice} ${noPrice === 1 ? 'delivery' : 'deliveries'} had no price` : ''}</Hint>
+            <Hint>From goods received on the Stock page{noPrice ? `. ${count(noPrice, 'delivery', 'deliveries')} had no price` : ''}</Hint>
             {cut}
-            <Table maxHeight={420} cols={[['Supplier', '46%'], ['Items', '20%'], ['Spent', '34%']]} rows={suppliers.map((r) => [<span key="n" style={{ whiteSpace: 'normal' }}>{r.name}</span>, r.times, rs(r.spent)])} foot={['Total', buys.length, rs(suppliers.reduce((t, r) => t + r.spent, 0))]} />
+            <Table maxHeight={420} cols={[['Supplier', '46%'], ['Items', '20%'], ['Spent', '34%']]} rows={suppliers.map((r) => [wrap(r.name), r.times, rs(r.spent)])} foot={['Total', buys.length, rs(suppliers.reduce((t, r) => t + r.spent, 0))]} />
             {up.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <span style={{ fontWeight: 700 }}>Price went up</span>
@@ -314,7 +309,7 @@ function StockReports({ prevFrom, from, to }) {
               </div>
             )}
           </>
-        ) : <span style={{ color: MUT }}>No goods received in these dates</span>}
+        ) : <None>No goods received in these dates</None>}
       </Panel>
     </>
   );
@@ -328,7 +323,6 @@ export function ReportsTmc() {
   const [cancelled, setCancelled] = useState([]);
   const [menu, setMenu] = useState([]);
   const [plateCost, setPlateCost] = useState({});
-  const [photo, setPhoto] = useState({});
   const [met, setMet] = useState('s');
   const [sel, setSel] = useState(null);
   const [hsel, setHsel] = useState(null);
@@ -350,14 +344,15 @@ export function ReportsTmc() {
 
   useEffect(() => {
     loadPlateCost().then(setPlateCost).catch(() => {});
-    menuService.getAllMenuItems().then((l) => { setMenu(l); setPhoto(Object.fromEntries(l.filter((m) => m.imageUrl).map((m) => [m.name, thumb(m.imageUrl)]))); }).catch(() => {});
+    menuService.getAllMenuItems().then(setMenu).catch(() => {});
   }, []);
+  // Tapping a bar (or nothing, null) also clears the hour picked below it.
+  const pickBar = (i) => { setSel(i); setHsel(null); };
   useEffect(() => {
     setAll(null);
-    setSel(null);
-    setHsel(null);
+    pickBar(null);
     orderService
-      .getAllOrders({ startDate: new Date(`${prevFrom}T00:00:00`).toISOString(), endDate: new Date(`${to}T23:59:59.999`).toISOString() })
+      .getAllOrders(isoRange(prevFrom, to))
       .then((l) => {
         setAll(l.filter((o) => o.status !== 'cancelled'));
         setCancelled(l.filter((o) => o.status === 'cancelled'));
@@ -391,49 +386,43 @@ export function ReportsTmc() {
   }
 
   const orders = all || [];
-  const inRange = orders.filter((o) => day(new Date(o.createdAt)) >= from);
-  const before = orders.filter((o) => { const d = day(new Date(o.createdAt)); return d < from && d < prevEnd && (!one || month || d === prevFrom); });
+  const inRange = orders.filter((o) => dateOf(o) >= from);
+  const before = orders.filter((o) => { const d = dateOf(o); return d < from && d < prevEnd && (!one || month || d === prevFrom); });
   const S = summarize(inRange, plateCost);
   const keep = (o) => (type === 'all' || (type === 'take') === !!o.token) && (pay === 'all' || o.payMode === pay);
-  const amt = (o) => o.totalAmount - (o.discount || 0);
-  const cost = (o) => o.items.reduce((s, i) => s + (plateCost[i.menuItem] || 0) * (i.portion ?? 1) * i.quantity, 0);
-  const add = (r, o) => { r.s += amt(o); r.p += net(amt(o)) - cost(o); r.o += 1; return r; };
+  const cost = (o) => o.items.reduce((s, i) => s + plateCostOf(i, plateCost), 0);
+  const add = (r, o) => { r.s += paidFor(o); r.p += net(paidFor(o)) - cost(o); r.o += 1; return r; };
   const zero = (key) => ({ key, s: 0, p: 0, o: 0 });
   const sum = (list) => list.filter(keep).reduce(add, zero('t'));
-  const byDay = (list, start, len) => {
-    const rows = Array.from({ length: len }, (_, i) => zero(shift(start, i)));
-    const at = Object.fromEntries(rows.map((r) => [r.key, r]));
-    list.filter(keep).forEach((o) => { const r = at[day(new Date(o.createdAt))]; if (r) add(r, o); });
-    return rows;
+  // One row per key (a day or an hour), each with its orders added up.
+  const group = (list, keys, keyOf) => {
+    const rows = Object.fromEntries(keys.map((k) => [k, zero(k)]));
+    list.filter(keep).forEach((o) => { const r = rows[keyOf(o)]; if (r) add(r, o); });
+    return keys.map((k) => rows[k]);
   };
-  const hourOf = (o) => new Date(o.createdAt).getHours();
+  const byDay = (list, start) => group(list, series(n, (i) => shift(start, i)), dateOf);
   const hoursSeen = inRange.filter(keep).map(hourOf);
-  const h0 = hoursSeen.length ? Math.min(...hoursSeen, 12) : 12;
-  const h1 = hoursSeen.length ? Math.max(...hoursSeen, 21) : 21;
-  const byHour = (list) => {
-    const rows = Array.from({ length: h1 - h0 + 1 }, (_, i) => zero(h0 + i));
-    list.filter(keep).forEach((o) => { const r = rows[hourOf(o) - h0]; if (r) add(r, o); });
-    return rows;
-  };
+  const h0 = Math.min(...hoursSeen, 12);
+  const h1 = Math.max(...hoursSeen, 21);
+  const byHour = (list) => group(list, series(h1 - h0 + 1, (i) => h0 + i), hourOf);
   const best = (rows) => rows.reduce((b, r, i) => (val(r, met) > val(rows[b], met) ? i : b), 0);
-  const onDay = (list, iso) => list.filter((o) => day(new Date(o.createdAt)) === iso);
 
   const T = sum(inRange);
   const P = sum(before);
   const was = one && !month ? `last ${DOW[toDate(from).getDay()]}` : per === 'Last 7 days' ? 'last week' : per === 'This month' ? 'the same dates last month' : month ? 'the month before' : `${n} days before`;
-  const mainRows = one ? byHour(inRange) : byDay(inRange, from, n);
-  const prevRows = one ? byHour(before) : byDay(before, prevFrom, n);
+  const mainRows = one ? byHour(inRange) : byDay(inRange, from);
+  const prevRows = one ? byHour(before) : byDay(before, prevFrom);
   const s1 = Math.min(sel ?? best(mainRows), mainRows.length - 1);
   const dayIso = one ? from : mainRows[s1]?.key;
-  const H = byHour(onDay(inRange, dayIso));
+  const H = byHour(inRange.filter((o) => dateOf(o) === dayIso));
   const hs = hsel ?? best(H);
-  const part = (a, b) => fmt(val(H.filter((r) => r.key >= a && r.key < b).reduce((t, r) => ({ ...t, s: t.s + r.s, p: t.p + r.p, o: t.o + r.o }), zero('x')), met), met);
+  const part = (a, b) => fmt(val(H.filter((r) => r.key >= a && r.key < b).reduce((t, r) => ({ s: t.s + r.s, p: t.p + r.p, o: t.o + r.o }), zero()), met), met);
   const bi = best(mainRows);
 
   const pays = {};
   S.pays.forEach(([k, v]) => {
     const who = k.split('|')[1];
-    const r = (pays[who] = pays[who] || { cash: 0, upi: 0, card: 0, online: 0, other: 0, total: 0 });
+    const r = (pays[who] ||= { cash: 0, upi: 0, card: 0, online: 0, other: 0, total: 0 });
     Object.keys(r).forEach((f) => (r[f] += v[f]));
   });
   const payRows = Object.entries(pays).sort((a, b) => b[1].total - a[1].total);
@@ -442,21 +431,21 @@ export function ReportsTmc() {
   const top5 = [...S.dishes].sort((a, b) => b[1].profit - a[1].profit).slice(0, 5);
   const dishes = [...S.dishes].sort((a, b) => (sort === 'cost' ? pct(b[1].cost, net(b[1].amount)) - pct(a[1].cost, net(a[1].amount)) : b[1][sort] - a[1][sort]));
   const where = S.sales > 0 ? [['Profit', S.profit, A, '#FFFFFF', 'money'], ['Raw material', S.rawCost, BRASS, INK, 'stock'], ['GST', S.gst, 'var(--faint, #8C877B)', '#FFFFFF', 'reports']].map(([t, v, bg, c, ic]) => [t, Math.max(0, Math.round((v / S.sales) * 100)), bg, c, ic]) : [];
-  const dayRows = [...S.days];
 
   // Busy hours: orders per weekday and hour over all the chosen dates.
-  const heat = Array.from({ length: 7 }, () => ({}));
+  const heat = series(7, () => ({}));
   inRange.forEach((o) => { const d = new Date(o.createdAt); const w = heat[d.getDay()]; w[d.getHours()] = (w[d.getHours()] || 0) + 1; });
   const heatMax = Math.max(0, ...heat.flatMap((w) => Object.values(w)));
-  const heatHours = inRange.map(hourOf);
-  const hourCols = heatHours.length ? Array.from({ length: Math.max(...heatHours) - Math.min(...heatHours) + 1 }, (_, i) => Math.min(...heatHours) + i) : [];
+  const hours = inRange.map(hourOf);
+  const hourCols = hours.length ? series(Math.max(...hours) - Math.min(...hours) + 1, (i) => Math.min(...hours) + i) : [];
+  const photo = Object.fromEntries(menu.filter((m) => m.imageUrl).map((m) => [m.name, thumb(m.imageUrl)]));
   const byId = Object.fromEntries(menu.map((m) => [m._id, m]));
   const types = {};
   const areas = {};
   const sold = new Set();
   inRange.forEach((o) => {
     const a = o.token ? 'Takeaway' : o.table?.area || 'Main hall';
-    areas[a] = (areas[a] || 0) + amt(o);
+    areas[a] = (areas[a] || 0) + paidFor(o);
     o.items.forEach((i) => {
       sold.add(i.menuItem);
       const d = byId[i.menuItem];
@@ -469,7 +458,7 @@ export function ReportsTmc() {
   S.pays.forEach(([k, v]) => { const d = k.split('|')[0]; cashOn[d] = (cashOn[d] || 0) + v.cash; unknownOn[d] = (unknownOn[d] || 0) + v.other; });
   // Who took the orders, by login (two waiters can share a name).
   const taken = {};
-  inRange.forEach((o) => { const k = o.takenBy || o.takenByName || ''; const r = (taken[k] = taken[k] || { name: o.takenByName || 'Not recorded', o: 0, s: 0 }); r.o += 1; r.s += amt(o); });
+  inRange.forEach((o) => { const k = o.takenBy || o.takenByName || ''; const r = (taken[k] ||= { name: o.takenByName || 'Not recorded', o: 0, s: 0 }); r.o += 1; r.s += paidFor(o); });
   const takers = Object.values(taken).sort((a, b) => b.s - a.s);
   // Kitchen time in minutes. The middle value, so one forgotten order does not spoil it.
   const mins = (a, b) => Math.max(0, (new Date(b) - new Date(a)) / 60000);
@@ -480,9 +469,8 @@ export function ReportsTmc() {
   const slow = [...cooked].sort((a, b) => mins(b.createdAt, b.readyAt) - mins(a.createdAt, a.readyAt)).slice(0, 5);
   const rank = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]);
   const unsold = menu.filter((m) => m.isAvailable && !sold.has(m._id));
-  const lost = cancelled.filter((o) => day(new Date(o.createdAt)) >= from);
+  const lost = cancelled.filter((o) => dateOf(o) >= from);
   const offs = inRange.filter((o) => o.discount > 0);
-  const when = (o) => stamp(o.createdAt);
 
   const tab = (f) => {
     const v = val(T, f);
@@ -490,24 +478,27 @@ export function ReportsTmc() {
     const c = q ? Math.round((v / q - 1) * 100) : 0;
     const on = f === met;
     return (
-      <button key={f} type="button" aria-pressed={on} onClick={() => { setMet(f); setSel(null); setHsel(null); }} style={{ ...bare, display: 'flex', flexDirection: 'column', gap: 2, textAlign: 'left', padding: '18px 20px 16px', minWidth: 0, background: on ? SOFT : '#FFFFFF', boxShadow: `inset 0 -5px 0 ${on ? 'var(--brass, #F2A625)' : 'transparent'}` }}>
+      <button key={f} type="button" aria-pressed={on} onClick={() => { setMet(f); pickBar(null); }} style={{ ...bare, display: 'flex', flexDirection: 'column', gap: 2, textAlign: 'left', padding: '18px 20px 16px', minWidth: 0, background: on ? SOFT : '#FFFFFF', boxShadow: `inset 0 -5px 0 ${on ? BRASS : 'transparent'}` }}>
         <span style={{ fontSize: 17, fontWeight: 600, color: on ? INK : MUT }}>{NAME[f]}</span>
         <span style={{ ...num, fontSize: 32, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-.01em' }}>{fmt(v, f)}</span>
-        <span style={{ fontSize: 16, fontWeight: 600, color: c < 0 ? '#A3341F' : c > 0 ? '#1E6B41' : MUT }}>
+        <span style={{ fontSize: 16, fontWeight: 600, color: c < 0 ? RED : c > 0 ? GREEN : MUT }}>
           {!q ? `Nothing to compare with ${was}` : c === 0 ? `Same as ${was}` : `${c > 0 ? '▲' : '▼'} ${Math.abs(c)}% ${c > 0 ? 'more' : 'less'} than ${was}`}
         </span>
       </button>
     );
   };
   const select = (icon, label, value, set, opts) => (
-    <label style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#FFFFFF', borderRadius: 12, border: `1.5px solid ${LINE}`, minHeight: 46, padding: '0 10px 0 12px' }}>
+    <label style={{ ...white, display: 'flex', alignItems: 'center', gap: 8, minHeight: 46, padding: '0 10px 0 12px' }}>
       <TmcIcon name={icon} size={19} />
-      <select className="tmc-bare" aria-label={label} value={value} onChange={(e) => { set(e.target.value); setSel(null); setHsel(null); }} style={{ font: 'inherit', fontWeight: 600, color: INK, background: 'transparent', border: 0, minHeight: 44, cursor: 'pointer' }}>
+      <select className="tmc-bare" aria-label={label} value={value} onChange={(e) => { set(e.target.value); pickBar(null); }} style={{ ...picker, cursor: 'pointer' }}>
         {opts.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
       </select>
     </label>
   );
-  const small = [['Paid', S.paid, '#1E6B41', 'yes'], ['Not paid yet', S.sales - S.paid, '#A3341F', 'time'], ['Discounts', S.discounts, '#5F4A86', 'discount'], ['GST', S.gst, MUT, 'reports'], ['Raw material', S.rawCost, '#8A5300', 'stock']];
+  const dateBox = (k, label, value) => <input className="tmc-bare" type="date" aria-label={label} value={value} max={daysAgo(0)} onChange={(e) => pickDate(k, e.target.value)} style={{ ...picker, width: 140, padding: 0 }} />;
+  const arrow = (label, icon, to) => <button type="button" aria-label={label} onClick={() => pickBar(to)} style={{ ...bare, width: 46, height: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 12, background: SOFT }}><TmcIcon name={icon} size={20} /></button>;
+  const legend = (colour, text, borderRadius = 4) => <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 13, height: 13, borderRadius, background: colour }} />{text}</span>;
+  const tiles = [['Paid', S.paid, GREEN, 'yes'], ['Not paid yet', S.sales - S.paid, RED, 'time'], ['Discounts', S.discounts, PURPLE, 'discount'], ['GST', S.gst, MUT, 'reports'], ['Raw material', S.rawCost, '#8A5300', 'stock']];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18, color: INK, fontSize: 17, lineHeight: 1.4 }}>
@@ -518,21 +509,21 @@ export function ReportsTmc() {
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {mail && <span style={{ color: MUT }}>{mail}</span>}
-          <button type="button" onClick={emailSummary} style={{ ...bare, minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, whiteSpace: 'nowrap', borderRadius: 12, padding: '0 16px', background: '#FFFFFF', border: `1.5px solid ${LINE}` }}>
+          <button type="button" onClick={emailSummary} style={tool}>
             <TmcIcon name="email" size={19} />Email today's summary
           </button>
-          <button type="button" disabled={!inRange.length} onClick={() => downloadExcel(inRange, from, to)} style={{ ...bare, minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, whiteSpace: 'nowrap', borderRadius: 12, padding: '0 16px', background: A, color: '#FFFFFF', opacity: inRange.length ? 1 : 0.5 }}>
+          <button type="button" disabled={!inRange.length} onClick={() => downloadExcel(inRange, from, to)} style={{ ...tool, border: 0, background: A, color: '#FFFFFF', opacity: inRange.length ? 1 : 0.5 }}>
             <TmcIcon name="download" size={19} />Download Excel
           </button>
         </div>
       </div>
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-        <Pills items={PRESETS.map(([t]) => [t, t])} value={per} onPick={pickPreset} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#FFFFFF', borderRadius: 12, whiteSpace: 'nowrap', border: `1.5px solid ${LINE}`, minHeight: 52, padding: '0 12px', flex: '1 0 auto' }}>
-          <input className="tmc-bare" type="date" aria-label="From date" value={from} max={daysAgo(0)} onChange={(e) => pickDate('from', e.target.value)} style={{ font: 'inherit', fontWeight: 600, color: INK, background: 'transparent', border: 0, minHeight: 44, width: 140, padding: 0 }} />
+        <Segments pad={15} options={PRESETS.map(([t]) => [t, t])} value={per} onChange={pickPreset} />
+        <div style={{ ...white, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', minHeight: 52, padding: '0 12px', flex: '1 0 auto' }}>
+          {dateBox('from', 'From date', from)}
           <span style={{ color: MUT }}>to</span>
-          <input className="tmc-bare" type="date" aria-label="To date" value={to} max={daysAgo(0)} onChange={(e) => pickDate('to', e.target.value)} style={{ font: 'inherit', fontWeight: 600, color: INK, background: 'transparent', border: 0, minHeight: 44, width: 140, padding: 0 }} />
+          {dateBox('to', 'To date', to)}
         </div>
       </div>
 
@@ -554,7 +545,7 @@ export function ReportsTmc() {
                   {select('take-order', 'Dine in or takeaway', type, setType, [['all', 'All orders'], ['dine', 'Dine in'], ['take', 'Takeaway']])}
                   {select('payments', 'How they paid', pay, setPay, [['all', 'All payments'], ['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card'], ['online', 'Online']])}
                   <ChartStyle value={chart} options={[['wave', 'Wave'], ['plain', 'Bars']]} onChange={setChart} />
-                  <button type="button" aria-pressed={cmp} onClick={() => setCmp(!cmp)} style={{ ...bare, display: 'flex', alignItems: 'center', gap: 8, background: '#FFFFFF', borderRadius: 12, fontWeight: 600, whiteSpace: 'nowrap', border: `1.5px solid ${LINE}`, minHeight: 46, padding: '0 14px' }}>
+                  <button type="button" aria-pressed={cmp} onClick={() => setCmp(!cmp)} style={{ ...tool, minHeight: 46, padding: '0 14px' }}>
                     <span style={{ width: 20, height: 20, borderRadius: 6, boxSizing: 'border-box', border: `2px solid ${INK}`, background: cmp ? INK : '#FFFFFF', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{cmp && <TmcIcon name="yes" size={14} stroke={3} />}</span>
                     Compare
                   </button>
@@ -563,15 +554,15 @@ export function ReportsTmc() {
               {wave ? (
                 <WaveChart
                   title={NAME[met]}
-                  labels={mainRows.map((r) => (one ? `${h12(r.key)} ${ap(r.key)}` : short(r.key)[1]))}
+                  labels={mainRows.map((r) => (one ? hourShort(r.key) : short(r.key)[1]))}
                   series={[
                     { name: NAME[met], colour: WAVE.main, values: mainRows.map((r) => val(r, met)) },
                     ...(cmp ? [{ name: 'Before', colour: WAVE.before, values: mainRows.map((_, i) => (prevRows[i] ? val(prevRows[i], met) : 0)) }] : []),
                   ]}
                   format={(v) => fmt(v, met)}
-                  note={(i) => (met === 'o' ? `${rs(mainRows[i].s)} earned` : `${mainRows[i].o} ${mainRows[i].o === 1 ? 'order' : 'orders'}`)}
+                  note={(i) => (met === 'o' ? `${rs(mainRows[i].s)} earned` : count(mainRows[i].o, 'order', 'orders'))}
                   sel={s1}
-                  onSel={(i) => { setSel(i); setHsel(null); }}
+                  onSel={pickBar}
                   height={320}
                   legend={false}
                 />
@@ -580,14 +571,14 @@ export function ReportsTmc() {
                 prev={cmp ? prevRows : null}
                 m={met}
                 sel={s1}
-                onSel={(i) => { setSel(i); setHsel(null); }}
-                lab={one ? (r) => [`${h12(r.key)} ${ap(r.key)}`, ''] : (r) => short(r.key)}
+                onSel={pickBar}
+                lab={one ? (r) => [hourShort(r.key), ''] : (r) => short(r.key)}
                 names={one ? (r) => hourName(r.key) : (r) => long(r.key)}
               />}
               <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center', color: MUT, fontSize: 16, fontWeight: 600 }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 13, height: 13, borderRadius: 4, background: wave ? WAVE.main : A }} />{one ? long(from) : `These ${n} days`}</span>
-                {cmp && <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 13, height: 13, borderRadius: 4, background: wave ? WAVE.before : PREV }} />{one && !month ? 'Same day, week before' : month ? 'The month before' : `${n} days before`}</span>}
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 13, height: 13, borderRadius: wave ? 7 : 4, background: wave ? '#C0392B' : BRASS }} />The one you tapped</span>
+                {legend(wave ? WAVE.main : A, one ? long(from) : `These ${n} days`)}
+                {cmp && legend(wave ? WAVE.before : PREV, month ? 'The month before' : one ? 'Same day, week before' : `${n} days before`)}
+                {legend(wave ? '#C0392B' : BRASS, 'The one you tapped', wave ? 7 : 4)}
                 <span style={{ marginLeft: 'auto', fontWeight: 400 }}>{wave ? 'Tap the wave to see any amount' : 'Tap any bar to see its amount'}</span>
               </div>
             </div>
@@ -602,37 +593,34 @@ export function ReportsTmc() {
                   <span style={{ color: MUT }}>{long(dayIso)}</span>
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <button type="button" aria-label="Day before" onClick={() => { setSel(Math.max(0, s1 - 1)); setHsel(null); }} style={{ ...bare, width: 46, height: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 12, background: SOFT }}><TmcIcon name="back" size={20} /></button>
-                  <button type="button" aria-label="Next day" onClick={() => { setSel(Math.min(n - 1, s1 + 1)); setHsel(null); }} style={{ ...bare, width: 46, height: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 12, background: SOFT }}><TmcIcon name="next" size={20} /></button>
+                  {arrow('Day before', 'back', Math.max(0, s1 - 1))}
+                  {arrow('Next day', 'next', Math.min(n - 1, s1 + 1))}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                 {[['Busiest time', H[best(H)] && val(H[best(H)], met) ? `${hourName(H[best(H)].key)}, ${fmt(val(H[best(H)], met), met)}` : 'No orders'], ['Lunch, 12 to 4 pm', part(12, 16)], ['Evening, 4 to 10 pm', part(16, 22)]].map(([t, v]) => (
-                  <div key={t} style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 200px', minWidth: 0, padding: '14px 18px', borderRadius: 14, background: SOFT }}>
-                    <span style={{ fontSize: 16, color: MUT, fontWeight: 500 }}>{t}</span>
-                    <span style={{ ...num, fontWeight: 700, fontSize: 21 }}>{v}</span>
-                  </div>
+                  <Tile key={t} label={t} value={v} style={{ flex: '1 1 200px', minWidth: 0, padding: '14px 18px' }} />
                 ))}
               </div>
               {wave ? (
                 <WaveChart
                   title={`${NAME[met]} by hour`}
-                  labels={H.map((r) => `${h12(r.key)} ${ap(r.key)}`)}
+                  labels={H.map((r) => hourShort(r.key))}
                   series={[{ name: NAME[met], colour: WAVE.dark, values: H.map((r) => val(r, met)) }]}
                   format={(v) => fmt(v, met)}
-                  note={(i) => (met === 'o' ? `${rs(H[i].s)} earned` : `${H[i].o} ${H[i].o === 1 ? 'order' : 'orders'}`)}
+                  note={(i) => (met === 'o' ? `${rs(H[i].s)} earned` : count(H[i].o, 'order', 'orders'))}
                   sel={hs}
                   onSel={setHsel}
                   height={280}
                 />
-              ) : <Bars rows={H} m={met} sel={hs} onSel={setHsel} lab={(r) => [`${h12(r.key)} ${ap(r.key)}`, '']} names={(r) => hourName(r.key)} height={230} headroom={1.46} />}
+              ) : <Bars rows={H} m={met} sel={hs} onSel={setHsel} lab={(r) => [hourShort(r.key), '']} names={(r) => hourName(r.key)} height={230} headroom={1.46} />}
             </div>
           )}
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 12 }}>
-            {small.map(([t, v, c, ic]) => (
+            {tiles.map(([t, v, c, ic]) => (
               <div key={t} style={{ ...card, display: 'flex', alignItems: 'center', gap: 10, padding: '14px 12px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, width: 42, height: 42, borderRadius: 12, color: c, background: SOFT }}><TmcIcon name={ic} size={22} /></div>
+                <IconBox icon={ic} color={c} size={42} />
                 <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                   <span style={{ fontSize: 16, color: MUT, fontWeight: 500, whiteSpace: 'nowrap' }}>{t}</span>
                   <span style={{ ...num, fontSize: 21, fontWeight: 700, lineHeight: 1.3 }}>{rs(v)}</span>
@@ -641,7 +629,7 @@ export function ReportsTmc() {
             ))}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(400px, 100%), 1fr))', gap: 16 }}>
+          <div style={twoCols}>
             <Panel icon="money" title="Where every ₹100 goes">
               {where.length ? (
                 <>
@@ -662,20 +650,20 @@ export function ReportsTmc() {
                   </div>
                   {S.rawCost === 0 && <span style={{ color: MUT, fontSize: 16 }}>Raw material is ₹0 because no recipe costs are set yet (Stock page).</span>}
                 </>
-              ) : <span style={{ color: MUT }}>No sales in these dates</span>}
+              ) : <None>No sales in these dates</None>}
             </Panel>
             <Panel icon="reports" title="Top 5 dishes by profit">
-              {top5.length ? <Share rows={top5.map(([name, v]) => [name, v.profit, photo[name] || ''])} /> : <span style={{ color: MUT }}>No dishes sold in these dates</span>}
+              {top5.length ? <Share rows={top5.map(([name, v]) => [name, v.profit, photo[name] || ''])} /> : <None>No dishes sold in these dates</None>}
             </Panel>
           </div>
 
-          <Panel icon="menu" title="Dish-wise sales and profit" right={<Pills items={[['amount', 'Top sales'], ['profit', 'Top profit'], ['cost', 'Food cost %']]} value={sort} onPick={setSort} />}>
+          <Panel icon="menu" title="Dish-wise sales and profit" right={<Segments pad={15} options={[['amount', 'Top sales'], ['profit', 'Top profit'], ['cost', 'Food cost %']]} value={sort} onChange={setSort} />}>
             <Table
               minWidth={760}
               cols={[['Dish', '34%'], ['Sold', '13%'], ['Sales', '13%'], ['Raw cost', '13%'], ['Food cost', '13%'], ['Profit', '13%']]}
               rows={dishes.map(([name, v]) => [
                 <span key="n" style={{ display: 'flex', alignItems: 'center', gap: 10, whiteSpace: 'nowrap' }}>
-                  {photo[name] ? <img src={photo[name]} alt="" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} style={{ width: 42, height: 44, borderRadius: 9, objectFit: 'cover', flexShrink: 0, background: SOFT }} /> : <span style={{ width: 42, height: 44, borderRadius: 9, background: SOFT, flexShrink: 0 }} />}
+                  <Photo url={photo[name]} />
                   {name}
                 </span>,
                 v.qty,
@@ -685,30 +673,30 @@ export function ReportsTmc() {
                 rs(v.profit),
               ])}
             />
-            {!dishes.length && <span style={{ color: MUT }}>No dishes sold in these dates</span>}
+            {!dishes.length && <None>No dishes sold in these dates</None>}
           </Panel>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(400px, 100%), 1fr))', gap: 16 }}>
+          <div style={twoCols}>
             <Panel icon="booking" title="Day by day">
               <Table
                 minWidth={360}
                 maxHeight={470}
                 cols={[['Day', '34%'], ['Orders', '22%'], ['Sales', '22%'], ['Profit', '22%']]}
-                rows={dayRows.map(([d, v]) => [short(d).join(' '), v.orders, rs(v.amount), rs(net(v.amount) - v.cost)])}
+                rows={S.days.map(([d, v]) => [short(d).join(' '), v.orders, rs(v.amount), rs(net(v.amount) - v.cost)])}
                 foot={['Total', inRange.length, rs(S.sales), rs(S.profit)]}
               />
             </Panel>
             <Panel icon="table" title="Table-wise sales">
-              {S.tables.length ? <Share rows={S.tables.map(([t, v]) => [t === '—' ? 'Takeaway and other' : `Table ${t}`, v.amount])} /> : <span style={{ color: MUT }}>No orders in these dates</span>}
+              {S.tables.length ? <Share rows={S.tables.map(([t, v]) => [t === '—' ? 'Takeaway and other' : `Table ${t}`, v.amount])} /> : <None>No orders in these dates</None>}
             </Panel>
           </div>
 
           {!one && heatMax > 0 && (
             <Panel icon="time" title="Busy hours">
-              <span style={{ color: MUT, fontSize: 16, marginTop: -6 }}>Orders on each weekday, added up over these dates. Darker means busier.</span>
+              <Hint>Orders on each weekday, added up over these dates. Darker means busier.</Hint>
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ borderCollapse: 'separate', borderSpacing: 4, width: '100%', minWidth: 60 + hourCols.length * 48, tableLayout: 'fixed', fontSize: 16, ...num }}>
-                  <thead><tr><td style={{ width: 48 }} />{hourCols.map((h) => <th key={h} scope="col" style={{ fontWeight: 500, color: MUT }}>{h12(h)} {ap(h)}</th>)}</tr></thead>
+                  <thead><tr><td style={{ width: 48 }} />{hourCols.map((h) => <th key={h} scope="col" style={{ fontWeight: 500, color: MUT }}>{hourShort(h)}</th>)}</tr></thead>
                   <tbody>
                     {[1, 2, 3, 4, 5, 6, 0].map((w) => (
                       <tr key={w}>
@@ -726,52 +714,49 @@ export function ReportsTmc() {
             </Panel>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(400px, 100%), 1fr))', gap: 16 }}>
+          <div style={twoCols}>
             <Panel icon="menu" title="Sales by food type">
-              {inRange.length ? <Share rows={rank(types)} /> : <span style={{ color: MUT }}>No dishes sold in these dates</span>}
+              {inRange.length ? <Share rows={rank(types)} /> : <None>No dishes sold in these dates</None>}
             </Panel>
             <Panel icon="problem" title="Not ordered in these dates">
-              <span style={{ color: MUT, fontSize: 16, marginTop: -6 }}>{unsold.length ? `${unsold.length} of ${menu.filter((m) => m.isAvailable).length} dishes on the menu` : 'Every dish on the menu was ordered'}</span>
-              {unsold.length > 0 && <Table maxHeight={420} cols={[['Dish', '70%'], ['Price', '30%']]} rows={unsold.map((m) => [<span key="n" style={{ whiteSpace: 'normal' }}>{m.name}</span>, rs(m.price)])} />}
+              <Hint>{unsold.length ? `${unsold.length} of ${menu.filter((m) => m.isAvailable).length} dishes on the menu` : 'Every dish on the menu was ordered'}</Hint>
+              {unsold.length > 0 && <Table maxHeight={420} cols={[['Dish', '70%'], ['Price', '30%']]} rows={unsold.map((m) => [wrap(m.name), rs(m.price)])} />}
             </Panel>
             {Object.keys(areas).length > 1 && <Panel icon="location" title="Sales by area"><Share rows={rank(areas)} /></Panel>}
             <Panel icon="close" title="Cancelled orders">
               {lost.length ? (
-                <Table maxHeight={420} cols={[['When', '50%'], ['Table', '20%'], ['Amount', '30%']]} rows={lost.map((o) => [when(o), o.table?.tableNumber ?? '—', rs(o.totalAmount)])} foot={[`Total, ${lost.length}`, '', rs(lost.reduce((t, o) => t + o.totalAmount, 0))]} />
-              ) : <span style={{ color: MUT }}>No cancelled orders in these dates</span>}
+                <Table maxHeight={420} cols={[['When', '50%'], ['Table', '20%'], ['Amount', '30%']]} rows={lost.map((o) => [stamp(o.createdAt), o.table?.tableNumber ?? '—', rs(o.totalAmount)])} foot={[`Total, ${lost.length}`, '', rs(lost.reduce((t, o) => t + o.totalAmount, 0))]} />
+              ) : <None>No cancelled orders in these dates</None>}
             </Panel>
             <Panel icon="discount" title="Discounts given">
               {offs.length ? (
-                <Table maxHeight={420} cols={[['Bill', '42%'], ['Given by', '33%'], ['Off', '25%']]} rows={offs.map((o) => [<span key="b">{o.billNo ? `No. ${o.billNo}` : 'No number'}<span style={{ display: 'block', color: MUT, fontSize: 16, fontWeight: 500 }}>{when(o)}</span></span>, <span key="w" style={{ whiteSpace: 'normal' }}>{o.settledByName || 'Not recorded'}</span>, rs(o.discount)])} foot={[`Total, ${offs.length}`, '', rs(S.discounts)]} />
-              ) : <span style={{ color: MUT }}>No discounts in these dates</span>}
+                <Table maxHeight={420} cols={[['Bill', '42%'], ['Given by', '33%'], ['Off', '25%']]} rows={offs.map((o) => [<span key="b">{o.billNo ? `No. ${o.billNo}` : 'No number'}<Under>{stamp(o.createdAt)}</Under></span>, wrap(o.settledByName || 'Not recorded'), rs(o.discount)])} foot={[`Total, ${offs.length}`, '', rs(S.discounts)]} />
+              ) : <None>No discounts in these dates</None>}
             </Panel>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(400px, 100%), 1fr))', gap: 16 }}>
+          <div style={twoCols}>
             <Panel icon="people" title="Sales by waiter">
               {takers.length ? (
                 <>
                   <Hint>Who took each order. Orders from before this report show as Not recorded.</Hint>
-                  <Table maxHeight={420} cols={[['Taken by', '50%'], ['Orders', '20%'], ['Sales', '30%']]} rows={takers.map((r) => [<span key="n" style={{ whiteSpace: 'normal' }}>{r.name}</span>, r.o, rs(r.s)])} foot={['Total', inRange.length, rs(S.sales)]} />
+                  <Table maxHeight={420} cols={[['Taken by', '50%'], ['Orders', '20%'], ['Sales', '30%']]} rows={takers.map((r) => [wrap(r.name), r.o, rs(r.s)])} foot={['Total', inRange.length, rs(S.sales)]} />
                 </>
-              ) : <span style={{ color: MUT }}>No orders in these dates</span>}
+              ) : <None>No orders in these dates</None>}
             </Panel>
             <Panel icon="kitchen" title="Kitchen time">
               {cooked.length ? (
                 <>
-                  <Hint>Usual time over {cooked.length} {cooked.length === 1 ? 'order' : 'orders'} the kitchen marked ready</Hint>
+                  <Hint>Usual time over {count(cooked.length, 'order', 'orders')} the kitchen marked ready</Hint>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 }}>
                     {[['Order to ready', middle(cooked.map((o) => mins(o.createdAt, o.readyAt)))], ['Before cooking', middle(started.map((o) => mins(o.createdAt, o.cookingAt)))], ['Cooking', middle(started.map((o) => mins(o.cookingAt, o.readyAt)))]].map(([t, v]) => (
-                      <div key={t} style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '12px 14px', borderRadius: 14, background: SOFT }}>
-                        <span style={{ fontSize: 16, color: MUT, fontWeight: 500 }}>{t}</span>
-                        <span style={{ ...num, fontWeight: 700, fontSize: 21 }}>{took(v)}</span>
-                      </div>
+                      <Tile key={t} label={t} value={took(v)} style={{ padding: '12px 14px' }} />
                     ))}
                   </div>
                   <span style={{ fontWeight: 700 }}>Slowest orders</span>
-                  <Table cols={[['Order', '60%'], ['Took', '40%']]} rows={slow.map((o) => [<span key="o" style={{ whiteSpace: 'normal' }}>Table {o.table?.tableNumber ?? '—'}<span style={{ display: 'block', color: MUT, fontSize: 16, fontWeight: 500 }}>{when(o)}</span></span>, took(mins(o.createdAt, o.readyAt))])} />
+                  <Table cols={[['Order', '60%'], ['Took', '40%']]} rows={slow.map((o) => [wrap(`Table ${o.table?.tableNumber ?? '—'}`, <Under key="u">{stamp(o.createdAt)}</Under>), took(mins(o.createdAt, o.readyAt))])} />
                 </>
-              ) : <span style={{ color: MUT }}>No times yet. They are saved when the kitchen marks an order as cooking and then ready.</span>}
+              ) : <None>No times yet. They are saved when the kitchen marks an order as cooking and then ready.</None>}
             </Panel>
             <StockReports prevFrom={prevFrom} from={from} to={to} />
           </div>
@@ -788,9 +773,7 @@ export function ReportsTmc() {
               />
             </Panel>
             <Panel icon="money" title="GST for filing" style={{ flex: '2 1 300px' }}>
-              <span style={{ color: MUT, fontSize: 16, marginTop: -6 }}>
-                {S.filing.invoices ? `${S.filing.invoices} paid bills (No. ${S.filing.first} to ${S.filing.last}), SAC 996331` : 'Paid bills, SAC 996331'}
-              </span>
+              <Hint>{S.filing.invoices ? `${S.filing.invoices} paid bills (No. ${S.filing.first} to ${S.filing.last}), SAC 996331` : 'Paid bills, SAC 996331'}</Hint>
               <Table
                 minWidth={260}
                 cols={[['Part', '55%'], ['Amount', '45%']]}

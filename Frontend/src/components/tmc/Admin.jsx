@@ -101,11 +101,11 @@ export function IconBox({ icon, color = D.ink, size = 44, background = D.soft })
 }
 
 // Row of choices, one picked. options: [[value, label, icon]]
-export function Segments({ options, value, onChange }) {
+export function Segments({ options, value, onChange, pad = 14 }) {
   return (
     <div style={{ display: 'flex', gap: 4, background: D.soft, borderRadius: 14, flexWrap: 'wrap', padding: 4 }}>
       {options.map(([v, label, icon]) => (
-        <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)} style={{ ...bare, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 600, borderRadius: 10, whiteSpace: 'nowrap', flex: '1 0 auto', minHeight: 44, padding: '0 14px', color: D.ink, ...(v === value ? { background: D.a, color: '#FFFFFF' } : null) }}>
+        <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)} style={{ ...bare, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 600, borderRadius: 10, whiteSpace: 'nowrap', flex: '1 0 auto', minHeight: 44, padding: `0 ${pad}px`, color: D.ink, ...(v === value ? { background: D.a, color: '#FFFFFF' } : null) }}>
           {icon && <TmcIcon name={icon} size={19} />}
           {label}
         </button>

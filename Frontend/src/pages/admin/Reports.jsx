@@ -29,6 +29,9 @@ const title = { fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWei
 const row = { display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--soft, #F3F4F6)', fontSize: 'var(--fs-13-5, 13.5px)', color: 'var(--text, #1F2937)' };
 const input = { padding: '8px 10px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 'var(--fs-13-5, 13.5px)', background: '#FFFFFF' };
 
+// Both days in full, as the start and end times the server expects.
+export const isoRange = (from, to) => ({ startDate: new Date(`${from}T00:00:00`).toISOString(), endDate: new Date(`${to}T23:59:59.999`).toISOString() });
+
 // Raw cost of 1 plate of each dish (menu item id → ₹), from its recipe and today's ingredient costs.
 // ponytail: uses today's costs for old orders too; save the cost on each order if prices swing a lot.
 export async function loadPlateCost() {
@@ -37,6 +40,9 @@ export async function loadPlateCost() {
   return Object.fromEntries(menu.map((d) => [d._id, (d.recipe || []).reduce((s, r) => s + r.qty * (cost[r.ingredient] || 0), 0)]));
 }
 
+export const plateCostOf = (line, plateCost) => (plateCost[line.menuItem] || 0) * (line.portion ?? 1) * line.quantity; // Half plate = half the recipe
+
+export const paidFor = (o) => o.totalAmount - (o.discount || 0); // what the customer really paid
 export const net = (amount) => amount / 1.05; // menu prices include 5% GST
 export const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
