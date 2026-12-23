@@ -13,6 +13,7 @@ const restaurantSchema = new mongoose.Schema(
     status: { type: String, enum: ['active', 'suspended'], default: 'active' },
     // null = no expiry. Access stops automatically the day after this date.
     paidUntil: { type: Date, default: null },
+    plan: { type: String, trim: true, default: '' }, // name of the last plan, set by Renew
     // Admin or waiter can pause customer QR ordering (e.g. in a rush). Staff can still order.
     qrOrdering: { type: Boolean, default: true },
     // Colour set for all screens of this restaurant; the admin can switch back any time.
@@ -31,7 +32,9 @@ const restaurantSchema = new mongoose.Schema(
     // Restaurant's UPI ID (e.g. tmc@okaxis). Shows a "Pay with UPI" button on the bill.
     upiId: { type: String, trim: true, default: null, match: [/^[\w.-]{2,}@[a-zA-Z]{2,}$/, 'UPI ID looks wrong (example: name@okaxis)'] },
     // Link to the restaurant's logo image, shown on top of the bill.
-    logoUrl: { type: String, trim: true, default: null, match: [/^https?:\/\/\S+$/, 'Logo must be a web link (https://…)'] },
+    logoUrl: { type: String, trim: true, default: null, match: [/^(https?:\/\/\S+|\/api\/photos\/[0-9a-f]{24})$/, 'Logo must be a web link (https://…)'] },
+    // Menu categories of this restaurant's own, and new names for the built-in ones (same section + key).
+    categories: [{ _id: false, section: { type: String, required: true }, key: { type: String, required: true }, label: { type: String, required: true, trim: true, maxlength: 40 } }],
     // Last bill number given out. Each settled bill takes the next one (1, 2, 3…).
     billSeq: { type: Number, default: 0 },
     // Pickup tokens: 1, 2, 3… starting again each day (India date).

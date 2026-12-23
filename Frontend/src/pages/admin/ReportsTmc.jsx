@@ -459,7 +459,7 @@ export function ReportsTmc() {
     o.items.forEach((i) => {
       sold.add(i.menuItem);
       const d = byId[i.menuItem];
-      const t = !d ? 'Deleted dishes' : d.section === 'mains' ? `Main, ${GROUP[d.group] || d.group}` : `${SECTION[d.section] || d.section}, ${d.group}`;
+      const t = !d ? 'Deleted dishes' : d.group.startsWith('c-') ? d.categoryPath.replace(' · ', ', ') : d.section === 'mains' ? `Main, ${GROUP[d.group] || d.group}` : `${SECTION[d.section] || d.section}, ${d.group}`;
       types[t] = (types[t] || 0) + i.price * i.quantity;
     });
   });

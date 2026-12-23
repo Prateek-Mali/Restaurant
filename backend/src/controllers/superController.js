@@ -9,6 +9,8 @@ const Ingredient = require('../models/Ingredient');
 const PurchaseOrder = require('../models/PurchaseOrder');
 const StockLog = require('../models/StockLog');
 const CashCheck = require('../models/CashCheck');
+const Photo = require('../models/Photo');
+const Settings = require('../models/Settings');
 const { httpError } = require('../utils/tenant');
 
 // Everything here is for the platform owner (role superadmin) only.
@@ -153,6 +155,40 @@ async function updateRestaurant(req, res) {
   res.json({ success: true, restaurant: { ...restaurant.toObject(), blockReason: restaurant.blockReason() } });
 }
 
+// The day a plan ends if it is renewed now: after the time already paid for, or from today when
+// that is over (or was never set). 31 Jan + 1 month = 28 Feb.
+function planEnd(paidUntil, months, now = Date.now()) {
+  const today = new Date(now + 5.5 * 60 * 60 * 1000); // the date in India
+  today.setUTCHours(0, 0, 0, 0);
+  const from = paidUntil && paidUntil > today ? paidUntil : today;
+  const end = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + months, 1));
+  const lastDay = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
+  end.setUTCDate(Math.min(from.getUTCDate(), lastDay));
+  return end;
+}
+
+// POST /api/super/restaurants/:id/renew { planId } — the owner paid: move paid-until on by the plan.
+async function renewRestaurant(req, res) {
+  const [restaurant, settings] = await Promise.all([findRestaurant(req.params.id), Settings.load()]);
+  const plan = settings.plans.find((p) => String(p._id) === req.body?.planId);
+  if (!plan) throw httpError(400, 'Pick a plan');
+  restaurant.paidUntil = planEnd(restaurant.paidUntil, plan.months);
+  restaurant.plan = plan.name;
+  await restaurant.save();
+  res.json({ success: true, restaurant: { ...restaurant.toObject(), blockReason: restaurant.blockReason() } });
+}
+
+// GET / PUT /api/super/settings — plans, support contact, free trial and reminder days.
+async function getSettings(req, res) {
+  res.json({ success: true, settings: await Settings.load() });
+}
+async function saveSettings(req, res) {
+  const settings = await Settings.load();
+  for (const f of ['supportPhone', 'supportEmail', 'trialDays', 'remindDays', 'plans']) if (req.body?.[f] !== undefined) settings[f] = req.body[f];
+  await settings.save();
+  res.json({ success: true, settings });
+}
+
 // DELETE /api/super/restaurants/:id — removes the restaurant and ALL its data.
 // The caller must send the exact restaurant name as confirmName, so a stray
 // click can't wipe a customer.
@@ -169,7 +205,7 @@ async function deleteRestaurant(req, res) {
   }
   await User.updateMany({ outlets: restaurant._id }, { $pull: { outlets: restaurant._id } });
 
-  const everything = [Order, MenuItem, Table, User, ErrorLog, Ingredient, StockLog, CashCheck, PurchaseOrder];
+  const everything = [Order, MenuItem, Table, User, ErrorLog, Ingredient, StockLog, CashCheck, PurchaseOrder, Photo];
   await Promise.all(everything.map((model) => model.deleteMany({ restaurant: restaurant._id })));
   await Restaurant.deleteOne({ _id: restaurant._id });
 
@@ -331,6 +367,10 @@ async function getHealth(req, res) {
 }
 
 module.exports = {
+  renewRestaurant,
+  planEnd,
+  getSettings,
+  saveSettings,
   getEarnings,
   getMyOutlets,
   listRestaurants,

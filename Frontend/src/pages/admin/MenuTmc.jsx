@@ -18,7 +18,7 @@ export function DishPhoto({ url, width = 44, height = 48, radius = 9 }) {
 }
 
 // Menu items screen of the 2nd design. ManageMenu.jsx holds the data and the saving.
-export function MenuTmc({ items, loading, busy, onAdd, onEdit, onToggle, onDelete }) {
+export function MenuTmc({ items, loading, busy, onAdd, onCategories, onEdit, onToggle, onDelete }) {
   const { taxonomy } = useMenuTaxonomy();
   const [section, setSection] = useState('');
   const [q, setQ] = useState('');
@@ -28,6 +28,7 @@ export function MenuTmc({ items, loading, busy, onAdd, onEdit, onToggle, onDelet
   return (
     <div style={page}>
       <PageHead title="Menu items" sub={loading ? 'Loading menu…' : `${items.length} dishes, ${items.filter((i) => i.isAvailable).length} available`}>
+        <StaffButton kind="second" icon="menu" onClick={onCategories}>Categories</StaffButton>
         <StaffButton icon="add" onClick={onAdd}>Add menu item</StaffButton>
       </PageHead>
 

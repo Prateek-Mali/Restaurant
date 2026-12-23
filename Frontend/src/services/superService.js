@@ -12,10 +12,16 @@ const addStaff = (id, payload) => api.post(`/super/restaurants/${id}/staff`, pay
 const updateStaff = (id, userId, payload) =>
   api.patch(`/super/restaurants/${id}/staff/${userId}`, payload).then((r) => r.data.user);
 const deleteStaff = (id, userId) => api.delete(`/super/restaurants/${id}/staff/${userId}`);
+const renewRestaurant = (id, planId) => api.post(`/super/restaurants/${id}/renew`, { planId }).then((r) => r.data.restaurant);
+const getSettings = () => api.get('/super/settings').then((r) => r.data.settings);
+const saveSettings = (payload) => api.put('/super/settings', payload).then((r) => r.data.settings);
 const getEarnings = (from, to) => api.get('/super/earnings', { params: { from, to } }).then((r) => r.data);
 const listErrors = () => api.get('/super/errors').then((r) => r.data.errors);
 
 export default {
+  renewRestaurant,
+  getSettings,
+  saveSettings,
   getEarnings,
   getHealth,
   listRestaurants,

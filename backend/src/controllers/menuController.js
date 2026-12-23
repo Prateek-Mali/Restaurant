@@ -1,7 +1,9 @@
 const { logAction } = require('../utils/activity');
 const MenuItem = require('../models/MenuItem');
 const Order = require('../models/Order');
-const { MENU_TAXONOMY, categoryPath } = require('../config/menuTaxonomy');
+const crypto = require('crypto');
+const Restaurant = require('../models/Restaurant');
+const { MENU_TAXONOMY, taxonomyFor, categoryPath } = require('../config/menuTaxonomy');
 const { resolveTableContext, httpError } = require('../utils/tenant');
 const { fail } = require('../utils/fail');
 
@@ -10,15 +12,72 @@ const SORT = { section: 1, group: 1, subgroup: 1, name: 1 };
 
 // Adds the human-readable trail ("Main Menu · Veg · Rajasthani") so clients don't
 // each have to re-derive it from the taxonomy.
-function withPath(item) {
-  return { ...item.toObject(), categoryPath: categoryPath(item) };
+function withPath(item, taxonomy) {
+  return { ...item.toObject(), categoryPath: categoryPath(taxonomy, item) };
 }
 
-// GET /api/menu/taxonomy — public. The menu's shape, so the admin form and the
+const myTaxonomy = async (req) => taxonomyFor(await Restaurant.findById(req.restaurantId).select('categories'));
+
+// GET /api/menu/taxonomy — public. ?tableId= gives that restaurant's categories, a staff login
+// its own; anything else the built-in ones (a closed restaurant's notice comes from the menu itself).
+// The menu's shape, so the admin form and the
 // customer's browsing tabs are always built from the same definition the server
 // validates against.
 async function getTaxonomy(req, res) {
-  res.json({ success: true, taxonomy: MENU_TAXONOMY });
+  const { tableId } = req.query;
+  if (tableId) {
+    const found = await resolveTableContext(tableId).catch((err) => {
+      if (err.statusCode) return null; // wrong QR or closed restaurant
+      throw err;
+    });
+    return res.json({ success: true, taxonomy: taxonomyFor(found?.restaurant) });
+  }
+  res.json({ success: true, taxonomy: req.restaurantId ? await myTaxonomy(req) : taxonomyFor(null) });
+}
+
+const inSection = (taxonomy, section) => (typeof section === 'string' && Object.hasOwn(taxonomy, section) ? taxonomy[section].groups : null);
+
+// PUT /api/menu/categories { section, key, label } — admin. Without a key it adds a category;
+// with one it renames (a built-in category too).
+async function saveCategory(req, res) {
+  const { section, key } = req.body || {};
+  const label = typeof req.body?.label === 'string' ? req.body.label.trim() : '';
+  if (!label || label.length > 40) return fail(res, 400, 'Type a category name (up to 40 letters)');
+
+  const restaurant = await Restaurant.findById(req.restaurantId);
+  const groups = inSection(taxonomyFor(restaurant), section);
+  if (!groups) return fail(res, 400, 'Pick where this category belongs');
+  if (key !== undefined && (typeof key !== 'string' || !Object.hasOwn(groups, key))) return fail(res, 404, 'Category not found');
+  if (Object.entries(groups).some(([k, g]) => k !== key && g.label.toLowerCase() === label.toLowerCase())) return fail(res, 409, `There is already a category called ${label} here`);
+
+  const old = key && groups[key].label;
+  const mine = restaurant.categories.find((c) => c.section === section && c.key === key);
+  if (mine) mine.label = label;
+  else {
+    if (restaurant.categories.length >= 60) return fail(res, 400, 'You can have up to 60 own categories');
+    restaurant.categories.push({ section, key: key || `c-${crypto.randomBytes(4).toString('hex')}`, label });
+  }
+  await restaurant.save();
+  await logAction(req, 'menu.category', key ? `Category ${old} renamed to ${label}` : `Added category ${label}`);
+  res.json({ success: true, taxonomy: taxonomyFor(restaurant) });
+}
+
+// DELETE /api/menu/categories/:section/:key — admin. Removes an own category that has no dishes,
+// or gives a renamed built-in one its first name back.
+async function deleteCategory(req, res) {
+  const { section, key } = req.params;
+  const restaurant = await Restaurant.findById(req.restaurantId);
+  const mine = restaurant.categories.find((c) => c.section === section && c.key === key);
+  if (!mine) return fail(res, 404, 'Category not found');
+  if (!MENU_TAXONOMY[section]?.groups[key]) {
+    const dishes = await MenuItem.countDocuments({ restaurant: req.restaurantId, section, group: key });
+    if (dishes) return fail(res, 409, `${mine.label} still has ${dishes} ${dishes === 1 ? 'dish' : 'dishes'}. Move or delete ${dishes === 1 ? 'it' : 'them'} first.`);
+  }
+  const { label } = mine;
+  restaurant.categories.pull(mine);
+  await restaurant.save();
+  await logAction(req, 'menu.category', `Removed category name ${label}`);
+  res.json({ success: true, taxonomy: taxonomyFor(restaurant) });
 }
 
 // The most ordered dishes of the last 60 days: Map of dish id -> place (1 is the top). A dish
@@ -54,8 +113,9 @@ async function getMenu(req, res) {
     popularDishes(restaurant._id).catch(() => new Map()), // only decoration: the menu must open without it
   ]);
   // Each customer sees the price for their table's area; the area list itself stays private.
+  const taxonomy = taxonomyFor(restaurant);
   const priced = items.map((i) => {
-    const out = withPath(i);
+    const out = withPath(i, taxonomy);
     out.price = i.priceIn(table.area);
     delete out.areaPrices;
     if (popular.has(String(i._id))) out.popular = popular.get(String(i._id));
@@ -66,8 +126,8 @@ async function getMenu(req, res) {
 
 // GET /api/menu/all — admin-only. Includes unavailable items for menu management.
 async function getAllMenuItems(req, res) {
-  const items = await MenuItem.find({ restaurant: req.restaurantId }).sort(SORT);
-  res.json({ success: true, items: items.map(withPath) });
+  const [items, taxonomy] = await Promise.all([MenuItem.find({ restaurant: req.restaurantId }).sort(SORT), myTaxonomy(req)]);
+  res.json({ success: true, items: items.map((i) => withPath(i, taxonomy)) });
 }
 
 // Keeps only rows with an ingredient and an amount above 0.
@@ -94,7 +154,7 @@ async function createMenuItem(req, res) {
   });
 
   await logAction(req, 'menu.add', `Added ${item.name} at ₹${item.price}`);
-  res.status(201).json({ success: true, item: withPath(item) });
+  res.status(201).json({ success: true, item: withPath(item, await myTaxonomy(req)) });
 }
 
 // PUT /api/menu/:id — admin-only
@@ -128,7 +188,7 @@ async function updateMenuItem(req, res) {
   if (changed('addons')) changes.push('add-ons changed');
   if (changed('areaPrices')) changes.push('area prices changed');
   if (changes.length) await logAction(req, 'menu.edit', `${item.name}: ${changes.join(', ')}`);
-  res.json({ success: true, item: withPath(item) });
+  res.json({ success: true, item: withPath(item, await myTaxonomy(req)) });
 }
 
 // DELETE /api/menu/:id — admin-only
@@ -148,11 +208,13 @@ async function toggleAvailability(req, res) {
   await item.save();
   await logAction(req, 'menu.availability', `${item.name}: ${item.isAvailable ? 'back on menu' : 'marked sold out'}`);
 
-  res.json({ success: true, item: withPath(item) });
+  res.json({ success: true, item: withPath(item, await myTaxonomy(req)) });
 }
 
 module.exports = {
   getTaxonomy,
+  saveCategory,
+  deleteCategory,
   getMenu,
   getAllMenuItems,
   createMenuItem,

@@ -1,6 +1,8 @@
 const express = require('express');
 const {
   getTaxonomy,
+  saveCategory,
+  deleteCategory,
   getMenu,
   getAllMenuItems,
   createMenuItem,
@@ -8,15 +10,17 @@ const {
   deleteMenuItem,
   toggleAvailability,
 } = require('../controllers/menuController');
-const { protect, restrictTo } = require('../middleware/authMiddleware');
+const { protect, restrictTo, optionalAuth } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
 // Public — the customer's menu page needs the tree to build its browsing tabs.
-router.get('/taxonomy', getTaxonomy);
+router.get('/taxonomy', optionalAuth, getTaxonomy);
 router.get('/', getMenu);
 
 router.get('/all', protect, restrictTo('admin'), getAllMenuItems);
+router.put('/categories', protect, restrictTo('admin'), saveCategory);
+router.delete('/categories/:section/:key', protect, restrictTo('admin'), deleteCategory);
 router.post('/', protect, restrictTo('admin'), createMenuItem);
 router.put('/:id', protect, restrictTo('admin'), updateMenuItem);
 router.delete('/:id', protect, restrictTo('admin'), deleteMenuItem);

@@ -7,8 +7,10 @@ import ingredientService from '../../services/ingredientService';
 import { useIsNew } from '../../hooks/useLook';
 import { MenuTmc } from './MenuTmc';
 import { DishTmc } from './DishTmc';
+import { Categories } from '../../components/admin/Categories';
 import { Problem } from '../../components/Problem';
 import { useAction } from '../../hooks/useAction';
+import { Btn } from '../super/ui';
 import { apiMessage } from '../../utils/apiMessage';
 
 // Category is a path now: section → group → (subgroup, for Mains only).
@@ -42,6 +44,8 @@ export function ManageMenu() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
 
+  const [uploading, setUploading] = useState(false); // a dish photo is on its way
+  const [categories, setCategories] = useState(false); // the categories box is open
   const [ingredients, setIngredients] = useState([]);
   const [failed, setFailed] = useState(false); // the menu did not load
   const [noStock, setNoStock] = useState(false); // ingredients did not load
@@ -142,8 +146,17 @@ export function ManageMenu() {
       setItems((prev) => prev.filter((i) => i._id !== id));
     }, 'Could not delete this dish.', id);
 
-  const formProps = { mode: editingId ? 'edit' : 'add', form, ingredients, onChange: setForm, onCancel: () => setFormOpen(false), onSave: handleSave, saving, error: formError };
+  const formProps = { mode: editingId ? 'edit' : 'add', form, ingredients, onChange: setForm, onCancel: () => setFormOpen(false), onSave: handleSave, onUploading: setUploading, saving: saving || uploading, error: formError };
 
+  const categoryBox = categories && (
+    <Categories
+      items={items}
+      onClose={() => {
+        setCategories(false);
+        loadItems(); // every dish shows its category's name
+      }}
+    />
+  );
   const problems = (
     <>
       {problem}
@@ -156,7 +169,8 @@ export function ManageMenu() {
     return (
       <>
         {problems}
-        {formOpen ? <DishTmc {...formProps} /> : <MenuTmc items={items} loading={loading} busy={busy} onAdd={openAddForm} onEdit={openEditForm} onToggle={handleToggle} onDelete={handleDelete} />}
+        {categoryBox}
+        {formOpen ? <DishTmc {...formProps} /> : <MenuTmc key={String(categories)} onCategories={() => setCategories(true)} items={items} loading={loading} busy={busy} onAdd={openAddForm} onEdit={openEditForm} onToggle={handleToggle} onDelete={handleDelete} />}
       </>
     );
 
@@ -164,6 +178,8 @@ export function ManageMenu() {
     <div>
       {problem}
       <ClassicHead title="Menu items" sub={`${items.length} items · ${items.filter((i) => i.isAvailable).length} available`} action="+ Add item" onAction={openAddForm} />
+      {categoryBox}
+      <div style={{ marginBottom: 16 }}><Btn onClick={() => setCategories(true)}>Food categories</Btn></div>
 
       {loading ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Loading menu…</div>

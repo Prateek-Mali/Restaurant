@@ -25,7 +25,7 @@ export function Menu() {
   const navigate = useNavigate();
   const { lineList, totalQuantity, subtotal, addItem, incItem, decItem, clearCart } = useCart();
   const { hasActiveOrder, latestStatus, total } = useActiveOrder(tableId);
-  const { taxonomy, loading: taxonomyLoading } = useMenuTaxonomy();
+  const { taxonomy, loading: taxonomyLoading } = useMenuTaxonomy(tableId);
   const { user } = useAuth();
   const isNew = useIsNew();
   const [browsing, setBrowsing] = useState(false); // New look: Browse sheet open

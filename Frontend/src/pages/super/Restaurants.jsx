@@ -89,7 +89,7 @@ export function Restaurants() {
                     <div style={{ fontSize: 'var(--fs-12, 12px)', color: C.muted }}>{[r.city, r.ownerName, r.ownerPhone].filter(Boolean).join(' · ') || '—'}</div>
                   </td>
                   <td style={cell}><StatusBadge blockReason={r.blockReason} /></td>
-                  <td style={cell}>{dateText(r.paidUntil)}</td>
+                  <td style={cell}>{dateText(r.paidUntil)}{r.plan && <div style={{ fontSize: 'var(--fs-12, 12px)', color: C.muted }}>{r.plan}</div>}</td>
                   <td style={cell}>{r.stats.tables}</td>
                   <td style={cell}>{r.stats.ordersToday}</td>
                   <td style={cell}>{rupees(r.stats.revenueToday)}</td>
@@ -141,6 +141,12 @@ function AddRestaurant({ onClose, onCreated }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  // The free trial fills "Paid until"; it can still be changed or emptied.
+  useEffect(() => {
+    superService.getSettings().then(({ trialDays }) => {
+      if (trialDays) setForm((f) => ({ ...f, paidUntil: f.paidUntil || new Date(Date.now() + trialDays * 864e5).toLocaleDateString('en-CA') }));
+    }).catch(() => {});
+  }, []);
 
   async function submit(e) {
     e.preventDefault();

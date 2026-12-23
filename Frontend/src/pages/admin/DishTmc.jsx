@@ -3,6 +3,7 @@ import { IconButton, StaffButton, Switch } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { ErrorLine, Field, PageHead, Panel, RED, col, field, line, page, picked, plainInput, small } from '../../components/tmc/Admin';
 import { useCategory } from '../../components/admin/MenuItemForm';
+import { PhotoPicker, isUploaded } from '../../components/admin/PhotoPicker';
 import { DishPhoto } from './MenuTmc';
 
 const pair = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 };
@@ -20,7 +21,7 @@ function Rows({ rows, cols, name, onRows }) {
 }
 
 // Add or edit dish: a full page in the 2nd design. ManageMenu.jsx holds the form and the saving.
-export function DishTmc({ mode, form, ingredients, onChange, onCancel, onSave, saving, error }) {
+export function DishTmc({ mode, form, ingredients, onChange, onCancel, onSave, onUploading, saving, error }) {
   const cat = useCategory(form, onChange);
   const set = (k) => (e) => onChange({ ...form, [k]: e.target.value });
   const put = (k) => (v) => onChange({ ...form, [k]: v });
@@ -114,7 +115,10 @@ export function DishTmc({ mode, form, ingredients, onChange, onCancel, onSave, s
           <Panel title="Dish photo" icon="photo">
             <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
               <DishPhoto url={form.imageUrl} width={104} height={124} radius={14} />
-              <Field label="Paste image link" icon="link" style={{ flex: 1 }}><input className="tmc-bare" value={form.imageUrl} onChange={set('imageUrl')} placeholder="https://" style={plainInput} /></Field>
+              <PhotoPicker value={form.imageUrl} onPick={(url) => onChange((f) => ({ ...f, imageUrl: url }))} onBusy={onUploading} />
+            </div>
+            <div style={{ display: 'flex' }}>
+              <Field label="Or paste image link" icon="link" style={{ flex: 1 }}><input className="tmc-bare" value={isUploaded(form.imageUrl) ? '' : form.imageUrl} onChange={set('imageUrl')} placeholder="https://" style={plainInput} /></Field>
             </div>
           </Panel>
 

@@ -117,8 +117,9 @@ export function RestaurantDetail() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 20, alignItems: 'start' }}>
         <Card>
           <div style={{ fontSize: 'var(--fs-14, 14px)', color: C.body, marginBottom: 18 }}>
-            Paid until <b style={{ color: C.ink }}>{dateText(restaurant.paidUntil)}</b>. Access stops automatically after this date.
+            {restaurant.plan && <>{restaurant.plan} plan. </>}Paid until <b style={{ color: C.ink }}>{dateText(restaurant.paidUntil)}</b>. Access stops automatically after this date.
           </div>
+          <Renew restaurant={restaurant} onDone={load} />
 
           <SectionTitle>Details</SectionTitle>
           <form onSubmit={saveDetails}>
@@ -195,6 +196,37 @@ export function RestaurantDetail() {
 
 const two = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 };
 const select = { width: '100%', padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${C.line}`, fontSize: 'var(--fs-14, 14px)', fontFamily: 'inherit' };
+
+// The owner paid: pick the plan, and the paid-until date moves on by its months.
+function Renew({ restaurant, onDone }) {
+  const [plans, setPlans] = useState([]);
+  const [failed, setFailed] = useState(false);
+  const [picked, setPicked] = useState('');
+  const { run, busy, problem } = useAction();
+  function loadPlans() {
+    setFailed(false);
+    superService.getSettings().then((s) => { setPlans(s.plans); setPicked((s.plans.find((p) => p.name === restaurant.plan) || s.plans[0])?._id || ''); }).catch(() => setFailed(true));
+  }
+  useEffect(loadPlans, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function renew() {
+    const plan = plans.find((p) => p._id === picked);
+    if (!window.confirm(`Renew ${restaurant.name} with ${plan.name} (${plan.months} ${plan.months === 1 ? 'month' : 'months'}${plan.price ? `, ${rupees(plan.price)}` : ''})? Do this after they have paid you.`)) return;
+    if (await run(() => superService.renewRestaurant(restaurant._id, picked), 'Could not renew the plan.')) onDone();
+  }
+
+  if (failed) return <Problem onRetry={loadPlans}>Could not load the plans.</Problem>;
+  if (!plans.length) return null;
+  return (
+    <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+      {problem}
+      <select aria-label="Plan" value={picked} onChange={(e) => setPicked(e.target.value)} style={{ ...select, flex: 1, minWidth: 0 }}>
+        {plans.map((p) => <option key={p._id} value={p._id}>{p.name}, {p.months} {p.months === 1 ? 'month' : 'months'}{p.price ? `, ${rupees(p.price)}` : ''}</option>)}
+      </select>
+      <Btn kind="primary" disabled={busy()} onClick={renew}>Renew</Btn>
+    </div>
+  );
+}
 
 // The link to hand the owner: opens the staff login with their email filled in.
 function ShareLogin({ restaurant, admin }) {

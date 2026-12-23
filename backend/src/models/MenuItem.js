@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
-const { SECTIONS, validateCategory, requiresSubgroup } = require('../config/menuTaxonomy');
+const { SECTIONS, taxonomyFor, subgroupsOf, validateCategory } = require('../config/menuTaxonomy');
+const Restaurant = require('./Restaurant');
 
 
 const menuItemSchema = new mongoose.Schema({
@@ -41,21 +42,18 @@ const menuItemSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
-menuItemSchema.pre('validate', function validateTaxonomy(next) {
-  // Old data has stray subgroups on Starters etc.; drop them instead of failing every save.
-  if (!requiresSubgroup(this.section, this.group)) this.subgroup = null;
+menuItemSchema.pre('validate', async function validateTaxonomy() {
+  if (!['section', 'group', 'subgroup'].some((f) => this.isModified(f))) return; // sold out, price…: nothing to check
+  const taxonomy = taxonomyFor(await Restaurant.findById(this.restaurant).select('categories'));
+  if (!subgroupsOf(taxonomy, this.section, this.group).length) this.subgroup = null;
 
-  const error = validateCategory({
+  const error = validateCategory(taxonomy, {
     section: this.section,
     group: this.group,
     subgroup: this.subgroup || undefined,
   });
 
-  // invalidate() is the supported way to fail validation from a hook — building a
-  // ValidationError by hand here silently passes, because addError() returns undefined.
   if (error) this.invalidate('category', error);
-
-  next();
 });
 
 // The dish price for a table in this area (area names match ignoring case).

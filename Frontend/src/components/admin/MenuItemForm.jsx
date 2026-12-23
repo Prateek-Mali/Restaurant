@@ -1,4 +1,5 @@
 import { useMenuTaxonomy, getSections, getGroups, getSubgroups, needsSubgroup } from '../../hooks/useMenuTaxonomy';
+import { PhotoPicker, isUploaded } from './PhotoPicker';
 import { Drawer, Field, OnOff, inputStyle } from './Classic';
 
 // Section → group → cuisine choices for the dish form (used by both looks).
@@ -31,7 +32,7 @@ const addLink = { fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: 'var(-
 const removeX = { cursor: 'pointer', color: 'var(--accent-dark, #B91C1C)', fontWeight: 600, padding: '0 4px' };
 const divider = <div style={{ height: 1, background: 'var(--border, #E5E7EB)', margin: '4px 0' }} />;
 
-export function MenuItemForm({ mode, form, ingredients, onChange, ...drawer }) {
+export function MenuItemForm({ mode, form, ingredients, onChange, onUploading, ...drawer }) {
   const { taxonomy, loading, sections, groups, subgroups, showSubgroup, changeSection, changeGroup } = useCategory(form, onChange);
   const put = (k) => (v) => onChange({ ...form, [k]: v });
   const set = (k) => (e) => put(k)(e.target.value);
@@ -116,7 +117,11 @@ export function MenuItemForm({ mode, form, ingredients, onChange, ...drawer }) {
       )}
       {divider}
 
-      <Field label="Image URL (optional)"><input value={form.imageUrl} onChange={set('imageUrl')} placeholder="https://…" style={inputStyle} /></Field>
+      <Field label="Dish photo (optional)">
+        {form.imageUrl && <img src={form.imageUrl} alt="" style={{ width: 104, height: 104, objectFit: 'cover', borderRadius: 12, display: 'block', marginBottom: 8 }} />}
+        <PhotoPicker value={form.imageUrl} onPick={(url) => onChange((f) => ({ ...f, imageUrl: url }))} onBusy={onUploading} />
+      </Field>
+      <Field label="Or paste an image link"><input value={isUploaded(form.imageUrl) ? '' : form.imageUrl} onChange={set('imageUrl')} placeholder="https://…" style={inputStyle} /></Field>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 2 }}>
         <div style={{ fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: 'var(--text, #1F2937)' }}>Available on menu</div>
         <OnOff on={form.isAvailable} onClick={() => put('isAvailable')(!form.isAvailable)} aria-label="Available on menu" />

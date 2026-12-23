@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/api/photos/:id", "destination": "https://restaurant-t2vj.onrender.com/api/photos/:id" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

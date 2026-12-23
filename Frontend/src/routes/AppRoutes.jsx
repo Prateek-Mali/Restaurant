@@ -21,6 +21,7 @@ import { ManageStaff } from '../pages/admin/ManageStaff';
 import { Reports } from '../pages/admin/Reports';
 import { Activity } from '../pages/admin/Activity';
 import { Outlets } from '../pages/admin/Outlets';
+import { Details } from '../pages/admin/Details';
 import { Ingredients } from '../pages/admin/Ingredients';
 import { Menu } from '../pages/customer/Menu';
 import { Cart } from '../pages/customer/Cart';
@@ -31,6 +32,7 @@ import { Restaurants } from '../pages/super/Restaurants';
 import { RestaurantDetail } from '../pages/super/RestaurantDetail';
 import { Errors } from '../pages/super/Errors';
 import { Earnings } from '../pages/super/Earnings';
+import { Settings } from '../pages/super/Settings';
 import { Account } from '../pages/super/Account';
 
 // A table's link opened by signed-in staff (scanned QR, old tab, bookmark) goes to their order
@@ -140,6 +142,7 @@ export function AppRoutes() {
         <Route path="activity" element={<Activity />} />
         <Route path="outlets" element={<Outlets />} />
         <Route path="ingredients" element={<Ingredients />} />
+        <Route path="details" element={<Details />} />
       </Route>
 
       <Route
@@ -154,6 +157,7 @@ export function AppRoutes() {
         <Route path="restaurants/:id" element={<RestaurantDetail />} />
         <Route path="earnings" element={<Earnings />} />
         <Route path="errors" element={<Errors />} />
+        <Route path="settings" element={<Settings />} />
         <Route path="account" element={<Account />} />
       </Route>
 

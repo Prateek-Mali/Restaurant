@@ -1,25 +1,30 @@
 import { useEffect, useState } from 'react';
 import menuService from '../services/menuService';
 
-// The taxonomy is static config — fetch it once per page load and share it, rather
-// than every component asking for it.
-let cached = null;
+// The categories of one restaurant: of the scanned table (customer), or of the signed-in staff.
+// Fetched once per page load and shared, rather than every component asking for it.
+const cached = {};
+const keyOf = (tableId) => tableId || localStorage.getItem('token') || '';
 
-export function useMenuTaxonomy() {
-  const [taxonomy, setTaxonomy] = useState(cached);
-  const [loading, setLoading] = useState(!cached);
+// After the admin changed the categories, so the next screen shows them at once.
+export const keepTaxonomy = (taxonomy) => { cached[keyOf()] = taxonomy; };
+
+export function useMenuTaxonomy(tableId) {
+  const key = keyOf(tableId);
+  const [taxonomy, setTaxonomy] = useState(cached[key] || null);
+  const [loading, setLoading] = useState(!cached[key]);
 
   useEffect(() => {
-    if (cached) return;
+    if (cached[key]) return;
     menuService
-      .getTaxonomy()
+      .getTaxonomy(tableId)
       .then((t) => {
-        cached = t;
+        cached[key] = t;
         setTaxonomy(t);
       })
       .catch(() => setTaxonomy(null))
       .finally(() => setLoading(false));
-  }, []);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { taxonomy, loading };
 }
@@ -33,7 +38,7 @@ export function getSections(taxonomy) {
 
 export function getGroups(taxonomy, section) {
   const groups = taxonomy?.[section]?.groups || {};
-  return Object.entries(groups).map(([key, g]) => ({ key, label: g.label, hint: g.hint }));
+  return Object.entries(groups).map(([key, g]) => ({ key, label: g.label, hint: g.hint, own: g.own, was: g.was }));
 }
 
 export function getSubgroups(taxonomy, section, group) {
