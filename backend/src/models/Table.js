@@ -10,6 +10,10 @@ const tableSchema = new mongoose.Schema({
   area: { type: String, trim: true, maxlength: 30, default: '' },
   // Table type: 2 = round, 4 = square, 6 = long. Only changes how it is drawn on the floor screen.
   seats: { type: Number, enum: [2, 4, 6], default: 4 },
+  // Place on the floor plan (middle of the table, room 700 x 880). Not set = the app finds a free place.
+  x: { type: Number, min: 0, max: 700 },
+  y: { type: Number, min: 0, max: 880 },
+  turn: { type: Boolean },
   createdAt: { type: Date, default: Date.now },
 });
 
