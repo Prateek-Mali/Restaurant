@@ -3,6 +3,7 @@ const MenuItem = require('../models/MenuItem');
 const Order = require('../models/Order');
 const { MENU_TAXONOMY, categoryPath } = require('../config/menuTaxonomy');
 const { resolveTableContext, httpError } = require('../utils/tenant');
+const { fail } = require('../utils/fail');
 
 // Sorting by the category path keeps a section's items together in a sensible order.
 const SORT = { section: 1, group: 1, subgroup: 1, name: 1 };
@@ -71,38 +72,25 @@ async function getAllMenuItems(req, res) {
 
 // Keeps only rows with an ingredient and an amount above 0.
 function cleanRecipe(recipe) {
-  return Array.isArray(recipe) ? recipe.filter((r) => r && r.ingredient && Number(r.qty) > 0).map((r) => ({ ingredient: r.ingredient, qty: Number(r.qty) })) : [];
+  return Array.isArray(recipe) ? recipe.filter((r) => r?.ingredient && Number(r.qty) > 0).map((r) => ({ ingredient: r.ingredient, qty: Number(r.qty) })) : [];
 }
+
+// What the admin form may set (the recipe is cleaned separately).
+const FIELDS = ['name', 'description', 'price', 'section', 'group', 'subgroup', 'imageUrl', 'isAvailable', 'isVeg', 'nameHi', 'descriptionHi', 'stock', 'variants', 'addons', 'areaPrices', 'station'];
 
 // POST /api/menu — admin-only
 async function createMenuItem(req, res) {
-  const { name, description, price, section, group, subgroup, imageUrl, isAvailable, isVeg, nameHi, descriptionHi, stock, recipe, variants, addons, areaPrices, station } = req.body;
+  const { name, price, section, group, subgroup, recipe } = req.body;
 
-  if (!name || price === undefined || !section || !group) {
-    return res.status(400).json({ success: false, message: 'name, price, section and group are required' });
-  }
+  if (!name || price === undefined || !section || !group) return fail(res, 400, 'name, price, section and group are required');
 
   // The model's pre-validate hook checks that section/group/subgroup actually
   // exist together in the taxonomy.
   const item = await MenuItem.create({
     restaurant: req.restaurantId,
-    name,
-    description,
-    price,
-    section,
-    group,
+    ...Object.fromEntries(FIELDS.map((f) => [f, req.body[f]])),
     subgroup: subgroup || null,
-    imageUrl,
-    isAvailable,
-    isVeg,
-    nameHi,
-    descriptionHi,
-    stock,
     recipe: cleanRecipe(recipe),
-    variants,
-    addons,
-    areaPrices,
-    station,
   });
 
   await logAction(req, 'menu.add', `Added ${item.name} at ₹${item.price}`);
@@ -112,9 +100,7 @@ async function createMenuItem(req, res) {
 // PUT /api/menu/:id — admin-only
 async function updateMenuItem(req, res) {
   const item = await MenuItem.findOne({ _id: req.params.id, restaurant: req.restaurantId });
-  if (!item) {
-    return res.status(404).json({ success: false, message: 'Menu item not found' });
-  }
+  if (!item) return fail(res, 404, 'Menu item not found');
 
   // Loaded and saved rather than findByIdAndUpdate: document pre('validate') hooks
   // don't run on update queries, so the taxonomy check would be skipped entirely and
@@ -122,10 +108,7 @@ async function updateMenuItem(req, res) {
   // Snapshot for the staff action log (the admin form sends every field, so compare values).
   const LOGGED = ['name', 'price', 'isAvailable', 'stock', 'variants', 'addons', 'areaPrices'];
   const before = Object.fromEntries(LOGGED.map((f) => [f, JSON.stringify(item.toObject()[f] ?? null)]));
-  const fields = ['name', 'description', 'price', 'section', 'group', 'subgroup', 'imageUrl', 'isAvailable', 'isVeg', 'nameHi', 'descriptionHi', 'stock', 'variants', 'addons', 'areaPrices', 'station'];
-  for (const field of fields) {
-    if (req.body[field] !== undefined) item[field] = req.body[field];
-  }
+  for (const field of FIELDS) if (req.body[field] !== undefined) item[field] = req.body[field];
   if (req.body.recipe !== undefined) item.recipe = cleanRecipe(req.body.recipe);
   // Moving an item to a section that takes no subgroup must clear the stale one.
   if (req.body.subgroup === '' || req.body.subgroup === null) item.subgroup = null;
@@ -151,9 +134,7 @@ async function updateMenuItem(req, res) {
 // DELETE /api/menu/:id — admin-only
 async function deleteMenuItem(req, res) {
   const item = await MenuItem.findOneAndDelete({ _id: req.params.id, restaurant: req.restaurantId });
-  if (!item) {
-    return res.status(404).json({ success: false, message: 'Menu item not found' });
-  }
+  if (!item) return fail(res, 404, 'Menu item not found');
   await logAction(req, 'menu.delete', `Deleted ${item.name} (₹${item.price})`);
   res.json({ success: true, message: 'Menu item deleted' });
 }
@@ -161,9 +142,7 @@ async function deleteMenuItem(req, res) {
 // PATCH /api/menu/:id/toggle-availability — admin or chef
 async function toggleAvailability(req, res) {
   const item = await MenuItem.findOne({ _id: req.params.id, restaurant: req.restaurantId });
-  if (!item) {
-    return res.status(404).json({ success: false, message: 'Menu item not found' });
-  }
+  if (!item) return fail(res, 404, 'Menu item not found');
 
   item.isAvailable = !item.isAvailable;
   await item.save();
