@@ -1,6 +1,8 @@
+const mongoose = require('mongoose');
 const { logAction } = require('../utils/activity');
 const Ingredient = require('../models/Ingredient');
 const MenuItem = require('../models/MenuItem');
+const PurchaseOrder = require('../models/PurchaseOrder');
 const StockLog = require('../models/StockLog');
 
 const FIELDS = ['name', 'unit', 'stock', 'alertAt', 'cost', 'supplierName', 'supplierPhone'];
@@ -49,17 +51,95 @@ async function updateIngredient(req, res) {
   res.json({ success: true, ingredient });
 }
 
-// PATCH /api/ingredients/:id/add — goods received: stock + qty (atomic, safe while orders cook)
+// Goods received: stock + qty (atomic, safe while orders cook), new cost if given. null = no such ingredient.
+async function receive(req, id, qty, cost, note) {
+  const update = { $inc: { stock: qty } };
+  if (cost > 0) update.$set = { cost };
+  const ingredient = await Ingredient.findOneAndUpdate({ _id: id, restaurant: req.restaurantId }, update, { new: true });
+  if (!ingredient) return null;
+  await log(req, ingredient, 'received', qty, note);
+  await logAction(req, 'stock.received', `${ingredient.name}: ${qty} ${ingredient.unit} received`);
+  return ingredient;
+}
+
+// PATCH /api/ingredients/:id/add
 async function addStock(req, res) {
   const qty = Number(req.body.qty);
   if (!(qty > 0)) return res.status(400).json({ success: false, message: 'Quantity must be more than 0' });
-  const update = { $inc: { stock: qty } };
-  if (Number(req.body.cost) > 0) update.$set = { cost: Number(req.body.cost) };
-  const ingredient = await Ingredient.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, update, { new: true });
+  const ingredient = await receive(req, req.params.id, qty, Number(req.body.cost));
   if (!ingredient) return res.status(404).json({ success: false, message: 'Ingredient not found' });
-  await log(req, ingredient, 'received', qty);
-  await logAction(req, 'stock.received', `${ingredient.name}: ${qty} ${ingredient.unit} received`);
   res.json({ success: true, ingredient });
+}
+
+// GET /api/ingredients/purchase-orders — newest first
+async function getPurchaseOrders(req, res) {
+  // ponytail: last 100 only; add paging if owners need older ones
+  const orders = await PurchaseOrder.find({ restaurant: req.restaurantId }).sort({ createdAt: -1 }).limit(100);
+  res.json({ success: true, orders });
+}
+
+// Body lines → Map of ingredient id → { qty, cost }, same ingredient twice is added up. null = a bad line.
+function readLines(items) {
+  if (!Array.isArray(items) || !items.length || items.length > 200) return null;
+  const lines = new Map();
+  for (const i of items) {
+    const id = String(i?.ingredient);
+    const qty = Number(i?.qty);
+    const cost = Number(i?.cost) || 0;
+    if (!mongoose.isValidObjectId(id) || !Number.isFinite(qty) || qty < 0 || !Number.isFinite(cost) || cost < 0) return null;
+    lines.set(id, { qty: qty + (lines.get(id)?.qty || 0), cost });
+  }
+  return lines;
+}
+
+// POST /api/ingredients/purchase-orders { supplierName, supplierPhone, items: [{ ingredient, qty }] }
+async function createPurchaseOrder(req, res) {
+  const lines = readLines(req.body.items);
+  if (!lines || [...lines.values()].some((l) => l.qty <= 0)) return res.status(400).json({ success: false, message: 'Pick at least one ingredient, with a quantity above 0' });
+  const found = await Ingredient.find({ _id: { $in: [...lines.keys()] }, restaurant: req.restaurantId });
+  if (found.length !== lines.size) return res.status(400).json({ success: false, message: 'One of these ingredients was deleted. Please reload the page.' });
+  const order = await PurchaseOrder.create({
+    restaurant: req.restaurantId,
+    supplierName: String(req.body.supplierName || ''),
+    supplierPhone: String(req.body.supplierPhone || ''),
+    items: found.map((i) => ({ ingredient: i._id, name: i.name, unit: i.unit, cost: i.cost || 0, qty: lines.get(String(i._id)).qty })),
+    by: req.user.name,
+  });
+  res.status(201).json({ success: true, order });
+}
+
+// PATCH /api/ingredients/purchase-orders/:id/receive { items: [{ ingredient, qty, cost }] } — what really came (0 = did not come)
+async function receivePurchaseOrder(req, res) {
+  const lines = readLines(req.body.items);
+  if (!lines || ![...lines.values()].some((l) => l.qty > 0)) return res.status(400).json({ success: false, message: 'Enter how much came' });
+  // Closing it first means two taps (or two phones) can never add the stock twice.
+  const order = await PurchaseOrder.findOneAndUpdate(
+    { _id: req.params.id, restaurant: req.restaurantId, status: 'open' },
+    { status: 'received', closedAt: new Date() },
+    { new: true }
+  );
+  if (!order) return res.status(409).json({ success: false, message: 'This order is already received or cancelled' });
+  // ponytail: a short delivery closes the order; order the rest again if it is still needed
+  for (const item of order.items) {
+    const l = lines.get(String(item.ingredient));
+    if (!l || !(l.qty > 0)) continue;
+    if (!(await receive(req, item.ingredient, l.qty, l.cost, order.supplierName ? `From ${order.supplierName}` : undefined))) continue;
+    item.received = l.qty;
+    if (l.cost > 0) item.cost = l.cost;
+  }
+  await order.save();
+  res.json({ success: true, order });
+}
+
+// PATCH /api/ingredients/purchase-orders/:id/cancel
+async function cancelPurchaseOrder(req, res) {
+  const order = await PurchaseOrder.findOneAndUpdate(
+    { _id: req.params.id, restaurant: req.restaurantId, status: 'open' },
+    { status: 'cancelled', closedAt: new Date() },
+    { new: true }
+  );
+  if (!order) return res.status(409).json({ success: false, message: 'This order is already received or cancelled' });
+  res.json({ success: true, order });
 }
 
 // PATCH /api/ingredients/:id/waste — spoiled or thrown away: stock − qty, with a reason
@@ -97,4 +177,4 @@ async function deleteIngredient(req, res) {
   res.json({ success: true });
 }
 
-module.exports = { getIngredients, createIngredient, updateIngredient, addStock, wasteStock, getHistory, deleteIngredient };
+module.exports = { getPurchaseOrders, createPurchaseOrder, receivePurchaseOrder, cancelPurchaseOrder, getIngredients, createIngredient, updateIngredient, addStock, wasteStock, getHistory, deleteIngredient };

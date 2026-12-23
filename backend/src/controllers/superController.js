@@ -7,6 +7,7 @@ const Order = require('../models/Order');
 const Payment = require('../models/Payment');
 const ErrorLog = require('../models/ErrorLog');
 const Ingredient = require('../models/Ingredient');
+const PurchaseOrder = require('../models/PurchaseOrder');
 const StockLog = require('../models/StockLog');
 const { httpError } = require('../utils/tenant');
 
@@ -171,6 +172,7 @@ async function deleteRestaurant(req, res) {
     ErrorLog.deleteMany(filter),
     Ingredient.deleteMany(filter),
     StockLog.deleteMany(filter),
+    PurchaseOrder.deleteMany(filter),
   ]);
   await Restaurant.deleteOne({ _id: restaurant._id });
 
