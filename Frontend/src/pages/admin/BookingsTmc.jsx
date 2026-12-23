@@ -4,7 +4,15 @@ import { D, bare } from '../../components/tmc/Customer';
 import { IconButton, Person, StaffButton, Switch, TableBadge } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { AMBER, BLUE, Empty, ErrorLine, IconBox, PageHead, Panel, Pill, PURPLE, Segments, col, field, line, page, small } from '../../components/tmc/Admin';
+import { useNarrow } from '../../hooks/useNarrow';
 import reservationService from '../../services/reservationService';
+
+// "in 40 min", "in 5 h" or "20 min late" for a guest who has not come yet.
+const wait = (at, now) => {
+  const m = Math.round((new Date(at) - now) / 60000);
+  const t = Math.abs(m) < 60 ? `${Math.abs(m)} min` : `${Math.floor(Math.abs(m) / 60)} h`;
+  return m < 0 ? `${t} late` : m === 0 ? 'now' : `in ${t}`;
+};
 
 const HOUR = 110; // px per hour
 const LANE = 60; // px per row of bookings
@@ -62,6 +70,7 @@ function OnlineCard({ restaurantId }) {
 // Bookings.jsx holds the data and the saving.
 export function BookingsTmc({ restaurantId, view, setView, day, setDay, addDays, columns, lanes, minutesOf, START, END, LENGTH, isToday, now, list, requests, tables, selected, onSelect, onAddAt, onNew, onSave, error, children }) {
   const inAdmin = useLocation().pathname.startsWith('/admin');
+  const phone = useNarrow(); // the timetable does not fit a phone: a list by time instead
   const scroller = useRef(null);
   const card = useRef(null);
   const x = (mins) => ((mins - START * 60) / 60) * HOUR;
@@ -70,7 +79,7 @@ export function BookingsTmc({ restaurantId, view, setView, day, setDay, addDays,
   const step = view === 'day' ? 1 : 7;
   const next = (list || []).filter((r) => r.status === 'booked' && new Date(r.at) > now - 30 * 60000).sort((a, b) => new Date(a.at) - new Date(b.at))[0];
   // The list is newer than the booking that was tapped, so take the fresh copy when there is one.
-  const r = selected ? (list || []).find((b) => b._id === selected._id) || selected : next;
+  const r = selected ? (list || []).find((b) => b._id === selected._id) || selected : phone ? null : next;
 
   // Open at an hour before now (or 6 pm), like a calendar.
   useEffect(() => {
@@ -78,10 +87,115 @@ export function BookingsTmc({ restaurantId, view, setView, day, setDay, addDays,
   }, [view, START]);
 
   const pick = (b) => {
-    onSelect(b);
+    onSelect(phone && r?._id === b._id ? null : b); // on a phone a second tap closes it
+    if (phone) return;
     setTimeout(() => card.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
   };
+  // Phone: go to the request's day, with it open in the list.
+  const openDay = (b) => {
+    setView('day');
+    setDay(new Date(new Date(b.at).setHours(0, 0, 0, 0)));
+    onSelect(b);
+  };
   const status = (s, kind, icon, word) => <StaffButton key={s + word} kind={kind} icon={icon} onClick={() => onSave({ status: s }, r._id)}>{word}</StaffButton>;
+
+  const dateInput = <input type="date" aria-label="Go to date" value={day.toLocaleDateString('en-CA')} onChange={(e) => e.target.value && setDay(new Date(`${e.target.value}T00:00`))} style={{ ...field, width: phone ? 0 : 160, flex: phone ? '1 1 130px' : undefined, height: 44 }} />;
+
+  // The chosen booking: its own card on a laptop, opened under its row on a phone (the row already says who and when).
+  const details = r && (
+    <>
+      {!phone && <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <TableBadge label={r.table ? `T${r.table.tableNumber}` : 'Any'} status="reserved" />
+        <div style={{ ...col, flex: 1 }}>
+          <span style={{ fontWeight: 700, fontSize: 22, lineHeight: 1.2 }}>{r.name}</span>
+          <span style={{ ...small, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}><TmcIcon name="people" size={16} />{people(r.people)}<TmcIcon name="time" size={16} />{isToday(new Date(r.at)) ? time(r.at) : dayTime(r.at)}</span>
+        </div>
+        {r.phone && <CallLink phone={r.phone} name={r.name} />}
+      </div>}
+      <div style={{ ...line, gap: 8 }}>
+        {phone
+          ? r.phone && <a href={`tel:${r.phone}`} style={{ ...bare, minHeight: 44, display: 'inline-flex', alignItems: 'center', gap: 8, padding: '0 14px', borderRadius: 12, background: D.soft, color: D.ink, fontWeight: 600, textDecoration: 'none' }}><TmcIcon name="call" size={20} />Call {r.phone}</a>
+          : <Pill icon={(LOOK[r.status] || LOOK.booked).icon} color={(LOOK[r.status] || LOOK.booked).color}>{(LOOK[r.status] || LOOK.booked).word}</Pill>}
+        <span style={small}>{r.source === 'online' ? 'Booked online by the customer' : `Taken by ${r.by || 'staff'}`}{r.phone && !phone ? `, ${r.phone}` : ''}</span>
+      </div>
+      {r.note && <span style={{ display: 'flex', gap: 8 }}><TmcIcon name="note" size={20} />{r.note}</span>}
+      <select aria-label="Table" value={r.table?._id || ''} onChange={(e) => onSave({ table: e.target.value || null }, r._id)} style={field}>
+        <option value="">Any table</option>
+        {tables.map((t) => <option key={t._id} value={t._id}>Table {t.tableNumber}{t.area ? `, ${t.area}` : ''}</option>)}
+      </select>
+      <ErrorLine>{error}</ErrorLine>
+      <div style={{ ...line, gap: 8 }}>
+        {r.status === 'requested' && [status('booked', 'main', 'yes', 'Confirm'), status('cancelled', 'sayno', 'close', 'Reject')]}
+        {r.status === 'booked' && [status('seated', 'main', 'eating', 'Seated'), status('noshow', 'second', 'no-show', 'No-show'), status('cancelled', 'sayno', 'close', 'Cancel')]}
+        {['cancelled', 'noshow'].includes(r.status) && status('booked', 'quiet', 'booking', 'Book again')}
+      </div>
+    </>
+  );
+
+  const requestsPanel = (
+    <Panel title="Requests waiting" icon="call-waiter" right={<Pill color={AMBER} background="var(--brass-light, #F9E7C3)">{requests.length}</Pill>}>
+      {!requests.length && <Empty>No online requests right now.</Empty>}
+      {requests.map((q) => (
+        <div key={q._id} style={{ ...line, gap: 12, borderTop: `1px solid ${D.line}`, paddingTop: 14 }}>
+          <Person name={q.name} size={46} />
+          <button type="button" onClick={() => (phone ? openDay(q) : pick(q))} style={{ ...bare, ...col, flex: '1 1 150px', textAlign: 'left' }}>
+            <span style={{ fontWeight: 700 }}>{q.name}</span>
+            <span style={{ ...small, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}><TmcIcon name="people" size={16} />{q.people}<TmcIcon name="time" size={16} />{dayTime(q.at)}</span>
+          </button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {q.phone && <CallLink phone={q.phone} name={q.name} />}
+            <StaffButton icon="yes" onClick={() => onSave({ status: 'booked' }, q._id)}>Confirm</StaffButton>
+            <StaffButton kind="sayno" icon="close" onClick={() => onSave({ status: 'cancelled' }, q._id)}>Reject</StaffButton>
+          </div>
+        </div>
+      ))}
+    </Panel>
+  );
+
+  // Phone: who comes next, by time. Tap a row for its buttons.
+  const row = (b) => {
+    const s = LOOK[b.status] || LOOK.booked;
+    const coming = b.status === 'booked' && isToday(new Date(b.at));
+    const late = coming && new Date(b.at) < now;
+    const open = r?._id === b._id;
+    return (
+      <div key={b._id} style={{ borderTop: `1px solid ${D.line}` }}>
+        <button type="button" aria-expanded={open} onClick={() => pick(b)} style={{ ...bare, display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 72, padding: '10px 0', textAlign: 'left' }}>
+          <span style={{ width: 76, flexShrink: 0, fontWeight: 700, fontSize: 18, fontVariantNumeric: 'tabular-nums' }}>{time(b.at)}</span>
+          <span style={{ ...col, flex: 1 }}>
+            <span style={{ fontWeight: 700, overflowWrap: 'anywhere', textDecoration: b.status === 'cancelled' ? 'line-through' : 'none' }}>{b.name}</span>
+            <span style={{ ...small }}>{people(b.people)}{b.note ? ', has a note' : ''}</span>
+            <span style={{ fontSize: 16, fontWeight: 600, color: late ? '#A3341F' : s.color }}>{coming ? (late ? wait(b.at, now) : `Comes ${wait(b.at, now)}`) : s.word}</span>
+          </span>
+          <span style={{ flexShrink: 0, minWidth: 52, padding: '8px 10px', boxSizing: 'border-box', borderRadius: 12, textAlign: 'center', fontWeight: 700, background: b.table ? D.soft : 'var(--brass-light, #F9E7C3)', color: b.table ? D.ink : AMBER }}>{b.table ? `T${b.table.tableNumber}` : 'No table'}</span>
+        </button>
+        {open && <div style={{ ...col, gap: 12, paddingBottom: 16 }}>{details}</div>}
+      </div>
+    );
+  };
+  const group = (title, items) => items.length > 0 && (
+    <section key={title}>
+      <h2 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 700, color: D.mut }}>{title} ({items.length})</h2>
+      {items.map(row)}
+    </section>
+  );
+  const byTime = [...(list || [])].sort((a, b) => new Date(a.at) - new Date(b.at));
+  const of = (...st) => byTime.filter((b) => st.includes(b.status));
+  const phoneList = list && (
+    <div style={{ ...col, gap: 20 }}>
+      {view === 'day' ? (
+        <>
+          {group('Still to come', of('booked'))}
+          {group('Seated', of('seated'))}
+          {group('Not confirmed yet', of('requested'))}
+          {group('Cancelled or did not come', of('cancelled', 'noshow'))}
+        </>
+      ) : (
+        columns.map((c) => group(`${isToday(c.date) ? 'Today, ' : ''}${c.date.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}`, byTime.filter((b) => c.match(b) && !['cancelled', 'noshow'].includes(b.status))))
+      )}
+      {!byTime.length && <Empty>No bookings {view === 'day' ? (isToday(day) ? 'today' : 'on this day') : 'this week'}.</Empty>}
+    </div>
+  );
 
   return (
     <div style={{ ...page, ...(inAdmin ? null : { padding: 'clamp(14px, 4vw, 28px)', background: 'var(--bg, #FAF9F6)', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box' }) }}>
@@ -89,22 +203,24 @@ export function BookingsTmc({ restaurantId, view, setView, day, setDay, addDays,
         <StaffButton icon="add" onClick={onNew}>New booking</StaffButton>
       </PageHead>
       {restaurantId && <OnlineCard restaurantId={restaurantId} />}
+      {phone && requests.length > 0 && requestsPanel}
 
       <Panel>
         <div style={{ ...line, gap: 12 }}>
           <Segments options={[['day', 'Day', 'booking'], ['week', 'Week', 'menu']]} value={view} onChange={setView} />
-          <div style={{ ...line, gap: 6, marginLeft: 'auto' }}>
+          {phone && dateInput}
+          <div style={{ ...line, gap: 6, marginLeft: 'auto', ...(phone && { width: '100%', justifyContent: 'space-between', flexWrap: 'nowrap' }) }}>
             <IconButton icon="back" color={D.mut} label={view === 'day' ? 'Previous day' : 'Previous week'} onClick={() => setDay(addDays(day, -step))} />
             <button type="button" onClick={() => setDay(new Date(new Date().setHours(0, 0, 0, 0)))} title="Go to today" style={{ ...bare, minHeight: 44, fontWeight: 700, fontSize: 18, whiteSpace: 'nowrap', padding: '0 10px' }}>
               {view === 'day' && isToday(day) ? 'Today, ' : ''}
               {columns.length && view === 'week' ? `${columns[0].date.toLocaleDateString([], { day: 'numeric', month: 'short' })} to ${columns[6].date.toLocaleDateString([], { day: 'numeric', month: 'short' })}` : day.toLocaleDateString([], { day: 'numeric', month: 'short' })}
             </button>
             <IconButton icon="next" color={D.mut} label={view === 'day' ? 'Next day' : 'Next week'} onClick={() => setDay(addDays(day, step))} />
-            <input type="date" aria-label="Go to date" value={day.toLocaleDateString('en-CA')} onChange={(e) => e.target.value && setDay(new Date(`${e.target.value}T00:00`))} style={{ ...field, width: 160, height: 44 }} />
+            {!phone && dateInput}
           </div>
         </div>
 
-        <div ref={scroller} style={{ overflowX: 'auto' }}>
+        {phone ? phoneList : <div ref={scroller} style={{ overflowX: 'auto' }}>
           <div style={{ width: NAME + width }}>
             <div style={{ ...small, display: 'flex', fontWeight: 600, paddingBottom: 8 }}>
               <div style={{ width: NAME, flexShrink: 0, position: 'sticky', left: 0, zIndex: 3, background: '#FFFFFF' }}>{view === 'day' ? 'Table' : 'Day'}</div>
@@ -153,67 +269,21 @@ export function BookingsTmc({ restaurantId, view, setView, day, setDay, addDays,
               );
             })}
           </div>
-        </div>
+        </div>}
         {list === null && <Empty>Loading…</Empty>}
-        {list && view === 'day' && !tables.length && <Empty>No tables yet. The admin adds them under Tables & QR.</Empty>}
-        <div style={{ ...line, gap: 8 }}>
+        {list && !phone && view === 'day' && !tables.length && <Empty>No tables yet. The admin adds them under Tables & QR.</Empty>}
+        {!phone && <div style={{ ...line, gap: 8 }}>
           {['booked', 'seated', 'noshow', 'requested'].map((s) => <Pill key={s} icon={LOOK[s].icon} color={LOOK[s].color}>{LOOK[s].word}</Pill>)}
-        </div>
+        </div>}
       </Panel>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(400px, 100%), 1fr))', gap: 18, alignItems: 'start' }}>
-        <Panel title="Requests waiting" icon="call-waiter" right={<Pill color={AMBER} background="var(--brass-light, #F9E7C3)">{requests.length}</Pill>}>
-          {!requests.length && <Empty>No online requests right now.</Empty>}
-          {requests.map((q) => (
-            <div key={q._id} style={{ ...line, gap: 12, borderTop: `1px solid ${D.line}`, paddingTop: 14 }}>
-              <Person name={q.name} size={46} />
-              <button type="button" onClick={() => pick(q)} style={{ ...bare, ...col, flex: '1 1 150px', textAlign: 'left' }}>
-                <span style={{ fontWeight: 700 }}>{q.name}</span>
-                <span style={{ ...small, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}><TmcIcon name="people" size={16} />{q.people}<TmcIcon name="time" size={16} />{dayTime(q.at)}</span>
-              </button>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {q.phone && <CallLink phone={q.phone} name={q.name} />}
-                <StaffButton icon="yes" onClick={() => onSave({ status: 'booked' }, q._id)}>Confirm</StaffButton>
-                <StaffButton kind="sayno" icon="close" onClick={() => onSave({ status: 'cancelled' }, q._id)}>Reject</StaffButton>
-              </div>
-            </div>
-          ))}
-        </Panel>
+      {!phone && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(400px, 100%), 1fr))', gap: 18, alignItems: 'start' }}>
+        {requestsPanel}
 
         <section ref={card} aria-label="Chosen booking" style={col}>
-          <Panel>
-            {!r ? (
-              <Empty>Tap a booking to see it here.</Empty>
-            ) : (
-              <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <TableBadge label={r.table ? `T${r.table.tableNumber}` : 'Any'} status="reserved" />
-                  <div style={{ ...col, flex: 1 }}>
-                    <span style={{ fontWeight: 700, fontSize: 22, lineHeight: 1.2 }}>{r.name}</span>
-                    <span style={{ ...small, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}><TmcIcon name="people" size={16} />{people(r.people)}<TmcIcon name="time" size={16} />{isToday(new Date(r.at)) ? time(r.at) : dayTime(r.at)}</span>
-                  </div>
-                  {r.phone && <CallLink phone={r.phone} name={r.name} />}
-                </div>
-                <div style={{ ...line, gap: 8 }}>
-                  <Pill icon={(LOOK[r.status] || LOOK.booked).icon} color={(LOOK[r.status] || LOOK.booked).color}>{(LOOK[r.status] || LOOK.booked).word}</Pill>
-                  <span style={small}>{r.source === 'online' ? 'Booked online by the customer' : `Taken by ${r.by || 'staff'}`}{r.phone ? `, ${r.phone}` : ''}</span>
-                </div>
-                {r.note && <span style={{ display: 'flex', gap: 8 }}><TmcIcon name="note" size={20} />{r.note}</span>}
-                <select aria-label="Table" value={r.table?._id || ''} onChange={(e) => onSave({ table: e.target.value || null }, r._id)} style={field}>
-                  <option value="">Any table</option>
-                  {tables.map((t) => <option key={t._id} value={t._id}>Table {t.tableNumber}{t.area ? `, ${t.area}` : ''}</option>)}
-                </select>
-                <ErrorLine>{error}</ErrorLine>
-                <div style={{ ...line, gap: 8 }}>
-                  {r.status === 'requested' && [status('booked', 'main', 'yes', 'Confirm'), status('cancelled', 'sayno', 'close', 'Reject')]}
-                  {r.status === 'booked' && [status('seated', 'main', 'eating', 'Seated'), status('noshow', 'second', 'no-show', 'No-show'), status('cancelled', 'sayno', 'close', 'Cancel')]}
-                  {['cancelled', 'noshow'].includes(r.status) && status('booked', 'quiet', 'booking', 'Book again')}
-                </div>
-              </>
-            )}
-          </Panel>
+          <Panel>{r ? details : <Empty>Tap a booking to see it here.</Empty>}</Panel>
         </section>
-      </div>
+      </div>}
       {children}
     </div>
   );
