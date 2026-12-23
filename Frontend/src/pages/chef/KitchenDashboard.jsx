@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ServerNote } from '../../components/chef/ServerNote';
+import { useAction } from '../../hooks/useAction';
 import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
 import { StatusColumn } from '../../components/chef/StatusColumn';
@@ -137,9 +138,8 @@ export function KitchenDashboard() {
     };
   }, [socket]);
 
-  async function handleAdvance(orderId, nextStatus) {
-    applyUpdate(await orderService.updateOrderStatus(orderId, nextStatus));
-  }
+  const { run, problem } = useAction();
+  const handleAdvance = (orderId, nextStatus) => run(async () => applyUpdate(await orderService.updateOrderStatus(orderId, nextStatus)), 'Could not change this order.', orderId);
 
   const columns = COLUMN_DEFS.map((cd) => ({
     ...cd,
@@ -150,6 +150,7 @@ export function KitchenDashboard() {
     <div style={{ width: '100%', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
       <div style={{ background: k.bg, minHeight: narrow ? 'calc(100vh - 106px)' : 'calc(100vh - 60px)', padding: isNew ? (narrow ? '16px 14px 24px' : '20px 24px 28px') : narrow ? '16px 14px 24px' : '28px 32px 40px', boxSizing: 'border-box' }}>
         <ServerNote show={offline} />
+        {problem}
         {isNew ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
             <h1 style={{ margin: 0, fontWeight: 700, letterSpacing: '-.01em', fontSize: 30, flexShrink: 0 }}>Kitchen display</h1>
