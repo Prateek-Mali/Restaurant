@@ -3,7 +3,8 @@ import tableService from '../../services/tableService';
 import { useAuth } from '../../hooks/useAuth';
 import { useAction } from '../../hooks/useAction';
 import { Problem } from '../../components/Problem';
-import { Room } from '../../components/site/Room';
+import { Room, TableArt } from '../../components/site/Room';
+import { TABLE_TYPES } from '../../components/tmc/Staff';
 import { apiMessage } from '../../utils/apiMessage';
 import { fits, onFreePlace, onRoom } from '../../utils/floorPlan';
 import '../../styles/site.css';
@@ -23,6 +24,8 @@ export function FloorPlan() {
   const { run, busy, problem } = useAction();
   const latest = useRef(null);
   const sending = useRef(false);
+  const ask = useRef(null); // the box that asks which kind of table to add
+  const warn = (text) => setNote(<span className="err">{text}</span>);
 
   function show(next) {
     latest.current = next;
@@ -68,7 +71,7 @@ export function FloorPlan() {
   const { room, tables } = plan;
   const chosen = tables.find((t) => t._id === pick);
   const homeless = tables.filter((t) => t.x === null).map((t) => t.tableNumber);
-  const noFit = (t) => setNote(`Table ${t.tableNumber} does not fit there.`);
+  const noFit = (t) => warn(`Table ${t.tableNumber} does not fit there.`);
 
   const save = (t) => (fits(t, tables, room) ? change(withTable(t)) : noFit(t));
 
@@ -82,22 +85,23 @@ export function FloorPlan() {
   }
 
   function add(seats) {
+    ask.current.close();
     let tableNumber = 1;
     while (tables.some((t) => t.tableNumber === tableNumber)) tableNumber++;
     const spot = onFreePlace({ seats, turn: false }, tables, room);
-    if (!spot) return setNote('There is no free space for that table. Move a table first.');
+    if (!spot) return warn('There is no free space for that table. Move a table first.');
     run(async () => {
       const { _id } = await tableService.createTable(tableNumber, seats);
       change({ ...latest.current, tables: [...latest.current.tables, { ...spot, _id, tableNumber }] });
       setPick(_id);
-      setNote(`Table ${tableNumber} added. Drag it into place. Print its QR code on the Tables & QR page.`);
+      setNote(`Table ${tableNumber} with ${seats} seats is added. Drag it into place, then print its QR code on the Tables & QR page.`);
     }, 'Could not add the table.');
   }
 
   function toggle(part, word) {
     const next = { ...room, [part]: !room[part] };
     const stuck = tables.filter((t) => onRoom(t, next)).map((t) => t.tableNumber);
-    if (stuck.length) return setNote(`Move table ${stuck.join(', ')} first, to make room for the ${word.toLowerCase()}.`);
+    if (stuck.length) return warn(`Move table ${stuck.join(', ')} first, to make room for the ${word.toLowerCase()}.`);
     // Tables that had no place may fit now.
     const all = [...tables];
     all.forEach((t, i) => { if (t.x === null) all[i] = onFreePlace(t, all, next) || t; });
@@ -118,17 +122,14 @@ export function FloorPlan() {
           {unsaved ? (
             <Problem onRetry={unsaved.again} style={{ marginBottom: 0 }}>{unsaved.text}</Problem>
           ) : (
-            <p className="say" role="status">{note ? <span className="err">{note}</span> : state === 'saving' ? 'Saving…' : state === 'saved' ? 'All changes are saved.' : 'Drag a table to move it.'}</p>
+            <p className="say" role="status">{note || (state === 'saving' ? 'Saving…' : state === 'saved' ? 'All changes are saved.' : 'Drag a table to move it.')}</p>
           )}
           <Room room={room} tables={tables} stateOf={(t) => (t._id === pick ? 'mine' : 'free')} onPick={(t) => { setPick(t._id); setNote(''); }} onMove={save} />
         </div>
         <div className="sheet tools">
           <p><strong>{tables.length} tables, {tables.reduce((n, t) => n + t.seats, 0)} seats.</strong> Drag a table to move it.</p>
           {homeless.length > 0 && <p className="err">No free space for table {homeless.join(', ')}. Hide a part of the room, or move the tables closer.</p>}
-          <div role="group" aria-label="Add a table">
-            <h3>Add a table</h3>
-            <div className="acts">{[2, 4, 6].map((n) => pill(`${n} seats`, undefined, () => add(n)))}</div>
-          </div>
+          <button type="button" className="btn" disabled={busy()} onClick={() => ask.current.showModal()}>{busy() ? 'Please wait…' : '+ Add a table'}</button>
           <div role="group" aria-label="Selected table">
             <h3>{chosen ? `Table ${chosen.tableNumber}` : 'Change a table'}</h3>
             {chosen ? (
@@ -146,6 +147,15 @@ export function FloorPlan() {
           </div>
         </div>
       </div>
+      <dialog ref={ask} className="kinds" aria-labelledby="kinds-title" onClick={(e) => e.target === ask.current && ask.current.close()}>
+        <div>
+          <h2 id="kinds-title">Which kind of table?</h2>
+          <div className="choices">
+            {TABLE_TYPES.map(([seats, name]) => <button key={seats} type="button" onClick={() => add(seats)}><TableArt t={{ seats }} state="free" />{name}</button>)}
+          </div>
+          <button type="button" className="btn line" onClick={() => ask.current.close()}>Cancel</button>
+        </div>
+      </dialog>
     </div>
   );
 }

@@ -53,7 +53,7 @@ const CHAIRS = {
   6: [-38, 0, 38].flatMap((x) => [[x, -42, 0], [x, 42, 0]]),
 };
 
-function TableArt({ t, state }) {
+export function TableArt({ t, state }) {
   const [w, h] = size(t);
   const look = { fill: TOP[state], stroke: state === 'small' || state === 'booked' ? '#A08B76' : '#5B0E1E', strokeWidth: 3, strokeDasharray: state === 'small' ? '7 5' : undefined };
   return (
@@ -63,7 +63,7 @@ function TableArt({ t, state }) {
         {t.seats === 2 ? <circle r="30" {...look} /> : t.seats === 4 ? <rect x="-33" y="-33" width="66" height="66" rx="10" {...look} /> : <rect x="-59" y="-33" width="118" height="66" rx="16" {...look} />}
         {state === 'booked' && <path d="M-21 21 21-21" stroke="#A08B76" strokeWidth="3" />}
       </g>
-      <text y="10">{t.tableNumber}</text>
+      {t.tableNumber && <text y="10">{t.tableNumber}</text>}
     </svg>
   );
 }
