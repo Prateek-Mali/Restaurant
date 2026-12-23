@@ -12,8 +12,8 @@ const KIND = {
   waste: { icon: 'delete', color: RED, word: 'Wasted' },
   count: { icon: 'count-stock', color: D.ink, word: 'Counted' },
 };
-const money = (l) => Math.abs(l.qty) * (l.cost || 0);
-const change = (l) => `${l.type === 'received' || (l.type === 'count' && l.qty > 0) ? '+' : '−'}${qtyText(Math.abs(l.qty))} ${l.unit}`;
+export const logMoney = (l) => Math.abs(l.qty) * (l.cost || 0);
+export const change = (l) => `${l.type === 'received' || (l.type === 'count' && l.qty > 0) ? '+' : '−'}${qtyText(Math.abs(l.qty))} ${l.unit}`;
 const when = (d) => new Date(d).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const waButton = { ...bare, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 12, flexShrink: 0, color: GREEN, background: D.soft };
 
@@ -24,7 +24,7 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
   const card = useRef(null);
   const showForm = open || !!editingId;
   const list = items || [];
-  const sum = (f) => formatCurrency(history.filter(f).reduce((s, l) => s + money(l), 0));
+  const sum = (f) => formatCurrency(history.filter(f).reduce((s, l) => s + logMoney(l), 0));
 
   return (
     <div style={page}>
@@ -88,7 +88,7 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
                 <td style={{ ...td, fontWeight: 600, color: KIND[l.type].color }}>{KIND[l.type].word}</td>
                 <td style={td}>{l.name}</td>
                 <td style={td}>{change(l)}</td>
-                <td style={td}>{formatCurrency(money(l))}</td>
+                <td style={td}>{formatCurrency(logMoney(l))}</td>
                 <td style={{ ...td, color: D.mut }}>{l.note || '–'}</td>
                 <td style={{ ...td, color: D.mut }}>{l.by || '–'}</td>
               </tr>

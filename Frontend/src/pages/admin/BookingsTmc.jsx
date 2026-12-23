@@ -24,6 +24,7 @@ const LOOK = {
   requested: { word: 'Waiting', icon: 'call-waiter', color: AMBER },
   cancelled: { word: 'Cancelled', icon: 'close', color: D.mut },
 };
+const look = (b) => LOOK[b.status] || LOOK.booked;
 const time = (d) => new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const dayTime = (d) => new Date(d).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const people = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
@@ -115,7 +116,7 @@ export function BookingsTmc({ restaurantId, view, setView, day, setDay, addDays,
       <div style={{ ...line, gap: 8 }}>
         {phone
           ? r.phone && <a href={`tel:${r.phone}`} style={{ ...bare, minHeight: 44, display: 'inline-flex', alignItems: 'center', gap: 8, padding: '0 14px', borderRadius: 12, background: D.soft, color: D.ink, fontWeight: 600, textDecoration: 'none' }}><TmcIcon name="call" size={20} />Call {r.phone}</a>
-          : <Pill icon={(LOOK[r.status] || LOOK.booked).icon} color={(LOOK[r.status] || LOOK.booked).color}>{(LOOK[r.status] || LOOK.booked).word}</Pill>}
+          : <Pill icon={look(r).icon} color={look(r).color}>{look(r).word}</Pill>}
         <span style={small}>{r.source === 'online' ? 'Booked online by the customer' : `Taken by ${r.by || 'staff'}`}{r.phone && !phone ? `, ${r.phone}` : ''}</span>
       </div>
       {r.note && <span style={{ display: 'flex', gap: 8 }}><TmcIcon name="note" size={20} />{r.note}</span>}
@@ -154,7 +155,7 @@ export function BookingsTmc({ restaurantId, view, setView, day, setDay, addDays,
 
   // Phone: who comes next, by time. Tap a row for its buttons.
   const row = (b) => {
-    const s = LOOK[b.status] || LOOK.booked;
+    const s = look(b);
     const coming = b.status === 'booked' && isToday(new Date(b.at));
     const late = coming && new Date(b.at) < now;
     const open = r?._id === b._id;
@@ -248,7 +249,7 @@ export function BookingsTmc({ restaurantId, view, setView, day, setDay, addDays,
                   >
                     {isToday(c.date) && nowX >= 0 && nowX <= width && <div style={{ position: 'absolute', top: 0, bottom: 0, left: nowX, width: 2, background: D.brass, pointerEvents: 'none' }} />}
                     {placed.map(({ r: b, lane }) => {
-                      const s = LOOK[b.status] || LOOK.booked;
+                      const s = look(b);
                       return (
                         <button
                           key={b._id}

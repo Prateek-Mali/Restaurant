@@ -3,7 +3,7 @@ import ingredientService, { qtyText, isLow, whatsappLink } from '../../services/
 import { useAuth } from '../../hooks/useAuth';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
-import { StockTmc } from './StockTmc';
+import { StockTmc, change, logMoney } from './StockTmc';
 
 const UNITS = ['g', 'kg', 'ml', 'L', 'pcs'];
 const EMPTY = { name: '', unit: 'g', stock: '', alertAt: '', cost: '', supplierName: '', supplierPhone: '' };
@@ -31,16 +31,19 @@ export function Ingredients() {
   }, []);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-  const num = (v) => (v === '' ? 0 : Number(v));
+  const cancelEdit = () => {
+    setEditingId(null);
+    setForm(EMPTY);
+    setError('');
+  };
 
   async function save() {
     setError('');
-    const payload = { ...form, stock: num(form.stock), alertAt: num(form.alertAt), cost: num(form.cost) };
+    const payload = { ...form, stock: Number(form.stock), alertAt: Number(form.alertAt), cost: Number(form.cost) };
     try {
       if (editingId) await ingredientService.update(editingId, payload);
       else await ingredientService.create(payload);
-      setForm(EMPTY);
-      setEditingId(null);
+      cancelEdit();
       load();
       return true;
     } catch (err) {
@@ -89,9 +92,7 @@ export function Ingredients() {
   const low = list.filter(isLow);
   const bySupplier = {};
   low.filter((i) => i.supplierPhone).forEach((i) => {
-    const k = i.supplierPhone;
-    bySupplier[k] = bySupplier[k] || { name: i.supplierName, items: [] };
-    bySupplier[k].items.push(i);
+    (bySupplier[i.supplierPhone] ||= { name: i.supplierName, items: [] }).items.push(i);
   });
   const pickDays = (d) => {
     setDays(d);
@@ -101,7 +102,7 @@ export function Ingredients() {
   if (isNew)
     return (
       <StockTmc {...{ items, history, days, form, set, editingId, error, low, bySupplier }} setDays={pickDays} units={UNITS} restaurantName={user?.restaurant?.name} onSave={save} onEdit={edit}
-        onCancelEdit={() => { setEditingId(null); setForm(EMPTY); setError(''); }} onReceived={received} onWaste={waste} onCount={count} onRemove={remove} onReload={load} />
+        onCancelEdit={cancelEdit} onReceived={received} onWaste={waste} onCount={count} onRemove={remove} onReload={load} />
     );
 
   return (
@@ -138,9 +139,7 @@ export function Ingredients() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8 }}>
           <input placeholder="Name (e.g. Paneer)" value={form.name} onChange={set('name')} style={input} />
           <select value={form.unit} onChange={set('unit')} style={input}>
-            {UNITS.map((u) => (
-              <option key={u}>{u}</option>
-            ))}
+            {UNITS.map((u) => <option key={u}>{u}</option>)}
           </select>
           <input type="number" min="0" placeholder="In stock now" value={form.stock} onChange={set('stock')} style={input} />
           <input type="number" min="0" placeholder="Alert when below" value={form.alertAt} onChange={set('alertAt')} style={input} />
@@ -154,22 +153,14 @@ export function Ingredients() {
             {editingId ? 'Save' : 'Add'}
           </button>
           {editingId && (
-            <button onClick={() => { setEditingId(null); setForm(EMPTY); }} style={btn}>
-              Cancel
-            </button>
+            <button onClick={cancelEdit} style={btn}>Cancel</button>
           )}
         </div>
       </div>
 
       <div style={{ background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ textAlign: 'left', fontSize: 'var(--fs-11-5, 11.5px)', color: 'var(--muted, #6B7280)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
-              {['Ingredient', 'In stock', 'Alert at', 'Cost', 'Supplier', ''].map((h) => (
-                <th key={h} style={{ padding: '12px 10px', fontWeight: 600 }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
+          <Heads names={['Ingredient', 'In stock', 'Alert at', 'Cost', 'Supplier', '']} />
           <tbody>
             {items === null && (
               <tr><td style={cell} colSpan={6}>Loading…</td></tr>
@@ -201,12 +192,21 @@ export function Ingredients() {
   );
 }
 
+function Heads({ names }) {
+  return (
+    <thead>
+      <tr style={{ textAlign: 'left', fontSize: 'var(--fs-11-5, 11.5px)', color: 'var(--muted, #6B7280)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+        {names.map((h) => <th key={h} style={{ padding: '12px 10px', fontWeight: 600 }}>{h}</th>)}
+      </tr>
+    </thead>
+  );
+}
+
 const TYPE = { received: ['Received', 'var(--green, #15803D)'], waste: ['Waste', 'var(--accent-dark, #B91C1C)'], count: ['Count', 'var(--muted, #6B7280)'] };
 
 // Purchases, waste and count corrections, with ₹ totals for the chosen period.
 function StockHistory({ history, days, setDays }) {
-  const money = (l) => Math.abs(l.qty) * (l.cost || 0);
-  const sum = (f) => history.filter(f).reduce((s, l) => s + money(l), 0);
+  const sum = (f) => history.filter(f).reduce((s, l) => s + logMoney(l), 0);
   const cards = [
     ['Bought', sum((l) => l.type === 'received'), 'var(--green, #15803D)'],
     ['Wasted', sum((l) => l.type === 'waste'), 'var(--accent-dark, #B91C1C)'],
@@ -232,13 +232,7 @@ function StockHistory({ history, days, setDays }) {
       </div>
       <div style={{ background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ textAlign: 'left', fontSize: 'var(--fs-11-5, 11.5px)', color: 'var(--muted, #6B7280)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
-              {['When', 'Type', 'Ingredient', 'Qty', '₹', 'Note', 'By'].map((h) => (
-                <th key={h} style={{ padding: '12px 10px', fontWeight: 600 }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
+          <Heads names={['When', 'Type', 'Ingredient', 'Qty', '₹', 'Note', 'By']} />
           <tbody>
             {history.length === 0 && (
               <tr><td style={{ ...cell, color: 'var(--muted, #6B7280)' }} colSpan={7}>Nothing yet. "+ Received", "Waste" and "Count" show up here.</td></tr>
@@ -248,8 +242,8 @@ function StockHistory({ history, days, setDays }) {
                 <td style={{ ...cell, whiteSpace: 'nowrap' }}>{new Date(l.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
                 <td style={{ ...cell, fontWeight: 600, color: TYPE[l.type][1] }}>{TYPE[l.type][0]}</td>
                 <td style={cell}>{l.name}</td>
-                <td style={cell}>{l.type === 'count' && l.qty > 0 ? '+' : l.type === 'received' ? '+' : '−'}{qtyText(Math.abs(l.qty))} {l.unit}</td>
-                <td style={cell}>{formatCurrency(money(l))}</td>
+                <td style={cell}>{change(l)}</td>
+                <td style={cell}>{formatCurrency(logMoney(l))}</td>
                 <td style={{ ...cell, color: 'var(--muted, #6B7280)' }}>{l.note || '—'}</td>
                 <td style={{ ...cell, color: 'var(--muted, #6B7280)' }}>{l.by || '—'}</td>
               </tr>

@@ -35,9 +35,8 @@ function readable({ action, details = '' }) {
 }
 
 function dayName(d) {
-  const x = new Date(d);
   const ago = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
-  return ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : x.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+  return ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : new Date(d).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 // Staff activity screen of the 2nd design. Activity.jsx holds the data and the filters.
@@ -45,8 +44,8 @@ export function ActivityTmc({ logs, shown, kinds, people, kind, setKind, who, se
   const days = [];
   shown.forEach((l) => {
     const name = dayName(l.createdAt);
-    if (days[days.length - 1]?.name !== name) days.push({ name, list: [] });
-    days[days.length - 1].list.push(l);
+    if (days.at(-1)?.name !== name) days.push({ name, list: [] });
+    days.at(-1).list.push(l);
   });
 
   return (

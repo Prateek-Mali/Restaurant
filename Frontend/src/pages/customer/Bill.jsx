@@ -6,9 +6,8 @@ import { useSocket } from '../../hooks/useSocket';
 import { CustomerHeader, initials } from '../../components/layout/CustomerHeader';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
+import { UNPAID_STATUSES } from '../../hooks/useActiveOrder';
 import { MainButton } from '../../components/tmc/Customer';
-
-const UNPAID_STATUSES = new Set(['placed', 'preparing', 'ready', 'served']);
 
 export function Bill() {
   const { tableId } = useParams();
@@ -35,8 +34,10 @@ export function Bill() {
   }, [tableId]);
 
   function loadOrders() {
-    return orderService.getOrdersByTable(tableId).then((allOrders) => {
-      setOrders(allOrders.filter((o) => UNPAID_STATUSES.has(o.status)));
+    return orderService.getOrdersByTable(tableId).then((all) => {
+      const open = all.filter((o) => UNPAID_STATUSES.has(o.status));
+      setOrders(open);
+      return open;
     });
   }
 
@@ -48,28 +49,21 @@ export function Bill() {
     if (!socket) return;
     socket.emit('join_table', tableId);
 
-    function handleUpdate() {
-      loadOrders();
-    }
-
     // A split bill settles only some orders: show "paid" only when nothing is left.
     function handlePaymentUpdated() {
-      orderService.getOrdersByTable(tableId).then((all) => {
-        const open = all.filter((o) => UNPAID_STATUSES.has(o.status));
-        setOrders(open);
-        if (!open.length) {
-          localStorage.removeItem(`order:${tableId}`);
-          setJustPaid(true);
-        }
+      loadOrders().then((open) => {
+        if (open.length) return;
+        localStorage.removeItem(`order:${tableId}`);
+        setJustPaid(true);
       });
     }
 
-    socket.on('order_status_updated', handleUpdate);
-    socket.on('new_order', handleUpdate);
+    socket.on('order_status_updated', loadOrders);
+    socket.on('new_order', loadOrders);
     socket.on('payment_updated', handlePaymentUpdated);
     return () => {
-      socket.off('order_status_updated', handleUpdate);
-      socket.off('new_order', handleUpdate);
+      socket.off('order_status_updated', loadOrders);
+      socket.off('new_order', loadOrders);
       socket.off('payment_updated', handlePaymentUpdated);
     };
   }, [socket, tableId]);
@@ -177,6 +171,7 @@ export function Bill() {
     );
   }
 
+  const mono = { fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12.5, color: 'var(--muted, #6B6259)' };
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
       <CustomerHeader title="Your bill" onBack={() => navigate(`/menu/${tableId}/status`)} />
@@ -194,8 +189,8 @@ export function Bill() {
             )}
             <div style={{ fontWeight: 600, fontSize: 19, color: 'var(--text, #1F1A17)', marginTop: 8 }}>{restaurantName}</div>
             {info.address && <div>{info.address}</div>}
-            {info.gstin && <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12.5, color: 'var(--muted, #6B6259)' }}>GSTIN: {info.gstin}</div>}
-            {info.fssai && <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12.5, color: 'var(--muted, #6B6259)' }}>FSSAI: {info.fssai}</div>}
+            {info.gstin && <div style={mono}>GSTIN: {info.gstin}</div>}
+            {info.fssai && <div style={mono}>FSSAI: {info.fssai}</div>}
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '12px 0', borderBottom: '1px dashed var(--border, #E2D9CD)', fontSize: 14.5, color: 'var(--muted, #57534E)' }}>
@@ -225,9 +220,9 @@ export function Bill() {
 
           {/* Menu prices include GST, so the total never changes; the bill only shows the split. */}
           <div style={{ padding: '12px 0', borderBottom: '1px solid var(--border, #EDE6DC)', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14.5, color: 'var(--muted, #57534E)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>Taxable value (SAC 996331)</span><span>{formatCurrency(taxable)}</span></div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>CGST (2.5%)</span><span>{formatCurrency(halfTax)}</span></div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>SGST (2.5%)</span><span>{formatCurrency(halfTax)}</span></div>
+            {[['Taxable value (SAC 996331)', taxable], ['CGST (2.5%)', halfTax], ['SGST (2.5%)', halfTax]].map(([label, amount]) => (
+              <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>{label}</span><span>{formatCurrency(amount)}</span></div>
+            ))}
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline', paddingTop: 14, fontWeight: 700, color: 'var(--text, #1F1A17)' }}>
             <span style={{ fontSize: 20 }}>Total</span>

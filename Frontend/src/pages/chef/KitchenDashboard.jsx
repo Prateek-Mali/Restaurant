@@ -10,11 +10,11 @@ import { useNarrow } from '../../hooks/useNarrow';
 import { useIsNew } from '../../hooks/useLook';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { Switch } from '../../components/tmc/Staff';
+import '../../styles/chef.css';
 
-// Station buttons in the TMC look: the stations seen in today's orders, Kitchen first.
+// Station buttons: the stations seen in today's orders, Kitchen first.
 const STATIONS_OF = (orders, station) => [...new Set(['Kitchen', station, ...orders.flatMap((o) => o.items.map(stationOf))].filter(Boolean))];
 const STATION_ICON = { Kitchen: 'kitchen', Tandoor: 'tandoor', Bar: 'bar' };
-import '../../styles/chef.css';
 
 const COLUMN_DEFS = [
   { key: 'placed', label: 'New', color: '#EF4444' },
@@ -42,13 +42,17 @@ export function KitchenDashboard() {
       })
       .catch(() => setOffline(true));
   }
+  // An order changed: show it in its new column, or drop it when the kitchen is done with it.
+  function applyUpdate(order) {
+    setOrders((prev) => (ACTIVE_STATUSES.has(order.status) ? prev.map((o) => (o._id === order._id ? order : o)) : prev.filter((o) => o._id !== order._id)));
+  }
   const newOrderTimers = useRef([]);
   const { user } = useAuth();
   const narrow = useNarrow();
   const isNew = useIsNew();
   // New look: the light board from the design; old looks keep the dark kitchen screen.
   const k = isNew
-    ? { bg: 'var(--bg, #FAF9F6)', title: 'var(--text, #1B1A17)', dim: 'var(--muted, #66625A)', bar: 'var(--soft, #F5F3EE)', line: 'var(--border, #E9E6DF)', on: 'var(--accent, #1B1A17)', onText: '#FFFFFF', live: '#1E6B41' }
+    ? { bg: 'var(--bg, #FAF9F6)', title: 'var(--text, #1B1A17)', dim: 'var(--muted, #66625A)', bar: 'var(--soft, #F5F3EE)', line: 'var(--border, #E9E6DF)', on: 'var(--accent, #1B1A17)', onText: '#FFFFFF' }
     : { bg: 'var(--text, #111111)', title: '#FFFFFF', dim: '#A3A3A3', bar: '#1C1C1C', line: '#2A2A2A', on: '#FFFFFF', onText: '#111111', live: '#4ADE80' };
   // On a phone one column fits: the waiter starts on Ready (food to serve), the kitchen on New.
   const [showCol, setShowCol] = useState(user?.role === 'waiter' ? 'ready' : 'placed');
@@ -60,9 +64,16 @@ export function KitchenDashboard() {
   stationRef.current = station;
   const autoKotRef = useRef(autoKot);
   autoKotRef.current = autoKot;
-  const restaurantName = user?.restaurant?.name || '';
-  const nameRef = useRef(restaurantName);
-  nameRef.current = restaurantName;
+  const nameRef = useRef('');
+  nameRef.current = user?.restaurant?.name || '';
+  const pickStation = (name) => {
+    setStation(name);
+    localStorage.setItem('kdsStation', name);
+  };
+  const pickAutoKot = (on) => {
+    setAutoKot(on);
+    localStorage.setItem('autoKot', on ? '1' : '0');
+  };
 
   useEffect(() => {
     loadOrders().finally(() => setLoading(false));
@@ -116,33 +127,18 @@ export function KitchenDashboard() {
       if (autoKotRef.current) printKot(order, nameRef.current, stationRef.current || undefined);
     }
 
-    function handleStatusUpdated(updatedOrder) {
-      setOrders((prev) => {
-        if (!ACTIVE_STATUSES.has(updatedOrder.status)) {
-          return prev.filter((o) => o._id !== updatedOrder._id);
-        }
-        return prev.map((o) => (o._id === updatedOrder._id ? updatedOrder : o));
-      });
-    }
-
     socket.on('new_order', handleNewOrder);
-    socket.on('order_status_updated', handleStatusUpdated);
+    socket.on('order_status_updated', applyUpdate);
 
     return () => {
       socket.off('connect', joinKitchen);
       socket.off('new_order', handleNewOrder);
-      socket.off('order_status_updated', handleStatusUpdated);
+      socket.off('order_status_updated', applyUpdate);
     };
   }, [socket]);
 
   async function handleAdvance(orderId, nextStatus) {
-    const updated = await orderService.updateOrderStatus(orderId, nextStatus);
-    setOrders((prev) => {
-      if (!ACTIVE_STATUSES.has(updated.status)) {
-        return prev.filter((o) => o._id !== orderId);
-      }
-      return prev.map((o) => (o._id === orderId ? updated : o));
-    });
+    applyUpdate(await orderService.updateOrderStatus(orderId, nextStatus));
   }
 
   const columns = COLUMN_DEFS.map((cd) => ({
@@ -166,7 +162,7 @@ export function KitchenDashboard() {
                   {[['', 'All stations', 'new'], ...STATIONS_OF(orders, station).map((st) => [st, st, STATION_ICON[st] || 'kitchen'])].map(([key, label, icon]) => {
                     const on = station === key;
                     return (
-                      <button key={key || 'all'} type="button" aria-pressed={on} onClick={() => { setStation(key); localStorage.setItem('kdsStation', key); }} style={{ font: 'inherit', border: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, borderRadius: 10, whiteSpace: 'nowrap', minHeight: 44, padding: '0 14px', background: on ? 'var(--accent, #1B1A17)' : 'transparent', color: on ? '#FFFFFF' : 'var(--text, #1B1A17)' }}>
+                      <button key={key || 'all'} type="button" aria-pressed={on} onClick={() => pickStation(key)} style={{ font: 'inherit', border: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, borderRadius: 10, whiteSpace: 'nowrap', minHeight: 44, padding: '0 14px', background: on ? 'var(--accent, #1B1A17)' : 'transparent', color: on ? '#FFFFFF' : 'var(--text, #1B1A17)' }}>
                         <TmcIcon name={icon} size={19} />{label}
                       </button>
                     );
@@ -175,7 +171,7 @@ export function KitchenDashboard() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#FFFFFF', borderRadius: 14, border: '1px solid var(--border, #E9E6DF)', padding: '3px 8px 3px 14px' }}>
                   <TmcIcon name="print" size={20} />
                   <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>Auto-print KOT</span>
-                  <Switch on={autoKot} label="Auto-print KOT" onClick={() => { setAutoKot(!autoKot); localStorage.setItem('autoKot', !autoKot ? '1' : '0'); }} />
+                  <Switch on={autoKot} label="Auto-print KOT" onClick={() => pickAutoKot(!autoKot)} />
                 </div>
               </div>
             )}
@@ -183,11 +179,11 @@ export function KitchenDashboard() {
         ) : (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
           <div>
-            <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', ...(isNew ? { fontFamily: 'var(--font-head, inherit)', fontWeight: 700, letterSpacing: '-.01em', fontSize: narrow ? 26 : 32 } : { fontWeight: 800, fontSize: narrow ? 20 : 26 }), color: k.title }}>
+            <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: narrow ? 20 : 26, color: k.title }}>
               {narrow ? 'Kitchen' : 'Kitchen Display'}
             </div>
             {!narrow && (
-              <div style={{ fontSize: isNew ? 15 : 13, color: k.dim, marginTop: 2 }}>
+              <div style={{ fontSize: 13, color: k.dim, marginTop: 2 }}>
                 Oldest orders float to the top of each column
               </div>
             )}
@@ -196,42 +192,20 @@ export function KitchenDashboard() {
             {!narrow && (<>
             <select
               value={station}
-              onChange={(e) => {
-                setStation(e.target.value);
-                localStorage.setItem('kdsStation', e.target.value);
-              }}
+              onChange={(e) => pickStation(e.target.value)}
               title="Show only this station's dishes"
-              style={{ marginRight: 14, padding: '5px 8px', borderRadius: 8, background: isNew ? '#FFFFFF' : 'var(--text, #111111)', color: isNew ? k.title : 'var(--border-strong, #D1D5DB)', border: `1px solid ${k.line}`, fontSize: 13, ...(isNew ? { minHeight: 44, borderRadius: 12, padding: '0 12px', fontSize: 15 } : null) }}
+              style={{ marginRight: 14, padding: '5px 8px', borderRadius: 8, background: 'var(--text, #111111)', color: 'var(--border-strong, #D1D5DB)', border: `1px solid ${k.line}`, fontSize: 13 }}
             >
               <option value="">All stations</option>
-              {[...new Set(['Kitchen', station, ...orders.flatMap((o) => o.items.map(stationOf))].filter(Boolean))].map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
+              {STATIONS_OF(orders, station).map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginRight: 16, fontSize: isNew ? 15 : 13, color: isNew ? k.title : 'var(--border-strong, #D1D5DB)', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={autoKot}
-                onChange={(e) => {
-                  setAutoKot(e.target.checked);
-                  localStorage.setItem('autoKot', e.target.checked ? '1' : '0');
-                }}
-              />
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginRight: 16, fontSize: 13, color: 'var(--border-strong, #D1D5DB)', cursor: 'pointer' }}>
+              <input type="checkbox" checked={autoKot} onChange={(e) => pickAutoKot(e.target.checked)} />
               Auto-print KOT
             </label>
             </>)}
-            <div
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: 999,
-                background: k.live,
-                animation: 'livePulse 1.4s ease-in-out infinite',
-              }}
-            />
-            <div style={{ fontSize: 12, color: k.live, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4 }}>
-              Live
-            </div>
+            <div style={{ width: 7, height: 7, borderRadius: 999, background: k.live, animation: 'livePulse 1.4s ease-in-out infinite' }} />
+            <div style={{ fontSize: 12, color: k.live, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4 }}>Live</div>
           </div>
         </div>
         )}

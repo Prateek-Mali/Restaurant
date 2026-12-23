@@ -33,6 +33,9 @@ export function TokenScreen() {
     };
   }, []);
 
+  const ready = orders.filter((o) => o.status === 'ready');
+  const making = orders.filter((o) => o.status !== 'ready');
+
   if (isNew) {
     const ncol = (title, list, ready) => (
       <div style={{ flex: 1, padding: 32 }}>
@@ -45,9 +48,9 @@ export function TokenScreen() {
     );
     return (
       <div style={{ minHeight: '100vh', background: 'var(--side-bg, #1B1A17)', display: 'flex' }}>
-        {ncol('Preparing', orders.filter((o) => o.status !== 'ready'), false)}
+        {ncol('Preparing', making, false)}
         <div style={{ width: 2, background: 'var(--side-line, #35332D)' }} />
-        {ncol('Ready to collect', orders.filter((o) => o.status === 'ready'), true)}
+        {ncol('Ready to collect', ready, true)}
       </div>
     );
   }
@@ -68,9 +71,9 @@ export function TokenScreen() {
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--text, #111111)', display: 'flex', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
-      {col('Preparing', orders.filter((o) => o.status !== 'ready'), '#F5C26B')}
+      {col('Preparing', making, '#F5C26B')}
       <div style={{ width: 2, background: '#2A2A2A' }} />
-      {col('Ready to collect', orders.filter((o) => o.status === 'ready'), '#4ADE80')}
+      {col('Ready to collect', ready, '#4ADE80')}
     </div>
   );
 }
