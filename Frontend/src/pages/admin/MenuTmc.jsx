@@ -18,7 +18,7 @@ export function DishPhoto({ url, width = 44, height = 48, radius = 9 }) {
 }
 
 // Menu items screen of the 2nd design. ManageMenu.jsx holds the data and the saving.
-export function MenuTmc({ items, loading, onAdd, onEdit, onToggle, onDelete }) {
+export function MenuTmc({ items, loading, busy, onAdd, onEdit, onToggle, onDelete }) {
   const { taxonomy } = useMenuTaxonomy();
   const [section, setSection] = useState('');
   const [q, setQ] = useState('');
@@ -60,7 +60,7 @@ export function MenuTmc({ items, loading, onAdd, onEdit, onToggle, onDelete }) {
             </td>
             <td style={td}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <Switch on={m.isAvailable} label={`${m.name} available`} onClick={() => onToggle(m._id)} />
+                <Switch on={m.isAvailable} label={`${m.name} available`} disabled={busy(m._id)} onClick={() => onToggle(m._id)} />
                 {(!m.isAvailable || m.stock === 0) && <Pill color={RED}>Sold out</Pill>}
               </span>
             </td>

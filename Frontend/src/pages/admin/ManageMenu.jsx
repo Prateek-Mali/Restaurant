@@ -7,6 +7,8 @@ import ingredientService from '../../services/ingredientService';
 import { useIsNew } from '../../hooks/useLook';
 import { MenuTmc } from './MenuTmc';
 import { DishTmc } from './DishTmc';
+import { Problem } from '../../components/Problem';
+import { useAction } from '../../hooks/useAction';
 import { apiMessage } from '../../utils/apiMessage';
 
 // Category is a path now: section → group → (subgroup, for Mains only).
@@ -41,17 +43,27 @@ export function ManageMenu() {
   const [formError, setFormError] = useState('');
 
   const [ingredients, setIngredients] = useState([]);
+  const [failed, setFailed] = useState(false); // the menu did not load
+  const [noStock, setNoStock] = useState(false); // ingredients did not load
+  const { run, busy, problem } = useAction();
 
   useEffect(() => {
     loadItems();
-    ingredientService.getAll().then(setIngredients).catch(() => {});
+    loadIngredients();
   }, []);
+
+  function loadIngredients() {
+    setNoStock(false);
+    ingredientService.getAll().then(setIngredients).catch(() => setNoStock(true));
+  }
 
   function loadItems() {
     setLoading(true);
+    setFailed(false);
     return menuService
       .getAllMenuItems()
       .then(setItems)
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }
 
@@ -118,33 +130,45 @@ export function ManageMenu() {
     }
   }
 
-  async function handleToggle(id) {
-    const updated = await menuService.toggleAvailability(id);
-    setItems((prev) => prev.map((i) => (i._id === id ? updated : i)));
-  }
+  const handleToggle = (id) =>
+    run(async () => {
+      const updated = await menuService.toggleAvailability(id);
+      setItems((prev) => prev.map((i) => (i._id === id ? updated : i)));
+    }, 'Could not change this dish.', id);
 
-  async function handleDelete(id) {
-    await menuService.deleteMenuItem(id);
-    setItems((prev) => prev.filter((i) => i._id !== id));
-  }
+  const handleDelete = (id) =>
+    run(async () => {
+      await menuService.deleteMenuItem(id);
+      setItems((prev) => prev.filter((i) => i._id !== id));
+    }, 'Could not delete this dish.', id);
 
   const formProps = { mode: editingId ? 'edit' : 'add', form, ingredients, onChange: setForm, onCancel: () => setFormOpen(false), onSave: handleSave, saving, error: formError };
 
+  const problems = (
+    <>
+      {problem}
+      {formOpen && noStock && <Problem onRetry={loadIngredients}>Could not load the ingredients, so the recipe can't be changed now. The saved recipe is safe.</Problem>}
+    </>
+  );
+  if (failed && !formOpen) return <Problem onRetry={loadItems}>Could not load the menu. Check the internet and try again.</Problem>;
+
   if (isNew)
-    return formOpen ? (
-      <DishTmc {...formProps} />
-    ) : (
-      <MenuTmc items={items} loading={loading} onAdd={openAddForm} onEdit={openEditForm} onToggle={handleToggle} onDelete={handleDelete} />
+    return (
+      <>
+        {problems}
+        {formOpen ? <DishTmc {...formProps} /> : <MenuTmc items={items} loading={loading} busy={busy} onAdd={openAddForm} onEdit={openEditForm} onToggle={handleToggle} onDelete={handleDelete} />}
+      </>
     );
 
   return (
     <div>
+      {problem}
       <ClassicHead title="Menu items" sub={`${items.length} items · ${items.filter((i) => i.isAvailable).length} available`} action="+ Add item" onAction={openAddForm} />
 
       {loading ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Loading menu…</div>
       ) : (
-        <MenuItemTable items={items} onToggle={handleToggle} onEdit={openEditForm} onDelete={handleDelete} />
+        <MenuItemTable items={items} busy={busy} onToggle={handleToggle} onEdit={openEditForm} onDelete={handleDelete} />
       )}
 
       {formOpen && <MenuItemForm {...formProps} />}

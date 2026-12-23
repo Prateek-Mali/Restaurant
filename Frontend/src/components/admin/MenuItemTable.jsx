@@ -6,7 +6,7 @@ import { OnOff, RowActions } from './Classic';
 const stripeOn = 'repeating-linear-gradient(135deg,var(--soft, #F3F4F6) 0px,var(--soft, #F3F4F6) 8px,var(--border, #E5E7EB) 8px,var(--border, #E5E7EB) 16px)';
 const stripeOff = 'repeating-linear-gradient(135deg,#ECECEC 0px,#ECECEC 8px,#E0E0E0 8px,#E0E0E0 16px)';
 
-export function MenuItemTable({ items, onToggle, onEdit, onDelete }) {
+export function MenuItemTable({ items, busy, onToggle, onEdit, onDelete }) {
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   return (
@@ -46,7 +46,7 @@ export function MenuItemTable({ items, onToggle, onEdit, onDelete }) {
               </div>
             )}
           </div>
-          <OnOff on={m.isAvailable} onClick={() => onToggle(m._id)} aria-label={`${m.name} available`} />
+          <OnOff on={m.isAvailable} disabled={busy(m._id)} onClick={() => onToggle(m._id)} aria-label={`${m.name} available`} />
           <RowActions
             action="Edit"
             onAction={() => onEdit(m)}
