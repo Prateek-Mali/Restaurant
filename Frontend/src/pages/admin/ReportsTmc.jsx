@@ -23,6 +23,8 @@ const num = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 
 const rs = (n) => `${n < 0 ? '−' : ''}₹${Math.round(Math.abs(n)).toLocaleString('en-IN')}`;
 const rp = (n) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const SECTION = { starters: 'Starters', desserts: 'Desserts', beverages: 'Drinks' };
+const GROUP = { veg: 'veg', 'non-veg': 'non-veg', bread: 'breads' };
 const NAME = { s: 'Money earned', p: 'Profit', o: 'Orders', a: 'Average order' };
 const val = (r, m) => (m === 'a' ? (r.o ? r.s / r.o : 0) : r[m]);
 const fmt = (v, m) => (m === 'o' ? String(Math.round(v)) : rs(v));
@@ -167,6 +169,8 @@ export function ReportsTmc() {
   const [from, setFrom] = useState(daysAgo(6));
   const [to, setTo] = useState(daysAgo(0));
   const [all, setAll] = useState(null); // this period and the one before, cancelled left out
+  const [cancelled, setCancelled] = useState([]);
+  const [menu, setMenu] = useState([]);
   const [plateCost, setPlateCost] = useState({});
   const [photo, setPhoto] = useState({});
   const [met, setMet] = useState('s');
@@ -183,11 +187,14 @@ export function ReportsTmc() {
   const n = Math.round((toDate(to) - toDate(from)) / 864e5) + 1;
   const one = n === 1;
   const back = one ? 7 : n; // compare a single day with the same day a week before
-  const prevFrom = shift(from, -back);
+  // Calendar months compare with the month before; other dates with the same number of days before.
+  const month = per === 'This month' || per === 'Last month';
+  const prevFrom = month ? day(new Date(toDate(from).getFullYear(), toDate(from).getMonth() - 1, 1)) : shift(from, -back);
+  const prevEnd = per === 'This month' ? shift(prevFrom, n) : from; // this month so far vs the same dates last month
 
   useEffect(() => {
     loadPlateCost().then(setPlateCost).catch(() => {});
-    menuService.getAllMenuItems().then((l) => setPhoto(Object.fromEntries(l.filter((m) => m.imageUrl).map((m) => [m.name, thumb(m.imageUrl)])))).catch(() => {});
+    menuService.getAllMenuItems().then((l) => { setMenu(l); setPhoto(Object.fromEntries(l.filter((m) => m.imageUrl).map((m) => [m.name, thumb(m.imageUrl)]))); }).catch(() => {});
   }, []);
   useEffect(() => {
     setAll(null);
@@ -195,8 +202,11 @@ export function ReportsTmc() {
     setHsel(null);
     orderService
       .getAllOrders({ startDate: new Date(`${prevFrom}T00:00:00`).toISOString(), endDate: new Date(`${to}T23:59:59.999`).toISOString() })
-      .then((l) => setAll(l.filter((o) => o.status !== 'cancelled')))
-      .catch(() => setAll([]));
+      .then((l) => {
+        setAll(l.filter((o) => o.status !== 'cancelled'));
+        setCancelled(l.filter((o) => o.status === 'cancelled'));
+      })
+      .catch(() => { setAll([]); setCancelled([]); });
   }, [prevFrom, to]);
 
   function pickPreset(label) {
@@ -226,7 +236,7 @@ export function ReportsTmc() {
 
   const orders = all || [];
   const inRange = orders.filter((o) => day(new Date(o.createdAt)) >= from);
-  const before = orders.filter((o) => { const d = day(new Date(o.createdAt)); return d < from && (!one || d === prevFrom); });
+  const before = orders.filter((o) => { const d = day(new Date(o.createdAt)); return d < from && d < prevEnd && (!one || month || d === prevFrom); });
   const S = summarize(inRange, plateCost);
   const keep = (o) => (type === 'all' || (type === 'take') === !!o.token) && (pay === 'all' || o.payMode === pay);
   const amt = (o) => o.totalAmount - (o.discount || 0);
@@ -254,7 +264,7 @@ export function ReportsTmc() {
 
   const T = sum(inRange);
   const P = sum(before);
-  const was = one ? `last ${DOW[toDate(from).getDay()]}` : per === 'Last 7 days' ? 'last week' : `${n} days before`;
+  const was = one && !month ? `last ${DOW[toDate(from).getDay()]}` : per === 'Last 7 days' ? 'last week' : per === 'This month' ? 'the same dates last month' : month ? 'the month before' : `${n} days before`;
   const mainRows = one ? byHour(inRange) : byDay(inRange, from, n);
   const prevRows = one ? byHour(before) : byDay(before, prevFrom, n);
   const s1 = Math.min(sel ?? best(mainRows), mainRows.length - 1);
@@ -277,6 +287,32 @@ export function ReportsTmc() {
   const dishes = [...S.dishes].sort((a, b) => (sort === 'cost' ? pct(b[1].cost, net(b[1].amount)) - pct(a[1].cost, net(a[1].amount)) : b[1][sort] - a[1][sort]));
   const where = S.sales > 0 ? [['Profit', S.profit, A, '#FFFFFF', 'money'], ['Raw material', S.rawCost, BRASS, INK, 'stock'], ['GST', S.gst, 'var(--faint, #8C877B)', '#FFFFFF', 'reports']].map(([t, v, bg, c, ic]) => [t, Math.max(0, Math.round((v / S.sales) * 100)), bg, c, ic]) : [];
   const dayRows = [...S.days];
+
+  // Busy hours: orders per weekday and hour over all the chosen dates.
+  const heat = Array.from({ length: 7 }, () => ({}));
+  inRange.forEach((o) => { const d = new Date(o.createdAt); const w = heat[d.getDay()]; w[d.getHours()] = (w[d.getHours()] || 0) + 1; });
+  const heatMax = Math.max(0, ...heat.flatMap((w) => Object.values(w)));
+  const heatHours = inRange.map(hourOf);
+  const hourCols = heatHours.length ? Array.from({ length: Math.max(...heatHours) - Math.min(...heatHours) + 1 }, (_, i) => Math.min(...heatHours) + i) : [];
+  const byId = Object.fromEntries(menu.map((m) => [m._id, m]));
+  const types = {};
+  const areas = {};
+  const sold = new Set();
+  inRange.forEach((o) => {
+    const a = o.token ? 'Takeaway' : o.table?.area || 'Main hall';
+    areas[a] = (areas[a] || 0) + amt(o);
+    o.items.forEach((i) => {
+      sold.add(i.menuItem);
+      const d = byId[i.menuItem];
+      const t = !d ? 'Deleted dishes' : d.section === 'mains' ? `Main, ${GROUP[d.group] || d.group}` : `${SECTION[d.section] || d.section}, ${d.group}`;
+      types[t] = (types[t] || 0) + i.price * i.quantity;
+    });
+  });
+  const rank = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]);
+  const unsold = menu.filter((m) => m.isAvailable && !sold.has(m._id));
+  const lost = cancelled.filter((o) => day(new Date(o.createdAt)) >= from);
+  const offs = inRange.filter((o) => o.discount > 0);
+  const when = (o) => new Date(o.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
   const tab = (f) => {
     const v = val(T, f);
@@ -380,7 +416,7 @@ export function ReportsTmc() {
               />}
               <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center', color: MUT, fontSize: 16, fontWeight: 600 }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 13, height: 13, borderRadius: 4, background: wave ? WAVE.main : A }} />{one ? long(from) : `These ${n} days`}</span>
-                {cmp && <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 13, height: 13, borderRadius: 4, background: wave ? WAVE.before : PREV }} />{one ? 'Same day, week before' : `${n} days before`}</span>}
+                {cmp && <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 13, height: 13, borderRadius: 4, background: wave ? WAVE.before : PREV }} />{one && !month ? 'Same day, week before' : month ? 'The month before' : `${n} days before`}</span>}
                 <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 13, height: 13, borderRadius: wave ? 7 : 4, background: wave ? '#C0392B' : BRASS }} />The one you tapped</span>
                 <span style={{ marginLeft: 'auto', fontWeight: 400 }}>{wave ? 'Tap the wave to see any amount' : 'Tap any bar to see its amount'}</span>
               </div>
@@ -494,6 +530,50 @@ export function ReportsTmc() {
             </Panel>
             <Panel icon="table" title="Table-wise sales">
               {S.tables.length ? <Share rows={S.tables.map(([t, v]) => [t === '—' ? 'Takeaway and other' : `Table ${t}`, v.amount])} /> : <span style={{ color: MUT }}>No orders in these dates</span>}
+            </Panel>
+          </div>
+
+          {!one && heatMax > 0 && (
+            <Panel icon="time" title="Busy hours">
+              <span style={{ color: MUT, fontSize: 16, marginTop: -6 }}>Orders on each weekday, added up over these dates. Darker means busier.</span>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ borderCollapse: 'separate', borderSpacing: 4, width: '100%', minWidth: 60 + hourCols.length * 48, tableLayout: 'fixed', fontSize: 16, ...num }}>
+                  <thead><tr><td style={{ width: 48 }} />{hourCols.map((h) => <th key={h} scope="col" style={{ fontWeight: 500, color: MUT }}>{h12(h)} {ap(h)}</th>)}</tr></thead>
+                  <tbody>
+                    {[1, 2, 3, 4, 5, 6, 0].map((w) => (
+                      <tr key={w}>
+                        <th scope="row" style={{ textAlign: 'left', fontWeight: 600, position: 'sticky', left: 0, background: '#FFFFFF' }}>{DOW[w]}</th>
+                        {hourCols.map((h) => {
+                          const v = heat[w][h] || 0;
+                          const k = v / heatMax;
+                          return <td key={h} style={{ height: 40, borderRadius: 8, textAlign: 'center', fontWeight: 600, background: v ? `color-mix(in srgb, ${A} ${Math.round(k > 0.5 ? 60 + k * 40 : 10 + k * 60)}%, #FFFFFF)` : SOFT, color: k > 0.5 ? '#FFFFFF' : INK }}>{v || ''}</td>;
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(400px, 100%), 1fr))', gap: 16 }}>
+            <Panel icon="menu" title="Sales by food type">
+              {inRange.length ? <Share rows={rank(types)} /> : <span style={{ color: MUT }}>No dishes sold in these dates</span>}
+            </Panel>
+            <Panel icon="problem" title="Not ordered in these dates">
+              <span style={{ color: MUT, fontSize: 16, marginTop: -6 }}>{unsold.length ? `${unsold.length} of ${menu.filter((m) => m.isAvailable).length} dishes on the menu` : 'Every dish on the menu was ordered'}</span>
+              {unsold.length > 0 && <Table maxHeight={420} cols={[['Dish', '70%'], ['Price', '30%']]} rows={unsold.map((m) => [<span key="n" style={{ whiteSpace: 'normal' }}>{m.name}</span>, rs(m.price)])} />}
+            </Panel>
+            {Object.keys(areas).length > 1 && <Panel icon="location" title="Sales by area"><Share rows={rank(areas)} /></Panel>}
+            <Panel icon="close" title="Cancelled orders">
+              {lost.length ? (
+                <Table maxHeight={420} cols={[['When', '50%'], ['Table', '20%'], ['Amount', '30%']]} rows={lost.map((o) => [when(o), o.table?.tableNumber ?? '—', rs(o.totalAmount)])} foot={[`Total, ${lost.length}`, '', rs(lost.reduce((t, o) => t + o.totalAmount, 0))]} />
+              ) : <span style={{ color: MUT }}>No cancelled orders in these dates</span>}
+            </Panel>
+            <Panel icon="discount" title="Discounts given">
+              {offs.length ? (
+                <Table maxHeight={420} cols={[['Bill', '42%'], ['Given by', '33%'], ['Off', '25%']]} rows={offs.map((o) => [<span key="b">{o.billNo ? `No. ${o.billNo}` : 'No number'}<span style={{ display: 'block', color: MUT, fontSize: 16, fontWeight: 500 }}>{when(o)}</span></span>, <span key="w" style={{ whiteSpace: 'normal' }}>{o.settledByName || 'Not recorded'}</span>, rs(o.discount)])} foot={[`Total, ${offs.length}`, '', rs(S.discounts)]} />
+              ) : <span style={{ color: MUT }}>No discounts in these dates</span>}
             </Panel>
           </div>
 
