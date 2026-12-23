@@ -6,6 +6,9 @@ import { useSocket } from '../../hooks/useSocket';
 import { useIsNew } from '../../hooks/useLook';
 import { BookingsTmc } from '../admin/BookingsTmc';
 import { OnOff } from '../../components/admin/Classic';
+import { Problem } from '../../components/Problem';
+import { useSwitch } from '../../hooks/useSwitch';
+import { useCopy } from '../../hooks/useCopy';
 import { apiMessage } from '../../utils/apiMessage';
 
 // Calendar of table bookings.
@@ -58,15 +61,13 @@ function lanes(list) {
 }
 
 function OnlineSwitch({ restaurantId }) {
-  const [on, setOn] = useState(null);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    reservationService.getOnline().then(setOn).catch(() => {});
-  }, []);
-  if (on === null) return null;
+  const { on, flip, busy, problem } = useSwitch(reservationService.getOnline, reservationService.setOnline, 'online booking');
   const link = `${window.location.origin}/book/${restaurantId}`;
+  const [copied, copy] = useCopy(link);
+  if (on === null) return problem;
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', background: '#fff', border: '1px solid var(--border, #E5E7EB)', borderRadius: 14, padding: '12px 16px', marginBottom: 14 }}>
+      {problem}
       <div style={{ flex: '1 1 240px' }}>
         <div style={{ fontWeight: 700, fontSize: 'var(--fs-14, 14px)' }}>Online booking: {on ? 'ON' : 'OFF'}</div>
         <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: 'var(--muted, #6B7280)', marginTop: 2 }}>
@@ -76,18 +77,10 @@ function OnlineSwitch({ restaurantId }) {
       {on && (
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flex: '1 1 260px' }}>
           <input readOnly value={link} onFocus={(e) => e.target.select()} style={{ ...input, flex: 1, minWidth: 0, fontSize: 'var(--fs-12-5, 12.5px)' }} />
-          <button
-            onClick={() => navigator.clipboard?.writeText(link).then(() => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            })}
-            style={smallBtn}
-          >
-            {copied ? 'Copied ✓' : 'Copy'}
-          </button>
+          <button onClick={copy} style={smallBtn}>{copied ? 'Copied ✓' : 'Copy'}</button>
         </div>
       )}
-      <OnOff on={on} onClick={async () => setOn(await reservationService.setOnline(!on))} size={44} aria-label="Online booking" />
+      <OnOff on={on} onClick={flip} disabled={busy} size={44} aria-label="Online booking" />
     </div>
   );
 }
@@ -103,6 +96,10 @@ export function Bookings() {
   const [tables, setTables] = useState([]);
   const [panel, setPanel] = useState(null); // { add: {…form} } or { r: booking }
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false); // bookings did not load
+  const [noTables, setNoTables] = useState(false); // tables did not load
+  const shownKey = useRef(''); // the dates the list on screen belongs to
   const [now, setNow] = useState(new Date());
   const scroller = useRef(null);
 
@@ -114,8 +111,11 @@ export function Bookings() {
       const [l, q] = await Promise.all([reservationService.getRange(ymd(days[0]), ymd(days.at(-1))), reservationService.getRequests()]);
       setList(l);
       setRequests(q);
+      shownKey.current = key;
+      setFailed(false);
     } catch {
-      setList((x) => x || []);
+      if (shownKey.current !== key) setList(null); // never show another day's bookings under this one
+      setFailed(true);
     }
   }
 
@@ -135,9 +135,10 @@ export function Bookings() {
     return () => socket.off('booking_request', load);
   }, [socket, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    tableService.getAllTables().then(setTables).catch(() => {});
-  }, []);
+  function loadTables() {
+    tableService.getAllTables().then((l) => { setTables(l); setNoTables(false); }).catch(() => setNoTables(true));
+  }
+  useEffect(loadTables, []);
 
   // Open scrolled to an hour before now (or 6 PM), like a calendar.
   useEffect(() => {
@@ -146,15 +147,18 @@ export function Bookings() {
   }, [view]);
 
   async function save(patch, id) {
+    if (saving) return;
     setError('');
+    setSaving(true);
     try {
       if (id) await reservationService.update(id, patch);
       else await reservationService.create(patch);
       setPanel(null);
       load();
     } catch (err) {
-      setError(apiMessage(err, 'Could not save'));
+      setError(apiMessage(err, 'Could not save this booking. Check the internet and try again.'));
     }
+    setSaving(false);
   }
 
   const columns =
@@ -187,10 +191,21 @@ export function Bookings() {
 
   const openAdd = (col, e) => openAddAt(col, START * 60 + ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR) * 60);
 
+  const retry = () => {
+    load();
+    if (noTables) loadTables();
+  };
+  const problem = (
+    <>
+      {(failed || noTables) && <Problem onRetry={retry} style={isNew ? { marginBottom: 0 } : undefined}>Could not load the {failed ? 'bookings' : 'tables'}. {failed && list ? 'What you see may be old. ' : ''}Check the internet and try again.</Problem>}
+      {error && !panel && <Problem onClose={() => setError('')}>{error}</Problem>}
+    </>
+  );
+
   if (isNew)
     return (
       <BookingsTmc
-        {...{ view, setView, day, setDay, addDays, columns, lanes, minutesOf, START, END, LENGTH, now, list, requests, tables, error }}
+        {...{ problem, saving, failed, noTables, view, setView, day, setDay, addDays, columns, lanes, minutesOf, START, END, LENGTH, now, list, requests, tables, error }}
         restaurantId={user?.role === 'admin' && user.restaurant?.id}
         isToday={(d) => ymd(d) === today}
         selected={panel?.r}
@@ -199,12 +214,13 @@ export function Bookings() {
         onNew={openNew}
         onSave={save}
       >
-        {panel?.add && <Panel key="add" panel={panel} tables={tables} error={error} onClose={() => setPanel(null)} onSave={save} />}
+        {panel?.add && <Panel key="add" panel={panel} tables={tables} error={error} saving={saving} onClose={() => setPanel(null)} onSave={save} />}
       </BookingsTmc>
     );
 
   return (
     <div style={{ padding: '20px 24px', background: 'var(--bg, #F7F7F7)', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
+      {problem}
       {user?.role === 'admin' && user.restaurant && <OnlineSwitch restaurantId={user.restaurant.id} />}
 
       {requests.length > 0 && (
@@ -220,8 +236,8 @@ export function Bookings() {
                 </span>
                 <a href={`tel:${r.phone}`} style={{ color: 'var(--accent, #DC2626)', fontWeight: 600 }}>{r.phone}</a>
                 <span style={{ flex: 1 }} />
-                <button onClick={() => save({ status: 'booked' }, r._id)} style={solidBtn(DARK)}>Confirm</button>
-                <button onClick={() => save({ status: 'cancelled' }, r._id)} style={smallBtn}>Reject</button>
+                <button disabled={saving} onClick={() => save({ status: 'booked' }, r._id)} style={solidBtn(DARK)}>Confirm</button>
+                <button disabled={saving} onClick={() => save({ status: 'cancelled' }, r._id)} style={smallBtn}>Reject</button>
               </div>
             ))}
           </div>
@@ -333,21 +349,21 @@ export function Bookings() {
           })}
         </div>
       </div>
-      {list === null && <div style={{ ...muted, marginTop: 8 }}>Loading…</div>}
-      {list && view === 'day' && tables.length === 0 && <div style={{ ...muted, marginTop: 8 }}>No tables yet. The admin adds them under Manage Tables.</div>}
+      {list === null && !failed && <div style={{ ...muted, marginTop: 8 }}>Loading…</div>}
+      {list && view === 'day' && tables.length === 0 && !noTables && <div style={{ ...muted, marginTop: 8 }}>No tables yet. The admin adds them under Manage Tables.</div>}
 
-      {panel && <Panel key={panel.r?._id || 'add'} panel={panel} tables={tables} error={error} onClose={() => setPanel(null)} onSave={save} />}
+      {panel && <Panel key={panel.r?._id || 'add'} panel={panel} tables={tables} error={error} saving={saving} onClose={() => setPanel(null)} onSave={save} />}
     </div>
   );
 }
 
 // Add form, or one booking's details with its buttons.
-function Panel({ panel, tables, error, onClose, onSave }) {
+function Panel({ panel, tables, error, saving, onClose, onSave }) {
   const [form, setForm] = useState(panel.add);
   const r = panel.r;
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const tableSelect = (value, onChange) => (
-    <select value={value} onChange={onChange} style={{ ...input, width: '100%' }} aria-label="Table">
+    <select value={value} onChange={onChange} disabled={saving} style={{ ...input, width: '100%' }} aria-label="Table">
       <option value="">Any table</option>
       {tables.map((t) => (
         <option key={t._id} value={t._id}>
@@ -382,7 +398,7 @@ function Panel({ panel, tables, error, onClose, onSave }) {
             {error && <div style={redText}>{error}</div>}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button type="button" onClick={onClose} style={smallBtn}>Close</button>
-              <button type="submit" style={solidBtn(DARK)}>Save booking</button>
+              <button type="submit" disabled={saving} style={solidBtn(DARK)}>{saving ? 'Saving…' : 'Save booking'}</button>
             </div>
           </form>
         ) : (
@@ -407,19 +423,19 @@ function Panel({ panel, tables, error, onClose, onSave }) {
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
               {r.status === 'requested' && (
                 <>
-                  <button onClick={() => onSave({ status: 'booked' }, r._id)} style={solidBtn(DARK)}>Confirm</button>
-                  <button onClick={() => onSave({ status: 'cancelled' }, r._id)} style={smallBtn}>Reject</button>
+                  <button disabled={saving} onClick={() => onSave({ status: 'booked' }, r._id)} style={solidBtn(DARK)}>Confirm</button>
+                  <button disabled={saving} onClick={() => onSave({ status: 'cancelled' }, r._id)} style={smallBtn}>Reject</button>
                 </>
               )}
               {r.status === 'booked' && (
                 <>
-                  <button onClick={() => onSave({ status: 'seated' }, r._id)} style={solidBtn('var(--green, #15803D)')}>Seated</button>
-                  <button onClick={() => onSave({ status: 'noshow' }, r._id)} style={smallBtn}>No-show</button>
-                  <button onClick={() => onSave({ status: 'cancelled' }, r._id)} style={smallBtn}>Cancel</button>
+                  <button disabled={saving} onClick={() => onSave({ status: 'seated' }, r._id)} style={solidBtn('var(--green, #15803D)')}>Seated</button>
+                  <button disabled={saving} onClick={() => onSave({ status: 'noshow' }, r._id)} style={smallBtn}>No-show</button>
+                  <button disabled={saving} onClick={() => onSave({ status: 'cancelled' }, r._id)} style={smallBtn}>Cancel</button>
                 </>
               )}
               {['cancelled', 'noshow'].includes(r.status) && (
-                <button onClick={() => onSave({ status: 'booked' }, r._id)} style={smallBtn}>Book again</button>
+                <button disabled={saving} onClick={() => onSave({ status: 'booked' }, r._id)} style={smallBtn}>Book again</button>
               )}
               <span style={{ flex: 1 }} />
               <button onClick={onClose} style={smallBtn}>Close</button>

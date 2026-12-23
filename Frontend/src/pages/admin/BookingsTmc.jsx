@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { D, bare } from '../../components/tmc/Customer';
 import { IconButton, Person, StaffButton, Switch, TableBadge } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { AMBER, BLUE, Empty, ErrorLine, IconBox, PageHead, Panel, Pill, PURPLE, Segments, col, field, line, page, small } from '../../components/tmc/Admin';
+import { useSwitch } from '../../hooks/useSwitch';
+import { useCopy } from '../../hooks/useCopy';
 import { useNarrow } from '../../hooks/useNarrow';
 import reservationService from '../../services/reservationService';
 
@@ -31,36 +33,22 @@ const people = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
 const hour = (h) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
 
 function OnlineCard({ restaurantId }) {
-  const [on, setOn] = useState(null);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    reservationService.getOnline().then(setOn).catch(() => {});
-  }, []);
-  if (on === null) return null;
+  const { on, flip, busy, problem } = useSwitch(reservationService.getOnline, reservationService.setOnline, 'online booking');
   const link = `${window.location.origin}/book/${restaurantId}`;
+  const [copied, copy] = useCopy(link);
+  if (on === null) return problem;
   return (
     <Panel style={{ padding: '14px 18px' }}>
+      {problem}
       <div style={{ ...line, gap: 14 }}>
         <IconBox icon="link" />
         <div style={{ ...col, flex: '1 1 220px' }}>
           <span style={{ fontWeight: 700 }}>Online booking</span>
           <span style={small}>{on ? 'Customers can ask for a table from your link' : 'Off: turn on to take requests from a link'}</span>
         </div>
-        <Switch on={on} label="Online booking" onClick={async () => setOn(await reservationService.setOnline(!on))} />
+        <Switch on={on} label="Online booking" disabled={busy} onClick={flip} />
         {on && (
-          <StaffButton
-            kind="second"
-            icon={copied ? 'yes' : 'link'}
-            title={link}
-            onClick={() =>
-              navigator.clipboard?.writeText(link).then(() => {
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
-              }, () => window.prompt('Copy this link', link))
-            }
-          >
-            {copied ? 'Copied' : 'Copy booking link'}
-          </StaffButton>
+          <StaffButton kind="second" icon={copied ? 'yes' : 'link'} title={link} onClick={copy}>{copied ? 'Copied' : 'Copy booking link'}</StaffButton>
         )}
       </div>
     </Panel>
@@ -69,7 +57,7 @@ function OnlineCard({ restaurantId }) {
 
 // Bookings screen of the 2nd design: one row per table (or per day in the week view), hours across.
 // Bookings.jsx holds the data and the saving.
-export function BookingsTmc({ restaurantId, view, setView, day, setDay, addDays, columns, lanes, minutesOf, START, END, LENGTH, isToday, now, list, requests, tables, selected, onSelect, onAddAt, onNew, onSave, error, children }) {
+export function BookingsTmc({ problem, saving, failed, noTables, restaurantId, view, setView, day, setDay, addDays, columns, lanes, minutesOf, START, END, LENGTH, isToday, now, list, requests, tables, selected, onSelect, onAddAt, onNew, onSave, error, children }) {
   const inAdmin = useLocation().pathname.startsWith('/admin');
   const phone = useNarrow(); // the timetable does not fit a phone: a list by time instead
   const scroller = useRef(null);
@@ -98,7 +86,7 @@ export function BookingsTmc({ restaurantId, view, setView, day, setDay, addDays,
     setDay(new Date(new Date(b.at).setHours(0, 0, 0, 0)));
     onSelect(b);
   };
-  const status = (s, kind, icon, word) => <StaffButton key={s + word} kind={kind} icon={icon} onClick={() => onSave({ status: s }, r._id)}>{word}</StaffButton>;
+  const status = (s, kind, icon, word) => <StaffButton key={s + word} kind={kind} icon={icon} disabled={saving} onClick={() => onSave({ status: s }, r._id)}>{word}</StaffButton>;
 
   const dateInput = <input type="date" aria-label="Go to date" value={day.toLocaleDateString('en-CA')} onChange={(e) => e.target.value && setDay(new Date(`${e.target.value}T00:00`))} style={{ ...field, width: phone ? 0 : 160, flex: phone ? '1 1 130px' : undefined, height: 44 }} />;
 
@@ -120,7 +108,7 @@ export function BookingsTmc({ restaurantId, view, setView, day, setDay, addDays,
         <span style={small}>{r.source === 'online' ? 'Booked online by the customer' : `Taken by ${r.by || 'staff'}`}{r.phone && !phone ? `, ${r.phone}` : ''}</span>
       </div>
       {r.note && <span style={{ display: 'flex', gap: 8 }}><TmcIcon name="note" size={20} />{r.note}</span>}
-      <select aria-label="Table" value={r.table?._id || ''} onChange={(e) => onSave({ table: e.target.value || null }, r._id)} style={field}>
+      <select aria-label="Table" disabled={saving} value={r.table?._id || ''} onChange={(e) => onSave({ table: e.target.value || null }, r._id)} style={field}>
         <option value="">Any table</option>
         {tables.map((t) => <option key={t._id} value={t._id}>Table {t.tableNumber}{t.area ? `, ${t.area}` : ''}</option>)}
       </select>
@@ -135,7 +123,7 @@ export function BookingsTmc({ restaurantId, view, setView, day, setDay, addDays,
 
   const requestsPanel = (
     <Panel title="Requests waiting" icon="call-waiter" right={<Pill color={AMBER} background="var(--brass-light, #F9E7C3)">{requests.length}</Pill>}>
-      {!requests.length && <Empty>No online requests right now.</Empty>}
+      {!requests.length && !failed && <Empty>No online requests right now.</Empty>}
       {requests.map((q) => (
         <div key={q._id} style={{ ...line, gap: 12, borderTop: `1px solid ${D.line}`, paddingTop: 14 }}>
           <Person name={q.name} size={46} />
@@ -145,8 +133,8 @@ export function BookingsTmc({ restaurantId, view, setView, day, setDay, addDays,
           </button>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {q.phone && <CallLink phone={q.phone} name={q.name} />}
-            <StaffButton icon="yes" onClick={() => onSave({ status: 'booked' }, q._id)}>Confirm</StaffButton>
-            <StaffButton kind="sayno" icon="close" onClick={() => onSave({ status: 'cancelled' }, q._id)}>Reject</StaffButton>
+            <StaffButton icon="yes" disabled={saving} onClick={() => onSave({ status: 'booked' }, q._id)}>Confirm</StaffButton>
+            <StaffButton kind="sayno" icon="close" disabled={saving} onClick={() => onSave({ status: 'cancelled' }, q._id)}>Reject</StaffButton>
           </div>
         </div>
       ))}
@@ -203,6 +191,7 @@ export function BookingsTmc({ restaurantId, view, setView, day, setDay, addDays,
       <PageHead title="Bookings" sub={day.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}>
         <StaffButton icon="add" onClick={onNew}>New booking</StaffButton>
       </PageHead>
+      {problem}
       {restaurantId && <OnlineCard restaurantId={restaurantId} />}
       {phone && requests.length > 0 && requestsPanel}
 
@@ -271,8 +260,8 @@ export function BookingsTmc({ restaurantId, view, setView, day, setDay, addDays,
             })}
           </div>
         </div>}
-        {list === null && <Empty>Loading…</Empty>}
-        {list && !phone && view === 'day' && !tables.length && <Empty>No tables yet. The admin adds them under Tables & QR.</Empty>}
+        {list === null && !failed && <Empty>Loading…</Empty>}
+        {list && !phone && view === 'day' && !tables.length && !noTables && <Empty>No tables yet. The admin adds them under Tables & QR.</Empty>}
         {!phone && <div style={{ ...line, gap: 8 }}>
           {['booked', 'seated', 'noshow', 'requested'].map((s) => <Pill key={s} icon={LOOK[s].icon} color={LOOK[s].color}>{LOOK[s].word}</Pill>)}
         </div>}
