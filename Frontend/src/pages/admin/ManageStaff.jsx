@@ -6,6 +6,8 @@ import { ClassicHead, RowActions } from '../../components/admin/Classic';
 import { roleLabel } from '../../utils/roles';
 import { useIsNew } from '../../hooks/useLook';
 import { StaffTmc } from './StaffTmc';
+import { Problem } from '../../components/Problem';
+import { useAction } from '../../hooks/useAction';
 import { apiMessage } from '../../utils/apiMessage';
 
 const badge = { fontSize: 'var(--fs-11-5, 11.5px)', fontWeight: 600, padding: '3px 8px', borderRadius: 999, display: 'inline-block', width: 'fit-content' };
@@ -22,15 +24,20 @@ export function ManageStaff() {
   const [error, setError] = useState('');
   const [confirmRemoveId, setConfirmRemoveId] = useState(null);
 
+  const [failed, setFailed] = useState(false);
+  const { run, busy, problem } = useAction();
+
   useEffect(() => {
     loadStaff();
   }, []);
 
   function loadStaff() {
     setLoading(true);
+    setFailed(false);
     return authService
       .getAllStaff()
       .then(setStaff)
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }
 
@@ -55,22 +62,32 @@ export function ManageStaff() {
     }
   }
 
-  async function handleToggleActive(id) {
-    const updated = await authService.toggleStaffActive(id);
-    setStaff((prev) => prev.map((p) => (p._id === id ? { ...p, active: updated.active } : p)));
-  }
+  const handleToggleActive = (id) =>
+    run(async () => {
+      const updated = await authService.toggleStaffActive(id);
+      setStaff((prev) => prev.map((p) => (p._id === id ? { ...p, active: updated.active } : p)));
+    }, 'Could not change this login.', id);
 
-  async function handleRemove(id) {
-    await authService.deleteStaff(id);
-    setStaff((prev) => prev.filter((p) => p._id !== id));
-    setConfirmRemoveId(null);
-  }
+  const handleRemove = (id) =>
+    run(async () => {
+      await authService.deleteStaff(id);
+      setStaff((prev) => prev.filter((p) => p._id !== id));
+      setConfirmRemoveId(null);
+    }, 'Could not remove this login.', id);
+
+  if (failed) return <Problem onRetry={loadStaff}>Could not load the staff list. Check the internet and try again.</Problem>;
 
   if (isNew)
-    return <StaffTmc staff={staff} loading={loading} selfId={currentUser?.id} form={form} setForm={setForm} onSave={handleSave} saving={saving} error={error} onToggle={handleToggleActive} onRemove={handleRemove} />;
+    return (
+      <>
+        {problem}
+        <StaffTmc staff={staff} loading={loading} busy={busy} selfId={currentUser?.id} form={form} setForm={setForm} onSave={handleSave} saving={saving} error={error} onToggle={handleToggleActive} onRemove={handleRemove} />
+      </>
+    );
 
   return (
     <div>
+      {problem}
       <ClassicHead title="Staff" sub={`${staff.length} accounts · ${staff.filter((p) => p.active).length} active`} action="+ Add staff" onAction={openAddForm} />
 
       {loading ? (
