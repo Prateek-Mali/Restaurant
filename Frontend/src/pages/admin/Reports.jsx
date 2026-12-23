@@ -7,6 +7,7 @@ import { StatCard } from '../../components/admin/StatCard';
 import { ReportCharts } from '../../components/admin/ReportCharts';
 import { Problem } from '../../components/Problem';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { useExpenses } from '../../hooks/useExpenses';
 import { useIsNew } from '../../hooks/useLook';
 import { ReportsTmc } from './ReportsTmc';
 
@@ -119,9 +120,10 @@ export const COST_WARNING = 'Recipe costs did not load, so raw material cost sho
 
 // One file that opens in Excel: summary, table-wise, dish-wise, day-wise, then every order.
 // ponytail: CSV, so one sheet and no formulas; switch to real .xlsx if owners need tabs.
-export async function downloadExcel(list, from, to) {
+export async function downloadExcel(list, from, to, expenses) {
   const plateCost = await loadPlateCost().catch(() => null);
   if (!plateCost && !window.confirm(`${COST_WARNING} Download the file anyway?`)) return;
+  if (!expenses.list && !window.confirm('Expenses did not load, so the file will not have them. Download it anyway?')) return;
   const { sales, discounts, paid, gst, rawCost, profit, days, dishes, tables, pays, filing } = summarize(list, plateCost || {});
   const money = (n) => n.toFixed(2);
   const lines = [
@@ -138,9 +140,11 @@ export async function downloadExcel(list, from, to) {
     ['Paid', money(paid)],
     ['Not paid yet', money(sales - paid)],
     ['Raw material cost (from recipes)', money(rawCost)],
-    ['Profit (sales without GST - raw cost)', money(profit)],
+    ['Profit before expenses (sales without GST - raw cost)', money(profit)],
+    ...(expenses.list ? [['Expenses', money(expenses.total)], ['Profit after expenses', money(profit - expenses.total)]] : [['Expenses', 'did not load']]),
     ['Food cost %', pct(rawCost, net(sales))],
     [],
+    ...(expenses.list?.length ? [['EXPENSES', 'What for', 'Amount', 'Note'], ...expenses.list.map((e) => [e.day, e.kind, money(e.amount), e.note]), []] : []),
     ['GST SUMMARY FOR FILING (paid bills)'],
     ['Period', `${from} to ${to}`],
     ['SAC code', '996331 (restaurant service)'],
@@ -224,6 +228,7 @@ function OldReports() {
   useEffect(loadOrders, [from, to]);
 
   const list = orders || [];
+  const expenses = useExpenses(from, to);
   const { sales, discounts, paid, gst, rawCost, profit, days, dishes, tables, pays, filing } = summarize(list, plateCost);
   const [mail, setMail] = useState('');
   async function emailSummary() {
@@ -249,13 +254,15 @@ function OldReports() {
     { label: 'Not paid yet', value: formatCurrency(sales - paid) },
     { label: 'GST in sales (5%)', value: formatCurrency(gst) },
     { label: 'Raw material cost', value: formatCurrency(rawCost) },
-    { label: `Profit (food cost ${pct(rawCost, net(sales))}%)`, value: formatCurrency(profit) },
+    { label: `Profit before expenses (food cost ${pct(rawCost, net(sales))}%)`, value: formatCurrency(profit) },
+    { label: 'Expenses', value: expenses.list ? formatCurrency(expenses.total) : '—' },
+    { label: 'Profit after expenses', value: expenses.list ? formatCurrency(profit - expenses.total) : '—' },
   ];
 
   return (
     <div>
       <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)', marginBottom: 4 }}>Reports</div>
-      <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginBottom: 18 }}>Sales for any dates. Cancelled orders are left out. Profit = sales without GST minus raw material cost from recipes (rent and salaries not included).</div>
+      <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginBottom: 18 }}>Sales for any dates. Cancelled orders are left out. Profit = sales without GST minus raw material cost from recipes (rent, salary and others come from the Expenses page).</div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 20 }}>
         {PRESETS.map(([label, range]) => {
@@ -278,7 +285,7 @@ function OldReports() {
         <span style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-13, 13px)' }}>to</span>
         <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} style={input} />
         <button
-          onClick={() => downloadExcel(list, from, to)}
+          onClick={() => downloadExcel(list, from, to, expenses)}
           disabled={!list.length}
           style={{ ...input, marginLeft: 'auto', cursor: list.length ? 'pointer' : 'default', fontWeight: 600, background: 'var(--accent, #DC2626)', color: '#FFFFFF', border: 0, opacity: list.length ? 1 : 0.5 }}
         >
@@ -290,6 +297,7 @@ function OldReports() {
         {mail && <span style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: 'var(--muted, #6B7280)' }}>{mail}</span>}
       </div>
 
+      {expenses.failed && <Problem onRetry={expenses.reload}>Could not load the expenses. Check the internet and try again.</Problem>}
       {costFailed && <Problem onRetry={loadCosts}>{COST_WARNING}</Problem>}
       {orders === null && failed ? (
         <Problem onRetry={loadOrders}>Could not load the orders for these dates. Check the internet and try again.</Problem>

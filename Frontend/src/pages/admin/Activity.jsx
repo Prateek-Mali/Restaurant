@@ -11,6 +11,7 @@ const KINDS = {
   blocked: 'Blocked customer orders',
   menu: 'Menu & prices',
   stock: 'Stock',
+  expense: 'Expenses',
   table: 'Tables',
   qr: 'QR ordering',
   booking: 'Bookings',
