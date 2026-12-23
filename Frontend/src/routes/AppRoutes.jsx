@@ -20,6 +20,7 @@ import { ManageTables } from '../pages/admin/ManageTables';
 import { ManageStaff } from '../pages/admin/ManageStaff';
 import { Reports } from '../pages/admin/Reports';
 import { Activity } from '../pages/admin/Activity';
+import { Outlets } from '../pages/admin/Outlets';
 import { Ingredients } from '../pages/admin/Ingredients';
 import { Menu } from '../pages/customer/Menu';
 import { Cart } from '../pages/customer/Cart';
@@ -137,6 +138,7 @@ export function AppRoutes() {
         <Route path="staff" element={<ManageStaff />} />
         <Route path="reports" element={<Reports />} />
         <Route path="activity" element={<Activity />} />
+        <Route path="outlets" element={<Outlets />} />
         <Route path="ingredients" element={<Ingredients />} />
       </Route>
 

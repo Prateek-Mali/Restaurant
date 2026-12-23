@@ -1,6 +1,7 @@
 const express = require('express');
 const {
   login,
+  openOutlet,
   registerStaff,
   getMe,
   updateMe,
@@ -18,6 +19,7 @@ router.post('/login', login);
 router.post('/forgot', forgotPassword);
 router.post('/reset', resetPassword);
 router.get('/me', protect, getMe);
+router.post('/outlet', protect, restrictTo('admin'), openOutlet);
 router.patch('/me', protect, updateMe);
 
 // Auth handled inside the controller: requires an admin token normally, but

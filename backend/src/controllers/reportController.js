@@ -37,7 +37,7 @@ async function cronDailySummary(req, res) {
   const results = [];
   for (const r of await Restaurant.find()) {
     if (r.blockReason()) continue;
-    const admins = await User.find({ restaurant: r._id, role: 'admin', active: { $ne: false } }).select('email');
+    const admins = await User.find({ $or: [{ restaurant: r._id }, { outlets: r._id }], role: 'admin', active: { $ne: false } }).select('email');
     const out = await sendFor(r, admins.map((u) => u.email));
     results.push({ restaurant: out.restaurant, sent: out.sent, reason: out.reason });
   }

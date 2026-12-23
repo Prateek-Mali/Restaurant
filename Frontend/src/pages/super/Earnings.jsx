@@ -21,7 +21,9 @@ const short = (n) => (n >= 1e7 ? `₹${(n / 1e7).toFixed(1)}Cr` : n >= 1e5 ? `�
 const dayLabel = (d, withYear) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
 const input = { padding: '9px 10px', border: `1px solid ${C.line}`, borderRadius: 10, fontSize: 'var(--fs-14, 14px)', background: '#fff', fontFamily: 'inherit', color: C.ink };
 
-export function Earnings() {
+// mine: an owner's own outlets instead (admin's My outlets page): { load, current, onOpen }.
+export function Earnings({ mine }) {
+  const word = mine ? 'outlet' : 'restaurant';
   const [chart, setChart] = useChartStyle();
   const [[from, to], setRange] = useState(PRESETS[1][1]());
   const [only, setOnly] = useState(''); // '' = all restaurants
@@ -30,8 +32,7 @@ export function Earnings() {
 
   useEffect(() => {
     setError('');
-    superService
-      .getEarnings(from, to)
+    (mine?.load || superService.getEarnings)(from, to)
       .then(setData)
       .catch((err) => setError(apiMessage(err, 'Could not load earnings')));
   }, [from, to]);
@@ -53,12 +54,12 @@ export function Earnings() {
   const lines = shown.slice(0, 8).map((r) => ({ id: r.id, name: r.name, colour: colour[r.id], values: r.byDay }));
   if (shown.length > 8) {
     const rest = shown.slice(8);
-    lines.push({ id: 'other', name: `Other restaurants (${rest.length})`, colour: OTHER, values: data.days.map((_, i) => rest.reduce((t, r) => t + r.byDay[i], 0)) });
+    lines.push({ id: 'other', name: `Other ${word}s (${rest.length})`, colour: OTHER, values: data.days.map((_, i) => rest.reduce((t, r) => t + r.byDay[i], 0)) });
   }
 
   return (
     <div>
-      <PageTitle title="Earnings" subtitle="Money made by every restaurant. Earned = what customers paid (GST included, after discounts); cancelled orders are left out." />
+      <PageTitle title={mine ? 'My outlets' : 'Earnings'} subtitle={`Money made by every ${word}. Earned = what customers paid (GST included, after discounts); cancelled orders are left out.`} />
 
       {/* Filters sit above everything they change. */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 18 }}>
@@ -73,8 +74,8 @@ export function Earnings() {
         <input type="date" aria-label="From" value={from} max={to} onChange={(e) => e.target.value && setRange([e.target.value, to])} style={input} />
         <span style={{ color: C.muted, fontSize: 'var(--fs-13, 13px)' }}>to</span>
         <input type="date" aria-label="To" value={to} min={from} max={ago(0)} onChange={(e) => e.target.value && setRange([from, e.target.value])} style={input} />
-        <select aria-label="Restaurant" value={only} onChange={(e) => setOnly(e.target.value)} style={{ ...input, marginLeft: 'auto', minWidth: 190 }}>
-          <option value="">All restaurants ({all.length})</option>
+        <select aria-label={mine ? 'Outlet' : 'Restaurant'} value={only} onChange={(e) => setOnly(e.target.value)} style={{ ...input, marginLeft: 'auto', minWidth: 190 }}>
+          <option value="">All {word}s ({all.length})</option>
           {all.map((r) => (
             <option key={r.id} value={r.id}>{r.name}</option>
           ))}
@@ -102,7 +103,7 @@ export function Earnings() {
               <div style={{ fontSize: 17, fontWeight: 700, color: C.ink }}>{sales ? `${rupees(sales)} earned, ${period}` : `No earnings, ${period}`}</div>
               <ChartStyle value={chart} options={[['wave', 'Wave'], ['plain', 'Lines']]} onChange={setChart} />
             </div>
-            <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, margin: '2px 0 12px' }}>Earned per day{lines.length > 1 ? `, one ${chart === 'wave' ? 'wave' : 'line'} per restaurant` : ''}. Point at a day to see the amounts.</div>
+            <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, margin: '2px 0 12px' }}>Earned per day{lines.length > 1 ? `, one ${chart === 'wave' ? 'wave' : 'line'} per ${word}` : ''}. Point at a day to see the amounts.</div>
             {lines.length > 1 && chart !== 'wave' && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginBottom: 10 }}>
                 {lines.map((l) => (
@@ -124,7 +125,7 @@ export function Earnings() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--fs-14, 14px)', minWidth: 760 }}>
               <thead>
                 <tr style={{ background: C.bg, textAlign: 'right', color: C.muted, fontSize: 'var(--fs-12-5, 12.5px)' }}>
-                  {['Restaurant', 'Earned', 'Change vs before', 'Profit', 'Orders', 'Stock in hand', 'Bought', 'Wasted'].map((h, i) => (
+                  {[mine ? 'Outlet' : 'Restaurant', 'Earned', 'Change vs before', 'Profit', 'Orders', 'Stock in hand', 'Bought', 'Wasted'].map((h, i) => (
                     <th key={h} style={{ padding: '11px 14px', fontWeight: 600, textAlign: i ? 'right' : 'left' }}>{h}</th>
                   ))}
                 </tr>
@@ -137,8 +138,13 @@ export function Earnings() {
                     <tr key={r.id}>
                       <td style={{ ...cell, textAlign: 'left' }}>
                         <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: colour[r.id], marginRight: 8 }} />
-                        <Link to={`/super/restaurants/${r.id}`} style={{ color: C.ink, fontWeight: 600, textDecoration: 'none' }}>{r.name}</Link>
-                        {r.status === 'suspended' && <span style={{ fontSize: 'var(--fs-12, 12px)', color: C.muted }}> · suspended</span>}
+                        {mine ? <b style={{ fontWeight: 600 }}>{r.name}</b> : <Link to={`/super/restaurants/${r.id}`} style={{ color: C.ink, fontWeight: 600, textDecoration: 'none' }}>{r.name}</Link>}
+                        {!mine && r.status === 'suspended' && <span style={{ fontSize: 'var(--fs-12, 12px)', color: C.muted }}> · suspended</span>}
+                        {mine && (r.id === mine.current || r.closed ? (
+                          <span style={{ color: C.muted }}> · {r.closed ? 'closed, contact support' : 'open now'}</span>
+                        ) : (
+                          <button type="button" aria-label={`Open ${r.name}`} onClick={() => mine.onOpen(r)} style={{ ...input, marginLeft: 10, minHeight: 44, cursor: 'pointer', fontWeight: 600 }}>Open</button>
+                        ))}
                       </td>
                       <td style={{ ...cell, fontWeight: 700 }}>{rupees(r.sales)}</td>
                       <td style={{ ...cell, color: ch < 0 ? C.accentInk : ch > 0 ? C.good : C.muted }}>

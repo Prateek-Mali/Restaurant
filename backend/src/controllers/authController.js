@@ -7,7 +7,7 @@ const Restaurant = require('../models/Restaurant');
 const { accessBlock } = require('../middleware/authMiddleware');
 
 function signToken(user) {
-  return jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
+  return jwt.sign({ id: user._id, role: user.role, ...(user.outlets?.length ? { outlet: String(user.restaurant) } : {}) }, process.env.JWT_SECRET, {
     expiresIn: '7d',
   });
 }
@@ -42,7 +42,14 @@ async function login(req, res) {
   }
   loginFails.delete(keys[0][0]); // right password: this email starts fresh
 
-  const block = await accessBlock(user);
+  let block = await accessBlock(user);
+  // One closed outlet must not lock the owner out of the others: open the first that works.
+  if (block?.code === 'RESTAURANT_UNAVAILABLE' && user.role === 'admin') {
+    for (const id of user.outlets) {
+      user.restaurant = id;
+      if (!(await accessBlock(user))) { block = null; break; }
+    }
+  }
   if (block) {
     return res.status(block.status).json({ success: false, message: block.message, code: block.code });
   }
@@ -113,7 +120,8 @@ async function publicUser(user) {
     const r = await Restaurant.findById(user.restaurant).select('name theme');
     if (r) restaurant = { id: r._id, name: r.name, theme: r.theme || 'new' };
   }
-  return { id: user._id, name: user.name, email: user.email, role: user.role, restaurant };
+  const outlets = user.role === 'admin' && user.outlets?.length > 1 ? user.outlets.map(String) : undefined;
+  return { id: user._id, name: user.name, email: user.email, role: user.role, restaurant, outlets };
 }
 
 // POST /api/auth/register — a restaurant admin adds chef or admin accounts to
@@ -166,6 +174,17 @@ async function registerStaff(req, res) {
   });
 }
 
+// POST /api/auth/outlet { id } — an owner opens another of their outlets: a new token for that one.
+async function openOutlet(req, res) {
+  const id = String(req.body?.id);
+  if (!req.user.outlets.some((o) => String(o) === id)) return res.status(403).json({ success: false, message: 'This outlet is not linked to your login' });
+  req.user.restaurant = id;
+  const block = await accessBlock(req.user);
+  // No code here: the website signs out on RESTAURANT_UNAVAILABLE, but the outlet they are in still works.
+  if (block) return res.status(409).json({ success: false, message: block.message });
+  res.json({ success: true, token: signToken(req.user), user: await publicUser(req.user) });
+}
+
 // GET /api/auth/me
 async function getMe(req, res) {
   res.json({ success: true, user: await publicUser(req.user) });
@@ -196,6 +215,7 @@ async function updateMe(req, res) {
   const what = [user.isModified('password') && 'password', user.isModified('email') && 'login email'].filter(Boolean);
   await user.save();
   if (what.length) await logAction(req, 'account', `Changed own ${what.join(' and ')}`);
+  user.restaurant = req.restaurantId; // the outlet that is open now (after the save, so it is not stored)
   res.json({ success: true, user: await publicUser(user) });
 }
 
@@ -235,4 +255,4 @@ async function deleteStaff(req, res) {
   res.json({ success: true, message: 'Staff member removed' });
 }
 
-module.exports = { forgotPassword, resetPassword, login, registerStaff, getMe, updateMe, getAllStaff, toggleStaffActive, deleteStaff };
+module.exports = { openOutlet, forgotPassword, resetPassword, login, registerStaff, getMe, updateMe, getAllStaff, toggleStaffActive, deleteStaff };

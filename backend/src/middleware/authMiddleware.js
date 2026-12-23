@@ -9,6 +9,12 @@ async function userFromToken(token) {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     const user = await User.findById(decoded.id);
     if (user?.passwordChangedAt && decoded.iat * 1000 < user.passwordChangedAt.getTime() - 1000) return null; // logged in before a reset
+    // An owner of several outlets has one of them open. The link is checked every time, so
+    // unlinking takes effect at once. No fallback to the first outlet: that could save to the wrong one.
+    if (user && decoded.outlet && decoded.outlet !== String(user.restaurant)) {
+      if (user.role !== 'admin' || !user.outlets.some((o) => String(o) === decoded.outlet)) return null;
+      user.restaurant = decoded.outlet; // in memory only; never save this document
+    }
     return user;
   } catch {
     return null;

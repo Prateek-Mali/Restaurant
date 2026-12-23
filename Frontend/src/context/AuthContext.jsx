@@ -8,6 +8,14 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  // Another tab signed in, signed out or opened another outlet: reload, so this tab never
+  // shows one restaurant while saving to another.
+  useEffect(() => {
+    const onStorage = (e) => e.key === 'token' && window.location.reload();
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (!token) {
@@ -42,6 +50,15 @@ export function AuthProvider({ children }) {
     return loggedInUser;
   }
 
+  // An owner opens another outlet. A full page load, so nothing of the old one stays on screen.
+  async function openOutlet(id) {
+    const { token, user: next } = await authService.openOutlet(id);
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(next));
+    localStorage.removeItem('kdsStation'); // the other outlet may not have this kitchen station
+    window.location.assign('/admin');
+  }
+
   function logout() {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
@@ -49,7 +66,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, openOutlet }}>
       {children}
     </AuthContext.Provider>
   );
