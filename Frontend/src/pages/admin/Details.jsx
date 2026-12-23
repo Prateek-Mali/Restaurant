@@ -1,0 +1,92 @@
+import { useEffect, useState } from 'react';
+import restaurantService from '../../services/restaurantService';
+import { Problem } from '../../components/Problem';
+import { PhotoPicker, isUploaded } from '../../components/admin/PhotoPicker';
+import { useAuth } from '../../hooks/useAuth';
+import { apiMessage } from '../../utils/apiMessage';
+import { Btn, C, Card, ErrorText, Field, PageTitle, dateText } from '../super/ui';
+
+const FIELDS = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'address', 'gstin', 'fssai', 'upiId', 'logoUrl'];
+const two = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', columnGap: 12 };
+
+// The owner's own restaurant details: what is printed on the bill, where UPI money goes, the logo.
+export function Details() {
+  const { setUser } = useAuth();
+  const [data, setData] = useState(null);
+  const [form, setForm] = useState({});
+  const [failed, setFailed] = useState('');
+  const [error, setError] = useState('');
+  const [state, setState] = useState(''); // '' | 'saving' | 'saved'
+  const [uploading, setUploading] = useState(false);
+
+  function show(r) {
+    setData(r);
+    setForm(Object.fromEntries(FIELDS.map((f) => [f, r[f]])));
+  }
+  function load() {
+    setFailed('');
+    restaurantService.getMine().then(show).catch((err) => setFailed(apiMessage(err, 'Could not load the restaurant details. Check the internet and try again.')));
+  }
+  useEffect(load, []);
+
+  const put = (k, v) => {
+    setState('');
+    setForm((f) => ({ ...f, [k]: v }));
+  };
+  const set = (k) => (e) => put(k, e.target.value);
+
+  async function save(e) {
+    e.preventDefault();
+    if (form.upiId.trim() !== data.upiId && !window.confirm(form.upiId.trim() ? `Customers will pay to ${form.upiId.trim()}. Is this UPI ID right?` : 'Remove the UPI ID? Customers will be told to pay at the counter.')) return;
+    setState('saving');
+    setError('');
+    try {
+      const r = await restaurantService.updateMine(form);
+      show(r);
+      setUser((u) => ({ ...u, restaurant: { ...u.restaurant, name: r.name } })); // the name in the side menu
+      setState('saved');
+    } catch (err) {
+      setError(apiMessage(err, 'Could not save the details. Check the internet and try again.'));
+      setState('');
+    }
+  }
+
+  if (failed) return <Problem onRetry={load}>{failed}</Problem>;
+  if (!data) return <div style={{ color: C.muted }}>Loading…</div>;
+  const support = [data.supportPhone, data.supportEmail].filter(Boolean).join(' or ');
+
+  return (
+    <div style={{ maxWidth: 720 }}>
+      <PageTitle title="Restaurant details" subtitle="Your name, address and tax numbers are printed on every bill" />
+      <Card style={{ marginBottom: 16 }}>
+        <div style={{ color: C.body }}>
+          Plan: <b style={{ color: C.ink }}>{data.plan || 'Not set'}</b>. Paid until: <b style={{ color: C.ink }}>{dateText(data.paidUntil)}</b>.
+          {support && <> To renew or get help: <b style={{ color: C.ink }}>{support}</b></>}
+        </div>
+      </Card>
+      <Card>
+        <form onSubmit={save}>
+          <Field label="Restaurant name" value={form.name} onChange={set('name')} required maxLength={100} />
+          <Field label="Address (printed on bill)" value={form.address} onChange={set('address')} maxLength={300} />
+          <div style={two}>
+            <Field label="City" value={form.city} onChange={set('city')} maxLength={60} />
+            <Field label="UPI ID" value={form.upiId} onChange={set('upiId')} hint="Customers pay this, e.g. name@okaxis. Empty = pay at counter." />
+            <Field label="GSTIN" value={form.gstin} onChange={set('gstin')} hint="Empty = no GST on the bill" />
+            <Field label="FSSAI number" value={form.fssai} onChange={set('fssai')} hint="14 digits" />
+            <Field label="Owner name" value={form.ownerName} onChange={set('ownerName')} maxLength={100} />
+            <Field label="Owner phone" type="tel" value={form.ownerPhone} onChange={set('ownerPhone')} maxLength={20} />
+          </div>
+          <Field label="Owner email" type="email" value={form.ownerEmail} onChange={set('ownerEmail')} maxLength={100} />
+          <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 600, color: C.body, marginBottom: 6 }}>Logo (shown on the bill)</div>
+          <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
+            {form.logoUrl && <img src={form.logoUrl} alt="Logo" style={{ maxWidth: 140, maxHeight: 72, objectFit: 'contain' }} />}
+            <PhotoPicker word="logo" value={form.logoUrl} onPick={(url) => put('logoUrl', url)} onBusy={setUploading} />
+          </div>
+          <Field label="Or paste a logo link" value={isUploaded(form.logoUrl) ? '' : form.logoUrl} onChange={set('logoUrl')} placeholder="https://" />
+          <ErrorText>{error}</ErrorText>
+          <Btn kind="primary" type="submit" disabled={state === 'saving' || uploading} style={{ minHeight: 44 }}>{state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved ✓' : 'Save details'}</Btn>
+        </form>
+      </Card>
+    </div>
+  );
+}

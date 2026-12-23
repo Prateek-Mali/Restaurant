@@ -6,6 +6,9 @@ import { LocationSetting } from '../../components/admin/LocationSetting';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';
 import { TablesTmc } from './TablesTmc';
+import { Problem } from '../../components/Problem';
+import { useAction } from '../../hooks/useAction';
+import { apiMessage } from '../../utils/apiMessage';
 
 const field = { height: 42, padding: '0 12px', border: '1px solid var(--border-strong, #D1D5DB)', borderRadius: 10, fontSize: 'var(--fs-14, 14px)', color: 'var(--text, #1F2937)', background: '#FFFFFF', fontFamily: 'inherit', boxSizing: 'border-box' };
 
@@ -21,13 +24,19 @@ export function ManageTables() {
   const [seats, setSeats] = useState(4); // table type for the next new table
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const [failed, setFailed] = useState(false);
+  const { run, problem } = useAction();
+
+  function load() {
+    setLoading(true);
+    setFailed(false);
     tableService
       .getAllTables()
       .then(setTables)
-      .catch(() => setError('Could not load tables. Refresh to try again.'))
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, []);
+  }
+  useEffect(load, []);
 
   const nextNumber = tables.length === 0 ? 1 : Math.max(...tables.map((t) => t.tableNumber)) + 1;
   const areas = [...new Set(tables.map((t) => t.area).filter(Boolean))];
@@ -39,46 +48,44 @@ export function ManageTables() {
     setAdding(true);
     try {
       let table = await tableService.createTable(Number(number) || nextNumber, seats);
-      if (area.trim()) table = await tableService.setArea(table._id, area.trim());
+      if (area.trim())
+        table = await tableService.setArea(table._id, area.trim()).catch(() => {
+          setError(`Table ${table.tableNumber} was added, but its area was not saved. Set the area again on its card.`);
+          return table;
+        });
       setTables((prev) => [...prev, table].sort((a, b) => a.tableNumber - b.tableNumber));
       setNumber('');
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not add the table.');
+      setError(apiMessage(err, 'Could not add the table.'));
     } finally {
       setAdding(false);
     }
   }
 
-  async function handleArea(table) {
+  function handleArea(table) {
     const value = window.prompt('Area for this table, e.g. AC hall or Rooftop (empty = normal prices)', table.area || '');
     if (value === null) return;
-    replace(await tableService.setArea(table._id, value.trim()));
+    run(async () => replace(await tableService.setArea(table._id, value.trim())), 'Could not change the area.', table._id);
   }
 
-  async function handleSeats(table, n) {
-    setError('');
-    try {
-      replace(await tableService.setSeats(table._id, n));
-    } catch (err) {
-      setError(err.response?.data?.message || 'Could not change the table type.');
-    }
-  }
+  const handleSeats = (table, n) => run(async () => replace(await tableService.setSeats(table._id, n)), 'Could not change the table type.', table._id);
 
-  async function handleDelete(table) {
+  function handleDelete(table) {
     if (!window.confirm(`Delete Table ${table.tableNumber}? Its printed QR will stop working.`)) return;
-    try {
+    run(async () => {
       await tableService.deleteTable(table._id);
       setTables((prev) => prev.filter((t) => t._id !== table._id));
-    } catch (err) {
-      setError(err.response?.data?.message || 'Could not delete the table.');
-    }
+    }, 'Could not delete the table.', table._id);
   }
 
-  const regenerate = async (id) => replace(await tableService.regenerateQR(id));
+  const regenerate = (id) => run(async () => replace(await tableService.regenerateQR(id)), 'Could not make a new QR.', id);
+
+  if (failed) return <Problem onRetry={load}>Could not load the tables. Check the internet and try again.</Problem>;
 
   if (isNew)
     return (
       <>
+        {problem}
         <TablesTmc {...{ tables, loading, error, number, setNumber, nextNumber, area, setArea, seats, setSeats, areas, adding }} restaurantName={user?.restaurant?.name} onAdd={handleAddTable} onArea={handleArea} onSeats={handleSeats} onView={setViewingTable} onRegenerate={regenerate} onDelete={handleDelete} />
         {viewingTable && <QRCodeModal table={viewingTable} onClose={() => setViewingTable(null)} />}
       </>
@@ -88,6 +95,7 @@ export function ManageTables() {
 
   return (
     <div>
+      {problem}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginBottom: 26, flexWrap: 'wrap' }}>
         <div>
           <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Tables & QR</div>

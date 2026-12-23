@@ -9,11 +9,16 @@ const Ingredient = require('../models/Ingredient');
 const PurchaseOrder = require('../models/PurchaseOrder');
 const StockLog = require('../models/StockLog');
 const CashCheck = require('../models/CashCheck');
+const Photo = require('../models/Photo');
+const Settings = require('../models/Settings');
 const { httpError } = require('../utils/tenant');
 
 // Everything here is for the platform owner (role superadmin) only.
 
 const EDITABLE = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'status', 'paidUntil', 'upiId', 'address', 'gstin', 'fssai', 'logoUrl'];
+
+const SOLD = { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] }; // what the customer really paid
+const dayAgo = () => new Date(Date.now() - 24 * 60 * 60 * 1000);
 
 function startOfToday() {
   const d = new Date();
@@ -41,20 +46,17 @@ function byRestaurant(rows, field) {
 // GET /api/super/restaurants — every restaurant with live numbers, so the owner
 // can see at a glance who is busy, who went quiet and who has errors.
 async function listRestaurants(req, res) {
-  const today = startOfToday();
-  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-
   const [restaurants, tables, staff, todayOrders, lastOrders, errors] = await Promise.all([
     Restaurant.find().sort({ createdAt: -1 }),
     Table.aggregate([{ $group: { _id: '$restaurant', count: { $sum: 1 } } }]),
     User.aggregate([{ $match: { restaurant: { $ne: null } } }, { $group: { _id: '$restaurant', count: { $sum: 1 } } }]),
     Order.aggregate([
-      { $match: { createdAt: { $gte: today }, status: { $ne: 'cancelled' } } },
-      { $group: { _id: '$restaurant', count: { $sum: 1 }, revenue: { $sum: { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] } } } },
+      { $match: { createdAt: { $gte: startOfToday() }, status: { $ne: 'cancelled' } } },
+      { $group: { _id: '$restaurant', count: { $sum: 1 }, revenue: { $sum: SOLD } } },
     ]),
     Order.aggregate([{ $group: { _id: '$restaurant', last: { $max: '$createdAt' } } }]),
     ErrorLog.aggregate([
-      { $match: { createdAt: { $gte: dayAgo }, restaurant: { $ne: null } } },
+      { $match: { createdAt: { $gte: dayAgo() }, restaurant: { $ne: null } } },
       { $group: { _id: '$restaurant', count: { $sum: 1 } } },
     ]),
   ]);
@@ -126,7 +128,7 @@ async function getRestaurant(req, res) {
     MenuItem.countDocuments({ restaurant: restaurant._id }),
     Order.aggregate([
       { $match: { restaurant: restaurant._id, status: 'paid' } },
-      { $group: { _id: null, revenue: { $sum: { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] } }, orders: { $sum: 1 } } },
+      { $group: { _id: null, revenue: { $sum: SOLD }, orders: { $sum: 1 } } },
     ]),
     ErrorLog.find({ restaurant: restaurant._id }).sort({ createdAt: -1 }).limit(20),
   ]);
@@ -153,6 +155,40 @@ async function updateRestaurant(req, res) {
   res.json({ success: true, restaurant: { ...restaurant.toObject(), blockReason: restaurant.blockReason() } });
 }
 
+// The day a plan ends if it is renewed now: after the time already paid for, or from today when
+// that is over (or was never set). 31 Jan + 1 month = 28 Feb.
+function planEnd(paidUntil, months, now = Date.now()) {
+  const today = new Date(now + 5.5 * 60 * 60 * 1000); // the date in India
+  today.setUTCHours(0, 0, 0, 0);
+  const from = paidUntil && paidUntil > today ? paidUntil : today;
+  const end = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + months, 1));
+  const lastDay = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
+  end.setUTCDate(Math.min(from.getUTCDate(), lastDay));
+  return end;
+}
+
+// POST /api/super/restaurants/:id/renew { planId } — the owner paid: move paid-until on by the plan.
+async function renewRestaurant(req, res) {
+  const [restaurant, settings] = await Promise.all([findRestaurant(req.params.id), Settings.load()]);
+  const plan = settings.plans.find((p) => String(p._id) === req.body?.planId);
+  if (!plan) throw httpError(400, 'Pick a plan');
+  restaurant.paidUntil = planEnd(restaurant.paidUntil, plan.months);
+  restaurant.plan = plan.name;
+  await restaurant.save();
+  res.json({ success: true, restaurant: { ...restaurant.toObject(), blockReason: restaurant.blockReason() } });
+}
+
+// GET / PUT /api/super/settings — plans, support contact, free trial and reminder days.
+async function getSettings(req, res) {
+  res.json({ success: true, settings: await Settings.load() });
+}
+async function saveSettings(req, res) {
+  const settings = await Settings.load();
+  for (const f of ['supportPhone', 'supportEmail', 'trialDays', 'remindDays', 'plans']) if (req.body?.[f] !== undefined) settings[f] = req.body[f];
+  await settings.save();
+  res.json({ success: true, settings });
+}
+
 // DELETE /api/super/restaurants/:id — removes the restaurant and ALL its data.
 // The caller must send the exact restaurant name as confirmName, so a stray
 // click can't wipe a customer.
@@ -169,18 +205,8 @@ async function deleteRestaurant(req, res) {
   }
   await User.updateMany({ outlets: restaurant._id }, { $pull: { outlets: restaurant._id } });
 
-  const filter = { restaurant: restaurant._id };
-  await Promise.all([
-    Order.deleteMany(filter),
-    MenuItem.deleteMany(filter),
-    Table.deleteMany(filter),
-    User.deleteMany(filter),
-    ErrorLog.deleteMany(filter),
-    Ingredient.deleteMany(filter),
-    StockLog.deleteMany(filter),
-    CashCheck.deleteMany(filter),
-    PurchaseOrder.deleteMany(filter),
-  ]);
+  const everything = [Order, MenuItem, Table, User, ErrorLog, Ingredient, StockLog, CashCheck, PurchaseOrder, Photo];
+  await Promise.all(everything.map((model) => model.deleteMany({ restaurant: restaurant._id })));
   await Restaurant.deleteOne({ _id: restaurant._id });
 
   res.json({ success: true, message: `${restaurant.name} and all its data were deleted` });
@@ -220,7 +246,7 @@ async function updateStaff(req, res) {
     user.email = e;
   }
   if (role !== undefined) {
-    if (!['admin', 'chef', 'waiter', 'cashier'].includes(role)) throw httpError(400, 'Pick a role');
+    if (!User.STAFF_ROLES.includes(role)) throw httpError(400, 'Pick a role');
     user.role = role;
   }
   if (outlets !== undefined || user.role !== 'admin') {
@@ -251,7 +277,7 @@ async function deleteStaff(req, res) {
 // Sales = what customers paid (after discount, GST included); profit = sales without 5% GST − raw cost.
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const istDay = (d) => new Date(`${d}T00:00:00+05:30`);
-const getEarnings = (req, res) => sendEarnings(req, res);
+const getEarnings = (req, res) => sendEarnings(req, res); // not passed on directly: the router would send its `next` as ids
 // GET /api/reports/outlets?from&to — the same numbers, only for the outlets of this owner.
 const getMyOutlets = (req, res) => sendEarnings(req, res, req.user.outlets.length ? req.user.outlets : [req.user.restaurant]);
 
@@ -263,7 +289,6 @@ async function sendEarnings(req, res, ids) {
   const span = end - start;
   if (span > 400 * 86400000) throw httpError(400, 'Pick at most about a year');
   const prevStart = new Date(start.getTime() - span);
-  const sold = { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] };
   const mine = ids ? { restaurant: { $in: ids } } : {};
   const live = { ...mine, status: { $ne: 'cancelled' } };
 
@@ -271,9 +296,9 @@ async function sendEarnings(req, res, ids) {
     Restaurant.find(ids ? { _id: { $in: ids } } : {}).select('name status paidUntil').sort({ createdAt: 1 }),
     Order.aggregate([
       { $match: { ...live, createdAt: { $gte: start, $lt: end } } },
-      { $group: { _id: { r: '$restaurant', d: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'Asia/Kolkata' } } }, sales: { $sum: sold }, orders: { $sum: 1 } } },
+      { $group: { _id: { r: '$restaurant', d: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'Asia/Kolkata' } } }, sales: { $sum: SOLD }, orders: { $sum: 1 } } },
     ]),
-    Order.aggregate([{ $match: { ...live, createdAt: { $gte: prevStart, $lt: start } } }, { $group: { _id: '$restaurant', sales: { $sum: sold } } }]),
+    Order.aggregate([{ $match: { ...live, createdAt: { $gte: prevStart, $lt: start } } }, { $group: { _id: '$restaurant', sales: { $sum: SOLD } } }]),
     Order.aggregate([
       { $match: { ...live, createdAt: { $gte: start, $lt: end } } },
       { $unwind: '$items' },
@@ -319,12 +344,11 @@ async function listErrors(req, res) {
 
 // GET /api/super/health — is the platform itself OK?
 async function getHealth(req, res) {
-  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const [restaurants, activeRestaurants, ordersToday, errors24h] = await Promise.all([
     Restaurant.countDocuments(),
     Restaurant.countDocuments({ status: 'active' }),
     Order.countDocuments({ createdAt: { $gte: startOfToday() } }),
-    ErrorLog.countDocuments({ createdAt: { $gte: dayAgo } }),
+    ErrorLog.countDocuments({ createdAt: { $gte: dayAgo() } }),
   ]);
   const DB_STATES = ['disconnected', 'connected', 'connecting', 'disconnecting'];
 
@@ -343,6 +367,10 @@ async function getHealth(req, res) {
 }
 
 module.exports = {
+  renewRestaurant,
+  planEnd,
+  getSettings,
+  saveSettings,
   getEarnings,
   getMyOutlets,
   listRestaurants,

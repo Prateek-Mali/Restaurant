@@ -4,6 +4,7 @@ import orderService from '../../services/orderService';
 import menuService from '../../services/menuService';
 import tableService from '../../services/tableService';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { Problem } from '../../components/Problem';
 import { BillPrint } from '../../components/BillPrint';
 import { useIsNew } from '../../hooks/useLook';
 import { QuickBillTmc } from './QuickBillTmc';
@@ -47,6 +48,7 @@ export function QuickBill() {
   const [disc, setDisc] = useState({ type: 'amount', value: '' });
   const [bill, setBill] = useState(null);
   const [error, setError] = useState('');
+  const [noMenu, setNoMenu] = useState(false); // the last try to load the menu failed
   const syncing = useRef(false);
 
   // The device's storage is the real list: write it at once, so an upload started right
@@ -59,6 +61,7 @@ export function QuickBill() {
 
   // Fresh menu for the chosen table (its area's prices) whenever the internet is there.
   async function refreshMenu(tableId) {
+    setNoMenu(false);
     try {
       const tables = await tableService.getAllTables();
       const table = tables.find((t) => t._id === tableId) || tables.find((t) => /takeaway|counter|parcel/i.test(t.area || '')) || tables[0];
@@ -74,7 +77,7 @@ export function QuickBill() {
       save(cacheKey, next);
       setCache(next);
     } catch {
-      /* offline: keep the saved menu */
+      setNoMenu(true); // a menu saved earlier stays
     }
   }
 
@@ -116,6 +119,8 @@ export function QuickBill() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Shown while no menu is saved on this device yet.
+  const menuNote = !online ? 'Open this screen once with internet, so the menu is saved on this device.' : noMenu ? <Problem onRetry={refreshMenu} style={{ margin: 0 }}>Could not load the menu.</Problem> : 'Loading the menu…';
   const table = cache?.tables.find((t) => t._id === cache.tableId);
 
   function addLine(item, choice = {}) {
@@ -223,7 +228,7 @@ export function QuickBill() {
   if (isNew)
     return (
       <>
-        <QuickBillTmc {...{ cache, table, dishes, lines, search, setSearch, changeQty, disc, setDisc, total, off, payMode, setPayMode, online, waiting, failed, error }} onTable={pickTable} onDish={tapDish} onRemove={removeFailed} onPaid={makeBill} />
+        <QuickBillTmc {...{ cache, table, dishes, lines, search, setSearch, changeQty, disc, setDisc, total, off, payMode, setPayMode, online, waiting, menuNote, failed, error }} onTable={pickTable} onDish={tapDish} onRemove={removeFailed} onPaid={makeBill} />
         {popups}
       </>
     );
@@ -258,7 +263,7 @@ export function QuickBill() {
       )}
 
       {!cache ? (
-        <div style={box}>{online ? 'Loading the menu…' : 'Open this screen once with internet, so the menu is saved on this device.'}</div>
+        <div style={box}>{menuNote}</div>
       ) : (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
           <div style={{ ...box, flex: '1 1 420px', minWidth: 0 }}>

@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react';
 import paymentService from '../../services/paymentService';
 import orderService from '../../services/orderService';
 import tableService from '../../services/tableService';
-import { downloadExcel } from './Reports';
+import { downloadExcel, paidFor } from './Reports';
 import { Link } from 'react-router-dom';
 import ingredientService, { qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { useAuth } from '../../hooks/useAuth';
+import { Problem } from '../../components/Problem';
 import { StatCard } from '../../components/admin/StatCard';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getElapsedMinutes } from '../../utils/formatElapsedTime';
@@ -31,9 +32,9 @@ function dateKey(offsetDays) {
   return d.toISOString().slice(0, 10);
 }
 
-function sumRange(revenueByDate, startOffset, endOffset) {
-  const keys = new Set();
-  for (let i = startOffset; i <= endOffset; i++) keys.add(dateKey(i));
+// Money made in the last so many days, today included.
+function sumRange(revenueByDate, days) {
+  const keys = new Set(Array.from({ length: days }, (_, i) => dateKey(i)));
   return revenueByDate.filter((d) => keys.has(d._id)).reduce((sum, d) => sum + d.revenue, 0);
 }
 
@@ -41,7 +42,6 @@ export function Dashboard() {
   const isNew = useIsNew();
   const [chart, setChart] = useChartStyle();
   const [revenue, setRevenue] = useState(null);
-  const [orders, setOrders] = useState([]);
   const [allOrders, setAllOrders] = useState([]);
   const [tables, setTables] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -49,27 +49,29 @@ export function Dashboard() {
   const [photoOf, setPhotoOf] = useState({}); // dish name -> photo, for the top dishes bars (New look)
   const { user } = useAuth();
 
-  useEffect(() => {
+  function load() {
+    setLoading(true);
     ingredientService.getAll().then((list) => setLowStock(list.filter(isLow))).catch(() => {});
     menuService.getAllMenuItems().then((list) => setPhotoOf(Object.fromEntries(list.filter((m) => m.imageUrl).map((m) => [m.name, thumb(m.imageUrl)])))).catch(() => {});
     Promise.all([paymentService.getRevenueSummary(), orderService.getAllOrders(), tableService.getAllTables()])
       .then(([revenueData, all, tableList]) => {
         setRevenue(revenueData);
-        setOrders(all.slice(0, 6));
         setAllOrders(all);
         setTables(tableList);
       })
+      .catch(() => {}) // revenue stays null, shown as a problem below
       .finally(() => setLoading(false));
-  }, []);
+  }
+  useEffect(load, []);
 
   if (loading) {
     return <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Loading dashboard…</div>;
   }
+  if (!revenue) return <Problem onRetry={load}>Could not load the dashboard. Check the internet and try again.</Problem>;
 
-  const revenueByDate = revenue.revenueByDate;
-
-  const thisWeek = sumRange(revenueByDate, 0, 6);
-  const thisMonth = sumRange(revenueByDate, 0, 29);
+  const orders = allOrders.slice(0, 6);
+  const thisWeek = sumRange(revenue.revenueByDate, 7);
+  const thisMonth = sumRange(revenue.revenueByDate, 30);
 
   // Today vs yesterday, from the orders themselves (cancelled ones left out).
   // ponytail: counts all orders on the client; move to an API sum if a restaurant has many thousands.
@@ -78,11 +80,10 @@ export function Dashboard() {
     d.setDate(d.getDate() - offset);
     return allOrders.filter((o) => o.status !== 'cancelled' && new Date(o.createdAt).toDateString() === d.toDateString());
   };
-  const net = (o) => o.totalAmount - (o.discount || 0);
   const todayOrders = dayOrders(0);
   const yOrders = dayOrders(1);
-  const todaySales = todayOrders.reduce((sum, o) => sum + net(o), 0);
-  const ySales = yOrders.reduce((sum, o) => sum + net(o), 0);
+  const todaySales = todayOrders.reduce((sum, o) => sum + paidFor(o), 0);
+  const ySales = yOrders.reduce((sum, o) => sum + paidFor(o), 0);
   const avg = (list, total) => (list.length ? Math.round(total / list.length) : 0);
   const vsYesterday = (now, before) => {
     if (!before) return { delta: now ? 'First sales vs yesterday' : 'No sales yet', tone: 'muted' };
@@ -100,7 +101,7 @@ export function Dashboard() {
 
   // Sales by hour today, from the first to the last busy hour (at least 11 AM–10 PM). Peak hour in red.
   const byHour = Array(24).fill(0);
-  todayOrders.forEach((o) => (byHour[new Date(o.createdAt).getHours()] += net(o)));
+  todayOrders.forEach((o) => (byHour[new Date(o.createdAt).getHours()] += paidFor(o)));
   const busyHours = byHour.map((v, h) => (v ? h : null)).filter((h) => h !== null);
   const fromHour = Math.min(11, ...busyHours);
   const toHour = Math.max(22, ...busyHours);
@@ -150,6 +151,7 @@ export function Dashboard() {
   const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 14, padding: '22px 24px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' };
   const cardTitle = { fontWeight: 600, fontSize: 19, color: 'var(--text, #1F2937)' };
   const outlineBtn = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 16px', border: '1px solid var(--border-strong, #D1D5DB)', borderRadius: 10, background: '#FFFFFF', color: 'var(--text, #1F2937)', fontWeight: 600, fontSize: 'var(--fs-14, 14px)', cursor: 'pointer', textDecoration: 'none', fontFamily: 'inherit' };
+  const none = { fontSize: 'var(--fs-14, 14px)', color: 'var(--muted, #6B7280)', padding: '14px 0' };
   const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px 0', borderBottom: '1px solid #F0F0F0' };
 
   return (
@@ -162,20 +164,13 @@ export function Dashboard() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button
-            onClick={excel30}
-            style={outlineBtn}
-          >
-            Download Excel (30 days)
-          </button>
+          <button onClick={excel30} style={outlineBtn}>Download Excel (30 days)</button>
           <Link to="/admin/reports" style={outlineBtn}>Open reports</Link>
         </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 16, marginBottom: 24 }}>
-        {cards.map((c) => (
-          <StatCard key={c.label} {...c} />
-        ))}
+        {cards.map((c) => <StatCard key={c.label} {...c} />)}
       </div>
 
       <div style={{ ...card, marginBottom: 24 }}>
@@ -205,7 +200,7 @@ export function Dashboard() {
         <div style={card}>
           <div style={{ ...cardTitle, marginBottom: 6 }}>Top dishes today</div>
           {topDishes.length === 0 ? (
-            <div style={{ fontSize: 'var(--fs-14, 14px)', color: 'var(--muted, #6B7280)', padding: '14px 0' }}>No orders yet today</div>
+            <div style={none}>No orders yet today</div>
           ) : (
             topDishes.map((d, i) => (
               <div key={d.name} style={row}>
@@ -228,7 +223,7 @@ export function Dashboard() {
             <Link to="/admin/ingredients" style={{ color: 'var(--accent, #DC2626)', fontWeight: 600, fontSize: 'var(--fs-14, 14px)', textDecoration: 'none' }}>Manage stock</Link>
           </div>
           {lowStock.length === 0 ? (
-            <div style={{ fontSize: 'var(--fs-14, 14px)', color: 'var(--muted, #6B7280)', padding: '14px 0' }}>Everything is stocked.</div>
+            <div style={none}>Everything is stocked.</div>
           ) : (
             lowStock.slice(0, 6).map((i) => (
               <div key={i._id} style={row}>
@@ -256,7 +251,7 @@ export function Dashboard() {
         <div style={card}>
           <div style={{ ...cardTitle, marginBottom: 6 }}>Recent orders</div>
           {recentOrders.length === 0 ? (
-            <div style={{ fontSize: 'var(--fs-14, 14px)', color: 'var(--muted, #6B7280)', padding: '14px 0' }}>No orders yet</div>
+            <div style={none}>No orders yet</div>
           ) : (
             recentOrders.map((ro) => (
               <div key={ro.id} style={row}>

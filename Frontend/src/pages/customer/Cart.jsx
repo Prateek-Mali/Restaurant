@@ -12,6 +12,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';
 import { MainButton, SecondButton } from '../../components/tmc/Customer';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
+import { apiMessage } from '../../utils/apiMessage';
 
 export function Cart() {
   const { tableId } = useParams();
@@ -44,7 +45,7 @@ export function Cart() {
       localStorage.setItem(`order:${tableId}`, order._id);
       navigate(`/menu/${tableId}/status`);
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not place order. Please try again.');
+      setError(apiMessage(err, 'Could not place order. Please try again.'));
     } finally {
       setPlacing(false);
     }

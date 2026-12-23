@@ -14,10 +14,14 @@ router.post('/restaurants', c.createRestaurant);
 router.get('/restaurants/:id', c.getRestaurant);
 router.patch('/restaurants/:id', c.updateRestaurant);
 router.delete('/restaurants/:id', c.deleteRestaurant);
+router.post('/restaurants/:id/renew', c.renewRestaurant);
 
 router.post('/restaurants/:id/staff', c.addStaff);
 router.patch('/restaurants/:id/staff/:userId', c.updateStaff);
 router.delete('/restaurants/:id/staff/:userId', c.deleteStaff);
+
+router.get('/settings', c.getSettings);
+router.put('/settings', c.saveSettings);
 
 router.get('/earnings', c.getEarnings);
 router.get('/errors', c.listErrors);

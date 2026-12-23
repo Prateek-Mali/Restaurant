@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import orderService from '../services/orderService';
+import { apiMessage } from '../utils/apiMessage';
 import { useSocket } from './useSocket';
 
 // Anything not yet settled is part of the table's running tab. Kept in sync with
 // UNPAID_STATUSES on the backend (orderController.js) — if one changes, change both.
-const UNPAID_STATUSES = new Set(['placed', 'preparing', 'ready', 'served']);
+export const UNPAID_STATUSES = new Set(['placed', 'preparing', 'ready', 'served']);
 
 // Tells a customer screen whether this table has an open order, and keeps it live.
 // Used to decide whether to surface "Order status" / "Bill" navigation — on a fresh
@@ -13,13 +14,17 @@ export function useActiveOrder(tableId) {
   const socket = useSocket();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState('');
 
   const load = useCallback(() => {
     if (!tableId) return Promise.resolve();
     return orderService
       .getOrdersByTable(tableId)
-      .then((all) => setOrders(all.filter((o) => UNPAID_STATUSES.has(o.status))))
-      .catch(() => setOrders([]));
+      .then((all) => {
+        setOrders(all.filter((o) => UNPAID_STATUSES.has(o.status)));
+        setFailed('');
+      })
+      .catch((err) => setFailed(apiMessage(err, 'Could not load your order. Check the internet and try again.'))); // the last orders stay
   }, [tableId]);
 
   useEffect(() => {
@@ -36,26 +41,23 @@ export function useActiveOrder(tableId) {
 
     joinTable();
     socket.on('connect', joinTable);
-    socket.on('new_order', load);
-    socket.on('order_status_updated', load);
-    socket.on('payment_updated', load);
+    const events = ['new_order', 'order_status_updated', 'payment_updated'];
+    events.forEach((name) => socket.on(name, load));
 
     return () => {
       socket.off('connect', joinTable);
-      socket.off('new_order', load);
-      socket.off('order_status_updated', load);
-      socket.off('payment_updated', load);
+      events.forEach((name) => socket.off(name, load));
     };
   }, [socket, tableId, load]);
 
-  // The newest order is the one worth reporting — it's what the kitchen is working on.
-  const latest = orders.length > 0 ? orders[0] : null;
-
   return {
     loading,
+    failed,
+    reload: load,
     orders,
     hasActiveOrder: orders.length > 0,
-    latestStatus: latest?.status ?? null,
+    // The newest order is the one worth reporting — it's what the kitchen is working on.
+    latestStatus: orders[0]?.status ?? null,
     total: orders.reduce((sum, o) => sum + o.totalAmount, 0),
   };
 }

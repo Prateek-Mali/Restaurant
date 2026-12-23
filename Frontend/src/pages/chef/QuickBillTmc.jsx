@@ -70,7 +70,7 @@ export function SeeBar({ count, amount, label, target, above }) {
 }
 
 // Quick bill screen of the 2nd design. QuickBill.jsx holds the data, the saving and the upload.
-export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, onTable, onDish, changeQty, disc, setDisc, total, off, payMode, setPayMode, online, waiting, failed, onRemove, onPaid, error }) {
+export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, onTable, onDish, changeQty, disc, setDisc, total, off, payMode, setPayMode, online, waiting, menuNote, failed, onRemove, onPaid, error }) {
   const narrow = useNarrow();
   const inAdmin = useLocation().pathname.startsWith('/admin'); // the admin frame has its own margins and no bottom menu
   const stacked = useNarrow(inAdmin ? 1120 : 870); // no room for the bill beside the dishes
@@ -103,7 +103,7 @@ export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, o
       )}
 
       {!cache ? (
-        <Panel><Empty>{online ? 'Loading the menu…' : 'Open this screen once with internet, so the menu is saved on this device.'}</Empty><ErrorLine>{error}</ErrorLine></Panel>
+        <Panel><Empty>{menuNote}</Empty><ErrorLine>{error}</ErrorLine></Panel>
       ) : (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'flex-start' }}>
           <div style={{ ...col, gap: 14, flex: '1 1 480px' }}>

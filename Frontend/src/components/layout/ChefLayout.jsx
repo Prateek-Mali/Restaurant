@@ -93,7 +93,7 @@ export function ChefLayout() {
             {user?.restaurant?.name || 'Kitchen'}
             {!narrow && <span style={{ fontWeight: 600, color: 'var(--muted, #6B7280)', fontSize: 13, marginLeft: 6 }}>Staff Tools</span>}
           </div>
-          {!narrow && <div style={{ display: 'flex', gap: isNew ? 4 : 6, background: 'var(--soft, #F3F4F6)', padding: 4, borderRadius: isNew ? 14 : 999, overflowX: 'auto' }}>{tabLinks}</div>}
+          {!narrow && <div style={{ display: 'flex', gap: 6, background: 'var(--soft, #F3F4F6)', padding: 4, borderRadius: 999, overflowX: 'auto' }}>{tabLinks}</div>}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: narrow ? 12 : 16, flexShrink: 0 }}>
           <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', maxWidth: narrow ? 110 : 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{narrow ? user?.name?.split(' ')[0] : user?.name}</div>

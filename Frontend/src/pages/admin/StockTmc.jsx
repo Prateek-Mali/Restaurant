@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { D, bare } from '../../components/tmc/Customer';
 import { IconButton, StaffButton } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
-import { AMBER, Empty, ErrorLine, Field, GREEN, IconBox, PageHead, Panel, Pill, RED, Segments, Table, col, field, line, page, small, td } from '../../components/tmc/Admin';
+import { AMBER, Empty, Field, GREEN, IconBox, PageHead, Panel, Pill, RED, Segments, Table, col, field, line, page, small, td } from '../../components/tmc/Admin';
 import { qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { PurchaseOrders } from './PurchaseOrders';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -12,22 +12,23 @@ const KIND = {
   waste: { icon: 'delete', color: RED, word: 'Wasted' },
   count: { icon: 'count-stock', color: D.ink, word: 'Counted' },
 };
-const money = (l) => Math.abs(l.qty) * (l.cost || 0);
-const change = (l) => `${l.type === 'received' || (l.type === 'count' && l.qty > 0) ? '+' : '−'}${qtyText(Math.abs(l.qty))} ${l.unit}`;
+export const logMoney = (l) => Math.abs(l.qty) * (l.cost || 0);
+export const change = (l) => `${l.type === 'received' || (l.type === 'count' && l.qty > 0) ? '+' : '−'}${qtyText(Math.abs(l.qty))} ${l.unit}`;
 const when = (d) => new Date(d).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const waButton = { ...bare, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 12, flexShrink: 0, color: GREEN, background: D.soft };
 
 // Ingredients & stock screen of the 2nd design. Ingredients.jsx holds the data and the saving.
-export function StockTmc({ items, history, days, setDays, units, form, set, editingId, error, restaurantName, onSave, onEdit, onCancelEdit, onReceived, onWaste, onCount, onRemove, low, bySupplier, onReload }) {
+export function StockTmc({ items, history, days, setDays, units, form, set, editingId, problem, busy, restaurantName, onSave, onEdit, onCancelEdit, onReceived, onWaste, onCount, onRemove, low, bySupplier, onReload }) {
   const [open, setOpen] = useState(false); // the add form
   const [all, setAll] = useState(false); // full history
   const card = useRef(null);
   const showForm = open || !!editingId;
   const list = items || [];
-  const sum = (f) => formatCurrency(history.filter(f).reduce((s, l) => s + money(l), 0));
+  const sum = (f) => formatCurrency(history.filter(f).reduce((s, l) => s + logMoney(l), 0));
 
   return (
     <div style={page}>
+      {problem}
       <PageHead title="Ingredients & stock" sub="Goes down by itself when dishes are cooked">
         <StaffButton icon="add" onClick={() => { onCancelEdit(); setOpen(true); setTimeout(() => card.current?.querySelector('input')?.focus()); }}>Add ingredient</StaffButton>
       </PageHead>
@@ -51,9 +52,8 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
               <Field label="Supplier"><input value={form.supplierName} onChange={set('supplierName')} style={field} /></Field>
               <Field label="Supplier WhatsApp"><input type="tel" value={form.supplierPhone} onChange={set('supplierPhone')} style={field} /></Field>
             </div>
-            <ErrorLine>{error}</ErrorLine>
             <div style={line}>
-              <StaffButton type="submit" icon="yes" style={{ minWidth: 160 }}>Save</StaffButton>
+              <StaffButton type="submit" icon="yes" disabled={busy()} style={{ minWidth: 160 }}>Save</StaffButton>
               <StaffButton kind="second" onClick={() => { onCancelEdit(); setOpen(false); }}>Cancel</StaffButton>
             </div>
           </form>
@@ -88,7 +88,7 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
                 <td style={{ ...td, fontWeight: 600, color: KIND[l.type].color }}>{KIND[l.type].word}</td>
                 <td style={td}>{l.name}</td>
                 <td style={td}>{change(l)}</td>
-                <td style={td}>{formatCurrency(money(l))}</td>
+                <td style={td}>{formatCurrency(logMoney(l))}</td>
                 <td style={{ ...td, color: D.mut }}>{l.note || '–'}</td>
                 <td style={{ ...td, color: D.mut }}>{l.by || '–'}</td>
               </tr>
@@ -137,11 +137,11 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
             </td>
             <td style={td}>
               <span style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                <StaffButton kind="quiet" icon="add" onClick={() => onReceived(i)} style={{ padding: '0 12px' }}>Received</StaffButton>
-                <IconButton icon="delete" label={`Waste ${i.name}`} color={AMBER} onClick={() => onWaste(i)} />
-                <IconButton icon="count-stock" label={`Count ${i.name}`} onClick={() => onCount(i)} />
+                <StaffButton kind="quiet" icon="add" disabled={busy(i._id)} onClick={() => onReceived(i)} style={{ padding: '0 12px' }}>Received</StaffButton>
+                <IconButton icon="delete" label={`Waste ${i.name}`} color={AMBER} disabled={busy(i._id)} onClick={() => onWaste(i)} />
+                <IconButton icon="count-stock" label={`Count ${i.name}`} disabled={busy(i._id)} onClick={() => onCount(i)} />
                 <IconButton icon="edit" label={`Edit ${i.name}`} onClick={() => onEdit(i)} />
-                <IconButton icon="close" label={`Delete ${i.name}`} color={RED} onClick={() => onRemove(i)} />
+                <IconButton icon="close" label={`Delete ${i.name}`} color={RED} disabled={busy(i._id)} onClick={() => onRemove(i)} />
               </span>
             </td>
           </tr>

@@ -75,31 +75,31 @@ const MENU_TAXONOMY = {
 
 const SECTIONS = Object.keys(MENU_TAXONOMY);
 
-function getGroups(section) {
-  return Object.keys(MENU_TAXONOMY[section]?.groups || {});
+// The menu of one restaurant: the built-in categories with its own names, plus the ones it added.
+// An added category is one level only (no cuisines). own: it can be deleted. was: its built-in name.
+function taxonomyFor(restaurant) {
+  const out = Object.fromEntries(Object.entries(MENU_TAXONOMY).map(([key, s]) => [key, { ...s, groups: { ...s.groups } }]));
+  for (const { section, key, label } of restaurant?.categories || []) {
+    const builtIn = MENU_TAXONOMY[section]?.groups[key];
+    if (out[section]) out[section].groups[key] = builtIn ? { ...builtIn, label, was: builtIn.label } : { label, own: true };
+  }
+  return out;
 }
 
-function getSubgroups(section, group) {
-  return Object.keys(MENU_TAXONOMY[section]?.groups?.[group]?.subgroups || {});
-}
-
-// A section either requires a subgroup for every group (Mains) or none at all.
-function requiresSubgroup(section, group) {
-  return getSubgroups(section, group).length > 0;
-}
+const subgroupsOf = (taxonomy, section, group) => Object.keys(taxonomy[section]?.groups[group]?.subgroups || {});
 
 // Returns an error string, or null when the combination is valid.
-function validateCategory({ section, group, subgroup }) {
+function validateCategory(taxonomy, { section, group, subgroup }) {
   if (!SECTIONS.includes(section)) {
     return `section must be one of: ${SECTIONS.join(', ')}`;
   }
 
-  const validGroups = getGroups(section);
+  const validGroups = Object.keys(taxonomy[section].groups);
   if (!validGroups.includes(group)) {
     return `group for "${section}" must be one of: ${validGroups.join(', ')}`;
   }
 
-  const validSubgroups = getSubgroups(section, group);
+  const validSubgroups = subgroupsOf(taxonomy, section, group);
 
   if (validSubgroups.length === 0) {
     return subgroup ? `"${section} / ${group}" does not take a subgroup` : null;
@@ -113,20 +113,12 @@ function validateCategory({ section, group, subgroup }) {
 }
 
 // Human-readable trail, e.g. "Main Menu · Non-Veg · Hyderabadi"
-function categoryPath({ section, group, subgroup }) {
-  const s = MENU_TAXONOMY[section];
+function categoryPath(taxonomy, { section, group, subgroup }) {
+  const s = taxonomy[section];
   if (!s) return '';
-  const g = s.groups?.[group];
+  const g = s.groups[group];
   const parts = [s.label, g?.label, g?.subgroups?.[subgroup]].filter(Boolean);
   return parts.join(' · ');
 }
 
-module.exports = {
-  MENU_TAXONOMY,
-  SECTIONS,
-  getGroups,
-  getSubgroups,
-  requiresSubgroup,
-  validateCategory,
-  categoryPath,
-};
+module.exports = { MENU_TAXONOMY, SECTIONS, taxonomyFor, subgroupsOf, validateCategory, categoryPath };

@@ -14,7 +14,7 @@ const ROLE = {
 const short = (role) => (role === 'cashier' ? 'Cashier' : roleLabel(role));
 
 // Staff screen of the 2nd design. ManageStaff.jsx holds the data and the saving.
-export function StaffTmc({ staff, loading, selfId, form, setForm, onSave, saving, error, onToggle, onRemove }) {
+export function StaffTmc({ staff, loading, busy, selfId, form, setForm, onSave, saving, error, onToggle, onRemove }) {
   const nameBox = useRef(null);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -34,13 +34,13 @@ export function StaffTmc({ staff, loading, selfId, form, setForm, onSave, saving
             <td style={td}><Pill icon={(ROLE[p.role] || ROLE.admin).icon} color={(ROLE[p.role] || ROLE.admin).color}>{short(p.role)}</Pill></td>
             <td style={td}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Switch on={p.active} label={`${p.name} active`} onClick={() => onToggle(p._id)} />
+                <Switch on={p.active} label={`${p.name} active`} disabled={busy(p._id)} onClick={() => onToggle(p._id)} />
                 <span style={{ fontWeight: 600, color: p.active ? GREEN : D.mut }}>{p.active ? 'Active' : 'Inactive'}</span>
               </span>
             </td>
             <td style={td}>
               {p._id !== selfId && (
-                <IconButton icon="delete" color={RED} label={`Remove ${p.name}`} style={{ marginLeft: 'auto' }} onClick={() => window.confirm(`Remove ${p.name}? They can't sign in any more.`) && onRemove(p._id)} />
+                <IconButton icon="delete" color={RED} label={`Remove ${p.name}`} disabled={busy(p._id)} style={{ marginLeft: 'auto' }} onClick={() => window.confirm(`Remove ${p.name}? They can't sign in any more.`) && onRemove(p._id)} />
               )}
             </td>
           </tr>

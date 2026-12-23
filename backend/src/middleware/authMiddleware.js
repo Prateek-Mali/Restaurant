@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Restaurant = require('../models/Restaurant');
+const Settings = require('../models/Settings');
 const { BLOCK_MESSAGES } = require('../utils/tenant');
 
 // Verifies a Bearer token and returns its user, or null.
@@ -31,7 +32,11 @@ async function accessBlock(user) {
 
   const restaurant = await Restaurant.findById(user.restaurant);
   const reason = restaurant ? restaurant.blockReason() : 'missing';
-  if (reason) return { status: 403, message: BLOCK_MESSAGES[reason], code: 'RESTAURANT_UNAVAILABLE' };
+  if (reason) {
+    const { supportPhone, supportEmail } = await Settings.load();
+    const contact = [supportPhone, supportEmail].filter(Boolean).join(' or ');
+    return { status: 403, message: BLOCK_MESSAGES[reason] + (contact ? ` Support: ${contact}` : ''), code: 'RESTAURANT_UNAVAILABLE' };
+  }
   return null;
 }
 

@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import superService from '../../services/superService';
-import { C, Card, PageTitle, ErrorText, apiMessage, rupees } from './ui';
+import { C, Card, PageTitle, rupees } from './ui';
+import { Problem } from '../../components/Problem';
+import { apiMessage } from '../../utils/apiMessage';
 import { WaveChart, ChartStyle, useChartStyle } from '../../components/admin/WaveChart';
 
 // Earnings of every restaurant: filters on top, the key numbers, one line per restaurant, then a table.
@@ -30,12 +32,16 @@ export function Earnings({ mine }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  function load() {
     setError('');
     (mine?.load || superService.getEarnings)(from, to)
       .then(setData)
-      .catch((err) => setError(apiMessage(err, 'Could not load earnings')));
-  }, [from, to]);
+      .catch((err) => {
+        setData(null); // never show the old dates' money under the new dates
+        setError(apiMessage(err, 'Could not load the earnings. Check the internet and try again.'));
+      });
+  }
+  useEffect(load, [from, to]);
 
   const all = data?.restaurants || [];
   const colour = Object.fromEntries(all.map((r, i) => [r.id, SERIES[i] || OTHER]));
@@ -82,7 +88,7 @@ export function Earnings({ mine }) {
         </select>
       </div>
 
-      {error && <ErrorText>{error}</ErrorText>}
+      {error && <Problem onRetry={load}>{error}</Problem>}
       {!data && !error && <div style={{ color: C.muted, fontSize: 'var(--fs-14, 14px)' }}>Loading earnings…</div>}
 
       {data && (

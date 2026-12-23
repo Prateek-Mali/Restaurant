@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import authService from '../../services/authService';
 import { useAuth } from '../../hooks/useAuth';
-import { Btn, C, Card, ErrorText, Field, PageTitle, apiMessage } from './ui';
+import { Btn, C, Card, ErrorText, Field, PageTitle } from './ui';
+import { apiMessage } from '../../utils/apiMessage';
 
 // The super admin changes their own login email and password.
 export function Account() {

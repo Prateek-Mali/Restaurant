@@ -1,19 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import superService from '../../services/superService';
-import { Btn, C, Card, ErrorText, Field, Modal, PageTitle, StatusBadge, apiMessage, dateText, rupees, timeAgo } from './ui';
+import { Btn, C, Card, Field, FormEnd, Modal, PageTitle, StatusBadge, dateText, rupees, timeAgo } from './ui';
+import { Problem } from '../../components/Problem';
+import { useAction } from '../../hooks/useAction';
+import { apiMessage } from '../../utils/apiMessage';
 
-const EMPTY = {
-  name: '',
-  city: '',
-  ownerName: '',
-  ownerPhone: '',
-  ownerEmail: '',
-  paidUntil: '',
-  adminName: '',
-  adminEmail: '',
-  adminPassword: '',
-};
+const EMPTY = { name: '', city: '', ownerName: '', ownerPhone: '', ownerEmail: '', paidUntil: '', adminName: '', adminEmail: '', adminPassword: '' };
 
 export function Restaurants() {
   const navigate = useNavigate();
@@ -22,6 +15,7 @@ export function Restaurants() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [adding, setAdding] = useState(false);
+  const { run, busy, problem } = useAction();
 
   function load() {
     return Promise.all([superService.listRestaurants(), superService.getHealth()])
@@ -30,7 +24,7 @@ export function Restaurants() {
         setHealth(h);
         setLoadError('');
       })
-      .catch((err) => setLoadError(apiMessage(err, 'Could not load restaurants')))
+      .catch((err) => setLoadError(apiMessage(err, 'Could not load the restaurants. Check the internet and try again.')))
       .finally(() => setLoading(false));
   }
 
@@ -41,14 +35,14 @@ export function Restaurants() {
   async function toggleSuspend(r) {
     const next = r.status === 'suspended' ? 'active' : 'suspended';
     if (next === 'suspended' && !window.confirm(`Suspend ${r.name}? Their staff are signed out and customers can't order until you resume.`)) return;
-    await superService.updateRestaurant(r._id, { status: next });
-    load();
+    if (await run(() => superService.updateRestaurant(r._id, { status: next }), `Could not ${next === 'active' ? 'resume' : 'suspend'} ${r.name}.`, r._id)) load();
   }
 
   const todayRevenue = restaurants.reduce((sum, r) => sum + r.stats.revenueToday, 0);
 
   return (
     <div>
+      {problem}
       <PageTitle
         title="Restaurants"
         subtitle="Every restaurant on your platform, with live numbers"
@@ -70,9 +64,9 @@ export function Restaurants() {
         </div>
       )}
 
-      <ErrorText>{loadError}</ErrorText>
+      {loadError && <Problem onRetry={load}>{loadError}</Problem>}
 
-      <Card style={{ padding: 0, overflow: 'hidden' }}>
+      {(!loadError || restaurants.length > 0) && <Card style={{ padding: 0, overflow: 'hidden' }}>
         {loading ? (
           <div style={{ padding: 24, color: C.muted, fontSize: 'var(--fs-14, 14px)' }}>Loading…</div>
         ) : restaurants.length === 0 ? (
@@ -95,7 +89,7 @@ export function Restaurants() {
                     <div style={{ fontSize: 'var(--fs-12, 12px)', color: C.muted }}>{[r.city, r.ownerName, r.ownerPhone].filter(Boolean).join(' · ') || '—'}</div>
                   </td>
                   <td style={cell}><StatusBadge blockReason={r.blockReason} /></td>
-                  <td style={cell}>{dateText(r.paidUntil)}</td>
+                  <td style={cell}>{dateText(r.paidUntil)}{r.plan && <div style={{ fontSize: 'var(--fs-12, 12px)', color: C.muted }}>{r.plan}</div>}</td>
                   <td style={cell}>{r.stats.tables}</td>
                   <td style={cell}>{r.stats.ordersToday}</td>
                   <td style={cell}>{rupees(r.stats.revenueToday)}</td>
@@ -103,7 +97,7 @@ export function Restaurants() {
                   <td style={{ ...cell, color: r.stats.errors24h ? C.accentInk : C.muted, fontWeight: r.stats.errors24h ? 700 : 400 }}>{r.stats.errors24h}</td>
                   <td style={{ ...cell, whiteSpace: 'nowrap', textAlign: 'right' }}>
                     <Btn onClick={() => navigate(`/super/restaurants/${r._id}`)} style={{ marginRight: 6 }}>Manage</Btn>
-                    <Btn kind={r.status === 'suspended' ? 'dark' : 'danger'} onClick={() => toggleSuspend(r)}>
+                    <Btn kind={r.status === 'suspended' ? 'dark' : 'danger'} disabled={busy(r._id)} onClick={() => toggleSuspend(r)}>
                       {r.status === 'suspended' ? 'Resume' : 'Suspend'}
                     </Btn>
                   </td>
@@ -113,7 +107,7 @@ export function Restaurants() {
           </table>
           </div>
         )}
-      </Card>
+      </Card>}
 
       {adding && (
         <AddRestaurant
@@ -147,24 +141,27 @@ function AddRestaurant({ onClose, onCreated }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  // The free trial fills "Paid until"; it can still be changed or emptied.
+  useEffect(() => {
+    superService.getSettings().then(({ trialDays }) => {
+      if (trialDays) setForm((f) => ({ ...f, paidUntil: f.paidUntil || new Date(Date.now() + trialDays * 864e5).toLocaleDateString('en-CA') }));
+    }).catch(() => {});
+  }, []);
 
   async function submit(e) {
     e.preventDefault();
     setSaving(true);
     setError('');
     try {
+      const { adminName, adminEmail, adminPassword, ...details } = form;
       const restaurant = await superService.createRestaurant({
-        name: form.name,
-        city: form.city,
-        ownerName: form.ownerName,
-        ownerPhone: form.ownerPhone,
-        ownerEmail: form.ownerEmail,
+        ...details,
         paidUntil: form.paidUntil || null,
-        admin: { name: form.adminName || form.ownerName || 'Owner', email: form.adminEmail, password: form.adminPassword },
+        admin: { name: adminName || form.ownerName || 'Owner', email: adminEmail, password: adminPassword },
       });
       onCreated(restaurant);
     } catch (err) {
-      setError(apiMessage(err, 'Could not create the restaurant'));
+      setError(apiMessage(err, 'Could not create the restaurant. Check the internet and try again.'));
     } finally {
       setSaving(false);
     }
@@ -191,11 +188,7 @@ function AddRestaurant({ onClose, onCreated }) {
           <Field label="Password" type="text" value={form.adminPassword} onChange={set('adminPassword')} required minLength={6} hint="Share this with the owner" />
         </div>
 
-        <ErrorText>{error}</ErrorText>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <Btn onClick={onClose}>Cancel</Btn>
-          <Btn kind="primary" type="submit" disabled={saving}>{saving ? 'Creating…' : 'Create restaurant'}</Btn>
-        </div>
+        <FormEnd error={error} onCancel={onClose} disabled={saving}>{saving ? 'Creating…' : 'Create restaurant'}</FormEnd>
       </form>
     </Modal>
   );

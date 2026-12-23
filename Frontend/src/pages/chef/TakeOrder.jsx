@@ -1,5 +1,6 @@
 import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
 import { useEffect, useRef, useState } from 'react';
+import { Problem } from '../../components/Problem';
 import { ServerNote } from '../../components/chef/ServerNote';
 import { useLocation, useNavigate } from 'react-router-dom';
 import tableService from '../../services/tableService';
@@ -45,9 +46,10 @@ const since = (d) => {
   const m = Math.max(0, Math.floor((Date.now() - new Date(d)) / 60000));
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} m`;
 };
+const clock = (d) => new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const ORDER_STEP = { placed: ['New', '#DC2626'], preparing: ['Preparing', '#1F5FA8'], ready: ['Ready to serve', '#15803D'], served: ['Served', '#6B7280'] };
 const rupees = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`;
-const iconBtn = { width: 34, height: 34, borderRadius: 999, border: '1px solid var(--border, #E5E7EB)', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.12)', cursor: 'pointer', fontSize: 15, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 };
+const plainBtn = { height: 34, borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.12)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '12px 16px', fontSize: 14.5, fontWeight: 700 };
 
 export function TakeOrder() {
   const isNew = useIsNew();
@@ -64,7 +66,12 @@ export function TakeOrder() {
   const [details, setDetails] = useState(false); // new look: the bar at the bottom first, the orders after "See orders"
   const [, tick] = useState(0);
   const [offline, setOffline] = useState(false);
+  const [noBookings, setNoBookings] = useState(false);
   const openOrder = (t) => navigate(isNew ? `${inAdmin ? '/admin/floor' : '/chef/tables'}/${t.tableId}` : `/menu/${t.tableId}`);
+  const close = () => {
+    setView(null);
+    setDetails(false);
+  };
   const canBill = ['admin', 'chef', 'cashier'].includes(user?.role);
 
   async function loadTabs() {
@@ -77,6 +84,18 @@ export function TakeOrder() {
     } catch {
       setOffline(true); // keep the last picture, but say it may be old
     }
+  }
+
+  function loadBookings() {
+    setNoBookings(false);
+    reservationService
+      .getForDay(new Date().toLocaleDateString('en-CA'))
+      .then((list) => {
+        const next = {};
+        list.filter((r) => r.status === 'booked' && r.table && new Date(r.at) > Date.now() - 30 * 60000).forEach((r) => (next[r.table._id] ||= r));
+        setBooked(next);
+      })
+      .catch(() => setNoBookings(true));
   }
 
   // Keep every area's menu on this phone, so orders can be taken when the internet goes.
@@ -109,14 +128,7 @@ export function TakeOrder() {
         });
     loadTables();
     loadTabs();
-    reservationService
-      .getForDay(new Date().toLocaleDateString('en-CA'))
-      .then((list) => {
-        const next = {};
-        list.filter((r) => r.status === 'booked' && r.table && new Date(r.at) > Date.now() - 30 * 60000).forEach((r) => (next[r.table._id] = next[r.table._id] || r));
-        setBooked(next);
-      })
-      .catch(() => {});
+    loadBookings();
     const t = setInterval(() => {
       loadTables();
       loadTabs();
@@ -191,6 +203,7 @@ export function TakeOrder() {
       </div>
 
       <ServerNote show={offline} />
+      {noBookings && !offline && <Problem onRetry={loadBookings}>Could not load today&apos;s bookings, so reserved tables are not marked.</Problem>}
       {!tables ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>Loading tables…</div>
       ) : tables.length === 0 ? (
@@ -211,7 +224,7 @@ export function TakeOrder() {
                       seats={t.seats}
                       state={!tab && b ? 'reserved' : stateOf(tab)}
                       number={`T${t.tableNumber}`}
-                      big={tab ? rupees(tab.totalAmount) : b ? new Date(b.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Free'}
+                      big={tab ? rupees(tab.totalAmount) : b ? clock(b.at) : 'Free'}
                       small={tab ? `${st.label} · ${since(tab.orders[0].createdAt)}${b ? ' · booked' : ''}` : b ? (b.people ? `Reserved, ${b.people} people` : 'Reserved') : 'Tap to order'}
                       ring={tab && b}
                       onClick={() => (tab || b ? setView(t) : openOrder(t))}
@@ -237,7 +250,7 @@ export function TakeOrder() {
                       )}
                       {b && (
                         <div style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--purple, #6D28D9)' }}>
-                          Reserved {new Date(b.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                          Reserved {clock(b.at)}
                         </div>
                       )}
                     </button>
@@ -254,7 +267,7 @@ export function TakeOrder() {
           <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: 54, height: 56, borderRadius: 12, flexShrink: 0, fontWeight: 700, background: 'var(--brass, #F2A625)', color: 'var(--text, #1B1A17)' }}><TmcIcon name="table" size={18} />T{view.tableNumber}</span>
           <span style={{ display: 'flex', flexDirection: 'column', flex: '1 1 170px', minWidth: 0 }}>
             <span style={{ fontWeight: 700, fontSize: 18 }}>Table {view.tableNumber} {viewTab ? { kitchen: 'is in the kitchen', ready: 'has food ready', eating: 'is eating' }[stateOf(viewTab)] : viewBooking ? 'is reserved' : 'is free'}</span>
-            <span style={{ fontSize: 16, color: 'var(--side-muted, #C9C4B8)' }}>{viewTab ? `${viewTab.orders.length} ${viewTab.orders.length === 1 ? 'order' : 'orders'}, ${rupees(viewTab.totalAmount)} so far` : viewBooking ? `${viewBooking.name}, ${new Date(viewBooking.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'No open orders'}</span>
+            <span style={{ fontSize: 16, color: 'var(--side-muted, #C9C4B8)' }}>{viewTab ? `${viewTab.orders.length} ${viewTab.orders.length === 1 ? 'order' : 'orders'}, ${rupees(viewTab.totalAmount)} so far` : viewBooking ? `${viewBooking.name}, ${clock(viewBooking.at)}` : 'No open orders'}</span>
           </span>
           <StaffButton kind="onblack" icon="take-order" onClick={() => setDetails(true)}>{viewTab ? 'See orders' : 'See booking'}</StaffButton>
           <StaffButton kind="second" icon="add" onClick={() => openOrder(view)}>{viewTab ? 'Add items' : 'Take order'}</StaffButton>
@@ -264,7 +277,7 @@ export function TakeOrder() {
       )}
 
       {view && (!isNew || details) && (
-        <div onClick={() => { setView(null); setDetails(false); }} style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.4)', zIndex: 70, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+        <div onClick={close} style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.4)', zIndex: 70, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 420, maxHeight: '85vh', overflowY: 'auto', background: 'var(--bg, #F7F7F7)', borderRadius: 18, padding: 20, boxSizing: 'border-box' }}>
             <div style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}>
               <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 18, flex: 1 }}>
@@ -276,7 +289,7 @@ export function TakeOrder() {
             {viewBooking && (
               <div style={{ background: '#fff', border: '1.5px solid var(--purple, #8B5CF6)', borderRadius: 12, padding: '10px 12px', marginBottom: 10, fontSize: 14 }}>
                 <div style={{ fontWeight: 700, color: 'var(--purple, #6D28D9)' }}>
-                  Booked for {new Date(viewBooking.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · {viewBooking.people} {viewBooking.people === 1 ? 'person' : 'people'}
+                  Booked for {clock(viewBooking.at)} · {viewBooking.people} {viewBooking.people === 1 ? 'person' : 'people'}
                 </div>
                 <div style={{ marginTop: 2 }}>{viewBooking.name}</div>
                 {viewBooking.phone && (
@@ -294,7 +307,7 @@ export function TakeOrder() {
                 <div key={o._id} style={{ background: '#fff', border: '1px solid var(--soft, #F3F4F6)', borderRadius: 12, padding: '10px 12px', marginBottom: 8 }}>
                   <div style={{ display: 'flex', fontSize: 12, color: 'var(--muted, #6B7280)', marginBottom: 4 }}>
                     <span style={{ flex: 1 }}>
-                      {new Date(o.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                      {clock(o.createdAt)}
                       {o.token ? ` · Token ${o.token}` : ''}
                     </span>
                     <b style={{ color: (ORDER_STEP[o.status] || [])[1] || 'var(--text, #111111)' }}>{(ORDER_STEP[o.status] || [o.status])[0]}</b>
@@ -308,11 +321,11 @@ export function TakeOrder() {
               ))
             )}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
-              <button onClick={() => { setView(null); setDetails(false); }} style={{ ...iconBtn, width: 'auto', borderRadius: 10, padding: '12px 16px', fontSize: 14.5, fontWeight: 700 }}>
+              <button onClick={close} style={plainBtn}>
                 Close
               </button>
               {canBill && viewTab && (
-                <button onClick={() => navigate('/chef/payments')} style={{ ...iconBtn, width: 'auto', borderRadius: 10, padding: '12px 16px', fontSize: 14.5, fontWeight: 700 }}>
+                <button onClick={() => navigate('/chef/payments')} style={plainBtn}>
                   ₹ Bill
                 </button>
               )}

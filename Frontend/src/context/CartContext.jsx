@@ -25,16 +25,16 @@ export function CartProvider({ children }) {
       const prev = { ...all };
       if (replaceKey) delete prev[replaceKey];
       return {
-      ...prev,
-      [key]: {
-        key,
-        menuItem,
-        variant: variant?.name,
-        addons,
-        label: [variant ? `${menuItem.name} (${variant.name})` : menuItem.name, extras.length ? `+ ${addons.join(', ')}` : ''].join(' ').trim(),
-        price: (variant ? variant.price : menuItem.price) + extras.reduce((s, a) => s + a.price, 0),
-        quantity: (prev[key]?.quantity || 0) + moved,
-      },
+        ...prev,
+        [key]: {
+          key,
+          menuItem,
+          variant: variant?.name,
+          addons,
+          label: [variant ? `${menuItem.name} (${variant.name})` : menuItem.name, extras.length ? `+ ${addons.join(', ')}` : ''].join(' ').trim(),
+          price: (variant ? variant.price : menuItem.price) + extras.reduce((s, a) => s + a.price, 0),
+          quantity: (prev[key]?.quantity || 0) + moved,
+        },
       };
     });
   }
@@ -54,11 +54,7 @@ export function CartProvider({ children }) {
   }
 
   function removeItem(key) {
-    setLines((prev) => {
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
+    setLines(({ [key]: removed, ...rest }) => rest);
   }
 
   function clearCart() {

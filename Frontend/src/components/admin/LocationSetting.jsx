@@ -3,6 +3,8 @@ import tableService from '../../services/tableService';
 import { getBestLocation } from '../../utils/location';
 import { useIsNew } from '../../hooks/useLook';
 import { LocationTmc } from './LocationTmc';
+import { Problem } from '../Problem';
+import { apiMessage } from '../../utils/apiMessage';
 
 // Admin sets the restaurant's spot once; then customer QR orders are taken only near it.
 // children: other cards the 2nd design shows beside the map.
@@ -13,28 +15,36 @@ export function LocationSetting({ children }) {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
+  const [failed, setFailed] = useState(false);
+  function load() {
+    setFailed(false);
     tableService
       .getLocation()
       .then((l) => {
         setLoc(l);
         setRadius(l.radius || 100);
       })
-      .catch(() => {});
-  }, []);
-  if (!loc && !isNew) return null;
+      .catch(() => setFailed(true));
+  }
+  useEffect(load, []);
+  const problem = failed && <Problem onRetry={load}>Could not load the location check. Check the internet and try again.</Problem>;
+  if (!loc && !isNew) return problem || null;
   const on = loc?.lat != null;
 
+  // Gives back true when it was saved.
   async function save(body) {
     setBusy(true);
+    let ok = false;
     try {
       const l = await tableService.setLocation(body);
       setLoc(l);
       setRadius(l.radius || 100);
+      ok = true;
     } catch (err) {
-      setMsg(err.response?.data?.message || 'Could not save');
+      setMsg(apiMessage(err, 'Could not save the location check. Check the internet and try again.'));
     }
     setBusy(false);
+    return ok;
   }
 
   function useHere() {
@@ -47,8 +57,7 @@ export function LocationSetting({ children }) {
           setBusy(false);
           return setMsg(`Not saved: this device's location is too rough (±${Math.round(p.accuracy)} m), so the spot would be wrong. Do this from a phone with location/GPS on, standing inside the restaurant.`);
         }
-        await save({ lat: p.lat, lng: p.lng, radius: Number(radius) });
-        setMsg(`Saved (±${Math.round(p.accuracy)} m).`);
+        if (await save({ lat: p.lat, lng: p.lng, radius: Number(radius) })) setMsg(`Saved (±${Math.round(p.accuracy)} m).`);
       },
       (err) => {
         setBusy(false);
@@ -63,9 +72,12 @@ export function LocationSetting({ children }) {
 
   if (isNew)
     return (
+      <>
+      {problem}
       <LocationTmc {...{ loc, on, setRadius, busy, msg }} radius={Number(radius) || 100} onHere={useHere} onSave={() => save({ lat: loc.lat, lng: loc.lng, radius: Number(radius) })} onOff={() => save({ off: true })}>
         {children}
       </LocationTmc>
+      </>
     );
 
   const btn = { padding: '9px 14px', borderRadius: 10, border: '1px solid var(--border-strong, #D1D5DB)', background: '#fff', color: 'var(--muted, #374151)', fontWeight: 500, fontSize: 'var(--fs-14, 14px)', cursor: 'pointer', fontFamily: 'inherit' };

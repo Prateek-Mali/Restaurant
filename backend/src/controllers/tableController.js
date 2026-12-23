@@ -6,6 +6,7 @@ const { generateTableQR } = require('../utils/generateQR');
 const { resolveTableContext, locationProblem } = require('../utils/tenant');
 const { getIO, kitchenRoom } = require('../config/socket');
 const { WAITER_CALL } = require('../sockets/orderEvents');
+const { fail } = require('../utils/fail');
 
 // GET / PATCH /api/tables/location — the restaurant's spot for the location check (admin).
 // PATCH { lat, lng, radius } to set, { off: true } to turn the check off.
@@ -18,8 +19,8 @@ async function setLocation(req, res) {
   let update;
   if (off === true) update = { geoLat: null, geoLng: null };
   else {
-    if (![lat, lng, radius].every(Number.isFinite) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return res.status(400).json({ success: false, message: 'Bad location' });
-    if (radius < 30 || radius > 1000) return res.status(400).json({ success: false, message: 'Distance must be 30 to 1000 m' });
+    if (![lat, lng, radius].every(Number.isFinite) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return fail(res, 400, 'Bad location');
+    if (radius < 30 || radius > 1000) return fail(res, 400, 'Distance must be 30 to 1000 m');
     update = { geoLat: lat, geoLng: lng, geoRadius: Math.round(radius) };
   }
   const r = await Restaurant.findByIdAndUpdate(req.restaurantId, update, { new: true });
@@ -35,7 +36,7 @@ const CALL_REASONS = { water: 'Water', bill: 'Bill please', help: 'Needs help' }
 async function callWaiter(req, res) {
   const { table, restaurant } = await resolveTableContext(req.params.tableId);
   const wait = 60000 - (Date.now() - (lastCall.get(String(table._id)) || 0));
-  if (wait > 0) return res.status(429).json({ success: false, message: `Waiter already called. You can call again in ${Math.ceil(wait / 1000)} s.` });
+  if (wait > 0) return fail(res, 429, `Waiter already called. You can call again in ${Math.ceil(wait / 1000)} s.`);
   lastCall.set(String(table._id), Date.now());
   const reason = CALL_REASONS[req.body?.reason] || CALL_REASONS.help;
   getIO().to(kitchenRoom(restaurant._id)).emit(WAITER_CALL, { id: `${table._id}-${Date.now()}`, tableNumber: table.tableNumber, area: table.area, reason, at: new Date() });
@@ -55,15 +56,11 @@ const SEATS = [2, 4, 6]; // table types: round, square, long
 async function createTable(req, res) {
   const { tableNumber, seats } = req.body;
 
-  if (!tableNumber) {
-    return res.status(400).json({ success: false, message: 'tableNumber is required' });
-  }
-  if (seats !== undefined && !SEATS.includes(seats)) return res.status(400).json({ success: false, message: 'Table type must be 2, 4 or 6 seats' });
+  if (!tableNumber) return fail(res, 400, 'tableNumber is required');
+  if (seats !== undefined && !SEATS.includes(seats)) return fail(res, 400, 'Table type must be 2, 4 or 6 seats');
 
   const existing = await Table.findOne({ restaurant: req.restaurantId, tableNumber });
-  if (existing) {
-    return res.status(409).json({ success: false, message: 'A table with this number already exists' });
-  }
+  if (existing) return fail(res, 409, 'A table with this number already exists');
 
   const table = await Table.create({ restaurant: req.restaurantId, tableNumber, seats, tableId: uuidv4() });
   await logAction(req, 'table.add', `Added Table ${table.tableNumber}`);
@@ -134,9 +131,7 @@ async function getAllTables(req, res) {
 // which invalidates any previously printed QR (use if one is compromised).
 async function regenerateQR(req, res) {
   const table = await Table.findOne({ _id: req.params.id, restaurant: req.restaurantId });
-  if (!table) {
-    return res.status(404).json({ success: false, message: 'Table not found' });
-  }
+  if (!table) return fail(res, 404, 'Table not found');
 
   table.tableId = uuidv4();
   await table.save();
@@ -147,9 +142,9 @@ async function regenerateQR(req, res) {
 
 // PATCH /api/tables/:id/area — admin-only. Sets the table's area (empty = normal prices).
 async function setArea(req, res) {
-  if (typeof req.body.area !== 'string') return res.status(400).json({ success: false, message: 'area must be text' });
+  if (typeof req.body.area !== 'string') return fail(res, 400, 'area must be text');
   const table = await Table.findOne({ _id: req.params.id, restaurant: req.restaurantId });
-  if (!table) return res.status(404).json({ success: false, message: 'Table not found' });
+  if (!table) return fail(res, 404, 'Table not found');
   const oldArea = table.area;
   table.area = req.body.area;
   await table.save();
@@ -160,9 +155,9 @@ async function setArea(req, res) {
 // PATCH /api/tables/:id/seats { seats: 2 | 4 | 6 } — admin-only. Sets the table's type.
 async function setSeats(req, res) {
   const { seats } = req.body || {};
-  if (!SEATS.includes(seats)) return res.status(400).json({ success: false, message: 'Table type must be 2, 4 or 6 seats' });
+  if (!SEATS.includes(seats)) return fail(res, 400, 'Table type must be 2, 4 or 6 seats');
   const table = await Table.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, { seats }, { new: true });
-  if (!table) return res.status(404).json({ success: false, message: 'Table not found' });
+  if (!table) return fail(res, 404, 'Table not found');
   await logAction(req, 'table.seats', `Table ${table.tableNumber}: ${seats} seats`);
   res.json({ success: true, table: await withFreshQR(table) });
 }
@@ -170,9 +165,7 @@ async function setSeats(req, res) {
 // DELETE /api/tables/:id — admin-only
 async function deleteTable(req, res) {
   const table = await Table.findOneAndDelete({ _id: req.params.id, restaurant: req.restaurantId });
-  if (!table) {
-    return res.status(404).json({ success: false, message: 'Table not found' });
-  }
+  if (!table) return fail(res, 404, 'Table not found');
   await logAction(req, 'table.delete', `Deleted Table ${table.tableNumber}`);
   res.json({ success: true, message: 'Table deleted' });
 }

@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
+import { PlanNotice } from '../admin/PlanNotice';
 import { OfflineOrders } from '../chef/OfflineOrders';
 import tableService from '../../services/tableService';
 import { applyTheme, themeName } from '../../utils/theme';
@@ -22,6 +23,7 @@ const ICONS = {
   outlets: 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6',
   reports: 'M3 3v18h18M8 17v-5M13 17V8M18 17v-9',
   activity: 'M22 12h-4l-3 9L9 3l-3 9H2',
+  details: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
 };
 
@@ -44,13 +46,14 @@ const NAV_ITEMS = [
   { to: '/admin/ingredients', label: 'Stock', icon: 'stock' },
   { to: '/admin/reports', label: 'Reports', icon: 'reports' },
   { to: '/admin/activity', label: 'Activity', icon: 'activity' },
+  { to: '/admin/details', label: 'My restaurant', icon: 'details' },
 ];
 
 // Only for an owner with more than one restaurant.
 const OUTLETS = { to: '/admin/outlets', label: 'My outlets', icon: 'outlets' };
 
 // The design's icon for each menu row (New look).
-const NEW_ICON = { floor: 'table', tables: 'qr-code', bookings: 'booking', staff: 'people', activity: 'time', outlets: 'restaurant', logout: 'sign-out' };
+const NEW_ICON = { floor: 'table', tables: 'qr-code', bookings: 'booking', staff: 'people', activity: 'time', outlets: 'restaurant', details: 'note', logout: 'sign-out' };
 
 const initials = (name = '') => { const w = name.split(/\s+/).filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join('') : w[0] || 'R').slice(0, 3).toUpperCase(); };
 
@@ -133,6 +136,7 @@ export function AdminLayout() {
 
       <main className="admin-main" style={{ flex: 1, padding: '44px 48px', boxSizing: 'border-box', minWidth: 0 }}>
         <div style={{ maxWidth: 1280, margin: '0 auto' }}>
+          <PlanNotice />
           <OfflineOrders style={{ margin: '0 0 18px' }} />
           <Outlet />
         </div>

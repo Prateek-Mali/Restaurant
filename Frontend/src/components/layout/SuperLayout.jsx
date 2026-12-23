@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { to: '/super', label: 'Restaurants', end: true, icon: 'restaurant' },
   { to: '/super/earnings', label: 'Earnings', icon: 'money' },
   { to: '/super/errors', label: 'Errors', icon: 'problem' },
+  { to: '/super/settings', label: 'Plans & settings', icon: 'payments' },
   { to: '/super/account', label: 'My account', icon: 'person' },
 ];
 

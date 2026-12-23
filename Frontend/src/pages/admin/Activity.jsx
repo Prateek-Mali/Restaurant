@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import reportService from '../../services/reportService';
 import { useIsNew } from '../../hooks/useLook';
+import { Problem } from '../../components/Problem';
 import { ActivityTmc } from './ActivityTmc';
 
 // Staff action log: who cancelled, gave a discount, changed a price or stock, and when.
@@ -26,15 +27,20 @@ export function Activity() {
   const [who, setWho] = useState('');
   const [q, setQ] = useState('');
 
-  useEffect(() => {
-    reportService.getActivity().then(setLogs).catch(() => setLogs([]));
-  }, []);
+  const [failed, setFailed] = useState(false);
+
+  function load() {
+    setFailed(false);
+    reportService.getActivity().then(setLogs).catch(() => setFailed(true));
+  }
+  useEffect(load, []);
 
   const people = [...new Set((logs || []).map((l) => l.name).filter(Boolean))];
   const shown = (logs || []).filter(
     (l) => (!kind || l.action.split('.')[0] === kind) && (!who || l.name === who) && (!q || `${l.details} ${l.name}`.toLowerCase().includes(q.toLowerCase()))
   );
 
+  if (failed) return <Problem onRetry={load}>Could not load the activity list. Check the internet and try again.</Problem>;
   if (isNew) return <ActivityTmc {...{ logs, shown, people, kind, setKind, who, setWho, q, setQ }} kinds={KINDS} />;
 
   return (

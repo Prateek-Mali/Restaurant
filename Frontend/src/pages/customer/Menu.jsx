@@ -18,13 +18,15 @@ import { getBestLocation } from '../../utils/location';
 import { useIsNew } from '../../hooks/useLook';
 import { MenuList, MenuLoading } from '../../components/tmc/MenuList';
 import { D, bare, CallWaiterButton, BrowseButton, BrowseRow, Sheet, WaiterChoices, VegMarkNew } from '../../components/tmc/Customer';
+import { Problem } from '../../components/Problem';
+import { apiMessage, wrongLink } from '../../utils/apiMessage';
 
 export function Menu() {
   const { tableId } = useParams();
   const navigate = useNavigate();
   const { lineList, totalQuantity, subtotal, addItem, incItem, decItem, clearCart } = useCart();
   const { hasActiveOrder, latestStatus, total } = useActiveOrder(tableId);
-  const { taxonomy, loading: taxonomyLoading } = useMenuTaxonomy();
+  const { taxonomy, loading: taxonomyLoading, failed: taxonomyFailed, reload: reloadTaxonomy } = useMenuTaxonomy(tableId);
   const { user } = useAuth();
   const isNew = useIsNew();
   const [browsing, setBrowsing] = useState(false); // New look: Browse sheet open
@@ -36,6 +38,7 @@ export function Menu() {
   const [selection, setSelection] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [failed, setFailed] = useState(false); // did not load: "Try again" can help
   const [search, setSearch] = useState('');
   const [picking, setPicking] = useState(null); // dish whose size/add-on sheet is open
   const [vegOnly, setVegOnly] = useState(false);
@@ -59,22 +62,26 @@ export function Menu() {
     }
   }, [tableId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
+  function loadMenu() {
+    setLoading(true);
+    setFailed(false);
     Promise.all([tableService.resolveTable(tableId), menuService.getMenu(tableId)])
       .then(([tableData, menuItems]) => {
         setTable(tableData);
         applyTheme(tableData.theme);
         setItems(menuItems);
       })
-      .catch((err) =>
+      .catch((err) => {
+        if (!wrongLink(err)) return setFailed(true);
         setError(
           err.response?.data?.code === 'RESTAURANT_UNAVAILABLE'
             ? 'Online ordering is not available at this restaurant right now. Please ask staff to take your order.'
             : 'This table QR code is not valid. Please ask staff for help.'
-        )
-      )
+        );
+      })
       .finally(() => setLoading(false));
-  }, [tableId]);
+  }
+  useEffect(loadMenu, [tableId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Location check is ON: look at the phone's spot as soon as the menu opens, so a
   // far-away customer is told now, not after filling the cart. The server checks again on order.
@@ -105,7 +112,7 @@ export function Menu() {
       await tableService.callWaiter(tableId, reason);
       setCallMsg(isNew ? 'Done. A waiter is coming to your table.' : 'Waiter called 👍 Someone is coming.');
     } catch (err) {
-      setCallMsg(err.response?.data?.message || 'Could not call the waiter. Please wave to the staff.');
+      setCallMsg(apiMessage(err, 'Could not call the waiter. Please wave to the staff.'));
     }
     setTimeout(() => setCallMsg(''), 5000);
   }
@@ -119,7 +126,19 @@ export function Menu() {
     setSelection({ section: firstSection, group: firstGroup, subgroup: null });
   }, [taxonomy, selection]);
 
-  if (loading || taxonomyLoading || !selection) {
+  if (!loading && !taxonomyLoading && !error && (failed || taxonomyFailed)) {
+    const retry = () => {
+      if (failed) loadMenu();
+      reloadTaxonomy();
+    };
+    return (
+      <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', padding: 24, boxSizing: 'border-box' }}>
+        <Problem onRetry={retry}>Could not load the menu. Check the internet and try again, or ask a waiter.</Problem>
+      </div>
+    );
+  }
+
+  if (loading || taxonomyLoading || (!selection && !error)) {
     if (isNew) return <MenuLoading />;
     return <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', padding: 24, fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--muted, #6B6259)' }}>Loading menu…</div>;
   }
