@@ -139,3 +139,16 @@ export function timeAgo(date) {
 
 export const dateInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
 export const dateText = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'No expiry');
+
+// Last part of a pop-up form: the error, then Cancel and the main button.
+export function FormEnd({ error, onCancel, children, disabled }) {
+  return (
+    <>
+      <ErrorText>{error}</ErrorText>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <Btn onClick={onCancel}>Cancel</Btn>
+        <Btn kind="primary" type="submit" disabled={disabled}>{children}</Btn>
+      </div>
+    </>
+  );
+}

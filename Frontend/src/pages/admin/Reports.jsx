@@ -27,6 +27,7 @@ const MODES = ['cash', 'upi', 'card', 'online'];
 const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, padding: 20 };
 const title = { fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 600, fontSize: 'var(--fs-15, 15px)', color: 'var(--text, #1F2937)', marginBottom: 12 };
 const row = { display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--soft, #F3F4F6)', fontSize: 'var(--fs-13-5, 13.5px)', color: 'var(--text, #1F2937)' };
+const muted = { color: 'var(--muted, #6B7280)' };
 const input = { padding: '8px 10px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 'var(--fs-13-5, 13.5px)', background: '#FFFFFF' };
 
 // Both days in full, as the start and end times the server expects.
@@ -49,46 +50,45 @@ export const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 
 // Totals used by the Reports page and the Excel file. Cancelled orders must already be removed.
 // plateCost (from loadPlateCost) adds raw cost and profit; profit = sales without GST − raw cost.
 export function summarize(list, plateCost = {}) {
-  const amt = (o) => o.totalAmount - (o.discount || 0); // what the customer really paid
-  const sales = list.reduce((s, o) => s + amt(o), 0);
+  const sales = list.reduce((s, o) => s + paidFor(o), 0);
   const discounts = list.reduce((s, o) => s + (o.discount || 0), 0);
   let rawCost = 0;
-  const paid = list.filter((o) => o.status === 'paid').reduce((s, o) => s + amt(o), 0);
-  const gst = sales - sales / 1.05; // menu prices include 5% GST
+  const paid = list.filter((o) => o.status === 'paid').reduce((s, o) => s + paidFor(o), 0);
+  const gst = sales - net(sales);
   const byDay = {};
   const byDish = {};
   const byTable = {};
   const byPay = {}; // "day|who settled" → ₹ per payment type
   const bills = new Set();
-  let billed = 0;
   list.forEach((o) => {
     const d = day(new Date(o.createdAt));
+    const amount = paidFor(o);
     if (o.status === 'paid') {
       const k = `${d}|${o.settledByName || (o.payMode === 'online' ? 'Online payment' : 'Not recorded')}`;
-      byPay[k] = byPay[k] || { cash: 0, upi: 0, card: 0, online: 0, other: 0, total: 0 };
-      byPay[k][MODES.includes(o.payMode) ? o.payMode : 'other'] += amt(o);
-      byPay[k].total += amt(o);
+      const pay = (byPay[k] ||= { cash: 0, upi: 0, card: 0, online: 0, other: 0, total: 0 });
+      pay[MODES.includes(o.payMode) ? o.payMode : 'other'] += amount;
+      pay.total += amount;
       if (o.billNo) bills.add(o.billNo);
-      billed += amt(o);
     }
-    byDay[d] = byDay[d] || { orders: 0, amount: 0, cost: 0 };
-    byDay[d].orders += 1;
-    byDay[d].amount += amt(o);
-    const t = o.table?.tableNumber ?? '—';
-    byTable[t] = byTable[t] || { orders: 0, amount: 0 };
-    byTable[t].orders += 1;
-    byTable[t].amount += amt(o);
+    const onDay = (byDay[d] ||= { orders: 0, amount: 0, cost: 0 });
+    onDay.orders += 1;
+    onDay.amount += amount;
+    const atTable = (byTable[o.table?.tableNumber ?? '—'] ||= { orders: 0, amount: 0 });
+    atTable.orders += 1;
+    atTable.amount += amount;
     o.items.forEach((i) => {
-      const c = (plateCost[i.menuItem] || 0) * (i.portion ?? 1) * i.quantity; // Half plate = half the recipe
+      const c = plateCostOf(i, plateCost);
       rawCost += c;
-      byDay[d].cost += c;
-      byDish[i.name] = byDish[i.name] || { qty: 0, amount: 0, cost: 0 };
-      byDish[i.name].qty += i.quantity;
-      byDish[i.name].amount += i.price * i.quantity;
-      byDish[i.name].cost += c;
+      onDay.cost += c;
+      const dish = (byDish[i.name] ||= { qty: 0, amount: 0, cost: 0 });
+      dish.qty += i.quantity;
+      dish.amount += i.price * i.quantity;
+      dish.cost += c;
     });
   });
   Object.values(byDish).forEach((v) => (v.profit = net(v.amount) - v.cost));
+  const newest = (a, b) => b[0].localeCompare(a[0]);
+  const biggest = (a, b) => b[1].amount - a[1].amount;
   return {
     sales,
     discounts,
@@ -96,19 +96,19 @@ export function summarize(list, plateCost = {}) {
     gst,
     rawCost,
     profit: net(sales) - rawCost,
-    days: Object.entries(byDay).sort((a, b) => b[0].localeCompare(a[0])),
-    dishes: Object.entries(byDish).sort((a, b) => b[1].amount - a[1].amount),
-    tables: Object.entries(byTable).sort((a, b) => b[1].amount - a[1].amount),
-    pays: Object.entries(byPay).sort((a, b) => b[0].localeCompare(a[0])),
+    days: Object.entries(byDay).sort(newest),
+    dishes: Object.entries(byDish).sort(biggest),
+    tables: Object.entries(byTable).sort(biggest),
+    pays: Object.entries(byPay).sort(newest),
     // GST for filing: paid bills only. Prices include 5% GST (CGST 2.5% + SGST 2.5%), SAC 996331.
     // ponytail: dated by order time, not payment time; a bill paid after midnight on the last day can shift months.
     filing: {
       invoices: bills.size,
       first: bills.size ? Math.min(...bills) : null,
       last: bills.size ? Math.max(...bills) : null,
-      value: billed,
-      taxable: billed / 1.05,
-      halfTax: (billed - billed / 1.05) / 2,
+      value: paid,
+      taxable: net(paid),
+      halfTax: (paid - net(paid)) / 2,
     },
   };
 }
@@ -206,7 +206,7 @@ function OldReports() {
     setOrders(null);
     // ponytail: totals worked out in the browser; move to a server sum if a range has many thousands of orders.
     orderService
-      .getAllOrders({ startDate: new Date(`${from}T00:00:00`).toISOString(), endDate: new Date(`${to}T23:59:59.999`).toISOString() })
+      .getAllOrders(isoRange(from, to))
       .then((all) => setOrders(all.filter((o) => o.status !== 'cancelled')))
       .catch(() => setOrders([]));
   }, [from, to]);
@@ -223,8 +223,11 @@ function OldReports() {
       setMail('Could not send');
     }
   }
-  const shownDishes = [...dishes].sort((a, b) => (sortBy === 'cost' ? pct(b[1].cost, net(b[1].amount)) - pct(a[1].cost, net(a[1].amount)) : b[1][sortBy] - a[1][sortBy]));
+  const rank = ([, v]) => (sortBy === 'cost' ? pct(v.cost, net(v.amount)) : v[sortBy]);
+  const shownDishes = [...dishes].sort((a, b) => rank(b) - rank(a));
 
+  const orderCount = (n) => `${n} order${n === 1 ? '' : 's'}`;
+  const none = <div style={{ ...muted, fontSize: 'var(--fs-13, 13px)' }}>No orders in these dates</div>;
   const cards = [
     { label: 'Total sales', value: formatCurrency(sales) },
     { label: 'Orders', value: String(list.length) },
@@ -280,9 +283,7 @@ function OldReports() {
       ) : (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 16, marginBottom: 20 }}>
-            {cards.map((c) => (
-              <StatCard key={c.label} {...c} />
-            ))}
+            {cards.map((c) => <StatCard key={c.label} {...c} />)}
           </div>
 
           <ReportCharts sales={sales} gst={gst} rawCost={rawCost} profit={profit} days={days} dishes={dishes} />
@@ -290,11 +291,11 @@ function OldReports() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
             <div style={card}>
               <div style={title}>Day by day</div>
-              {days.length === 0 && <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>No orders in these dates</div>}
+              {!days.length && none}
               {days.map(([d, v]) => (
                 <div key={d} style={row}>
                   <span>{new Date(`${d}T00:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-                  <span style={{ color: 'var(--muted, #6B7280)' }}>{v.orders} order{v.orders === 1 ? '' : 's'}</span>
+                  <span style={muted}>{orderCount(v.orders)}</span>
                   <b>{formatCurrency(v.amount)}</b>
                 </div>
               ))}
@@ -309,13 +310,13 @@ function OldReports() {
                   <option value="cost">Highest food cost %</option>
                 </select>
               </div>
-              {dishes.length === 0 && <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>No orders in these dates</div>}
+              {!dishes.length && none}
               {shownDishes.map(([name, v]) => {
                 const cp = pct(v.cost, net(v.amount));
                 return (
                   <div key={name} style={{ ...row, flexWrap: 'wrap' }}>
                     <span style={{ flex: 1 }}>{name}</span>
-                    <span style={{ color: 'var(--muted, #6B7280)' }}>{v.qty} sold</span>
+                    <span style={muted}>{v.qty} sold</span>
                     <b>{formatCurrency(v.amount)}</b>
                     <div style={{ width: '100%', fontSize: 'var(--fs-12, 12px)', color: 'var(--muted, #6B7280)' }}>
                       {v.cost ? (
@@ -374,11 +375,11 @@ function OldReports() {
 
             <div style={card}>
               <div style={title}>Table-wise sales</div>
-              {tables.length === 0 && <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>No orders in these dates</div>}
+              {!tables.length && none}
               {tables.map(([t, v]) => (
                 <div key={t} style={row}>
                   <span>Table {t}</span>
-                  <span style={{ color: 'var(--muted, #6B7280)' }}>{v.orders} order{v.orders === 1 ? '' : 's'}</span>
+                  <span style={muted}>{orderCount(v.orders)}</span>
                   <b>{formatCurrency(v.amount)}</b>
                 </div>
               ))}

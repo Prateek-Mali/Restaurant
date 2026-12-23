@@ -1,19 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import superService from '../../services/superService';
-import { Btn, C, Card, ErrorText, Field, Modal, PageTitle, StatusBadge, apiMessage, dateText, rupees, timeAgo } from './ui';
+import { Btn, C, Card, ErrorText, Field, FormEnd, Modal, PageTitle, StatusBadge, apiMessage, dateText, rupees, timeAgo } from './ui';
 
-const EMPTY = {
-  name: '',
-  city: '',
-  ownerName: '',
-  ownerPhone: '',
-  ownerEmail: '',
-  paidUntil: '',
-  adminName: '',
-  adminEmail: '',
-  adminPassword: '',
-};
+const EMPTY = { name: '', city: '', ownerName: '', ownerPhone: '', ownerEmail: '', paidUntil: '', adminName: '', adminEmail: '', adminPassword: '' };
 
 export function Restaurants() {
   const navigate = useNavigate();
@@ -153,14 +143,11 @@ function AddRestaurant({ onClose, onCreated }) {
     setSaving(true);
     setError('');
     try {
+      const { adminName, adminEmail, adminPassword, ...details } = form;
       const restaurant = await superService.createRestaurant({
-        name: form.name,
-        city: form.city,
-        ownerName: form.ownerName,
-        ownerPhone: form.ownerPhone,
-        ownerEmail: form.ownerEmail,
+        ...details,
         paidUntil: form.paidUntil || null,
-        admin: { name: form.adminName || form.ownerName || 'Owner', email: form.adminEmail, password: form.adminPassword },
+        admin: { name: adminName || form.ownerName || 'Owner', email: adminEmail, password: adminPassword },
       });
       onCreated(restaurant);
     } catch (err) {
@@ -191,11 +178,7 @@ function AddRestaurant({ onClose, onCreated }) {
           <Field label="Password" type="text" value={form.adminPassword} onChange={set('adminPassword')} required minLength={6} hint="Share this with the owner" />
         </div>
 
-        <ErrorText>{error}</ErrorText>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <Btn onClick={onClose}>Cancel</Btn>
-          <Btn kind="primary" type="submit" disabled={saving}>{saving ? 'Creating…' : 'Create restaurant'}</Btn>
-        </div>
+        <FormEnd error={error} onCancel={onClose} disabled={saving}>{saving ? 'Creating…' : 'Create restaurant'}</FormEnd>
       </form>
     </Modal>
   );
