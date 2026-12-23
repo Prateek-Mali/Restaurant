@@ -1,5 +1,6 @@
 import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
 import { useEffect, useRef, useState } from 'react';
+import { Problem } from '../../components/Problem';
 import { ServerNote } from '../../components/chef/ServerNote';
 import { useLocation, useNavigate } from 'react-router-dom';
 import tableService from '../../services/tableService';
@@ -65,6 +66,7 @@ export function TakeOrder() {
   const [details, setDetails] = useState(false); // new look: the bar at the bottom first, the orders after "See orders"
   const [, tick] = useState(0);
   const [offline, setOffline] = useState(false);
+  const [noBookings, setNoBookings] = useState(false);
   const openOrder = (t) => navigate(isNew ? `${inAdmin ? '/admin/floor' : '/chef/tables'}/${t.tableId}` : `/menu/${t.tableId}`);
   const close = () => {
     setView(null);
@@ -82,6 +84,18 @@ export function TakeOrder() {
     } catch {
       setOffline(true); // keep the last picture, but say it may be old
     }
+  }
+
+  function loadBookings() {
+    setNoBookings(false);
+    reservationService
+      .getForDay(new Date().toLocaleDateString('en-CA'))
+      .then((list) => {
+        const next = {};
+        list.filter((r) => r.status === 'booked' && r.table && new Date(r.at) > Date.now() - 30 * 60000).forEach((r) => (next[r.table._id] ||= r));
+        setBooked(next);
+      })
+      .catch(() => setNoBookings(true));
   }
 
   // Keep every area's menu on this phone, so orders can be taken when the internet goes.
@@ -114,14 +128,7 @@ export function TakeOrder() {
         });
     loadTables();
     loadTabs();
-    reservationService
-      .getForDay(new Date().toLocaleDateString('en-CA'))
-      .then((list) => {
-        const next = {};
-        list.filter((r) => r.status === 'booked' && r.table && new Date(r.at) > Date.now() - 30 * 60000).forEach((r) => (next[r.table._id] ||= r));
-        setBooked(next);
-      })
-      .catch(() => {});
+    loadBookings();
     const t = setInterval(() => {
       loadTables();
       loadTabs();
@@ -196,6 +203,7 @@ export function TakeOrder() {
       </div>
 
       <ServerNote show={offline} />
+      {noBookings && !offline && <Problem onRetry={loadBookings}>Could not load today&apos;s bookings, so reserved tables are not marked.</Problem>}
       {!tables ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>Loading tables…</div>
       ) : tables.length === 0 ? (

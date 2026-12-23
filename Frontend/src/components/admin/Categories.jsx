@@ -35,7 +35,7 @@ export function Categories({ items, onClose }) {
   return (
     <Modal title="Food categories" onClose={onClose} width={560}>
       {problem}
-      {!taxonomy && (first.loading ? <div style={{ color: C.muted }}>Loading…</div> : <Problem>Could not load the categories. Close this and try again.</Problem>)}
+      {!taxonomy && (first.loading ? <div style={{ color: C.muted }}>Loading…</div> : <Problem onRetry={first.reload}>Could not load the categories.</Problem>)}
       {taxonomy && (
         <>
           <form onSubmit={add} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>

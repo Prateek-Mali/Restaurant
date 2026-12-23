@@ -4,6 +4,7 @@ import { D, VegMarkNew } from '../../components/tmc/Customer';
 import { IconButton, StaffButton, Switch } from '../../components/tmc/Staff';
 import { Empty, IconInput, PageHead, Pill, RED, Segments, Table, col, line, page, plainInput, small, td } from '../../components/tmc/Admin';
 import { thumb } from '../../components/customer/MenuItemCard';
+import { Problem } from '../../components/Problem';
 import { useMenuTaxonomy, getSections } from '../../hooks/useMenuTaxonomy';
 import { formatCurrency } from '../../utils/formatCurrency';
 
@@ -19,7 +20,7 @@ export function DishPhoto({ url, width = 44, height = 48, radius = 9 }) {
 
 // Menu items screen of the 2nd design. ManageMenu.jsx holds the data and the saving.
 export function MenuTmc({ items, loading, busy, onAdd, onCategories, onEdit, onToggle, onDelete }) {
-  const { taxonomy } = useMenuTaxonomy();
+  const { taxonomy, failed, reload } = useMenuTaxonomy();
   const [section, setSection] = useState('');
   const [q, setQ] = useState('');
   const find = q.trim().toLowerCase();
@@ -32,6 +33,7 @@ export function MenuTmc({ items, loading, busy, onAdd, onCategories, onEdit, onT
         <StaffButton icon="add" onClick={onAdd}>Add menu item</StaffButton>
       </PageHead>
 
+      {failed && <Problem onRetry={reload}>Could not load the categories.</Problem>}
       <div style={{ ...line, gap: 12 }}>
         <Segments options={[['', 'All', 'menu'], ...getSections(taxonomy).map((s) => [s.key, s.label, SECTION_ICON[s.key]])]} value={section} onChange={setSection} />
         <IconInput icon="search" style={{ flex: '1 1 220px', minHeight: 50 }}>

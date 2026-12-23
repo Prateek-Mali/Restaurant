@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import orderService from '../../services/orderService';
 import { playNewOrderChime } from '../../utils/playNotificationSound';
 import { useIsNew } from '../../hooks/useLook';
+import { ServerNote } from '../../components/chef/ServerNote';
 import { TokenTile } from '../../components/tmc/Staff';
 
 // Pickup token board for a TV at the counter: takeaway orders being made, and ready ones.
 // ponytail: asks the server every 5 s instead of a live socket; plenty for a pickup board.
 export function TokenScreen() {
   const [orders, setOrders] = useState([]);
+  const [offline, setOffline] = useState(false);
   const readySeen = useRef(null);
   const isNew = useIsNew();
 
@@ -21,8 +23,9 @@ export function TokenScreen() {
         if (readySeen.current && ready.some((id) => !readySeen.current.has(id))) playNewOrderChime();
         readySeen.current = new Set(ready);
         setOrders(all);
+        setOffline(false);
       } catch {
-        /* keep showing the last list */
+        if (!stop) setOffline(true); // keep showing the last list
       }
     }
     load();
@@ -33,6 +36,7 @@ export function TokenScreen() {
     };
   }, []);
 
+  const note = <div style={{ position: 'fixed', left: 24, right: 24, bottom: 8 }}><ServerNote show={offline} /></div>;
   const ready = orders.filter((o) => o.status === 'ready');
   const making = orders.filter((o) => o.status !== 'ready');
 
@@ -51,6 +55,7 @@ export function TokenScreen() {
         {ncol('Preparing', making, false)}
         <div style={{ width: 2, background: 'var(--side-line, #35332D)' }} />
         {ncol('Ready to collect', ready, true)}
+        {note}
       </div>
     );
   }
@@ -74,6 +79,7 @@ export function TokenScreen() {
       {col('Preparing', making, '#F5C26B')}
       <div style={{ width: 2, background: '#2A2A2A' }} />
       {col('Ready to collect', ready, '#4ADE80')}
+      {note}
     </div>
   );
 }

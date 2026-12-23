@@ -1,10 +1,11 @@
 import { useMenuTaxonomy, getSections, getGroups, getSubgroups, needsSubgroup } from '../../hooks/useMenuTaxonomy';
+import { Problem } from '../Problem';
 import { PhotoPicker, isUploaded } from './PhotoPicker';
 import { Drawer, Field, OnOff, inputStyle } from './Classic';
 
 // Section → group → cuisine choices for the dish form (used by both looks).
 export function useCategory(form, onChange) {
-  const { taxonomy, loading } = useMenuTaxonomy();
+  const { taxonomy, loading, failed, reload } = useMenuTaxonomy();
 
   const sections = getSections(taxonomy);
   const groups = getGroups(taxonomy, form.section);
@@ -24,7 +25,8 @@ export function useCategory(form, onChange) {
     onChange({ ...form, group, subgroup: firstSub });
   }
 
-  return { taxonomy, loading, sections, groups, subgroups, showSubgroup, changeSection, changeGroup };
+  const problem = failed && <Problem onRetry={reload}>Could not load the categories.</Problem>;
+  return { taxonomy, loading, problem, sections, groups, subgroups, showSubgroup, changeSection, changeGroup };
 }
 
 const note = { fontSize: 'var(--fs-11-5, 11.5px)', color: 'var(--muted, #6B7280)', marginTop: 4 };
@@ -33,7 +35,7 @@ const removeX = { cursor: 'pointer', color: 'var(--accent-dark, #B91C1C)', fontW
 const divider = <div style={{ height: 1, background: 'var(--border, #E5E7EB)', margin: '4px 0' }} />;
 
 export function MenuItemForm({ mode, form, ingredients, onChange, onUploading, ...drawer }) {
-  const { taxonomy, loading, sections, groups, subgroups, showSubgroup, changeSection, changeGroup } = useCategory(form, onChange);
+  const { taxonomy, loading, problem, sections, groups, subgroups, showSubgroup, changeSection, changeGroup } = useCategory(form, onChange);
   const put = (k) => (v) => onChange({ ...form, [k]: v });
   const set = (k) => (e) => put(k)(e.target.value);
   const setRow = (idx, patch) => put('recipe')(form.recipe.map((x, j) => (j === idx ? { ...x, ...patch } : x)));
@@ -104,7 +106,7 @@ export function MenuItemForm({ mode, form, ingredients, onChange, onUploading, .
       {divider}
       {loading ? (
         <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>Loading categories…</div>
-      ) : (
+      ) : problem || (
         <>
           {select('Section', form.section, changeSection, sections)}
           {select('Group', form.group, changeGroup, groups)}

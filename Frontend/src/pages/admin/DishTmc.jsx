@@ -76,7 +76,8 @@ export function DishTmc({ mode, form, ingredients, onChange, onCancel, onSave, o
                   ))}
                 </div>
               </div>
-              {!cat.loading && (
+              {cat.problem}
+              {!cat.loading && !cat.problem && (
                 <>
                   {select('Section', form.section, cat.changeSection, cat.sections)}
                   {select('Group', form.group, cat.changeGroup, cat.groups)}
