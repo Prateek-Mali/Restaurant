@@ -8,6 +8,7 @@ import orderService from '../../services/orderService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
 import { BillPrint } from '../../components/BillPrint';
+import { SendBill } from '../../components/SendBill';
 import tableService from '../../services/tableService';
 import { useIsNew } from '../../hooks/useLook';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
@@ -188,6 +189,7 @@ export function Payments() {
       <style>{'@media print { body * { visibility: hidden; } .bill-print, .bill-print * { visibility: visible; } .bill-print { position: absolute; left: 0; top: 0; width: 80mm; } }'}</style>
       <div style={{ background: '#fff', borderRadius: isNew ? 18 : 16, padding: 20, width: 340, maxHeight: '90vh', overflowY: 'auto' }}>
         <div className="bill-print"><BillPrint bill={bill} /></div>
+        <SendBill bill={bill} />
         <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
           {isNew ? (
             <>
