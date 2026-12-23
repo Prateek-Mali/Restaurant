@@ -27,6 +27,11 @@ const restaurantSchema = new mongoose.Schema(
     geoRadius: { type: Number, default: 100, min: 30, max: 1000 },
     // Parts of the room drawn on the floor plan. Not set = shown.
     floorPlan: { wash: Boolean, counter: Boolean, kitchen: Boolean },
+    // Shown on the public website. Hours are India time, e.g. 11:00 to 23:00; a closing time
+    // before the opening time means after midnight. Not set = not shown, and any booking time is fine.
+    phone: { type: String, trim: true, default: null, match: [/^\+?[\d\s-]{8,16}$/, 'Public phone looks wrong (8 to 16 digits)'] },
+    openAt: { type: String, default: null, match: [/^([01]\d|2[0-3]):[0-5]\d$/, 'Opening time looks wrong'] },
+    closeAt: { type: String, default: null, match: [/^([01]\d|2[0-3]):[0-5]\d$/, 'Closing time looks wrong'] },
     // Printed on the customer's bill. GSTIN set = bill shows the GST breakup.
     address: { type: String, trim: true, default: null },
     gstin: { type: String, trim: true, uppercase: true, default: null, match: [/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'GSTIN looks wrong (15 characters, e.g. 08ABCDE1234F1Z5)'] },

@@ -6,7 +6,7 @@ import { Key, Room } from '../../components/site/Room';
 import { SitePage } from '../../components/site/SitePage';
 import { Problem } from '../../components/Problem';
 import { apiMessage, wrongLink } from '../../utils/apiMessage';
-import { clock, dayIn, moment, niceDay, people } from '../../utils/bookingTime';
+import { clock, dayIn, isOpen, moment, niceDay, people } from '../../utils/bookingTime';
 import { place } from '../../utils/floorPlan';
 
 const HOURS = Array.from({ length: 48 }, (_, i) => i / 2);
@@ -25,7 +25,7 @@ export function BookTable() {
   useEffect(load, [restaurantId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <SitePage name={info?.name}>
+    <SitePage id={info?.name && restaurantId} name={info?.name}>
       <section className="page band">
         <div className="wrap">
           <h1>Book a table</h1>
@@ -33,17 +33,19 @@ export function BookTable() {
             : info.failed ? <Problem onRetry={load} style={{ marginTop: 32 }}>Could not open the booking page. Check the internet and try again, or call the restaurant.</Problem>
             : info.missing ? <p className="lead">This booking page is not available.</p>
             : !info.on ? <p className="lead">Online booking is not available right now. Please call the restaurant.</p>
-            : <BookForm restaurantId={restaurantId} />}
+            : <BookForm restaurantId={restaurantId} info={info} />}
         </div>
       </section>
-      {info?.name && <Contact restaurantId={restaurantId} name={info.name} address={info.address} />}
+      {info?.name && <Contact restaurantId={restaurantId} info={info} />}
     </SitePage>
   );
 }
 
-function BookForm({ restaurantId }) {
+function BookForm({ restaurantId, info }) {
   const navigate = useNavigate();
-  const [f, setF] = useState(() => ({ day: dayIn(late(moment(dayIn(0), 20)) ? 1 : 0), hour: 20, people: 2, name: '', phone: '', note: '' }));
+  const hours = HOURS.filter((h) => isOpen(info, h));
+  const first = hours.includes(20) || !hours.length ? 20 : hours[0];
+  const [f, setF] = useState(() => ({ day: dayIn(late(moment(dayIn(0), first)) ? 1 : 0), hour: first, people: 2, name: '', phone: '', note: '' }));
   const [plan, setPlan] = useState(null); // { room, tables, key: the day and hour it is for }
   const [failed, setFailed] = useState(false);
   const [again, setAgain] = useState(0); // +1 = load the plan again
@@ -113,7 +115,7 @@ function BookForm({ restaurantId }) {
       <div className="sheet when">
         <div className="pair">
           <label>Day<input className="tmc-own" type="date" min={dayIn(0)} max={dayIn(60)} value={f.day} onChange={set('day')} /></label>
-          <label>Time<select value={f.hour} onChange={set('hour')}>{HOURS.map((h) => <option key={h} value={h} disabled={!!f.day && late(moment(f.day, h))}>{clock(moment(dayIn(0), h))}</option>)}</select></label>
+          <label>Time<select value={f.hour} onChange={set('hour')}>{hours.map((h) => <option key={h} value={h} disabled={!!f.day && late(moment(f.day, h))}>{clock(moment(dayIn(0), h))}</option>)}</select></label>
         </div>
         <label>How many people<select value={f.people} onChange={set('people')}>{Array.from({ length: 50 }, (_, i) => <option key={i} value={i + 1}>{people(i + 1)}</option>)}</select></label>
       </div>

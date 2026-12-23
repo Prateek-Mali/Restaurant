@@ -7,6 +7,8 @@ const getTaxonomy = (tableId) => api.get('/menu/taxonomy', { params: { tableId }
 const saveCategory = (payload) => api.put('/menu/categories', payload).then((r) => r.data.taxonomy);
 const deleteCategory = (section, key) => api.delete(`/menu/categories/${section}/${key}`).then((r) => r.data.taxonomy);
 const getMenu = (tableId) => api.get('/menu', { params: { tableId } }).then((r) => r.data.items);
+// The public website: { sections, dishes }
+const getPublicMenu = (restaurantId) => api.get(`/menu/public/${restaurantId}`).then(({ data: { sections, dishes } }) => ({ sections, dishes }));
 const getAllMenuItems = () => api.get('/menu/all').then((r) => r.data.items);
 const createMenuItem = (payload) => api.post('/menu', payload).then((r) => r.data.item);
 const updateMenuItem = (id, payload) => api.put(`/menu/${id}`, payload).then((r) => r.data.item);
@@ -18,6 +20,7 @@ export default {
   saveCategory,
   deleteCategory,
   getMenu,
+  getPublicMenu,
   getAllMenuItems,
   createMenuItem,
   updateMenuItem,

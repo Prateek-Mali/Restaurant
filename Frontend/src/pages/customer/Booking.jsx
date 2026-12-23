@@ -58,7 +58,7 @@ export function Booking() {
   const [title, line] = TITLE[status] || [];
 
   return (
-    <SitePage name={data?.restaurant?.name}>
+    <SitePage id={data?.restaurant?.id} name={data?.restaurant?.name}>
       {problem}
       <section className="page band">
         <div className="wrap">

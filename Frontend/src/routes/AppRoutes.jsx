@@ -14,6 +14,8 @@ import { Bookings } from '../pages/chef/Bookings';
 import { TokenScreen } from '../pages/chef/TokenScreen';
 import { BookTable } from '../pages/customer/BookTable';
 import { Booking } from '../pages/customer/Booking';
+import { Home as SiteHome } from '../pages/site/Home';
+import { FullMenu } from '../pages/site/FullMenu';
 import { ResetPassword } from '../pages/chef/ResetPassword';
 import { Dashboard } from '../pages/admin/Dashboard';
 import { ManageMenu } from '../pages/admin/ManageMenu';
@@ -172,6 +174,8 @@ export function AppRoutes() {
 
       <Route path="/menu/:tableId" element={<StaffToPad><Menu /></StaffToPad>} />
       <Route path="/book/:restaurantId" element={<BookTable />} />
+      <Route path="/r/:restaurantId" element={<SiteHome />} />
+      <Route path="/r/:restaurantId/menu" element={<FullMenu />} />
       <Route path="/booking/:code" element={<Booking />} />
       <Route path="/menu/:tableId/cart" element={<StaffToPad><Cart /></StaffToPad>} />
       <Route path="/menu/:tableId/status" element={<OrderStatus />} />

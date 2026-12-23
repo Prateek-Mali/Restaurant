@@ -6,7 +6,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { apiMessage } from '../../utils/apiMessage';
 import { Btn, C, Card, ErrorText, Field, PageTitle, dateText } from '../super/ui';
 
-const FIELDS = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'address', 'gstin', 'fssai', 'upiId', 'logoUrl'];
+const FIELDS = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'address', 'gstin', 'fssai', 'upiId', 'logoUrl', 'phone', 'openAt', 'closeAt'];
 const two = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', columnGap: 12 };
 
 // The owner's own restaurant details: what is printed on the bill, where UPI money goes, the logo.
@@ -83,6 +83,17 @@ export function Details() {
             <PhotoPicker word="logo" value={form.logoUrl} onPick={(url) => put('logoUrl', url)} onBusy={setUploading} />
           </div>
           <Field label="Or paste a logo link" value={isUploaded(form.logoUrl) ? '' : form.logoUrl} onChange={set('logoUrl')} placeholder="https://" />
+          <div style={{ borderTop: `1px solid ${C.line}`, paddingTop: 14, margin: '4px 0 14px' }}>
+            <b style={{ color: C.ink }}>Your website</b>
+            <div style={{ color: C.body, marginTop: 4 }}>
+              Customers see your menu and book a table here: <a href={`/r/${data.id}`} target="_blank" rel="noreferrer" style={{ color: C.ink, fontWeight: 600, overflowWrap: 'anywhere' }}>{`${window.location.origin}/r/${data.id}`}</a>
+            </div>
+          </div>
+          <div style={two}>
+            <Field label="Opens at" type="time" value={form.openAt} onChange={set('openAt')} hint="Every day. Customers can book only in these hours." />
+            <Field label="Closes at" type="time" value={form.closeAt} onChange={set('closeAt')} hint="Empty = hours not shown, any time can be booked" />
+          </div>
+          <Field label="Public phone" type="tel" value={form.phone} onChange={set('phone')} maxLength={16} hint="Everyone can see this number on your website. Empty = not shown" />
           <ErrorText>{error}</ErrorText>
           <Btn kind="primary" type="submit" disabled={state === 'saving' || uploading} style={{ minHeight: 44 }}>{state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved ✓' : 'Save details'}</Btn>
         </form>

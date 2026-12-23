@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import reservationService from '../../services/reservationService';
 import { apiMessage } from '../../utils/apiMessage';
+import { hoursText } from '../../utils/bookingTime';
 
 const EMPTY = { name: '', reach: '', text: '' };
 
 // "Find us, or write to us". Shows only what the restaurant has saved. Messages go to the admin's Activity page.
-export function Contact({ restaurantId, name, address }) {
+export function Contact({ restaurantId, info: { name, address, phone, ...info } }) {
   const [f, setF] = useState(EMPTY);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
@@ -28,14 +29,18 @@ export function Contact({ restaurantId, name, address }) {
     setSending(false);
   }
 
+  const hours = hoursText(info).replace('open every day, ', '');
+  const facts = hours || address || phone;
   return (
     <section className="contact band dark">
       <div className="wrap two">
         <div>
-          <h2>{address ? 'Find us, or write to us' : 'Write to us'}</h2>
-          {address && (
+          <h2>{facts ? 'Find us, or write to us' : 'Write to us'}</h2>
+          {facts && (
             <dl className="facts">
-              <div><dt>Address</dt><dd><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${address}`)}`} target="_blank" rel="noreferrer">{address}</a></dd></div>
+              {hours && <div><dt>Open every day</dt><dd>{hours}</dd></div>}
+              {address && <div><dt>Address</dt><dd><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${address}`)}`} target="_blank" rel="noreferrer">{address}</a></dd></div>}
+              {phone && <div><dt>Phone</dt><dd><a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone}</a></dd></div>}
             </dl>
           )}
         </div>

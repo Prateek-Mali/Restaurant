@@ -4,13 +4,14 @@ const { httpError } = require('../utils/tenant');
 const { logAction } = require('../utils/activity');
 
 // What an owner may change themselves. Status, plan and paid-until stay with the super admin.
-const OWNER_FIELDS = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'address', 'gstin', 'fssai', 'upiId', 'logoUrl'];
-const LABELS = { name: 'name', ownerName: 'owner name', ownerPhone: 'owner phone', ownerEmail: 'owner email', city: 'city', address: 'address', gstin: 'GSTIN', fssai: 'FSSAI', upiId: 'UPI ID', logoUrl: 'logo' };
+const OWNER_FIELDS = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'address', 'gstin', 'fssai', 'upiId', 'logoUrl', 'phone', 'openAt', 'closeAt'];
+const LABELS = { name: 'name', ownerName: 'owner name', ownerPhone: 'owner phone', ownerEmail: 'owner email', city: 'city', address: 'address', gstin: 'GSTIN', fssai: 'FSSAI', upiId: 'UPI ID', logoUrl: 'logo', phone: 'public phone', openAt: 'opening time', closeAt: 'closing time' };
 const DAY = 24 * 60 * 60 * 1000;
 
 function details(r, settings) {
   const daysLeft = r.paidUntil ? Math.ceil((r.paidUntil.getTime() + DAY - Date.now()) / DAY) - 1 : null; // 0 = ends today
   return {
+    id: r._id,
     ...Object.fromEntries(OWNER_FIELDS.map((f) => [f, r[f] || ''])),
     plan: r.plan || '',
     paidUntil: r.paidUntil,
@@ -34,6 +35,7 @@ async function updateMine(req, res) {
   if (sent.some((f) => typeof req.body[f] !== 'string' || req.body[f].length > 300)) throw httpError(400, 'Please type shorter text');
   if (sent.includes('name') && !req.body.name.trim()) throw httpError(400, 'Restaurant name is required');
   for (const f of sent) if ((r[f] || '') !== req.body[f].trim()) r[f] = req.body[f].trim() || null;
+  if (!r.openAt !== !r.closeAt) throw httpError(400, 'Fill both the opening and the closing time, or leave both empty');
   const changed = r.modifiedPaths().filter((f) => LABELS[f]);
   await r.save();
   // The UPI ID decides where customers' money goes, so the log says what it became.

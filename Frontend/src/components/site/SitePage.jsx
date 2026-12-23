@@ -1,10 +1,32 @@
+import { useEffect } from 'react';
+import { Link, NavLink } from 'react-router-dom';
 import '../../styles/site.css';
 
-// Every page of the public website: the bar on top, the page, the footer.
-export function SitePage({ name, children }) {
+// Every page of the public website: the bar on top, the page, the footer. id = the restaurant's; without it there are no links.
+export function SitePage({ id, name = '', children }) {
+  useEffect(() => { window.scrollTo(0, 0); }, []);
+  useEffect(() => {
+    if (!name) return undefined;
+    const before = document.title;
+    document.title = name;
+    return () => { document.title = before; };
+  }, [name]);
+
   return (
     <div className="site full">
-      {name && <header className="top"><div><div className="bar"><span className="mark">{name}</span></div></div></header>}
+      <header className="top"><div>
+        <nav className="bar" aria-label="Main">
+          <span className="mark">{name}</span>
+          {id && (
+            <>
+              <NavLink className="nav" end to={`/r/${id}`}>Home</NavLink>
+              <NavLink className="nav" to={`/r/${id}/menu`}>Menu</NavLink>
+              <NavLink className="nav" to={`/book/${id}`}>Visit</NavLink>
+              <Link className="btn" to={`/book/${id}`}>Book a table</Link>
+            </>
+          )}
+        </nav>
+      </div></header>
       <main>{children}</main>
       <footer><div className="wrap"><p>{name}</p><a href="/chef/login">Staff login</a></div></footer>
     </div>

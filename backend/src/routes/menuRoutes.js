@@ -4,6 +4,7 @@ const {
   saveCategory,
   deleteCategory,
   getMenu,
+  getPublicMenu,
   getAllMenuItems,
   createMenuItem,
   updateMenuItem,
@@ -17,6 +18,7 @@ const router = express.Router();
 // Public — the customer's menu page needs the tree to build its browsing tabs.
 router.get('/taxonomy', optionalAuth, getTaxonomy);
 router.get('/', getMenu);
+router.get('/public/:restaurantId', getPublicMenu);
 
 router.get('/all', protect, restrictTo('admin'), getAllMenuItems);
 router.put('/categories', protect, restrictTo('admin'), saveCategory);

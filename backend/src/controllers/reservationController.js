@@ -9,6 +9,7 @@ const ActivityLog = require('../models/ActivityLog');
 const { logAction } = require('../utils/activity');
 const { startOfIndianDay } = require('../utils/dailySummary');
 const { fail } = require('../utils/fail');
+const { openRestaurant } = require('../utils/tenant');
 const { roomOf, placed } = require('../utils/floorPlan');
 
 const when = (d) => new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -77,19 +78,21 @@ async function setOnline(req, res) {
 }
 
 // ---- Public "Book a table" page (no login) ----
-async function openRestaurant(id) {
-  if (!mongoose.isValidObjectId(id)) return null;
-  const r = await Restaurant.findById(id).select('name address onlineBooking status paidUntil floorPlan');
-  return r && !r.blockReason() ? r : null;
-}
-
 // GET /api/reservations/public/:restaurantId
 async function publicInfo(req, res) {
   const r = await openRestaurant(req.params.restaurantId);
   if (!r) return fail(res, 404, 'Restaurant not found');
   const dishes = await MenuItem.find({ restaurant: r._id, isAvailable: true }).select('name price');
-  res.json({ success: true, name: r.name, address: r.address || '', on: r.onlineBooking === true, prices: Object.fromEntries(dishes.map((d) => [d.name, d.price])) });
+  res.json({ success: true, name: r.name, address: r.address || '', phone: r.phone || '', openAt: r.openAt || '', closeAt: r.closeAt || '', gst: Boolean(r.gstin), qr: r.qrOrdering !== false, on: r.onlineBooking === true, prices: Object.fromEntries(dishes.map((d) => [d.name, d.price])) });
 }
+
+// Is the restaurant open at this moment? No hours saved = always.
+const inHours = (r, at) => {
+  if (!r.openAt || !r.closeAt || r.openAt === r.closeAt) return true;
+  const t = at.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+  return r.openAt < r.closeAt ? t >= r.openAt && t < r.closeAt : t >= r.openAt || t < r.closeAt;
+};
+const time12 = (t) => `${+t.slice(0, 2) % 12 || 12}${t.endsWith(':00') ? '' : t.slice(2)} ${t < '12' ? 'am' : 'pm'}`;
 
 // A booking holds its table for 90 minutes, the length drawn on the Bookings page.
 const HOLD = 90 * 60 * 1000;
@@ -138,6 +141,7 @@ async function takeRequest(req, res) {
   if (typeof at !== 'string' || Number.isNaN(when.getTime())) return fail(res, 400, 'Pick a date and time');
   if (when < Date.now() + 30 * 60 * 1000) return fail(res, 400, 'Pick a time at least 30 minutes from now');
   if (when > Date.now() + 60 * DAY) return fail(res, 400, 'You can book up to 60 days ahead');
+  if (!inHours(r, when)) return fail(res, 400, `We are open ${time12(r.openAt)} to ${time12(r.closeAt)}. Pick a time in those hours.`);
 
   const now = Date.now();
   const mine = lastHour(recent, req.ip);
