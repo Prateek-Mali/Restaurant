@@ -5,6 +5,7 @@ import ingredientService from '../../services/ingredientService';
 import reportService from '../../services/reportService';
 import { StatCard } from '../../components/admin/StatCard';
 import { ReportCharts } from '../../components/admin/ReportCharts';
+import { Problem } from '../../components/Problem';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
 import { ReportsTmc } from './ReportsTmc';
@@ -113,14 +114,19 @@ export function summarize(list, plateCost = {}) {
   };
 }
 
+// Shown when recipe costs did not load: without them every plate costs ₹0 and profit looks too high.
+export const COST_WARNING = 'Recipe costs did not load, so raw material cost shows ₹0 and profit looks too high.';
+
 // One file that opens in Excel: summary, table-wise, dish-wise, day-wise, then every order.
 // ponytail: CSV, so one sheet and no formulas; switch to real .xlsx if owners need tabs.
 export async function downloadExcel(list, from, to) {
-  const plateCost = await loadPlateCost().catch(() => ({}));
-  const { sales, discounts, paid, gst, rawCost, profit, days, dishes, tables, pays, filing } = summarize(list, plateCost);
+  const plateCost = await loadPlateCost().catch(() => null);
+  if (!plateCost && !window.confirm(`${COST_WARNING} Download the file anyway?`)) return;
+  const { sales, discounts, paid, gst, rawCost, profit, days, dishes, tables, pays, filing } = summarize(list, plateCost || {});
   const money = (n) => n.toFixed(2);
   const lines = [
     [`Sales report ${from} to ${to}`],
+    ...(plateCost ? [] : [[`WARNING: ${COST_WARNING}`]]),
     [],
     ['SUMMARY'],
     ['Total sales (incl. GST, after discounts)', money(sales)],
@@ -197,19 +203,25 @@ function OldReports() {
   const [orders, setOrders] = useState(null);
   const [plateCost, setPlateCost] = useState({});
   const [sortBy, setSortBy] = useState('amount');
+  const [failed, setFailed] = useState(false); // orders did not load
+  const [costFailed, setCostFailed] = useState(false);
 
-  useEffect(() => {
-    loadPlateCost().then(setPlateCost).catch(() => {});
-  }, []);
+  function loadCosts() {
+    setCostFailed(false);
+    loadPlateCost().then(setPlateCost).catch(() => setCostFailed(true));
+  }
+  useEffect(loadCosts, []);
 
-  useEffect(() => {
+  function loadOrders() {
     setOrders(null);
+    setFailed(false);
     // ponytail: totals worked out in the browser; move to a server sum if a range has many thousands of orders.
     orderService
       .getAllOrders(isoRange(from, to))
       .then((all) => setOrders(all.filter((o) => o.status !== 'cancelled')))
-      .catch(() => setOrders([]));
-  }, [from, to]);
+      .catch(() => setFailed(true));
+  }
+  useEffect(loadOrders, [from, to]);
 
   const list = orders || [];
   const { sales, discounts, paid, gst, rawCost, profit, days, dishes, tables, pays, filing } = summarize(list, plateCost);
@@ -278,7 +290,10 @@ function OldReports() {
         {mail && <span style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: 'var(--muted, #6B7280)' }}>{mail}</span>}
       </div>
 
-      {orders === null ? (
+      {costFailed && <Problem onRetry={loadCosts}>{COST_WARNING}</Problem>}
+      {orders === null && failed ? (
+        <Problem onRetry={loadOrders}>Could not load the orders for these dates. Check the internet and try again.</Problem>
+      ) : orders === null ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Loading report…</div>
       ) : (
         <>
