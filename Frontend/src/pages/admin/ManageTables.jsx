@@ -8,6 +8,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';
 import { TablesTmc } from './TablesTmc';
 import { Problem } from '../../components/Problem';
+import { TABLE_TYPES } from '../../components/tmc/Staff';
 import { useAction } from '../../hooks/useAction';
 import { apiMessage } from '../../utils/apiMessage';
 
@@ -112,6 +113,9 @@ export function ManageTables() {
               <option key={a} value={a} />
             ))}
           </datalist>
+          <select aria-label="Kind of table" value={seats} onChange={(e) => setSeats(Number(e.target.value))} style={{ ...field, width: 160 }}>
+            {TABLE_TYPES.map(([n, name]) => <option key={n} value={n}>{name}</option>)}
+          </select>
           <button disabled={adding} style={{ ...field, border: 0, background: adding ? 'var(--border, #E5E7EB)' : 'var(--accent, #DC2626)', color: adding ? 'var(--muted, #6B7280)' : '#FFFFFF', fontWeight: 500, padding: '0 18px', cursor: adding ? 'default' : 'pointer' }}>
             {adding ? 'Adding…' : '+ Add'}
           </button>

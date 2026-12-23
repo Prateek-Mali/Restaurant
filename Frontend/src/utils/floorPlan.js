@@ -25,10 +25,24 @@ export function fits(t, tables, room) {
   return b[0] >= 14 && b[1] >= 14 && b[0] + b[2] <= W - 14 && b[1] + b[3] <= H - 14 && !onRoom(t, room) && !tables.some((o) => o._id !== t._id && o.x !== null && hit(b, box(o)));
 }
 
-// The table on the first free place, or null when there is none.
+// Floor in front of the doors: a table may stand there, but a new one goes there last.
+const doors = (room) => [
+  [195, 740, 110, 60],
+  ...(room.wash ? [[285, 130, 166, 55]] : []),
+  ...(room.kitchen ? [[430, 440, 70, 70]] : []),
+];
+
+// The table on the most open free place, or null when there is none.
 export function onFreePlace(t, tables, room) {
-  for (let y = 70; y < H; y += 15) for (let x = 70; x < W; x += 15) if (fits({ ...t, x, y }, tables, room)) return { ...t, x, y };
-  return null;
+  let best = null;
+  let most = -Infinity;
+  for (let y = 70; y < H; y += 15) for (let x = 70; x < W; x += 15) {
+    const at = { ...t, x, y };
+    if (!fits(at, tables, room)) continue;
+    const open = Math.min(300, ...tables.filter((o) => o.x !== null).map((o) => Math.hypot(o.x - x, o.y - y))) - (doors(room).some((d) => hit(box(at), d)) ? 1000 : 0);
+    if (open > most) [best, most] = [at, open];
+  }
+  return best;
 }
 
 // Where a table is, in words: the owner's area name if there is one.
