@@ -80,6 +80,19 @@ async function placeOrder(req, res) {
   // Paused by the admin or a waiter: only this restaurant's staff can still place orders.
   const isStaff = req.user && String(req.user.restaurant) === String(restaurant._id);
 
+  // Staff phones give each order their own id, so one sent again after bad internet is saved once.
+  const { clientId } = req.body;
+  let offlineAt;
+  if (clientId !== undefined) {
+    // Expired login: say so, never save it as a customer's order.
+    if (!isStaff) return res.status(401).json({ success: false, message: 'Please sign in again to send this order' });
+    if (typeof clientId !== 'string' || !/^[\w-]{8,64}$/.test(clientId)) return res.status(400).json({ success: false, message: 'Bad order id' });
+    const done = await Order.findOne({ restaurant: restaurant._id, clientId }).populate('table', 'tableNumber tableId area');
+    if (done) return res.json({ success: true, order: done });
+    const age = Date.now() - new Date(req.body.madeAt);
+    if (age > 60 * 1000 && age < 24 * 3600 * 1000) offlineAt = new Date(req.body.madeAt);
+  }
+
   // A refused customer order goes in the Activity log, so the owner can see why it was stopped.
   // ponytail: one log line per refused try, no throttle; add one if someone floods it.
   const refuse = async (status, code, message, why) => {
@@ -101,7 +114,7 @@ async function placeOrder(req, res) {
 
   // Stops spam: a table can place at most 3 orders in 10 minutes.
   const recentOrders = await Order.countDocuments({ table: table._id, createdAt: { $gte: new Date(Date.now() - 10 * 60 * 1000) } });
-  if (recentOrders >= 3) {
+  if (recentOrders >= 3 && !offlineAt) { // orders saved while offline arrive together
     return refuse(429, 'TOO_MANY_ORDERS', 'Too many orders from this table. Please wait a few minutes or ask a waiter.', 'more than 3 orders in 10 minutes');
   }
 
@@ -151,7 +164,14 @@ async function placeOrder(req, res) {
   const distanceM = hasSpot ? Math.round(metresBetween(restaurant.geoLat, restaurant.geoLng, loc.lat, loc.lng)) : undefined;
   const gpsAccuracyM = hasSpot && Number.isFinite(loc.accuracy) ? Math.round(loc.accuracy) : undefined;
 
-  const order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM });
+  let order;
+  try {
+    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, clientId, offlineAt });
+  } catch (err) {
+    if (err.code !== 11000) throw err; // the same order arrived twice at once: give back the stock, keep the first
+    for (const [id, qty] of taken) await MenuItem.updateOne({ _id: id }, { $inc: { stock: qty }, isAvailable: true });
+    return res.json({ success: true, order: await Order.findOne({ restaurant: restaurant._id, clientId }).populate('table', 'tableNumber tableId area') });
+  }
 
   table.status = 'occupied';
   await table.save();

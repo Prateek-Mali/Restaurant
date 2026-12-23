@@ -10,8 +10,8 @@ async function updateOrderStatus(orderId, status) {
   return data.order;
 }
 
-async function placeOrder(payload) {
-  const { data } = await api.post('/orders', payload);
+async function placeOrder(payload, config) {
+  const { data } = await api.post('/orders', payload, config);
   return data.order;
 }
 
