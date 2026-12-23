@@ -3,39 +3,13 @@ import api from './api';
 // The menu's structure is defined once on the server (config/menuTaxonomy.js) and
 // fetched here, so the form's dropdowns and the customer's tabs can't drift from
 // what the API actually accepts.
-async function getTaxonomy() {
-  const { data } = await api.get('/menu/taxonomy');
-  return data.taxonomy;
-}
-
-async function getMenu(tableId) {
-  const { data } = await api.get('/menu', { params: { tableId } });
-  return data.items;
-}
-
-async function getAllMenuItems() {
-  const { data } = await api.get('/menu/all');
-  return data.items;
-}
-
-async function createMenuItem(payload) {
-  const { data } = await api.post('/menu', payload);
-  return data.item;
-}
-
-async function updateMenuItem(id, payload) {
-  const { data } = await api.put(`/menu/${id}`, payload);
-  return data.item;
-}
-
-async function deleteMenuItem(id) {
-  await api.delete(`/menu/${id}`);
-}
-
-async function toggleAvailability(id) {
-  const { data } = await api.patch(`/menu/${id}/toggle-availability`);
-  return data.item;
-}
+const getTaxonomy = () => api.get('/menu/taxonomy').then((r) => r.data.taxonomy);
+const getMenu = (tableId) => api.get('/menu', { params: { tableId } }).then((r) => r.data.items);
+const getAllMenuItems = () => api.get('/menu/all').then((r) => r.data.items);
+const createMenuItem = (payload) => api.post('/menu', payload).then((r) => r.data.item);
+const updateMenuItem = (id, payload) => api.put(`/menu/${id}`, payload).then((r) => r.data.item);
+const deleteMenuItem = (id) => api.delete(`/menu/${id}`);
+const toggleAvailability = (id) => api.patch(`/menu/${id}/toggle-availability`).then((r) => r.data.item);
 
 export default {
   getTaxonomy,

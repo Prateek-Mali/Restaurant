@@ -1,8 +1,5 @@
 import api from './api';
 
-async function getRevenueSummary() {
-  const { data } = await api.get('/payments/revenue');
-  return data;
-}
+const getRevenueSummary = () => api.get('/payments/revenue').then((r) => r.data);
 
 export default { getRevenueSummary };

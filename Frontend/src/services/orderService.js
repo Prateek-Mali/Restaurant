@@ -1,50 +1,16 @@
 import api from './api';
 
-async function getKitchenOrders() {
-  const { data } = await api.get('/orders/kitchen');
-  return data.orders;
-}
-
-async function updateOrderStatus(orderId, status) {
-  const { data } = await api.patch(`/orders/${orderId}/status`, { status });
-  return data.order;
-}
-
-async function placeOrder(payload, config) {
-  const { data } = await api.post('/orders', payload, config);
-  return data.order;
-}
-
-async function getOrdersByTable(tableId) {
-  const { data } = await api.get(`/orders/table/${tableId}`);
-  return data.orders;
-}
-
-async function getAllOrders(params) {
-  const { data } = await api.get('/orders', { params });
-  return data.orders;
-}
-
-async function getOpenTabs() {
-  const { data } = await api.get('/orders/open-tabs');
-  return data.tabs;
-}
+const getKitchenOrders = () => api.get('/orders/kitchen').then((r) => r.data.orders);
+const updateOrderStatus = (orderId, status) => api.patch(`/orders/${orderId}/status`, { status }).then((r) => r.data.order);
+const placeOrder = (payload, config) => api.post('/orders', payload, config).then((r) => r.data.order);
+const getOrdersByTable = (tableId) => api.get(`/orders/table/${tableId}`).then((r) => r.data.orders);
+const getAllOrders = (params) => api.get('/orders', { params }).then((r) => r.data.orders);
+const getOpenTabs = () => api.get('/orders/open-tabs').then((r) => r.data.tabs);
 
 // orderIds: the orders shown on screen, so only those get marked paid.
-async function checkoutTable(tableId, body, config) {
-  const { data } = await api.patch(`/orders/checkout/${tableId}`, body, config);
-  return data;
-}
-
-async function moveTable(from, to) {
-  const { data } = await api.patch('/orders/move-table', { from, to });
-  return data;
-}
-
-async function uploadOfflineBills(bills) {
-  const { data } = await api.post('/orders/offline-bills', { bills });
-  return data;
-}
+const checkoutTable = (tableId, body, config) => api.patch(`/orders/checkout/${tableId}`, body, config).then((r) => r.data);
+const moveTable = (from, to) => api.patch('/orders/move-table', { from, to }).then((r) => r.data);
+const uploadOfflineBills = (bills) => api.post('/orders/offline-bills', { bills }).then((r) => r.data);
 
 export default {
   uploadOfflineBills,
