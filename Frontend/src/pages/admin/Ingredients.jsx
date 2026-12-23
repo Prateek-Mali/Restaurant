@@ -4,7 +4,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
 import { StockTmc, change, logMoney } from './StockTmc';
-import { apiMessage } from '../../utils/apiMessage';
+import { Problem } from '../../components/Problem';
+import { useAction } from '../../hooks/useAction';
 
 const UNITS = ['g', 'kg', 'ml', 'L', 'pcs'];
 const EMPTY = { name: '', unit: 'g', stock: '', alertAt: '', cost: '', supplierName: '', supplierPhone: '' };
@@ -18,14 +19,16 @@ export function Ingredients() {
   const [items, setItems] = useState(null);
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState(null);
-  const [error, setError] = useState('');
+  const [failed, setFailed] = useState(false);
+  const { run, busy, problem } = useAction();
 
   const [history, setHistory] = useState([]);
   const [days, setDays] = useState(30);
-  const loadHistory = (d = days) => ingredientService.history(new Date(Date.now() - d * 864e5).toISOString()).then(setHistory).catch(() => setHistory([]));
+  const loadHistory = (d = days) => ingredientService.history(new Date(Date.now() - d * 864e5).toISOString()).then(setHistory).catch(() => setFailed(true));
   const load = () => {
+    setFailed(false);
     loadHistory();
-    return ingredientService.getAll().then(setItems).catch(() => setItems([]));
+    return ingredientService.getAll().then(setItems).catch(() => setFailed(true));
   };
   useEffect(() => {
     load();
@@ -35,21 +38,16 @@ export function Ingredients() {
   const cancelEdit = () => {
     setEditingId(null);
     setForm(EMPTY);
-    setError('');
   };
 
   async function save() {
-    setError('');
     const payload = { ...form, stock: Number(form.stock), alertAt: Number(form.alertAt), cost: Number(form.cost) };
-    try {
-      if (editingId) await ingredientService.update(editingId, payload);
-      else await ingredientService.create(payload);
+    const saved = await run(() => (editingId ? ingredientService.update(editingId, payload) : ingredientService.create(payload)), `Could not save ${form.name}.`);
+    if (saved) {
       cancelEdit();
       load();
-      return true;
-    } catch (err) {
-      setError(apiMessage(err, 'Could not save. Please try again.'));
     }
+    return saved;
   }
 
   function edit(i) {
@@ -62,15 +60,14 @@ export function Ingredients() {
     const qty = window.prompt(`${i.name}: how much arrived? (in ${i.unit})`);
     if (!qty || !(Number(qty) > 0)) return;
     const cost = window.prompt(`Price per ${i.unit} (₹)? Leave empty to keep ${i.cost || 0}`);
-    await ingredientService.addStock(i._id, Number(qty), cost ? Number(cost) : undefined);
-    load();
+    if (await run(() => ingredientService.addStock(i._id, Number(qty), cost ? Number(cost) : undefined), `Could not add the ${i.name} stock.`, i._id)) load();
   }
 
   async function count(i) {
     const real = window.prompt(`${i.name}: how much is really in the kitchen now? (in ${i.unit})\nApp says ${qtyText(i.stock)} ${i.unit}`);
     if (real === null || real === '' || !(Number(real) >= 0)) return;
     const diff = i.stock - Number(real);
-    await ingredientService.update(i._id, { stock: Number(real) });
+    if (!(await run(() => ingredientService.update(i._id, { stock: Number(real) }), `Could not save the ${i.name} count.`, i._id))) return;
     if (diff > 0) window.alert(`${qtyText(diff)} ${i.unit} ${i.name} missing ≈ ${formatCurrency(diff * (i.cost || 0))} lost (waste, theft or bigger portions).`);
     load();
   }
@@ -79,14 +76,12 @@ export function Ingredients() {
     const qty = window.prompt(`${i.name}: how much was thrown away? (in ${i.unit})`);
     if (!qty || !(Number(qty) > 0)) return;
     const note = window.prompt('Reason? (e.g. spoiled, burnt, dropped)') || '';
-    await ingredientService.waste(i._id, Number(qty), note);
-    load();
+    if (await run(() => ingredientService.waste(i._id, Number(qty), note), `Could not save the ${i.name} waste.`, i._id)) load();
   }
 
   async function remove(i) {
     if (!window.confirm(`Delete ${i.name}? It is also removed from every recipe.`)) return;
-    await ingredientService.remove(i._id);
-    load();
+    if (await run(() => ingredientService.remove(i._id), `Could not delete ${i.name}.`, i._id)) load();
   }
 
   const list = items || [];
@@ -100,14 +95,17 @@ export function Ingredients() {
     loadHistory(d);
   };
 
+  if (failed) return <Problem onRetry={load}>Could not load the stock. Check the internet and try again.</Problem>;
+
   if (isNew)
     return (
-      <StockTmc {...{ items, history, days, form, set, editingId, error, low, bySupplier }} setDays={pickDays} units={UNITS} restaurantName={user?.restaurant?.name} onSave={save} onEdit={edit}
+      <StockTmc {...{ items, history, days, form, set, editingId, problem, busy, low, bySupplier }} setDays={pickDays} units={UNITS} restaurantName={user?.restaurant?.name} onSave={save} onEdit={edit}
         onCancelEdit={cancelEdit} onReceived={received} onWaste={waste} onCount={count} onRemove={remove} onReload={load} />
     );
 
   return (
     <div>
+      {problem}
       <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)', marginBottom: 4 }}>Ingredients &amp; stock</div>
       <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginBottom: 18 }}>
         Stock goes down by each dish's recipe when the kitchen taps "Start preparing". Track only your costly items.
@@ -148,9 +146,8 @@ export function Ingredients() {
           <input placeholder="Supplier name" value={form.supplierName} onChange={set('supplierName')} style={input} />
           <input placeholder="Supplier WhatsApp no." value={form.supplierPhone} onChange={set('supplierPhone')} style={input} />
         </div>
-        {error && <div style={{ color: 'var(--accent-dark, #B91C1C)', fontSize: 'var(--fs-13, 13px)', marginTop: 8 }}>{error}</div>}
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-          <button onClick={save} disabled={!form.name} style={{ ...btn, background: 'var(--accent, #DC2626)', color: '#FFFFFF', border: 0, opacity: form.name ? 1 : 0.5 }}>
+          <button onClick={save} disabled={!form.name || busy()} style={{ ...btn, background: 'var(--accent, #DC2626)', color: '#FFFFFF', border: 0, opacity: form.name ? 1 : 0.5 }}>
             {editingId ? 'Save' : 'Add'}
           </button>
           {editingId && (
@@ -177,11 +174,11 @@ export function Ingredients() {
                 <td style={cell}>{i.cost ? `${formatCurrency(i.cost)} / ${i.unit}` : '—'}</td>
                 <td style={cell}>{i.supplierName || '—'}{i.supplierPhone ? <div style={{ fontSize: 'var(--fs-12, 12px)', color: 'var(--muted, #6B7280)' }}>{i.supplierPhone}</div> : null}</td>
                 <td style={{ ...cell, whiteSpace: 'nowrap' }}>
-                  <button onClick={() => received(i)} style={btn}>+ Received</button>{' '}
-                  <button onClick={() => waste(i)} style={btn}>Waste</button>{' '}
-                  <button onClick={() => count(i)} style={btn}>Count</button>{' '}
+                  <button disabled={busy(i._id)} onClick={() => received(i)} style={btn}>+ Received</button>{' '}
+                  <button disabled={busy(i._id)} onClick={() => waste(i)} style={btn}>Waste</button>{' '}
+                  <button disabled={busy(i._id)} onClick={() => count(i)} style={btn}>Count</button>{' '}
                   <button onClick={() => edit(i)} style={btn}>Edit</button>{' '}
-                  <button onClick={() => remove(i)} style={{ ...btn, color: 'var(--accent-dark, #B91C1C)' }}>Delete</button>
+                  <button disabled={busy(i._id)} onClick={() => remove(i)} style={{ ...btn, color: 'var(--accent-dark, #B91C1C)' }}>Delete</button>
                 </td>
               </tr>
             ))}
