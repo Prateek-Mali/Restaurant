@@ -50,11 +50,8 @@ function StaffToPad({ children }) {
   return children;
 }
 
-// The public website is one ready-made page, public/home.html. Vercel sends "/" there itself (vercel.json).
-function Website() {
-  window.location.replace('/home.html');
-  return null;
-}
+// The main link opens TMC's website. Vercel sends "/" there itself (vercel.json): change the id in both.
+const Website = () => <Navigate to="/r/6b28cbad8bca37e7a3de5642" replace />;
 
 export function AppRoutes() {
   return (
