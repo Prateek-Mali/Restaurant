@@ -5,6 +5,7 @@ const { sendMail } = require('../utils/dailySummary');
 const User = require('../models/User');
 const Restaurant = require('../models/Restaurant');
 const { accessBlock } = require('../middleware/authMiddleware');
+const { fail } = require('../utils/fail');
 
 function signToken(user) {
   return jwt.sign({ id: user._id, role: user.role, ...(user.outlets?.length ? { outlet: String(user.restaurant) } : {}) }, process.env.JWT_SECRET, {
@@ -23,9 +24,7 @@ const recentFails = (key) => (loginFails.get(key) || []).filter((t) => Date.now(
 async function login(req, res) {
   const { email, password } = req.body;
 
-  if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
-    return res.status(400).json({ success: false, message: 'Email and password are required' });
-  }
+  if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) return fail(res, 400, 'Email and password are required');
 
   const keys = [['e:' + email.trim().toLowerCase(), 5], ['ip:' + req.ip, 20]];
   const locked = keys.find(([k, max]) => recentFails(k).length >= max);
@@ -38,7 +37,7 @@ async function login(req, res) {
   if (!user || !(await user.comparePassword(password))) {
     if (loginFails.size > 10000) loginFails.clear(); // keep memory small under a flood
     keys.forEach(([k]) => loginFails.set(k, [...recentFails(k), Date.now()]));
-    return res.status(401).json({ success: false, message: 'Invalid email or password' });
+    return fail(res, 401, 'Invalid email or password');
   }
   loginFails.delete(keys[0][0]); // right password: this email starts fresh
 
@@ -72,13 +71,13 @@ const resetAsks = new Map();
 // Same answer whether or not the email has an account, so nobody can test which emails exist.
 async function forgotPassword(req, res) {
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-  if (!email) return res.status(400).json({ success: false, message: 'Enter your email' });
+  if (!email) return fail(res, 400, 'Enter your email');
   if (!process.env.BREVO_API_KEY || !process.env.MAIL_FROM) {
-    return res.status(503).json({ success: false, message: 'Password reset by email is not set up yet. Ask your restaurant admin or the super admin to change it for you.' });
+    return fail(res, 503, 'Password reset by email is not set up yet. Ask your restaurant admin or the super admin to change it for you.');
   }
   const now = Date.now();
   const mine = (resetAsks.get(req.ip) || []).filter((t) => now - t < 3600 * 1000);
-  if (mine.length >= 5) return res.status(429).json({ success: false, message: 'Too many tries. Please wait an hour and try again.' });
+  if (mine.length >= 5) return fail(res, 429, 'Too many tries. Please wait an hour and try again.');
   resetAsks.set(req.ip, [...mine, now]);
 
   const done = { success: true, message: 'If this email has an account, a reset link is on its way. Check your inbox and spam folder.' };
@@ -100,10 +99,10 @@ async function forgotPassword(req, res) {
 // POST /api/auth/reset { token, password }
 async function resetPassword(req, res) {
   const { token, password } = req.body || {};
-  if (typeof token !== 'string' || typeof password !== 'string') return res.status(400).json({ success: false, message: 'Bad request' });
-  if (password.length < 8) return res.status(400).json({ success: false, message: 'New password must be at least 8 characters' });
+  if (typeof token !== 'string' || typeof password !== 'string') return fail(res, 400, 'Bad request');
+  if (password.length < 8) return fail(res, 400, 'New password must be at least 8 characters');
   const user = await User.findOne({ resetHash: sha256(token), resetUntil: { $gt: new Date() } }).select('+password');
-  if (!user) return res.status(400).json({ success: false, message: 'This reset link is wrong, used, or expired. Ask for a new one.' });
+  if (!user) return fail(res, 400, 'This reset link is wrong, used, or expired. Ask for a new one.');
   user.password = password;
   user.resetHash = undefined;
   user.resetUntil = undefined;
@@ -137,27 +136,17 @@ async function registerStaff(req, res) {
   const isBootstrap = userCount === 0;
 
   if (!isBootstrap) {
-    if (!req.user) {
-      return res.status(401).json({ success: false, message: 'Not authorized, no token provided' });
-    }
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({ success: false, message: 'Forbidden: insufficient permissions' });
-    }
+    if (!req.user) return fail(res, 401, 'Not authorized, no token provided');
+    if (req.user.role !== 'admin') return fail(res, 403, 'Forbidden: insufficient permissions');
   }
 
-  if (!name || !email || !password || (!isBootstrap && !role)) {
-    return res.status(400).json({ success: false, message: 'name, email, password and role are required' });
-  }
+  if (!name || !email || !password || (!isBootstrap && !role)) return fail(res, 400, 'name, email, password and role are required');
 
   const finalRole = isBootstrap ? 'superadmin' : role;
-  if (!isBootstrap && !User.STAFF_ROLES.includes(finalRole)) {
-    return res.status(400).json({ success: false, message: 'role must be one of: ' + User.STAFF_ROLES.join(', ') });
-  }
+  if (!isBootstrap && !User.STAFF_ROLES.includes(finalRole)) return fail(res, 400, 'role must be one of: ' + User.STAFF_ROLES.join(', '));
 
   const existing = await User.findOne({ email: email.toLowerCase() });
-  if (existing) {
-    return res.status(409).json({ success: false, message: 'A user with this email already exists' });
-  }
+  if (existing) return fail(res, 409, 'A user with this email already exists');
 
   const user = await User.create({
     name,
@@ -177,11 +166,11 @@ async function registerStaff(req, res) {
 // POST /api/auth/outlet { id } — an owner opens another of their outlets: a new token for that one.
 async function openOutlet(req, res) {
   const id = String(req.body?.id);
-  if (!req.user.outlets.some((o) => String(o) === id)) return res.status(403).json({ success: false, message: 'This outlet is not linked to your login' });
+  if (!req.user.outlets.some((o) => String(o) === id)) return fail(res, 403, 'This outlet is not linked to your login');
   req.user.restaurant = id;
   const block = await accessBlock(req.user);
   // No code here: the website signs out on RESTAURANT_UNAVAILABLE, but the outlet they are in still works.
-  if (block) return res.status(409).json({ success: false, message: block.message });
+  if (block) return fail(res, 409, block.message);
   res.json({ success: true, token: signToken(req.user), user: await publicUser(req.user) });
 }
 
@@ -196,19 +185,13 @@ async function updateMe(req, res) {
   const { currentPassword, email, newPassword } = req.body;
   const user = await User.findById(req.user._id).select('+password');
 
-  if (!currentPassword || !(await user.comparePassword(currentPassword))) {
-    return res.status(401).json({ success: false, message: 'Current password is wrong' });
-  }
+  if (!currentPassword || !(await user.comparePassword(currentPassword))) return fail(res, 401, 'Current password is wrong');
   if (newPassword !== undefined && newPassword !== '') {
-    if (newPassword.length < 8) {
-      return res.status(400).json({ success: false, message: 'New password must be at least 8 characters' });
-    }
+    if (newPassword.length < 8) return fail(res, 400, 'New password must be at least 8 characters');
     user.password = newPassword;
   }
   if (email && email.toLowerCase() !== user.email) {
-    if (await User.exists({ email: email.toLowerCase() })) {
-      return res.status(409).json({ success: false, message: 'Another account already uses this email' });
-    }
+    if (await User.exists({ email: email.toLowerCase() })) return fail(res, 409, 'Another account already uses this email');
     user.email = email.toLowerCase();
   }
 
@@ -228,9 +211,7 @@ async function getAllStaff(req, res) {
 // PATCH /api/auth/staff/:id/toggle-active — admin-only
 async function toggleStaffActive(req, res) {
   const user = await User.findOne({ _id: req.params.id, restaurant: req.restaurantId });
-  if (!user) {
-    return res.status(404).json({ success: false, message: 'Staff member not found' });
-  }
+  if (!user) return fail(res, 404, 'Staff member not found');
 
   user.active = !user.active;
   await user.save();
@@ -243,14 +224,10 @@ async function toggleStaffActive(req, res) {
 
 // DELETE /api/auth/staff/:id — admin-only
 async function deleteStaff(req, res) {
-  if (req.params.id === String(req.user._id)) {
-    return res.status(400).json({ success: false, message: 'You cannot remove your own account' });
-  }
+  if (req.params.id === String(req.user._id)) return fail(res, 400, 'You cannot remove your own account');
 
   const user = await User.findOneAndDelete({ _id: req.params.id, restaurant: req.restaurantId });
-  if (!user) {
-    return res.status(404).json({ success: false, message: 'Staff member not found' });
-  }
+  if (!user) return fail(res, 404, 'Staff member not found');
 
   res.json({ success: true, message: 'Staff member removed' });
 }
