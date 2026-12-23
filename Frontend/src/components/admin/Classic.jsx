@@ -35,15 +35,16 @@ export function Field({ label, children }) {
 }
 
 // Green on/off switch. size: width of the switch (38 in tables, 44 in cards).
-export function OnOff({ on, onClick, size = 38, ...rest }) {
+export function OnOff({ on, onClick, size = 38, disabled, ...rest }) {
   const knob = size === 38 ? 18 : 20;
   return (
     <div
-      onClick={onClick}
+      onClick={disabled ? undefined : onClick}
       role="switch"
       aria-checked={on}
+      aria-disabled={disabled}
       {...rest}
-      style={{ width: size, height: knob + 4, borderRadius: 999, background: on ? 'var(--green, #15803D)' : 'var(--border, #E5E7EB)', display: 'flex', alignItems: 'center', justifyContent: on ? 'flex-end' : 'flex-start', padding: 2, cursor: 'pointer', boxSizing: 'border-box', flexShrink: 0 }}
+      style={{ opacity: disabled ? 0.55 : 1, width: size, height: knob + 4, borderRadius: 999, background: on ? 'var(--green, #15803D)' : 'var(--border, #E5E7EB)', display: 'flex', alignItems: 'center', justifyContent: on ? 'flex-end' : 'flex-start', padding: 2, cursor: 'pointer', boxSizing: 'border-box', flexShrink: 0 }}
     >
       <div style={{ width: knob, height: knob, borderRadius: 999, background: '#fff' }} />
     </div>

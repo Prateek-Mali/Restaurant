@@ -52,9 +52,9 @@ export function Person({ name = '', role, size = 42 }) {
 }
 
 // Switch: 50x28, green when on, grey when off, 44 touch area.
-export function Switch({ on, onClick, label }) {
+export function Switch({ on, onClick, label, disabled }) {
   return (
-    <button type="button" role="switch" aria-checked={!!on} aria-label={label} onClick={onClick} style={{ ...bare, width: 52, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, padding: 0 }}>
+    <button type="button" role="switch" aria-checked={!!on} aria-label={label} disabled={disabled} onClick={onClick} style={{ ...bare, opacity: disabled ? 0.55 : 1, width: 52, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, padding: 0 }}>
       <span style={{ width: 50, height: 28, borderRadius: 14, boxSizing: 'border-box', padding: 3, display: 'flex', justifyContent: on ? 'flex-end' : 'flex-start', background: on ? '#1E6B41' : 'var(--border-strong, #C9C4B8)', transition: 'background .15s' }}>
         <span style={{ width: 22, height: 22, borderRadius: 11, background: '#FFFFFF' }} />
       </span>
