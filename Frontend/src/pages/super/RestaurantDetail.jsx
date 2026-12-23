@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import superService from '../../services/superService';
 import { Btn, C, Card, ErrorText, Field, FormEnd, Modal, PageTitle, StatusBadge, dateInput, dateText, rupees } from './ui';
+import { Problem } from '../../components/Problem';
+import { useAction } from '../../hooks/useAction';
+import { useCopy } from '../../hooks/useCopy';
 import { apiMessage } from '../../utils/apiMessage';
 import { ErrorList } from './Errors';
 import { STAFF_ROLES, roleLabel } from '../../utils/roles';
@@ -16,23 +19,25 @@ export function RestaurantDetail() {
   const [form, setForm] = useState({});
   const [saveState, setSaveState] = useState('');
   const [saveError, setSaveError] = useState('');
+  const { run, busy, problem } = useAction();
   const [modal, setModal] = useState(null); // 'staff' | 'delete' | { password: user }
 
   function load() {
+    setLoadError('');
     return superService
       .getRestaurant(id)
       .then((d) => {
         setData(d);
         setForm({ ...Object.fromEntries(DETAIL_FIELDS.map((k) => [k, d.restaurant[k] || ''])), paidUntil: dateInput(d.restaurant.paidUntil) });
       })
-      .catch((err) => setLoadError(apiMessage(err, 'Could not load this restaurant')));
+      .catch((err) => setLoadError(apiMessage(err, 'Could not load this restaurant. Check the internet and try again.')));
   }
 
   useEffect(() => {
     load();
   }, [id]);
 
-  if (loadError) return <ErrorText>{loadError}</ErrorText>;
+  if (loadError) return <Problem onRetry={load}>{loadError}</Problem>;
   if (!data) return <div style={{ color: C.muted, fontSize: 'var(--fs-14, 14px)' }}>Loading…</div>;
 
   const { restaurant, staff, stats, recentErrors } = data;
@@ -46,7 +51,7 @@ export function RestaurantDetail() {
       await load();
       return true;
     } catch (err) {
-      setSaveError(apiMessage(err, 'Could not save'));
+      setSaveError(apiMessage(err, 'Could not save the details. Check the internet and try again.'));
       return false;
     }
   }
@@ -61,18 +66,16 @@ export function RestaurantDetail() {
 
   async function toggleSuspend() {
     if (!suspended && !window.confirm(`Suspend ${restaurant.name}? Their staff are signed out and customers can't order until you resume.`)) return;
-    update({ status: suspended ? 'active' : 'suspended' });
+    if (await run(() => superService.updateRestaurant(id, { status: suspended ? 'active' : 'suspended' }), `Could not ${suspended ? 'resume' : 'suspend'} ${restaurant.name}.`)) load();
   }
 
   async function toggleStaff(user) {
-    await superService.updateStaff(id, user._id, { active: !user.active });
-    load();
+    if (await run(() => superService.updateStaff(id, user._id, { active: !user.active }), `Could not turn ${user.active ? 'off' : 'on'} the login for ${user.name}.`, user._id)) load();
   }
 
   async function removeStaff(user) {
     if (!window.confirm(`Remove the login for ${user.name} (${user.email})?`)) return;
-    await superService.deleteStaff(id, user._id);
-    load();
+    if (await run(() => superService.deleteStaff(id, user._id), `Could not remove the login for ${user.name}.`, user._id)) load();
   }
 
   const close = () => setModal(null);
@@ -83,6 +86,7 @@ export function RestaurantDetail() {
 
   return (
     <div>
+      {problem}
       <div onClick={() => navigate('/super')} style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, cursor: 'pointer', marginBottom: 10, fontWeight: 600 }}>
         ← All restaurants
       </div>
@@ -90,7 +94,7 @@ export function RestaurantDetail() {
         title={<span>{restaurant.name} <span style={{ marginLeft: 8, verticalAlign: 'middle' }}><StatusBadge blockReason={restaurant.blockReason} /></span></span>}
         subtitle={`Added ${dateText(restaurant.createdAt)}`}
         action={
-          <Btn kind={suspended ? 'dark' : 'danger'} onClick={toggleSuspend}>
+          <Btn kind={suspended ? 'dark' : 'danger'} disabled={busy()} onClick={toggleSuspend}>
             {suspended ? 'Resume restaurant' : 'Suspend restaurant'}
           </Btn>
         }
@@ -158,8 +162,8 @@ export function RestaurantDetail() {
                 </div>
                 <Btn onClick={() => setModal({ edit: u })}>Edit</Btn>
                 <Btn onClick={() => setModal({ password: u })}>Reset password</Btn>
-                <Btn onClick={() => toggleStaff(u)}>{u.active ? 'Turn off' : 'Turn on'}</Btn>
-                <Btn kind="danger" onClick={() => removeStaff(u)}>Remove</Btn>
+                <Btn disabled={busy(u._id)} onClick={() => toggleStaff(u)}>{u.active ? 'Turn off' : 'Turn on'}</Btn>
+                <Btn kind="danger" disabled={busy(u._id)} onClick={() => removeStaff(u)}>Remove</Btn>
               </div>
             ))}
           </Card>
@@ -194,17 +198,11 @@ const select = { width: '100%', padding: '10px 12px', borderRadius: 10, border: 
 
 // The link to hand the owner: opens the staff login with their email filled in.
 function ShareLogin({ restaurant, admin }) {
-  const [copied, setCopied] = useState(false);
   const link = `${window.location.origin}/chef/login${admin ? `?email=${encodeURIComponent(admin.email)}` : ''}`;
   const message = `Your ${restaurant.name} panel: ${link}${admin ? `\nLogin email: ${admin.email}` : ''}`;
   const phone = (restaurant.ownerPhone || '').replace(/\D/g, '');
 
-  function copy() {
-    navigator.clipboard.writeText(message).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
-  }
+  const [copied, copy] = useCopy(message, 2000);
 
   return (
     <Card>
@@ -269,20 +267,26 @@ function EditLogin({ restaurantId, user, onClose, onSaved }) {
   const [form, setForm] = useState({ name: user.name, email: user.email, role: user.role });
   const [others, setOthers] = useState(null); // the other restaurants, for an owner of several
   const [outlets, setOutlets] = useState((user.outlets || []).filter((o) => o !== restaurantId));
-  useEffect(() => {
-    superService.listRestaurants().then((l) => setOthers(l.filter((r) => r._id !== restaurantId))).catch(() => {});
-  }, [restaurantId]);
+  const [noList, setNoList] = useState(false);
+  function loadOthers() {
+    setNoList(false);
+    superService.listRestaurants().then((l) => setOthers(l.filter((r) => r._id !== restaurantId))).catch(() => setNoList(true));
+  }
+  useEffect(loadOthers, [restaurantId]);
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   async function submit(e) {
     e.preventDefault();
     setError('');
+    setSaving(true);
     try {
       await superService.updateStaff(restaurantId, user._id, { ...form, ...(others && form.role === 'admin' ? { outlets } : {}) });
       onSaved();
     } catch (err) {
-      setError(apiMessage(err, 'Could not save'));
+      setError(apiMessage(err, 'Could not save this login. Check the internet and try again.'));
+      setSaving(false);
     }
   }
 
@@ -295,6 +299,7 @@ function EditLogin({ restaurantId, user, onClose, onSaved }) {
         <select value={form.role} onChange={set('role')} style={{ ...select, marginBottom: 14 }}>
           {STAFF_ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
         </select>
+        {form.role === 'admin' && noList && <Problem onRetry={loadOthers}>Could not load the other restaurants. What this owner has now stays the same.</Problem>}
         {form.role === 'admin' && others?.length > 0 && (
           <fieldset style={{ border: `1.5px solid ${C.line}`, borderRadius: 10, padding: '6px 12px', margin: '0 0 14px', maxHeight: 200, overflowY: 'auto' }}>
             <legend style={{ fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: C.body, padding: '0 6px' }}>Also owns (full admin access there too)</legend>
@@ -306,7 +311,7 @@ function EditLogin({ restaurantId, user, onClose, onSaved }) {
             ))}
           </fieldset>
         )}
-        <FormEnd error={error} onCancel={onClose}>Save</FormEnd>
+        <FormEnd error={error} onCancel={onClose} disabled={saving}>{saving ? 'Saving…' : 'Save'}</FormEnd>
       </form>
     </Modal>
   );
@@ -316,15 +321,18 @@ function ResetPassword({ restaurantId, user, onClose }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   async function submit(e) {
     e.preventDefault();
     setError('');
+    setSaving(true);
     try {
       await superService.updateStaff(restaurantId, user._id, { password });
       setDone(true);
     } catch (err) {
-      setError(apiMessage(err, 'Could not reset the password'));
+      setError(apiMessage(err, 'Could not reset the password. Check the internet and try again.'));
+      setSaving(false);
     }
   }
 
@@ -338,7 +346,7 @@ function ResetPassword({ restaurantId, user, onClose }) {
       ) : (
         <form onSubmit={submit}>
           <Field label="New password" type="text" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoFocus />
-          <FormEnd error={error} onCancel={onClose}>Set password</FormEnd>
+          <FormEnd error={error} onCancel={onClose} disabled={saving}>{saving ? 'Saving…' : 'Set password'}</FormEnd>
         </form>
       )}
     </Modal>
