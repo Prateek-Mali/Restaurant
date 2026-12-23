@@ -9,7 +9,7 @@ export function MenuItemTable({ items, onToggle, onEdit, onDelete }) {
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   return (
-    <div style={{ background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, overflow: 'hidden' }}>
+    <div className="admin-table" style={{ background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, overflow: 'hidden' }}>
       <div style={{ display: 'grid', gridTemplateColumns: '2.2fr 1.5fr 0.8fr 0.9fr 1fr', padding: '12px 20px', background: 'var(--soft, #F3F4F6)', fontSize: 'var(--fs-12, 12px)', fontWeight: 600, color: 'var(--muted, #6B7280)', textTransform: 'uppercase', letterSpacing: 0.3 }}>
         <div>Item</div>
         <div>Category</div>
