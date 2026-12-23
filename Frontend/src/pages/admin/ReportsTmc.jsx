@@ -8,7 +8,8 @@ import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { D, bare } from '../../components/tmc/Customer';
 import { GREEN, IconBox, PURPLE, Panel, RED, Segments } from '../../components/tmc/Admin';
 import { WaveChart, ChartStyle, useChartStyle, WAVE } from '../../components/admin/WaveChart';
-import { PRESETS, daysAgo, day, isoRange, loadPlateCost, plateCostOf, paidFor, summarize, downloadExcel, net, pct } from './Reports';
+import { PRESETS, daysAgo, day, isoRange, loadPlateCost, plateCostOf, paidFor, summarize, downloadExcel, net, pct, COST_WARNING } from './Reports';
+import { Problem } from '../../components/Problem';
 import { apiMessage } from '../../utils/apiMessage';
 
 // Reports in the TMC 2nd design ("Restaurant admin → Reports"): metric tabs over a tappable bar
@@ -343,14 +344,21 @@ export function ReportsTmc() {
   const prevFrom = month ? day(new Date(toDate(from).getFullYear(), toDate(from).getMonth() - 1, 1)) : shift(from, -back);
   const prevEnd = per === 'This month' ? shift(prevFrom, n) : from; // this month so far vs the same dates last month
 
-  useEffect(() => {
-    loadPlateCost().then(setPlateCost).catch(() => {});
-    menuService.getAllMenuItems().then(setMenu).catch(() => {});
-  }, []);
+  const [failed, setFailed] = useState(false); // orders did not load
+  const [costFailed, setCostFailed] = useState(false); // recipe costs or the menu did not load
+
+  function loadCosts() {
+    setCostFailed(false);
+    const lost = () => setCostFailed(true);
+    loadPlateCost().then(setPlateCost).catch(lost);
+    menuService.getAllMenuItems().then(setMenu).catch(lost);
+  }
+  useEffect(loadCosts, []);
   // Tapping a bar (or nothing, null) also clears the hour picked below it.
   const pickBar = (i) => { setSel(i); setHsel(null); };
-  useEffect(() => {
+  function loadOrders() {
     setAll(null);
+    setFailed(false);
     pickBar(null);
     orderService
       .getAllOrders(isoRange(prevFrom, to))
@@ -358,8 +366,9 @@ export function ReportsTmc() {
         setAll(l.filter((o) => o.status !== 'cancelled'));
         setCancelled(l.filter((o) => o.status === 'cancelled'));
       })
-      .catch(() => { setAll([]); setCancelled([]); });
-  }, [prevFrom, to]);
+      .catch(() => setFailed(true));
+  }
+  useEffect(loadOrders, [prevFrom, to]);
 
   function pickPreset(label) {
     const [f, t] = PRESETS.find((p) => p[0] === label)[1]();
@@ -528,7 +537,10 @@ export function ReportsTmc() {
         </div>
       </div>
 
-      {all === null ? (
+      {costFailed && <Problem onRetry={loadCosts} style={{ marginBottom: 0 }}>{COST_WARNING} Dish types below can be wrong too.</Problem>}
+      {all === null && failed ? (
+        <Problem onRetry={loadOrders} style={{ marginBottom: 0 }}>Could not load the orders for these dates. Check the internet and try again.</Problem>
+      ) : all === null ? (
         <div style={{ color: MUT }}>Loading report…</div>
       ) : (
         <>
