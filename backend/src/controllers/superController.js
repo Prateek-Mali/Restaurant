@@ -4,7 +4,6 @@ const User = require('../models/User');
 const Table = require('../models/Table');
 const MenuItem = require('../models/MenuItem');
 const Order = require('../models/Order');
-const Payment = require('../models/Payment');
 const ErrorLog = require('../models/ErrorLog');
 const Ingredient = require('../models/Ingredient');
 const PurchaseOrder = require('../models/PurchaseOrder');
@@ -173,7 +172,6 @@ async function deleteRestaurant(req, res) {
   const filter = { restaurant: restaurant._id };
   await Promise.all([
     Order.deleteMany(filter),
-    Payment.deleteMany(filter),
     MenuItem.deleteMany(filter),
     Table.deleteMany(filter),
     User.deleteMany(filter),

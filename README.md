@@ -39,7 +39,7 @@ A restaurant stops working (staff are signed out, customers who scan see "orderi
 
 ## Tech stack
 
-**Backend** — Node.js, Express, MongoDB (Mongoose), Socket.IO, JWT + bcrypt, `qrcode`, Razorpay
+**Backend** — Node.js, Express, MongoDB (Mongoose), Socket.IO, JWT + bcrypt, `qrcode`
 
 **Frontend** — React 18, Vite, React Router, Axios, socket.io-client
 
@@ -53,7 +53,7 @@ A restaurant stops working (staff are signed out, customers who scan see "orderi
 │   ├── server.js              # entry — starts HTTP + Socket.IO
 │   └── src/
 │       ├── config/            # db.js, socket.js (rooms: kitchen, table:<id>)
-│       ├── models/            # User, Table, MenuItem, Order, Payment
+│       ├── models/            # User, Table, MenuItem, Order, Ingredient…
 │       ├── controllers/       # auth, menu, table, order, payment
 │       ├── routes/            # Express routers
 │       ├── middleware/        # auth (protect / restrictTo), errorHandler
@@ -106,7 +106,6 @@ Open http://localhost:5173
 | `JWT_SECRET` | ✅ | Any long random string |
 | `FRONTEND_URL` | ✅ | Base URL baked into QR codes — **must be reachable by the scanning phone** |
 | `PORT` | — | Defaults to 5000. Hosts like Render set this automatically |
-| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | — | Omit to disable online payment (falls back to pay-at-counter) |
 
 **`Frontend/.env`**
 
@@ -128,19 +127,6 @@ curl -X POST http://localhost:5000/api/auth/register \
 ```
 
 Sign in at `/chef/login`: the super admin lands on `/super`, restaurant admins on `/admin`, chefs on `/chef`. Add restaurants and their owner logins from `/super`.
-
-### Upgrading an existing single-restaurant database
-
-Databases from before multi-restaurant support need a one-time migration. It moves every existing record into one restaurant (`RESTAURANT_NAME`, default `TMC`), fixes the table-number index, and creates your super admin. It is safe to run twice.
-
-```bash
-cd backend
-node scripts/migrate-to-multi-restaurant.js --dry-run     # preview, changes nothing
-SUPER_NAME="Your Name" SUPER_EMAIL=you@example.com SUPER_PASSWORD='...' \
-  node scripts/migrate-to-multi-restaurant.js
-```
-
-Run it **before** deploying the new backend: the new code refuses records that have no restaurant.
 
 ### Testing the QR flow from a real phone
 
@@ -200,8 +186,6 @@ Protected routes require `Authorization: Bearer <token>`.
 ### Payments
 | Method | Endpoint | Access |
 |---|---|---|
-| `POST` | `/api/payments/initiate` | Public |
-| `POST` | `/api/payments/verify` | Public — gateway callback |
 | `GET` | `/api/payments/revenue` | Admin |
 
 ### Health
@@ -257,13 +241,12 @@ Working end to end and deployed.
 - [x] Admin panel — menu, tables/QR, staff, revenue
 - [x] Running tabs + chef-confirmed checkout
 - [x] Deployed (Vercel + Render + Atlas)
-- [ ] Razorpay checkout — API wired, customer-facing modal unfinished
 - [ ] Automated tests
 - [ ] Dedicated waiter role/screen
 
 ## Known limitations
 
 - **Free-tier cold starts.** The API sleeps after ~15 min idle; the first request takes ~50s.
-- **Online payment is incomplete.** `/api/payments/initiate` creates a Razorpay order, but the frontend checkout modal and the signature-verification round-trip aren't finished. Without Razorpay keys set, the app cleanly falls back to "pay at the counter," which staff confirm from the Payments tab. → **Picking this up? Start with [docs/ADDING_PAYMENTS.md](docs/ADDING_PAYMENTS.md).**
+- **No card payments.** Customers pay by UPI (a link that opens their UPI app) or at the counter; staff confirm it on the Payments tab.
 - **No test suite.** Verification so far has been manual.
 - **Styling is inline.** Components use inline style objects rather than a CSS framework.

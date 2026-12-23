@@ -6,7 +6,6 @@ const {
   checkNear,
   createTable,
   getAllTables,
-  getTableById,
   resolveTable,
   regenerateQR,
   setArea,
@@ -34,7 +33,6 @@ router.patch('/location', protect, restrictTo('admin'), setLocation);
 router.use(protect, restrictTo('admin'));
 
 router.post('/', createTable);
-router.get('/:id', getTableById);
 router.patch('/:id/regenerate-qr', regenerateQR);
 router.patch('/:id/area', setArea);
 router.patch('/:id/seats', setSeats);

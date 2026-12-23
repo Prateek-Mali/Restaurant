@@ -130,15 +130,6 @@ async function getAllTables(req, res) {
   res.json({ success: true, tables: withQR });
 }
 
-// GET /api/tables/:id — admin-only
-async function getTableById(req, res) {
-  const table = await Table.findOne({ _id: req.params.id, restaurant: req.restaurantId });
-  if (!table) {
-    return res.status(404).json({ success: false, message: 'Table not found' });
-  }
-  res.json({ success: true, table: await withFreshQR(table) });
-}
-
 // PATCH /api/tables/:id/regenerate-qr — admin-only. Rotates the table's secret id,
 // which invalidates any previously printed QR (use if one is compromised).
 async function regenerateQR(req, res) {
@@ -186,4 +177,4 @@ async function deleteTable(req, res) {
   res.json({ success: true, message: 'Table deleted' });
 }
 
-module.exports = { checkNear, setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, createTable, getAllTables, getTableById, resolveTable, regenerateQR, setArea, setSeats, deleteTable };
+module.exports = { checkNear, setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, createTable, getAllTables, resolveTable, regenerateQR, setArea, setSeats, deleteTable };
