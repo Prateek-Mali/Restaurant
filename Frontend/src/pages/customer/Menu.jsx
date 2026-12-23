@@ -249,7 +249,6 @@ export function Menu() {
             items={filteredItems}
             searching={Boolean(q)}
             onSelect={setSelection}
-            onBadPhoto={noteBadPhoto}
             cardProps={(item) => ({ ...cardProps(item), photo: hasPhoto(item) ? item.imageUrl : null, onBadPhoto: noteBadPhoto })}
           />
         </div>
