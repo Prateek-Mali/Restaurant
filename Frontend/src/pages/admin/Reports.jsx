@@ -6,14 +6,16 @@ import reportService from '../../services/reportService';
 import { StatCard } from '../../components/admin/StatCard';
 import { ReportCharts } from '../../components/admin/ReportCharts';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { useIsNew } from '../../hooks/useLook';
+import { ReportsTmc } from './ReportsTmc';
 
-const day = (d) => d.toLocaleDateString('en-CA'); // local YYYY-MM-DD (IST, not UTC)
-const daysAgo = (n) => {
+export const day = (d) => d.toLocaleDateString('en-CA'); // local YYYY-MM-DD (IST, not UTC)
+export const daysAgo = (n) => {
   const d = new Date();
   d.setDate(d.getDate() - n);
   return day(d);
 };
-const PRESETS = [
+export const PRESETS = [
   ['Today', () => [daysAgo(0), daysAgo(0)]],
   ['Last 7 days', () => [daysAgo(6), daysAgo(0)]],
   ['Last 30 days', () => [daysAgo(29), daysAgo(0)]],
@@ -29,18 +31,18 @@ const input = { padding: '8px 10px', border: '1px solid var(--border, #E5E7EB)',
 
 // Raw cost of 1 plate of each dish (menu item id → ₹), from its recipe and today's ingredient costs.
 // ponytail: uses today's costs for old orders too; save the cost on each order if prices swing a lot.
-async function loadPlateCost() {
+export async function loadPlateCost() {
   const [menu, ingredients] = await Promise.all([menuService.getAllMenuItems(), ingredientService.getAll()]);
   const cost = Object.fromEntries(ingredients.map((i) => [i._id, i.cost || 0]));
   return Object.fromEntries(menu.map((d) => [d._id, (d.recipe || []).reduce((s, r) => s + r.qty * (cost[r.ingredient] || 0), 0)]));
 }
 
-const net = (amount) => amount / 1.05; // menu prices include 5% GST
-const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
+export const net = (amount) => amount / 1.05; // menu prices include 5% GST
+export const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
 // Totals used by the Reports page and the Excel file. Cancelled orders must already be removed.
 // plateCost (from loadPlateCost) adds raw cost and profit; profit = sales without GST − raw cost.
-function summarize(list, plateCost = {}) {
+export function summarize(list, plateCost = {}) {
   const amt = (o) => o.totalAmount - (o.discount || 0); // what the customer really paid
   const sales = list.reduce((s, o) => s + amt(o), 0);
   const discounts = list.reduce((s, o) => s + (o.discount || 0), 0);
@@ -178,7 +180,12 @@ export async function downloadExcel(list, from, to) {
   URL.revokeObjectURL(a.href);
 }
 
+// Ink and Chilli draw the 2nd design (ReportsTmc); Classic keeps this page.
 export function Reports() {
+  return useIsNew() ? <ReportsTmc /> : <OldReports />;
+}
+
+function OldReports() {
   const [from, setFrom] = useState(daysAgo(6));
   const [to, setTo] = useState(daysAgo(0));
   const [orders, setOrders] = useState(null);

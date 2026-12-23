@@ -76,7 +76,7 @@ to{transform:scaleY(1.12) skewX(5deg)}
 /* New look: every text field and drop-down like the design (48 high, corner 12, 1.5px line).
    !important is needed because the screens use inline styles; Classic and Chilli are untouched. */
 [data-tmc] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not(.tmc-bare):not(.tmc-own),
-[data-tmc] select,
+[data-tmc] select:not(.tmc-bare),
 [data-tmc] textarea{border:1.5px solid var(--border-strong,#C9C4B8) !important;border-radius:12px !important;background-color:#FFFFFF;color:var(--text,#1B1A17);font-family:inherit}
 [data-tmc] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not(.tmc-bare):not(.tmc-own),
 [data-tmc] select{min-height:44px}
