@@ -76,7 +76,7 @@ export function OrderPad() {
       </PageHead>
 
       {!menu || !table ? (
-        <Panel>{error ? <ErrorLine>{error}</ErrorLine> : <Empty>{menu ? 'This table was not found.' : 'Loading the menu…'}</Empty>}</Panel>
+        <Panel>{error ? <ErrorLine>{error}</ErrorLine> : <Empty>{menu ? 'This table is not in your restaurant. To order here as a customer, sign out first.' : 'Loading the menu…'}</Empty>}</Panel>
       ) : (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'flex-start' }}>
           <div style={{ ...col, gap: 14, flex: '1 1 480px' }}>

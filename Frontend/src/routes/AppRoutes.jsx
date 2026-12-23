@@ -1,4 +1,6 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
+import { useIsNew } from '../hooks/useLook';
 import { ProtectedRoute } from '../components/layout/ProtectedRoute';
 import { AdminLayout } from '../components/layout/AdminSidebar';
 import { ChefLayout } from '../components/layout/ChefLayout';
@@ -29,6 +31,17 @@ import { RestaurantDetail } from '../pages/super/RestaurantDetail';
 import { Errors } from '../pages/super/Errors';
 import { Earnings } from '../pages/super/Earnings';
 import { Account } from '../pages/super/Account';
+
+// A table's link opened by signed-in staff (scanned QR, old tab, bookmark) goes to their order
+// screen, not the customer menu. Classic, and roles that cannot take orders, keep the menu.
+function StaffToPad({ children }) {
+  const { tableId } = useParams();
+  const { user, loading } = useAuth();
+  const isNew = useIsNew();
+  if (loading) return null;
+  if (isNew && ['admin', 'waiter', 'cashier'].includes(user?.role)) return <Navigate to={`${user.role === 'admin' ? '/admin/floor' : '/chef/tables'}/${tableId}`} replace />;
+  return children;
+}
 
 export function AppRoutes() {
   return (
@@ -142,9 +155,9 @@ export function AppRoutes() {
         <Route path="account" element={<Account />} />
       </Route>
 
-      <Route path="/menu/:tableId" element={<Menu />} />
+      <Route path="/menu/:tableId" element={<StaffToPad><Menu /></StaffToPad>} />
       <Route path="/book/:restaurantId" element={<BookTable />} />
-      <Route path="/menu/:tableId/cart" element={<Cart />} />
+      <Route path="/menu/:tableId/cart" element={<StaffToPad><Cart /></StaffToPad>} />
       <Route path="/menu/:tableId/status" element={<OrderStatus />} />
       <Route path="/menu/:tableId/bill" element={<Bill />} />
 
