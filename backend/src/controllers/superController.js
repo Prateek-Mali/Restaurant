@@ -9,6 +9,7 @@ const Ingredient = require('../models/Ingredient');
 const PurchaseOrder = require('../models/PurchaseOrder');
 const StockLog = require('../models/StockLog');
 const CashCheck = require('../models/CashCheck');
+const Expense = require('../models/Expense');
 const Photo = require('../models/Photo');
 const Settings = require('../models/Settings');
 const { httpError } = require('../utils/tenant');
@@ -205,7 +206,7 @@ async function deleteRestaurant(req, res) {
   }
   await User.updateMany({ outlets: restaurant._id }, { $pull: { outlets: restaurant._id } });
 
-  const everything = [Order, MenuItem, Table, User, ErrorLog, Ingredient, StockLog, CashCheck, PurchaseOrder, Photo];
+  const everything = [Order, MenuItem, Table, User, ErrorLog, Ingredient, StockLog, CashCheck, Expense, PurchaseOrder, Photo];
   await Promise.all(everything.map((model) => model.deleteMany({ restaurant: restaurant._id })));
   await Restaurant.deleteOne({ _id: restaurant._id });
 

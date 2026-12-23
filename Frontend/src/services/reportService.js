@@ -12,4 +12,10 @@ const getOutlets = (from, to) => api.get('/reports/outlets', { params: { from, t
 const getCash = (from, to) => api.get('/reports/cash', { params: { from, to } }).then((r) => r.data.checks);
 const saveCash = (day, payload) => api.put(`/reports/cash/${day}`, payload).then((r) => r.data.check);
 
-export default { getCash, saveCash, getOutlets, getActivity, sendDailySummary };
+// Rent, salary, gas and other running costs.
+const getExpenses = (from, to) => api.get('/reports/expenses', { params: { from, to } }).then((r) => r.data);
+const addExpense = (body) => api.post('/reports/expenses', body);
+const changeExpense = (id, body) => api.put(`/reports/expenses/${id}`, body);
+const deleteExpense = (id) => api.delete(`/reports/expenses/${id}`);
+
+export default { getExpenses, addExpense, changeExpense, deleteExpense, getCash, saveCash, getOutlets, getActivity, sendDailySummary };

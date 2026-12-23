@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useExpenses } from '../../hooks/useExpenses';
 import orderService from '../../services/orderService';
 import menuService from '../../services/menuService';
 import reportService from '../../services/reportService';
@@ -28,7 +30,7 @@ const rs = (n) => `${n < 0 ? '−' : ''}₹${Math.round(Math.abs(n)).toLocaleStr
 const rp = (n) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const SECTION = { starters: 'Starters', desserts: 'Desserts', beverages: 'Drinks' };
 const GROUP = { veg: 'veg', 'non-veg': 'non-veg', bread: 'breads' };
-const NAME = { s: 'Money earned', p: 'Profit', o: 'Orders', a: 'Average order' };
+const NAME = { s: 'Money earned', p: 'Profit before expenses', o: 'Orders', a: 'Average order' };
 const val = (r, m) => (m === 'a' ? (r.o ? r.s / r.o : 0) : r[m]);
 const fmt = (v, m) => (m === 'o' ? String(Math.round(v)) : rs(v));
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -396,6 +398,7 @@ export function ReportsTmc() {
   }
 
   const orders = all || [];
+  const expenses = useExpenses(from, to);
   const inRange = orders.filter((o) => dateOf(o) >= from);
   const before = orders.filter((o) => { const d = dateOf(o); return d < from && d < prevEnd && (!one || month || d === prevFrom); });
   const S = summarize(inRange, plateCost);
@@ -440,7 +443,7 @@ export function ReportsTmc() {
   const payTotal = (f) => payRows.reduce((t, [, v]) => t + v[f], 0);
   const top5 = [...S.dishes].sort((a, b) => b[1].profit - a[1].profit).slice(0, 5);
   const dishes = [...S.dishes].sort((a, b) => (sort === 'cost' ? pct(b[1].cost, net(b[1].amount)) - pct(a[1].cost, net(a[1].amount)) : b[1][sort] - a[1][sort]));
-  const where = S.sales > 0 ? [['Profit', S.profit, A, '#FFFFFF', 'money'], ['Raw material', S.rawCost, BRASS, INK, 'stock'], ['GST', S.gst, 'var(--faint, #8C877B)', '#FFFFFF', 'reports']].map(([t, v, bg, c, ic]) => [t, Math.max(0, Math.round((v / S.sales) * 100)), bg, c, ic]) : [];
+  const where = S.sales > 0 ? [['Profit before expenses', S.profit, A, '#FFFFFF', 'money'], ['Raw material', S.rawCost, BRASS, INK, 'stock'], ['GST', S.gst, 'var(--faint, #8C877B)', '#FFFFFF', 'reports']].map(([t, v, bg, c, ic]) => [t, Math.max(0, Math.round((v / S.sales) * 100)), bg, c, ic]) : [];
 
   // Busy hours: orders per weekday and hour over all the chosen dates.
   const heat = series(7, () => ({}));
@@ -522,7 +525,7 @@ export function ReportsTmc() {
           <button type="button" onClick={emailSummary} style={tool}>
             <TmcIcon name="email" size={19} />Email today's summary
           </button>
-          <button type="button" disabled={!inRange.length} onClick={() => downloadExcel(inRange, from, to)} style={{ ...tool, border: 0, background: A, color: '#FFFFFF', opacity: inRange.length ? 1 : 0.5 }}>
+          <button type="button" disabled={!inRange.length} onClick={() => downloadExcel(inRange, from, to, expenses)} style={{ ...tool, border: 0, background: A, color: '#FFFFFF', opacity: inRange.length ? 1 : 0.5 }}>
             <TmcIcon name="download" size={19} />Download Excel
           </button>
         </div>
@@ -641,6 +644,19 @@ export function ReportsTmc() {
               </div>
             ))}
           </div>
+
+          <Panel icon="money" title="Profit after expenses" right={<Link to="/admin/expenses" style={{ ...tool, color: INK, textDecoration: 'none' }}><TmcIcon name="add" size={19} />Add expense</Link>}>
+            {expenses.failed ? <Problem onRetry={expenses.reload} style={{ marginBottom: 0 }}>Could not load the expenses. Check the internet and try again.</Problem> : !expenses.list ? <None>Loading…</None> : (
+              <>
+                <Table
+                  cols={[['From sales to profit', '64%'], ['Amount', '36%']]}
+                  rows={[['Sales without GST', S.sales - S.gst], ['Raw material', -S.rawCost], ...expenses.byKind.map(([k, v]) => [k, -v])].map(([k, v]) => [wrap(k), rs(v)])}
+                  foot={['Profit after expenses', <span key="v" style={{ color: S.profit < expenses.total ? RED : GREEN }}>{rs(S.profit - expenses.total)}</span>]}
+                />
+                <Hint>{expenses.list.length ? 'An expense counts on its own date, so rent makes one day look bad. Look at a full month.' : 'No expenses in these dates. Add rent, salary, gas and electricity to see your real profit.'}</Hint>
+              </>
+            )}
+          </Panel>
 
           <div style={twoCols}>
             <Panel icon="money" title="Where every ₹100 goes">

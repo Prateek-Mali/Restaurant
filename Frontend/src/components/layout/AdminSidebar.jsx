@@ -22,6 +22,7 @@ const ICONS = {
   staff: 'M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
   stock: 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8',
   outlets: 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6',
+  expenses: 'M7 4h11M7 9h11M7 4h3a5 5 0 0 1 0 10H7l8 7',
   reports: 'M3 3v18h18M8 17v-5M13 17V8M18 17v-9',
   activity: 'M22 12h-4l-3 9L9 3l-3 9H2',
   details: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
@@ -46,6 +47,7 @@ const NAV_ITEMS = [
   { to: '/admin/bookings', label: 'Bookings', icon: 'bookings' },
   { to: '/admin/staff', label: 'Staff', icon: 'staff' },
   { to: '/admin/ingredients', label: 'Stock', icon: 'stock' },
+  { to: '/admin/expenses', label: 'Expenses', icon: 'expenses' },
   { to: '/admin/reports', label: 'Reports', icon: 'reports' },
   { to: '/admin/activity', label: 'Activity', icon: 'activity' },
   { to: '/admin/details', label: 'My restaurant', icon: 'details' },
@@ -55,7 +57,7 @@ const NAV_ITEMS = [
 const OUTLETS = { to: '/admin/outlets', label: 'My outlets', icon: 'outlets' };
 
 // The design's icon for each menu row (New look).
-const NEW_ICON = { floor: 'table', tables: 'qr-code', plan: 'move', bookings: 'booking', staff: 'people', activity: 'time', outlets: 'restaurant', details: 'note', logout: 'sign-out' };
+const NEW_ICON = { floor: 'table', tables: 'qr-code', plan: 'move', bookings: 'booking', staff: 'people', activity: 'time', expenses: 'money', outlets: 'restaurant', details: 'note', logout: 'sign-out' };
 
 const initials = (name = '') => { const w = name.split(/\s+/).filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join('') : w[0] || 'R').slice(0, 3).toUpperCase(); };
 

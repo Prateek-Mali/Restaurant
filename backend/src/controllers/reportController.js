@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const ActivityLog = require('../models/ActivityLog');
 const CashCheck = require('../models/CashCheck');
+const Expense = require('../models/Expense');
 const { logAction } = require('../utils/activity');
 const Restaurant = require('../models/Restaurant');
 const User = require('../models/User');
@@ -14,7 +15,8 @@ async function getActivity(req, res) {
   res.json({ success: true, logs });
 }
 
-const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
+const today = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10); // India time
 
 // GET /api/reports/cash?from&to — admin: the saved day-end cash checks, newest first.
 async function getCashChecks(req, res) {
@@ -27,8 +29,7 @@ async function getCashChecks(req, res) {
 // PUT /api/reports/cash/:day { opening, paidOut, counted, note } — admin: save or correct one day.
 async function saveCashCheck(req, res) {
   const { day } = req.params;
-  const today = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
-  if (!isDay(day) || day > today) return fail(res, 400, 'Pick today or an earlier day');
+  if (!isDay(day) || day > today()) return fail(res, 400, 'Pick today or an earlier day');
   const { opening, paidOut, counted } = req.body;
   if (![opening, paidOut, counted].every((n) => typeof n === 'number' && n >= 0 && n <= 1e7)) return fail(res, 400, 'Enter the cash amounts, 0 or more');
   const note = typeof req.body.note === 'string' ? req.body.note.trim().slice(0, 200) : '';
@@ -36,6 +37,51 @@ async function saveCashCheck(req, res) {
   const text = (c) => `opening ₹${c.opening}, paid out ₹${c.paidOut}, counted ₹${c.counted}`;
   await logAction(req, 'cash.check', `${day}: ${text({ opening, paidOut, counted })}${before ? ` (before: ${text(before)})` : ''}`);
   res.json({ success: true, check: await CashCheck.findOne({ restaurant: req.restaurantId, day }) });
+}
+
+// The checked fields of an expense, or the reason it is refused.
+function expenseFields({ day, kind, amount, note }) {
+  if (!isDay(day) || day > today()) return 'Pick today or an earlier day';
+  if (!Expense.KINDS.includes(kind)) return 'Choose what the money was for';
+  if (typeof amount !== 'number' || !(amount >= 0.01 && amount <= 1e7)) return 'Enter the amount, more than 0';
+  return { day, kind, amount: Math.round(amount * 100) / 100, note: typeof note === 'string' ? note.trim().slice(0, 200) : '' };
+}
+const expenseText = (e) => `${e.day}: ${e.kind} ₹${e.amount}${e.note ? ` (${e.note})` : ''}`;
+const oneExpense = (req) => ({ _id: String(req.params.id), restaurant: req.restaurantId });
+
+// GET /api/reports/expenses?from&to — admin: newest first.
+async function getExpenses(req, res) {
+  const { from, to } = req.query;
+  if (!isDay(from) || !isDay(to)) return fail(res, 400, 'Pick the dates');
+  const expenses = await Expense.find({ restaurant: req.restaurantId, day: { $gte: from, $lte: to } }).sort({ day: -1, createdAt: -1 });
+  res.json({ success: true, expenses, kinds: Expense.KINDS });
+}
+
+// POST /api/reports/expenses { day, kind, amount, note } — admin
+async function addExpense(req, res) {
+  const fields = expenseFields(req.body);
+  if (typeof fields === 'string') return fail(res, 400, fields);
+  const expense = await Expense.create({ ...fields, restaurant: req.restaurantId, by: req.user.name });
+  await logAction(req, 'expense.add', expenseText(expense));
+  res.status(201).json({ success: true, expense });
+}
+
+// PUT /api/reports/expenses/:id — admin: correct one.
+async function changeExpense(req, res) {
+  const fields = expenseFields(req.body);
+  if (typeof fields === 'string') return fail(res, 400, fields);
+  const before = await Expense.findOneAndUpdate(oneExpense(req), fields);
+  if (!before) return fail(res, 404, 'This expense was already deleted');
+  await logAction(req, 'expense.change', `${expenseText(fields)} (before: ${expenseText(before)})`);
+  res.json({ success: true });
+}
+
+// DELETE /api/reports/expenses/:id — admin
+async function deleteExpense(req, res) {
+  const gone = await Expense.findOneAndDelete(oneExpense(req));
+  if (!gone) return fail(res, 404, 'This expense was already deleted');
+  await logAction(req, 'expense.delete', expenseText(gone));
+  res.json({ success: true });
 }
 
 async function sendFor(restaurant, emails) {
@@ -71,4 +117,4 @@ async function cronDailySummary(req, res) {
   res.json({ success: true, results });
 }
 
-module.exports = { getCashChecks, saveCashCheck, getActivity, sendMySummary, cronDailySummary };
+module.exports = { getExpenses, addExpense, changeExpense, deleteExpense, getCashChecks, saveCashCheck, getActivity, sendMySummary, cronDailySummary };
