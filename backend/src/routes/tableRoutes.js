@@ -10,6 +10,8 @@ const {
   regenerateQR,
   setArea,
   setSeats,
+  getFloorPlan,
+  saveFloorPlan,
   deleteTable,
   callWaiter,
   getLocation,
@@ -32,6 +34,8 @@ router.patch('/location', protect, restrictTo('admin'), setLocation);
 
 router.use(protect, restrictTo('admin'));
 
+router.get('/floor-plan', getFloorPlan);
+router.put('/floor-plan', saveFloorPlan);
 router.post('/', createTable);
 router.patch('/:id/regenerate-qr', regenerateQR);
 router.patch('/:id/area', setArea);

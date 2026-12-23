@@ -129,7 +129,7 @@ export function BookingsTmc({ problem, saving, failed, noTables, restaurantId, v
           <Person name={q.name} size={46} />
           <button type="button" onClick={() => (phone ? openDay(q) : pick(q))} style={{ ...bare, ...col, flex: '1 1 150px', textAlign: 'left' }}>
             <span style={{ fontWeight: 700 }}>{q.name}</span>
-            <span style={{ ...small, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}><TmcIcon name="people" size={16} />{q.people}<TmcIcon name="time" size={16} />{dayTime(q.at)}</span>
+            <span style={{ ...small, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}><TmcIcon name="people" size={16} />{q.people}<TmcIcon name="time" size={16} />{dayTime(q.at)}{q.table && <><TmcIcon name="table" size={16} />Table {q.table.tableNumber}</>}</span>
           </button>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {q.phone && <CallLink phone={q.phone} name={q.name} />}

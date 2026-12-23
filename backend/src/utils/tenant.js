@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Table = require('../models/Table');
 const Restaurant = require('../models/Restaurant');
 
@@ -34,6 +35,13 @@ async function resolveTableContext(tableId) {
   return { table, restaurant };
 }
 
+// The public website knows the restaurant's id. null = wrong id, suspended or expired.
+async function openRestaurant(id) {
+  if (!mongoose.isValidObjectId(id)) return null;
+  const r = await Restaurant.findById(id);
+  return r && !r.blockReason() ? r : null;
+}
+
 // Straight-line distance in metres between two lat/lng points (haversine).
 function metresBetween(lat1, lng1, lat2, lng2) {
   const rad = (d) => (d * Math.PI) / 180;
@@ -63,4 +71,4 @@ function locationProblem(restaurant, loc) {
   return null;
 }
 
-module.exports = { httpError, assertRestaurantOpen, resolveTableContext, locationProblem, metresBetween, BLOCK_MESSAGES };
+module.exports = { httpError, openRestaurant, assertRestaurantOpen, resolveTableContext, locationProblem, metresBetween, BLOCK_MESSAGES };

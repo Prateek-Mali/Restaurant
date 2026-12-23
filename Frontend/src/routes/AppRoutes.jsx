@@ -13,10 +13,14 @@ import { QuickBill } from '../pages/chef/QuickBill';
 import { Bookings } from '../pages/chef/Bookings';
 import { TokenScreen } from '../pages/chef/TokenScreen';
 import { BookTable } from '../pages/customer/BookTable';
+import { Booking } from '../pages/customer/Booking';
+import { Home as SiteHome } from '../pages/site/Home';
+import { FullMenu } from '../pages/site/FullMenu';
 import { ResetPassword } from '../pages/chef/ResetPassword';
 import { Dashboard } from '../pages/admin/Dashboard';
 import { ManageMenu } from '../pages/admin/ManageMenu';
 import { ManageTables } from '../pages/admin/ManageTables';
+import { FloorPlan } from '../pages/admin/FloorPlan';
 import { ManageStaff } from '../pages/admin/ManageStaff';
 import { Reports } from '../pages/admin/Reports';
 import { Activity } from '../pages/admin/Activity';
@@ -139,6 +143,7 @@ export function AppRoutes() {
         <Route index element={<Dashboard />} />
         <Route path="menu" element={<ManageMenu />} />
         <Route path="tables" element={<ManageTables />} />
+        <Route path="floor-plan" element={<FloorPlan />} />
         <Route path="bookings" element={<Bookings />} />
         <Route path="floor" element={<TakeOrder />} />
         <Route path="floor/:tableId" element={<OrderPad />} />
@@ -169,6 +174,9 @@ export function AppRoutes() {
 
       <Route path="/menu/:tableId" element={<StaffToPad><Menu /></StaffToPad>} />
       <Route path="/book/:restaurantId" element={<BookTable />} />
+      <Route path="/r/:restaurantId" element={<SiteHome />} />
+      <Route path="/r/:restaurantId/menu" element={<FullMenu />} />
+      <Route path="/booking/:code" element={<Booking />} />
       <Route path="/menu/:tableId/cart" element={<StaffToPad><Cart /></StaffToPad>} />
       <Route path="/menu/:tableId/status" element={<OrderStatus />} />
       <Route path="/menu/:tableId/bill" element={<Bill />} />

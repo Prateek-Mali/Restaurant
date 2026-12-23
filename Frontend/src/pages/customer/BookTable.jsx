@@ -1,23 +1,22 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import reservationService from '../../services/reservationService';
-import { useIsNew } from '../../hooks/useLook';
-import { MainButton } from '../../components/tmc/Customer';
+import { Contact } from '../../components/site/Contact';
+import { Key, Room } from '../../components/site/Room';
+import { SitePage } from '../../components/site/SitePage';
 import { Problem } from '../../components/Problem';
 import { apiMessage, wrongLink } from '../../utils/apiMessage';
+import { clock, dayIn, isOpen, moment, niceDay, people } from '../../utils/bookingTime';
+import { place } from '../../utils/floorPlan';
 
-// Public "Book a table" page. The customer sends a request; staff confirm it on their Bookings screen.
-const field = { width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 12, border: '1.5px solid var(--border, #EDE6DC)', background: '#fff', fontSize: 15, color: 'var(--text, #1F1A17)', fontFamily: 'inherit' };
-const label = { fontSize: 12.5, fontWeight: 700, color: 'var(--muted, #6B6259)', margin: '14px 0 6px' };
+const HOURS = Array.from({ length: 48 }, (_, i) => i / 2);
+const late = (at) => at < Date.now() + 30 * 60 * 1000;
 
+// Public "Book a table" page. The customer picks a table on the floor plan and sends a request;
+// staff confirm it on their Bookings screen. Then the private page (Booking.jsx) opens.
 export function BookTable() {
   const { restaurantId } = useParams();
   const [info, setInfo] = useState(null);
-  const [form, setForm] = useState({ name: '', phone: '', people: 2, date: new Date().toLocaleDateString('en-CA'), time: '20:00', note: '' });
-  const [sending, setSending] = useState(false);
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState('');
-  const isNew = useIsNew();
 
   function load() {
     setInfo(null);
@@ -25,123 +24,130 @@ export function BookTable() {
   }
   useEffect(load, [restaurantId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  return (
+    <SitePage id={info?.name && restaurantId} name={info?.name}>
+      <section className="page band">
+        <div className="wrap">
+          <h1>Book a table</h1>
+          {!info ? <p className="lead">Loading…</p>
+            : info.failed ? <Problem onRetry={load} style={{ marginTop: 32 }}>Could not open the booking page. Check the internet and try again, or call the restaurant.</Problem>
+            : info.missing ? <p className="lead">This booking page is not available.</p>
+            : !info.on ? <p className="lead">Online booking is not available right now. Please call the restaurant.</p>
+            : <BookForm restaurantId={restaurantId} info={info} />}
+        </div>
+      </section>
+      {info?.name && <Contact restaurantId={restaurantId} info={info} />}
+    </SitePage>
+  );
+}
+
+function BookForm({ restaurantId, info }) {
+  const navigate = useNavigate();
+  const hours = HOURS.filter((h) => isOpen(info, h));
+  const first = hours.includes(20) || !hours.length ? 20 : hours[0];
+  const [f, setF] = useState(() => ({ day: dayIn(late(moment(dayIn(0), first)) ? 1 : 0), hour: first, people: 2, name: '', phone: '', note: '' }));
+  const [plan, setPlan] = useState(null); // { room, tables, key: the day and hour it is for }
+  const [failed, setFailed] = useState(false);
+  const [again, setAgain] = useState(0); // +1 = load the plan again
+  const [pick, setPick] = useState(null); // id of the chosen table
+  const [hint, setHint] = useState('');
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+
+  const key = `${f.day} ${f.hour}`;
+  const at = f.day ? moment(f.day, f.hour) : null;
+  useEffect(() => {
+    if (!f.day) return undefined;
+    let current = true; // an answer for an older time must not win
+    setFailed(false);
+    reservationService.publicTables(restaurantId, moment(f.day, f.hour).toISOString())
+      .then((p) => current && setPlan({ ...p, key }))
+      .catch(() => current && setFailed(true));
+    return () => { current = false; };
+  }, [restaurantId, key, again]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const ready = plan?.key === key && !failed;
+  const tables = plan ? plan.tables.filter((t) => t.x !== null) : [];
+  const status = (t) => (t.booked ? 'booked' : t.seats < f.people ? 'small' : 'free');
+  const free = ready ? tables.filter((t) => status(t) === 'free') : [];
+  const table = free.find((t) => t._id === pick); // forgotten if a new day, time or party size rules it out
+  // No table choice: big groups get joined tables; a restaurant without tables on the plan chooses itself.
+  const noChoice = f.people > 6 || (ready && !tables.length);
+  const time = at ? clock(at) : '';
+
+  const set = (k) => (e) => {
+    setF({ ...f, [k]: ['hour', 'people'].includes(k) ? Number(e.target.value) : e.target.value });
+    setError('');
+    setHint('');
+  };
+  function tap(t) {
+    setError('');
+    const s = status(t);
+    if (!ready) return;
+    if (s === 'free') { setPick(t._id); setHint(''); }
+    else setHint(s === 'booked' ? `Table ${t.tableNumber} is booked at ${time}. Tap a yellow table, or try another time.` : `Table ${t.tableNumber} has only ${t.seats} seats. Tap a yellow table.`);
+  }
+
   async function send(e) {
     e.preventDefault();
+    if (sending) return;
+    if (!f.day || f.day < dayIn(0) || f.day > dayIn(60)) return setError('Pick a day in the next 60 days.');
+    if (late(at)) return setError('Pick a time at least 30 minutes from now.');
+    if (!noChoice && !ready) return setError('Wait until the tables have loaded.');
+    if (!noChoice && !table) return setError(free.length ? 'Tap a yellow table on the plan.' : 'No table is available then. Try another time or day.');
+    if (!f.name.trim()) return setError('Enter your name.');
+    if (!/^\+?[\d\s-]{8,16}$/.test(f.phone.trim())) return setError('Enter a phone number with 8 to 16 digits, so we can call you.');
     setError('');
     setSending(true);
     try {
-      await reservationService.publicRequest(restaurantId, {
-        name: form.name,
-        phone: form.phone,
-        people: Number(form.people),
-        note: form.note,
-        at: new Date(`${form.date}T${form.time}`).toISOString(),
-      });
-      setDone(true);
+      const code = await reservationService.publicRequest(restaurantId, { name: f.name, phone: f.phone, people: f.people, note: f.note, at: at.toISOString(), table: noChoice ? undefined : table._id });
+      navigate(`/booking/${code}`, { state: { sent: true } });
+      window.scrollTo(0, 0);
     } catch (err) {
-      setError(apiMessage(err, 'Could not send. Please check your internet and try again.'));
+      setError(apiMessage(err, 'Not sent. Check the internet and try again.'));
+      setSending(false);
+      setAgain((n) => n + 1); // the table may be taken now: show the fresh plan
     }
-    setSending(false);
   }
 
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-  const box = (children) => (
-    <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #1F1A17)', display: 'flex', justifyContent: 'center' }}>
-      <div style={{ width: '100%', maxWidth: 460, padding: '28px 20px 40px', boxSizing: 'border-box' }}>{children}</div>
-    </div>
-  );
-
-  if (!info) return box(<div style={{ color: 'var(--muted, #6B6259)' }}>Loading…</div>);
-  if (info.failed) return box(<Problem onRetry={load}>Could not open the booking page. Check the internet and try again, or call the restaurant.</Problem>);
-  if (info.missing) return box(<div style={{ color: 'var(--muted, #6B6259)' }}>This booking link is not valid.</div>);
-  const title = (
-    <>
-      <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 700, fontSize: 24 }}>{info.name}</div>
-      <div style={{ fontSize: 14, color: 'var(--muted, #6B6259)', marginTop: 4 }}>Book a table</div>
-    </>
-  );
-  if (!info.on) return box(<>{title}<div style={{ marginTop: 24, padding: 16, borderRadius: 14, background: 'var(--accent-light, #FEF2F2)', color: 'var(--accent-dark, #B91C1C)', fontWeight: 600, fontSize: 14 }}>Online booking is not available right now. Please call the restaurant.</div></>);
-  if (done)
-    return box(
-      <>
-        {title}
-        <div style={{ marginTop: 24, padding: 20, borderRadius: 16, background: 'var(--green-bg, #E3F1E7)', color: 'var(--green, #2F6B47)', textAlign: 'center' }}>
-          <div style={{ fontSize: 34 }}>✓</div>
-          <div style={{ fontWeight: 700, fontSize: 17, marginTop: 6 }}>Request sent</div>
-          <div style={{ fontSize: 14, marginTop: 6 }}>
-            {form.people} {Number(form.people) === 1 ? 'person' : 'people'} on {new Date(`${form.date}T${form.time}`).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.
-            <br />
-            The restaurant will call you on {form.phone} to confirm.
-          </div>
+  return (
+    <form className="booking" onSubmit={send} noValidate>
+      <div className="sheet when">
+        <div className="pair">
+          <label>Day<input className="tmc-own" type="date" min={dayIn(0)} max={dayIn(60)} value={f.day} onChange={set('day')} /></label>
+          <label>Time<select value={f.hour} onChange={set('hour')}>{hours.map((h) => <option key={h} value={h} disabled={!!f.day && late(moment(f.day, h))}>{clock(moment(dayIn(0), h))}</option>)}</select></label>
         </div>
-      </>
-    );
-
-  if (isNew) {
-    const lab = { display: 'flex', flexDirection: 'column', gap: 5, fontWeight: 600, fontSize: 16, minWidth: 0 };
-    const inp = { font: 'inherit', fontWeight: 500, fontSize: 17, height: 50, boxSizing: 'border-box', width: '100%', border: '1px solid var(--faint, #8C877B)', borderRadius: 12, background: '#FFFFFF', color: 'var(--text, #1B1A17)', padding: '0 13px' };
-    const many = Number(form.people) >= 6;
-    return (
-      <div style={{ minHeight: '100vh', background: '#FFFFFF', color: 'var(--text, #1B1A17)', display: 'flex', justifyContent: 'center' }}>
-        <form onSubmit={send} style={{ width: '100%', maxWidth: 460, padding: '18px 18px 24px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 13, minHeight: '100vh' }}>
-          <div>
-            <h1 style={{ margin: 0, fontWeight: 700, letterSpacing: '-.01em', fontSize: 28, lineHeight: 1.1 }}>Book a table</h1>
-            <span style={{ color: 'var(--muted, #57534B)' }}>{info.name} confirms by phone</span>
-          </div>
-          <label style={lab}>Your name<input className="tmc-own" required maxLength={60} autoComplete="name" placeholder="Full name" value={form.name} onChange={set('name')} style={inp} /></label>
-          <label style={lab}>Phone number<input className="tmc-own" required type="tel" maxLength={16} autoComplete="tel" placeholder="10-digit number" value={form.phone} onChange={set('phone')} style={inp} /></label>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <label style={{ ...lab, flex: 1 }}>Date<input className="tmc-own" required type="date" min={new Date().toLocaleDateString('en-CA')} value={form.date} onChange={set('date')} style={inp} /></label>
-            <label style={{ ...lab, flex: 1 }}>Time<input className="tmc-own" required type="time" step={900} value={form.time} onChange={set('time')} style={inp} /></label>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <span style={{ fontWeight: 600, fontSize: 16 }}>People</span>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 7 }}>
-              {[1, 2, 3, 4, 5, 6].map((n) => {
-                const on = n === 6 ? many : Number(form.people) === n;
-                return (
-                  <button key={n} type="button" aria-pressed={on} onClick={() => setForm({ ...form, people: n })} style={{ font: 'inherit', fontWeight: 600, fontSize: 17, height: 48, borderRadius: 12, padding: 0, cursor: 'pointer', border: on ? 0 : '1px solid var(--border-strong, #C9C4B8)', background: on ? 'var(--accent, #1B1A17)' : '#FFFFFF', color: on ? '#FFFFFF' : 'var(--text, #1B1A17)' }}>
-                    {n === 6 ? '6+' : n}
-                  </button>
-                );
-              })}
-            </div>
-            {many && <input className="tmc-own" type="number" min={6} max={50} aria-label="How many people" value={form.people} onChange={set('people')} style={{ ...inp, marginTop: 4 }} />}
-          </div>
-          <label style={lab}>Note (optional)<input className="tmc-own" maxLength={200} placeholder="Birthday, high chair" value={form.note} onChange={set('note')} style={inp} /></label>
-          {error && <div style={{ color: '#A3341F', fontWeight: 600 }}>{error}</div>}
-          <MainButton type="submit" disabled={sending} style={{ minHeight: 56, marginTop: 'auto' }}>{sending ? 'Sending…' : 'Request booking'}</MainButton>
-        </form>
+        <label>How many people<select value={f.people} onChange={set('people')}>{Array.from({ length: 50 }, (_, i) => <option key={i} value={i + 1}>{people(i + 1)}</option>)}</select></label>
       </div>
-    );
-  }
-
-  return box(
-    <form onSubmit={send}>
-      {title}
-      <div style={label}>Your name</div>
-      <input required maxLength={60} autoComplete="name" value={form.name} onChange={set('name')} style={field} />
-      <div style={label}>Phone number</div>
-      <input required type="tel" maxLength={16} autoComplete="tel" placeholder="98765 43210" value={form.phone} onChange={set('phone')} style={field} />
-      <div style={{ display: 'flex', gap: 10 }}>
-        <div style={{ flex: 1 }}>
-          <div style={label}>Date</div>
-          <input required type="date" min={new Date().toLocaleDateString('en-CA')} value={form.date} onChange={set('date')} style={field} />
-        </div>
-        <div style={{ flex: 1 }}>
-          <div style={label}>Time</div>
-          <input required type="time" step={900} value={form.time} onChange={set('time')} style={field} />
-        </div>
+      <div className="map">
+        {failed ? <Problem onRetry={() => setAgain((n) => n + 1)} style={{ marginBottom: 0 }}>Could not load the tables. Check the internet and try again.</Problem> : (
+          <p role="status">
+            {f.people > 6 ? 'For more than 6 people we join tables for you. Send the request and we will call you.'
+              : !f.day ? 'Pick a day to see the tables.'
+              : !ready ? 'Checking the tables…'
+              : hint ? <span className="err">{hint}</span>
+              : noChoice ? 'Send the request and we will choose a table for you.'
+              : free.length ? `Tap a table. ${free.length} of ${tables.length} are available at ${time}.`
+              : `No table is available at ${time}. Try another time or day.`}
+          </p>
+        )}
+        {tables.length > 0 && (
+          <>
+            <Room room={plan.room} tables={tables} dim={!ready} stateOf={(t) => (table?._id === t._id ? 'mine' : status(t))} onPick={noChoice ? undefined : tap} />
+            <Key />
+          </>
+        )}
       </div>
-      <div style={label}>People</div>
-      <input required type="number" min={1} max={50} value={form.people} onChange={set('people')} style={field} />
-      <div style={label}>Note (optional)</div>
-      <input maxLength={200} placeholder="Birthday, high chair, window seat…" value={form.note} onChange={set('note')} style={field} />
-      {error && <div style={{ color: 'var(--accent-dark, #B91C1C)', fontSize: 13.5, fontWeight: 600, marginTop: 12 }}>{error}</div>}
-      <button type="submit" disabled={sending} style={{ ...field, marginTop: 20, background: 'var(--accent, #DC2626)', border: 0, color: '#fff', fontWeight: 700, fontSize: 16, cursor: 'pointer', opacity: sending ? 0.6 : 1 }}>
-        {sending ? 'Sending…' : 'Request booking'}
-      </button>
-      <div style={{ fontSize: 12, color: 'var(--faint, #A8A29E)', textAlign: 'center', marginTop: 10 }}>The restaurant confirms your table by phone.</div>
+      <div className="sheet who">
+        {!noChoice && <div className="chosen" aria-live="polite">{table ? <><h3>Table {table.tableNumber}</h3><p>{table.seats} seats, {place(table, plan.room)}. {niceDay(at)} at {time}.</p></> : <><h3>No table chosen yet</h3><p>Tap a yellow table on the plan.</p></>}</div>}
+        <div className="pair">
+          <label>Your name<input className="tmc-own" autoComplete="name" maxLength={60} value={f.name} onChange={set('name')} /></label>
+          <label>Phone number<input className="tmc-own" type="tel" autoComplete="tel" maxLength={16} value={f.phone} onChange={set('phone')} /></label>
+        </div>
+        <label>Note (optional)<input className="tmc-own" maxLength={200} placeholder="Birthday, high chair" value={f.note} onChange={set('note')} /></label>
+        {error && <div className="err" role="alert">{error}</div>}
+        <button className="btn" aria-disabled={sending}>{sending ? 'Sending…' : noChoice ? 'Send request' : table ? `Request table ${table.tableNumber}` : 'Request booking'}</button>
+      </div>
     </form>
   );
 }

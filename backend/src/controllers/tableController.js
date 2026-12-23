@@ -2,11 +2,13 @@ const { logAction } = require('../utils/activity');
 const Restaurant = require('../models/Restaurant');
 const { v4: uuidv4 } = require('uuid');
 const Table = require('../models/Table');
+const ActivityLog = require('../models/ActivityLog');
 const { generateTableQR } = require('../utils/generateQR');
 const { resolveTableContext, locationProblem } = require('../utils/tenant');
 const { getIO, kitchenRoom } = require('../config/socket');
 const { WAITER_CALL } = require('../sockets/orderEvents');
 const { fail } = require('../utils/fail');
+const { W, H, PARTS, blocker, roomOf, placed } = require('../utils/floorPlan');
 
 // GET / PATCH /api/tables/location — the restaurant's spot for the location check (admin).
 // PATCH { lat, lng, radius } to set, { off: true } to turn the check off.
@@ -162,6 +164,52 @@ async function setSeats(req, res) {
   res.json({ success: true, table: await withFreshQR(table) });
 }
 
+// GET /api/tables/floor-plan — admin-only. Where each table stands, and which parts of the room are shown.
+async function getFloorPlan(req, res) {
+  const [restaurant, tables] = await Promise.all([
+    Restaurant.findById(req.restaurantId).select('floorPlan'),
+    Table.find({ restaurant: req.restaurantId }).sort({ tableNumber: 1 }),
+  ]);
+  const room = roomOf(restaurant);
+  res.json({ success: true, room, tables: placed(tables, room) });
+}
+
+// PUT /api/tables/floor-plan { room: { wash, counter, kitchen }, tables: [{ _id, x, y, turn }] } — admin-only.
+// Saves the whole plan together. x and y null = no place yet.
+async function saveFloorPlan(req, res) {
+  const { room, tables: sent } = req.body || {};
+  if (!room || !PARTS.every((k) => typeof room[k] === 'boolean') || !Array.isArray(sent)) return fail(res, 400, 'Bad floor plan');
+  const inside = (n, max) => Number.isFinite(n) && n >= 0 && n <= max;
+  const good = (t) => typeof t?._id === 'string' && typeof t.turn === 'boolean' && ((t.x === null && t.y === null) || (inside(t.x, W) && inside(t.y, H)));
+  if (!sent.every(good)) return fail(res, 400, 'Bad table position');
+
+  // Exactly this restaurant's tables, each once. Anything else: another restaurant's, or an old page.
+  const tables = await Table.find({ restaurant: req.restaurantId }).sort({ tableNumber: 1 });
+  const byId = new Map(sent.map((t) => [t._id, t]));
+  if (byId.size !== sent.length || sent.length !== tables.length || !tables.every((t) => byId.has(String(t._id)))) {
+    return fail(res, 409, 'The list of tables has changed. Open the floor plan again.');
+  }
+
+  const plan = tables.map((t) => {
+    const { x, y, turn } = byId.get(String(t._id));
+    return { _id: t._id, n: t.tableNumber, seats: t.seats, x, y, turn };
+  });
+  for (const t of plan.filter((p) => p.x !== null)) {
+    const on = blocker(t, plan, room);
+    if (on) return fail(res, 400, `Table ${t.n} is on ${on === 'wall' ? 'a wall' : on === 'room' ? 'the entrance, washrooms, counter or kitchen' : `table ${on.n}`}. Move it first.`);
+  }
+
+  // ponytail: two writes, not one transaction; if the second fails the admin sees an error and saves again.
+  if (plan.length) {
+    await Table.bulkWrite(plan.map((t) => ({ updateOne: { filter: { _id: t._id, restaurant: req.restaurantId }, update: t.x === null ? { $unset: { x: 1, y: 1 }, $set: { turn: t.turn } } : { $set: { x: t.x, y: t.y, turn: t.turn } } } })));
+  }
+  await Restaurant.updateOne({ _id: req.restaurantId }, { floorPlan: Object.fromEntries(PARTS.map((k) => [k, room[k]])) });
+  // Every drag saves, so one line per person in 10 minutes is enough for the Activity page.
+  const justLogged = await ActivityLog.exists({ restaurant: req.restaurantId, user: req.user._id, action: 'table.plan', createdAt: { $gt: new Date(Date.now() - 10 * 60 * 1000) } });
+  if (!justLogged) await logAction(req, 'table.plan', `Floor plan changed, ${plan.length} tables`);
+  res.json({ success: true });
+}
+
 // DELETE /api/tables/:id — admin-only
 async function deleteTable(req, res) {
   const table = await Table.findOneAndDelete({ _id: req.params.id, restaurant: req.restaurantId });
@@ -170,4 +218,4 @@ async function deleteTable(req, res) {
   res.json({ success: true, message: 'Table deleted' });
 }
 
-module.exports = { checkNear, setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, createTable, getAllTables, resolveTable, regenerateQR, setArea, setSeats, deleteTable };
+module.exports = { checkNear, setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, createTable, getAllTables, resolveTable, regenerateQR, setArea, setSeats, getFloorPlan, saveFloorPlan, deleteTable };

@@ -4,7 +4,7 @@ const Order = require('../models/Order');
 const crypto = require('crypto');
 const Restaurant = require('../models/Restaurant');
 const { MENU_TAXONOMY, taxonomyFor, categoryPath } = require('../config/menuTaxonomy');
-const { resolveTableContext, httpError } = require('../utils/tenant');
+const { resolveTableContext, openRestaurant, httpError } = require('../utils/tenant');
 const { fail } = require('../utils/fail');
 
 // Sorting by the category path keeps a section's items together in a sensible order.
@@ -124,6 +124,31 @@ async function getMenu(req, res) {
   res.json({ success: true, items: priced });
 }
 
+// GET /api/menu/public/:restaurantId — public. The menu on the restaurant's website.
+// Only the fields picked here go out: no recipe, stock or area prices.
+async function getPublicMenu(req, res) {
+  const restaurant = await openRestaurant(req.params.restaurantId);
+  if (!restaurant) return fail(res, 404, 'Restaurant not found');
+  const [items, popular] = await Promise.all([
+    MenuItem.find({ restaurant: restaurant._id, isAvailable: true }).sort(SORT),
+    popularDishes(restaurant._id).catch(() => new Map()),
+  ]);
+  const sections = Object.entries(taxonomyFor(restaurant)).map(([key, s]) => ({ key, label: s.label }));
+  const dishes = items.map((i) => ({
+    _id: i._id,
+    name: i.name,
+    description: i.description || '',
+    // A dish with sizes costs what its size costs: show the lowest, as "from".
+    price: i.variants.length ? Math.min(...i.variants.map((v) => v.price)) : i.price,
+    from: i.variants.length > 0,
+    isVeg: i.isVeg ?? null, // null = not marked; never guess
+    imageUrl: i.imageUrl || '',
+    section: i.section,
+    popular: popular.get(String(i._id)) || null,
+  }));
+  res.json({ success: true, sections, dishes });
+}
+
 // GET /api/menu/all — admin-only. Includes unavailable items for menu management.
 async function getAllMenuItems(req, res) {
   const [items, taxonomy] = await Promise.all([MenuItem.find({ restaurant: req.restaurantId }).sort(SORT), myTaxonomy(req)]);
@@ -216,6 +241,7 @@ module.exports = {
   saveCategory,
   deleteCategory,
   getMenu,
+  getPublicMenu,
   getAllMenuItems,
   createMenuItem,
   updateMenuItem,
