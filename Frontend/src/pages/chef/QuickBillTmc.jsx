@@ -7,9 +7,9 @@ import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { IconButton, StaffButton } from '../../components/tmc/Staff';
 import { AMBER, Empty, ErrorLine, GREEN, IconBox, IconInput, PageHead, Panel, Pill, RED, Segments, col, page, plainInput, small } from '../../components/tmc/Admin';
 
-const tableName = (t) => (/takeaway|parcel/i.test(t?.area || '') ? 'Takeaway' : `Table ${t?.tableNumber}${t?.area ? `, ${t.area}` : ''}`);
+export const tableName = (t) => (/takeaway|parcel/i.test(t?.area || '') ? 'Takeaway' : `Table ${t?.tableNumber}${t?.area ? `, ${t.area}` : ''}`);
 const hide = (e) => (e.currentTarget.style.visibility = 'hidden');
-const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 };
+export const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 };
 const step = { ...bare, width: 40, height: 44, display: 'grid', placeItems: 'center' };
 
 function Photo({ url, w, h, r }) {
@@ -17,6 +17,55 @@ function Photo({ url, w, h, r }) {
     <span style={{ width: w, height: h, borderRadius: r, overflow: 'hidden', background: D.soft, flexShrink: 0, display: 'block' }}>
       {url && <img key={url} src={thumb(url)} alt="" loading="lazy" onError={hide} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
     </span>
+  );
+}
+
+// Dish cards: photo, name and price; a dark ring and a number once it is picked. Also used by OrderPad.
+export function DishGrid({ dishes, inBill, onDish }) {
+  return (
+    <>
+      {!dishes.length && <Empty>No dish with this name.</Empty>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 45%), 1fr))', gap: 12 }}>
+        {dishes.map((m) => {
+          const n = inBill[m._id];
+          return (
+            <button key={m._id} type="button" onClick={() => onDish(m)} style={{ ...bare, position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '12px 8px 14px', borderRadius: 18, background: '#FFFFFF', color: D.ink, boxShadow: `inset 0 0 0 ${n ? `2px ${D.ink}` : `1px ${D.line}`}` }}>
+              <Photo url={m.imageUrl} w={86} h={92} r={14} />
+              {n && <span aria-label={`${n} in the bill`} style={{ position: 'absolute', right: 10, top: 10, minWidth: 30, height: 30, padding: '0 6px', boxSizing: 'border-box', borderRadius: 15, display: 'grid', placeItems: 'center', background: D.ink, color: '#FFFFFF', fontWeight: 700, fontSize: 16 }}>{n}</span>}
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minHeight: 44, fontWeight: 600, lineHeight: 1.2, textAlign: 'left' }}><VegMarkNew isVeg={m.isVeg} />{m.name}</span>
+              <span style={{ fontWeight: 700 }}>{m.variants?.length ? `${formatCurrency(Math.min(...m.variants.map((v) => v.price)))} onwards` : formatCurrency(m.price)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+export function BillLine({ name, url, price, quantity, onLess, onMore }) {
+  return (
+    <div style={row}>
+      <Photo url={url} w={40} h={46} r={9} />
+      <span style={{ ...col, flex: 1, lineHeight: 1.3 }}>
+        <span style={{ fontWeight: 600 }}>{name}</span>
+        <span style={small}>{formatCurrency(price * quantity)}</span>
+      </span>
+      <span style={{ display: 'flex', alignItems: 'center', borderRadius: 12, background: D.linen, flexShrink: 0 }}>
+        <button type="button" aria-label={`One less ${name}`} onClick={onLess} style={step}><TmcIcon name="less" size={17} stroke={2.2} /></button>
+        <b style={{ minWidth: 18, textAlign: 'center' }}>{quantity}</b>
+        <button type="button" aria-label={`One more ${name}`} onClick={onMore} style={step}><TmcIcon name="add" size={17} stroke={2.2} /></button>
+      </span>
+    </div>
+  );
+}
+
+// Bar at the bottom of a phone that jumps to the bill. above: leave room for the bottom menu.
+export function SeeBar({ count, amount, label, target, above }) {
+  return (
+    <button type="button" onClick={() => document.getElementById(target).scrollIntoView({ block: 'start' })} style={{ ...bare, position: 'fixed', left: 14, right: 14, bottom: `calc(${above ? 68 : 12}px + env(safe-area-inset-bottom))`, zIndex: 35, ...row, minHeight: 52, padding: '0 16px', borderRadius: 14, background: D.brass, color: '#1B1A17', fontWeight: 700 }}>
+      <span>{count} {count === 1 ? 'item' : 'items'}, {formatCurrency(amount)}</span>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>{label}<TmcIcon name="next" size={18} /></span>
+    </button>
   );
 }
 
@@ -70,20 +119,7 @@ export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, o
               </IconInput>
             </div>
 
-            {!dishes.length && <Empty>No dish with this name.</Empty>}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 45%), 1fr))', gap: 12 }}>
-              {dishes.map((m) => {
-                const n = inBill[m._id];
-                return (
-                  <button key={m._id} type="button" onClick={() => onDish(m)} style={{ ...bare, position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '12px 8px 14px', borderRadius: 18, background: '#FFFFFF', color: D.ink, boxShadow: `inset 0 0 0 ${n ? `2px ${D.ink}` : `1px ${D.line}`}` }}>
-                    <Photo url={m.imageUrl} w={86} h={92} r={14} />
-                    {n && <span aria-label={`${n} in the bill`} style={{ position: 'absolute', right: 10, top: 10, minWidth: 30, height: 30, padding: '0 6px', boxSizing: 'border-box', borderRadius: 15, display: 'grid', placeItems: 'center', background: D.ink, color: '#FFFFFF', fontWeight: 700, fontSize: 16 }}>{n}</span>}
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minHeight: 44, fontWeight: 600, lineHeight: 1.2, textAlign: 'left' }}><VegMarkNew isVeg={m.isVeg} />{m.name}</span>
-                    <span style={{ fontWeight: 700 }}>{m.variants?.length ? `${formatCurrency(Math.min(...m.variants.map((v) => v.price)))} onwards` : formatCurrency(m.price)}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <DishGrid {...{ dishes, inBill, onDish }} />
             <span style={small}>Menu saved {new Date(cache.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
           </div>
 
@@ -94,20 +130,7 @@ export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, o
               <span style={{ ...small, whiteSpace: 'nowrap' }}>{count} {count === 1 ? 'item' : 'items'}</span>
             </div>
             {!lines.length && <Empty>Tap dishes to add them.</Empty>}
-            {lines.map((l) => (
-              <div key={l.key} style={row}>
-                <Photo url={photos[l.menuItem]} w={40} h={46} r={9} />
-                <span style={{ ...col, flex: 1, lineHeight: 1.3 }}>
-                  <span style={{ fontWeight: 600 }}>{l.name}</span>
-                  <span style={small}>{formatCurrency(l.price * l.quantity)}</span>
-                </span>
-                <span style={{ display: 'flex', alignItems: 'center', borderRadius: 12, background: D.linen, flexShrink: 0 }}>
-                  <button type="button" aria-label={`One less ${l.name}`} onClick={() => changeQty(l.key, -1)} style={step}><TmcIcon name="less" size={17} stroke={2.2} /></button>
-                  <b style={{ minWidth: 18, textAlign: 'center' }}>{l.quantity}</b>
-                  <button type="button" aria-label={`One more ${l.name}`} onClick={() => changeQty(l.key, 1)} style={step}><TmcIcon name="add" size={17} stroke={2.2} /></button>
-                </span>
-              </div>
-            ))}
+            {lines.map((l) => <BillLine key={l.key} name={l.name} url={photos[l.menuItem]} price={l.price} quantity={l.quantity} onLess={() => changeQty(l.key, -1)} onMore={() => changeQty(l.key, 1)} />)}
 
             <div style={{ ...col, gap: 10, borderTop: `1.5px dashed ${D.bd}`, paddingTop: 14 }}>
               <div style={row}><span>Item total</span><span>{formatCurrency(total)}</span></div>
@@ -151,12 +174,7 @@ export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, o
         </div>
       )}
 
-      {stacked && count > 0 && (
-        <button type="button" onClick={() => document.getElementById('qb-bill').scrollIntoView({ block: 'start' })} style={{ ...bare, position: 'fixed', left: 14, right: 14, bottom: `calc(${narrow && !inAdmin ? 68 : 12}px + env(safe-area-inset-bottom))`, zIndex: 35, ...row, minHeight: 52, padding: '0 16px', borderRadius: 14, background: D.brass, color: '#1B1A17', fontWeight: 700 }}>
-          <span>{count} {count === 1 ? 'item' : 'items'}, {formatCurrency(pay)}</span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>See bill<TmcIcon name="next" size={18} /></span>
-        </button>
-      )}
+      {stacked && count > 0 && <SeeBar {...{ count }} amount={pay} label="See bill" target="qb-bill" above={narrow && !inAdmin} />}
     </div>
   );
 }

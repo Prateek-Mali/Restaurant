@@ -60,6 +60,7 @@ export function TakeOrder() {
   const [details, setDetails] = useState(false); // new look: the bar at the bottom first, the orders after "See orders"
   const [, tick] = useState(0);
   const [offline, setOffline] = useState(false);
+  const openOrder = (t) => navigate(isNew ? `${inAdmin ? '/admin/floor' : '/chef/tables'}/${t.tableId}` : `/menu/${t.tableId}`);
   const canBill = ['admin', 'chef', 'cashier'].includes(user?.role);
 
   async function loadTabs() {
@@ -181,13 +182,13 @@ export function TakeOrder() {
                       big={tab ? rupees(tab.totalAmount) : b ? new Date(b.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Free'}
                       small={tab ? `${st.label} · ${since(tab.orders[0].createdAt)}${b ? ' · booked' : ''}` : b ? (b.people ? `Reserved, ${b.people} people` : 'Reserved') : 'Tap to order'}
                       ring={tab && b}
-                      onClick={() => (tab || b ? setView(t) : navigate(`/menu/${t.tableId}`))}
+                      onClick={() => (tab || b ? setView(t) : openOrder(t))}
                     />
                   );
                 return (
                   <div key={t._id}>
                     <button
-                      onClick={() => (tab || b ? setView(t) : navigate(`/menu/${t.tableId}`))}
+                      onClick={() => (tab || b ? setView(t) : openOrder(t))}
                       title={tab || b ? 'See orders and booking' : 'Take an order'}
                       style={{ width: '100%', minHeight: 104, borderRadius: 14, border: st.border, outline: b ? '2px solid var(--purple, #8B5CF6)' : 'none', outlineOffset: 2, background: st.bg, color: st.text, cursor: 'pointer', fontFamily: 'inherit', padding: '10px 8px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 }}
                     >
@@ -224,7 +225,7 @@ export function TakeOrder() {
             <span style={{ fontSize: 16, color: 'var(--side-muted, #C9C4B8)' }}>{viewTab ? `${viewTab.orders.length} ${viewTab.orders.length === 1 ? 'order' : 'orders'}, ${rupees(viewTab.totalAmount)} so far` : viewBooking ? `${viewBooking.name}, ${new Date(viewBooking.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'No open orders'}</span>
           </span>
           <StaffButton kind="onblack" icon="take-order" onClick={() => setDetails(true)}>{viewTab ? 'See orders' : 'See booking'}</StaffButton>
-          <StaffButton kind="second" icon="add" onClick={() => navigate(`/menu/${view.tableId}`)}>{viewTab ? 'Add items' : 'Take order'}</StaffButton>
+          <StaffButton kind="second" icon="add" onClick={() => openOrder(view)}>{viewTab ? 'Add items' : 'Take order'}</StaffButton>
           {canBill && viewTab && <StaffButton kind="second" icon="money" onClick={() => navigate('/chef/payments')}>Bill this table</StaffButton>}
           <button type="button" aria-label="Close" onClick={() => setView(null)} style={{ width: 44, height: 44, border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', display: 'grid', placeItems: 'center' }}><TmcIcon name="close" size={20} /></button>
         </div>
@@ -283,7 +284,7 @@ export function TakeOrder() {
                   ₹ Bill
                 </button>
               )}
-              <button onClick={() => navigate(`/menu/${view.tableId}`)} style={{ border: 0, borderRadius: 10, padding: '12px 18px', background: 'var(--text, #111111)', color: '#fff', fontWeight: 800, fontSize: 14.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+              <button onClick={() => openOrder(view)} style={{ border: 0, borderRadius: 10, padding: '12px 18px', background: 'var(--text, #111111)', color: '#fff', fontWeight: 800, fontSize: 14.5, cursor: 'pointer', fontFamily: 'inherit' }}>
                 {viewTab ? '+ Add items' : 'Take order'}
               </button>
             </div>

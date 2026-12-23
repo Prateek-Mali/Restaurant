@@ -1,0 +1,129 @@
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import menuService from '../../services/menuService';
+import orderService from '../../services/orderService';
+import tableService from '../../services/tableService';
+import { useCart } from '../../hooks/useCart';
+import { useNarrow } from '../../hooks/useNarrow';
+import { formatCurrency } from '../../utils/formatCurrency';
+import { OptionPicker } from '../../components/customer/OptionPicker';
+import { D } from '../../components/tmc/Customer';
+import { StaffButton } from '../../components/tmc/Staff';
+import { Empty, ErrorLine, IconBox, IconInput, PageHead, Panel, col, page, plainInput, small } from '../../components/tmc/Admin';
+import { BillLine, DishGrid, SeeBar, row, tableName } from './QuickBillTmc';
+
+// Take an order for one table: the Quick bill screen, but it goes to the kitchen and is paid later.
+// Opened from the tables screen. Classic uses the customer menu instead.
+export function OrderPad() {
+  const { tableId } = useParams();
+  const navigate = useNavigate();
+  const inAdmin = useLocation().pathname.startsWith('/admin');
+  const floor = inAdmin ? '/admin/floor' : '/chef/tables';
+  const narrow = useNarrow();
+  const stacked = useNarrow(inAdmin ? 1120 : 870); // no room for the order beside the dishes
+  const { lineList, totalQuantity, subtotal, addItem, incItem, decItem, clearCart } = useCart();
+  const [tables, setTables] = useState([]);
+  const [menu, setMenu] = useState(null);
+  const [search, setSearch] = useState('');
+  const [picking, setPicking] = useState(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+
+  // The cart is shared with the menu screen: start empty when the table changes.
+  useEffect(() => {
+    if (sessionStorage.getItem('cartTable') !== tableId) {
+      clearCart();
+      sessionStorage.setItem('cartTable', tableId);
+    }
+    let current = true; // ignore a slow answer for the table we just left
+    setMenu(null);
+    setError('');
+    Promise.all([tableService.getAllTables(), menuService.getMenu(tableId)])
+      .then(([t, m]) => {
+        if (!current) return;
+        setTables(t);
+        setMenu(m);
+      })
+      .catch(() => current && setError('Could not load the menu. Check the internet and open the table again.'));
+    return () => {
+      current = false;
+    };
+  }, [tableId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const table = tables.find((t) => t.tableId === tableId);
+  const q = search.trim().toLowerCase();
+  const dishes = (menu || []).filter((m) => !q || m.name.toLowerCase().includes(q) || (m.nameHi || '').includes(q));
+  const inBill = {};
+  lineList.forEach((l) => (inBill[l.menuItem._id] = (inBill[l.menuItem._id] || 0) + l.quantity));
+
+  async function send() {
+    setSending(true);
+    setError('');
+    try {
+      await orderService.placeOrder({ tableId, items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons })) });
+      clearCart();
+      navigate(floor);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not send the order. Please try again.');
+      setSending(false);
+    }
+  }
+
+  return (
+    <div style={{ ...page, padding: inAdmin ? `0 0 ${stacked ? 60 : 0}px` : narrow ? '18px 14px 140px' : `24px 24px ${stacked ? 90 : 32}px`, boxSizing: 'border-box' }}>
+      <PageHead title="Take order" sub="Tap dishes to add them">
+        <StaffButton kind="second" icon="back" onClick={() => navigate(floor)}>Tables</StaffButton>
+      </PageHead>
+
+      {!menu || !table ? (
+        <Panel>{error ? <ErrorLine>{error}</ErrorLine> : <Empty>{menu ? 'This table was not found.' : 'Loading the menu…'}</Empty>}</Panel>
+      ) : (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'flex-start' }}>
+          <div style={{ ...col, gap: 14, flex: '1 1 480px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              <IconInput icon="table" style={{ flex: '1 1 220px' }}>
+                <span style={{ fontWeight: 600, color: D.ink, whiteSpace: 'nowrap' }}>Order for:</span>
+                <select className="tmc-bare" aria-label="Order for this table" value={tableId} onChange={(e) => navigate(`${floor}/${e.target.value}`, { replace: true })} style={{ ...plainInput, fontWeight: 600 }}>
+                  {tables.map((t) => <option key={t._id} value={t.tableId}>{tableName(t)}{tableName(t) === 'Takeaway' ? ` (T${t.tableNumber})` : ''}</option>)}
+                </select>
+              </IconInput>
+              <IconInput icon="search" style={{ flex: '2 1 240px' }}>
+                <input className="tmc-bare" type="search" aria-label="Search dish" placeholder="Search dish" value={search} onChange={(e) => setSearch(e.target.value)} style={plainInput} />
+              </IconInput>
+            </div>
+            <DishGrid {...{ dishes, inBill }} onDish={(m) => (m.variants?.length || m.addons?.length ? setPicking(m) : addItem(m))} />
+          </div>
+
+          <Panel id="pad-order" aria-label="Order" style={{ flex: '1 1 320px', maxWidth: stacked ? 'none' : 380, scrollMarginTop: 80, ...(stacked ? null : { position: 'sticky', top: inAdmin ? 16 : 90, maxHeight: `calc(100vh - ${inAdmin ? 32 : 106}px)`, overflowY: 'auto' }) }}>
+            <div style={{ ...row, justifyContent: 'flex-start' }}>
+              <IconBox icon="take-order" />
+              <h2 style={{ margin: 0, flex: 1, minWidth: 0, fontWeight: 700, fontSize: 21, lineHeight: 1.2 }}>{tableName(table)} order</h2>
+              <span style={{ ...small, whiteSpace: 'nowrap' }}>{totalQuantity} {totalQuantity === 1 ? 'item' : 'items'}</span>
+            </div>
+            {!lineList.length && <Empty>Tap dishes to add them.</Empty>}
+            {lineList.map((l) => <BillLine key={l.key} name={l.label} url={l.menuItem.imageUrl} price={l.price} quantity={l.quantity} onLess={() => decItem(l.key)} onMore={() => incItem(l.key)} />)}
+            <div style={{ ...row, borderTop: `1.5px dashed ${D.bd}`, paddingTop: 14, fontWeight: 700 }}>
+              <span style={{ fontSize: 21 }}>Total</span>
+              <span style={{ fontSize: 28, fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(subtotal)}</span>
+            </div>
+            <StaffButton kind="kitchen" icon="kitchen" disabled={!lineList.length || sending} onClick={send}>{sending ? 'Sending…' : 'Send to kitchen'}</StaffButton>
+            <ErrorLine>{error}</ErrorLine>
+          </Panel>
+        </div>
+      )}
+
+      {menu && table && stacked && totalQuantity > 0 && <SeeBar count={totalQuantity} amount={subtotal} label="See order" target="pad-order" above={narrow && !inAdmin} />}
+      {picking && (
+        <OptionPicker
+          item={picking}
+          buttonLabel="Add to order"
+          onClose={() => setPicking(null)}
+          onAdd={(item, choice, qty = 1) => {
+            for (let n = 0; n < qty; n++) addItem(item, choice);
+            setPicking(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}

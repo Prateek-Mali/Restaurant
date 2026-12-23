@@ -48,6 +48,9 @@ async function login(req, res) {
   }
 
   const token = signToken(user);
+  const ua = req.get('user-agent') || '';
+  const device = /iPad|Tablet|Android(?!.*Mobi)/i.test(ua) ? 'tablet' : /Mobi/i.test(ua) ? 'phone' : 'computer';
+  await logAction({ restaurantId: user.restaurant, user }, 'login', `On a ${device}`);
 
   res.json({ success: true, token, user: await publicUser(user) });
 }

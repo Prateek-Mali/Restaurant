@@ -58,6 +58,7 @@ async function addStock(req, res) {
   const ingredient = await Ingredient.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, update, { new: true });
   if (!ingredient) return res.status(404).json({ success: false, message: 'Ingredient not found' });
   await log(req, ingredient, 'received', qty);
+  await logAction(req, 'stock.received', `${ingredient.name}: ${qty} ${ingredient.unit} received`);
   res.json({ success: true, ingredient });
 }
 

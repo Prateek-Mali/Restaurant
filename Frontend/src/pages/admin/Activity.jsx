@@ -13,7 +13,8 @@ const KINDS = {
   table: 'Tables',
   qr: 'QR ordering',
   booking: 'Bookings',
-  account: 'Logins',
+  login: 'Sign-ins',
+  account: 'Email & password',
 };
 const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, padding: 20 };
 const input = { padding: '8px 10px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 'var(--fs-13-5, 13.5px)', background: '#FFFFFF' };
