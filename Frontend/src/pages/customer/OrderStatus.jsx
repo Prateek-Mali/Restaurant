@@ -6,6 +6,7 @@ import { OrderStatusTracker } from '../../components/customer/OrderStatusTracker
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
 import { D, MainButton, Progress, SecondButton, WaitPicture } from '../../components/tmc/Customer';
+import { Problem } from '../../components/Problem';
 import menuService from '../../services/menuService';
 
 const STAGE_INDEX = { placed: 0, preparing: 1, ready: 2, served: 3, paid: 3 };
@@ -31,7 +32,7 @@ export function OrderStatus() {
   // page located the order via localStorage, which could disagree with the banner
   // (cleared storage, a second phone at the same table) and wrongly claim there was
   // no active order while the banner linked here.
-  const { orders, loading } = useActiveOrder(tableId);
+  const { orders, loading, failed, reload } = useActiveOrder(tableId);
 
   // Orders arrive newest-first, so the newest unpaid one is what's being cooked.
   const trackedId = localStorage.getItem(`order:${tableId}`);
@@ -44,11 +45,11 @@ export function OrderStatus() {
 
   // Once the tab is settled there's nothing left to track — send them to the receipt.
   useEffect(() => {
-    if (!loading && orders.length === 0 && trackedId) {
+    if (!loading && !failed && orders.length === 0 && trackedId) {
       localStorage.removeItem(`order:${tableId}`);
       navigate(`/menu/${tableId}/bill`);
     }
-  }, [loading, orders.length, trackedId, tableId, navigate]);
+  }, [loading, failed, orders.length, trackedId, tableId, navigate]);
 
   if (loading) {
     return <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', padding: 24, color: 'var(--muted, #6B6259)' }}>Loading order…</div>;
@@ -59,12 +60,13 @@ export function OrderStatus() {
       <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
         <CustomerHeader title="Order status" onBack={() => navigate(`/menu/${tableId}`)} />
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40, textAlign: 'center', color: 'var(--muted, #6B6259)', fontSize: 13 }}>
-          No active order for this table yet. Place an order from the menu to see live status here.
+          {failed ? <Problem onRetry={reload}>{failed}</Problem> : 'No active order for this table yet. Place an order from the menu to see live status here.'}
         </div>
       </div>
     );
   }
 
+  const old = failed && <Problem onRetry={reload}>{failed} What you see may be old.</Problem>;
   const stageIndex = STAGE_INDEX[order.status] ?? 0;
   const copy = STAGE_COPY[order.status] || STAGE_COPY.placed;
   const elapsedSec = Math.max(0, Math.floor((now - new Date(order.createdAt).getTime()) / 1000));
@@ -81,6 +83,7 @@ export function OrderStatus() {
         <div style={{ flex: 1, overflowY: 'auto' }}>
           <WaitPicture stage={stageIndex} onBack={() => navigate(`/menu/${tableId}`)} onCall={() => navigate(`/menu/${tableId}`, { state: { call: true } })} />
           <div style={{ padding: '20px 18px 0' }}>
+            {old}
             {order.token && <div style={{ color: D.mut }}>Your token <strong style={{ color: D.ink, fontSize: 22 }}>#{order.token}</strong>, collect at the counter</div>}
             <h1 style={{ margin: 0, fontWeight: 700, letterSpacing: '-.01em', fontSize: 30, lineHeight: 1.1 }}>{copy.headline}</h1>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: D.mut, paddingTop: 5 }}>
@@ -134,6 +137,7 @@ export function OrderStatus() {
       <CustomerHeader title="Order status" tableNumber={order.table?.tableNumber} onBack={() => navigate(`/menu/${tableId}`)} />
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px 24px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {old}
         <div style={{ padding: '18px 20px', borderRadius: 16, background: 'var(--text, #1F1A17)', color: '#FFFFFF', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
           <div>
             <div style={{ fontSize: 13.5, color: 'var(--border-strong, #D6CCBF)' }}>{order.token ? 'Your token' : 'Right now'}</div>

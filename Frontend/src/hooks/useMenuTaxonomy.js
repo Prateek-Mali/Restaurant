@@ -14,8 +14,9 @@ export function useMenuTaxonomy(tableId) {
   const [taxonomy, setTaxonomy] = useState(cached[key] || null);
   const [loading, setLoading] = useState(!cached[key]);
 
-  useEffect(() => {
+  function load() {
     if (cached[key]) return;
+    setLoading(true);
     menuService
       .getTaxonomy(tableId)
       .then((t) => {
@@ -24,9 +25,10 @@ export function useMenuTaxonomy(tableId) {
       })
       .catch(() => setTaxonomy(null))
       .finally(() => setLoading(false));
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
+  useEffect(load, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { taxonomy, loading };
+  return { taxonomy, loading, failed: !loading && !taxonomy, reload: load };
 }
 
 // ── Read helpers ────────────────────────────────────────────────────────────────

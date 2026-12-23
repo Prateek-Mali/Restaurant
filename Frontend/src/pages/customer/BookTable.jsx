@@ -3,7 +3,8 @@ import { useParams } from 'react-router-dom';
 import reservationService from '../../services/reservationService';
 import { useIsNew } from '../../hooks/useLook';
 import { MainButton } from '../../components/tmc/Customer';
-import { apiMessage } from '../../utils/apiMessage';
+import { Problem } from '../../components/Problem';
+import { apiMessage, wrongLink } from '../../utils/apiMessage';
 
 // Public "Book a table" page. The customer sends a request; staff confirm it on their Bookings screen.
 const field = { width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 12, border: '1.5px solid var(--border, #EDE6DC)', background: '#fff', fontSize: 15, color: 'var(--text, #1F1A17)', fontFamily: 'inherit' };
@@ -18,9 +19,11 @@ export function BookTable() {
   const [error, setError] = useState('');
   const isNew = useIsNew();
 
-  useEffect(() => {
-    reservationService.publicInfo(restaurantId).then(setInfo).catch(() => setInfo({ missing: true }));
-  }, [restaurantId]);
+  function load() {
+    setInfo(null);
+    reservationService.publicInfo(restaurantId).then(setInfo).catch((err) => setInfo(wrongLink(err) ? { missing: true } : { failed: true }));
+  }
+  useEffect(load, [restaurantId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function send(e) {
     e.preventDefault();
@@ -49,6 +52,7 @@ export function BookTable() {
   );
 
   if (!info) return box(<div style={{ color: 'var(--muted, #6B6259)' }}>Loading…</div>);
+  if (info.failed) return box(<Problem onRetry={load}>Could not open the booking page. Check the internet and try again, or call the restaurant.</Problem>);
   if (info.missing) return box(<div style={{ color: 'var(--muted, #6B6259)' }}>This booking link is not valid.</div>);
   const title = (
     <>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import orderService from '../services/orderService';
+import { apiMessage } from '../utils/apiMessage';
 import { useSocket } from './useSocket';
 
 // Anything not yet settled is part of the table's running tab. Kept in sync with
@@ -13,13 +14,17 @@ export function useActiveOrder(tableId) {
   const socket = useSocket();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState('');
 
   const load = useCallback(() => {
     if (!tableId) return Promise.resolve();
     return orderService
       .getOrdersByTable(tableId)
-      .then((all) => setOrders(all.filter((o) => UNPAID_STATUSES.has(o.status))))
-      .catch(() => setOrders([]));
+      .then((all) => {
+        setOrders(all.filter((o) => UNPAID_STATUSES.has(o.status)));
+        setFailed('');
+      })
+      .catch((err) => setFailed(apiMessage(err, 'Could not load your order. Check the internet and try again.'))); // the last orders stay
   }, [tableId]);
 
   useEffect(() => {
@@ -47,6 +52,8 @@ export function useActiveOrder(tableId) {
 
   return {
     loading,
+    failed,
+    reload: load,
     orders,
     hasActiveOrder: orders.length > 0,
     // The newest order is the one worth reporting — it's what the kitchen is working on.

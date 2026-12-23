@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import orderService from '../../services/orderService';
 import tableService from '../../services/tableService';
@@ -7,6 +7,8 @@ import { CustomerHeader, initials } from '../../components/layout/CustomerHeader
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
 import { UNPAID_STATUSES } from '../../hooks/useActiveOrder';
+import { Problem } from '../../components/Problem';
+import { apiMessage } from '../../utils/apiMessage';
 import { MainButton } from '../../components/tmc/Customer';
 
 export function Bill() {
@@ -20,9 +22,13 @@ export function Bill() {
   const [restaurantName, setRestaurantName] = useState('');
   const [upiId, setUpiId] = useState(null);
   const [info, setInfo] = useState({}); // address, gstin, fssai for the printed bill
+  const [failed, setFailed] = useState(''); // the orders did not load
+  const [noInfo, setNoInfo] = useState(false); // the restaurant's name and UPI ID did not load
+  const missedPayment = useRef(false); // a payment came in, but loading after it failed
   const isNew = useIsNew();
 
-  useEffect(() => {
+  function loadInfo() {
+    setNoInfo(false);
     tableService
       .resolveTable(tableId)
       .then((t) => {
@@ -30,15 +36,26 @@ export function Bill() {
         setUpiId(t.upiId);
         setInfo(t);
       })
-      .catch(() => {});
-  }, [tableId]);
+      .catch(() => setNoInfo(true));
+  }
+  useEffect(loadInfo, [tableId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function loadOrders() {
-    return orderService.getOrdersByTable(tableId).then((all) => {
-      const open = all.filter((o) => UNPAID_STATUSES.has(o.status));
+  async function loadOrders(payment) {
+    const paid = payment === true || missedPayment.current;
+    try {
+      const open = (await orderService.getOrdersByTable(tableId)).filter((o) => UNPAID_STATUSES.has(o.status));
       setOrders(open);
-      return open;
-    });
+      setFailed('');
+      missedPayment.current = false;
+      // A split bill settles only some orders: show "paid" only when nothing is left.
+      if (paid && !open.length) {
+        localStorage.removeItem(`order:${tableId}`);
+        setJustPaid(true);
+      }
+    } catch (err) {
+      missedPayment.current = paid;
+      setFailed(apiMessage(err, 'Could not load your bill. Check the internet and try again, or ask at the counter.'));
+    }
   }
 
   useEffect(() => {
@@ -49,15 +66,7 @@ export function Bill() {
     if (!socket) return;
     socket.emit('join_table', tableId);
 
-    // A split bill settles only some orders: show "paid" only when nothing is left.
-    function handlePaymentUpdated() {
-      loadOrders().then((open) => {
-        if (open.length) return;
-        localStorage.removeItem(`order:${tableId}`);
-        setJustPaid(true);
-      });
-    }
-
+    const handlePaymentUpdated = () => loadOrders(true);
     socket.on('order_status_updated', loadOrders);
     socket.on('new_order', loadOrders);
     socket.on('payment_updated', handlePaymentUpdated);
@@ -104,12 +113,18 @@ export function Bill() {
       <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
         <CustomerHeader title="Your bill" onBack={() => navigate(`/menu/${tableId}`)} />
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40, textAlign: 'center', color: 'var(--muted, #6B6259)', fontSize: 13 }}>
-          You don't have an open bill yet. Order something from the menu to get started.
+          {failed ? <Problem onRetry={loadOrders}>{failed}</Problem> : "You don't have an open bill yet. Order something from the menu to get started."}
         </div>
       </div>
     );
   }
 
+  const problems = (
+    <div className="no-print">
+      {failed && <Problem onRetry={loadOrders}>{failed} This bill may be old.</Problem>}
+      {noInfo && <Problem onRetry={loadInfo}>Could not load the restaurant&apos;s name and UPI. Try again, or pay at the counter.</Problem>}
+    </div>
+  );
   const tableNumber = orders[0].table?.tableNumber;
   // Menu prices include GST, so the total never changes; the bill only shows the split.
   // ponytail: flat 5% (standard restaurant rate); add a per-restaurant rate if a client needs 18%.
@@ -129,6 +144,7 @@ export function Bill() {
         <style>{'@media print { .no-print { display: none !important; } }'}</style>
         <CustomerHeader title="Bill" tableNumber={tableNumber} onBack={() => navigate(`/menu/${tableId}/status`)} />
         <div style={{ flex: 1, overflowY: 'auto', padding: '8px 18px 18px' }}>
+          {problems}
           <div style={{ background: 'var(--soft, #F5F3EE)', borderRadius: 16, padding: '20px 18px' }}>
             <div style={{ textAlign: 'center', color: mut, fontSize: 16 }}>
               {info.logoUrl && <img src={info.logoUrl} alt="" style={{ maxHeight: 52, maxWidth: 140, objectFit: 'contain', display: 'block', margin: '0 auto 6px' }} onError={(e) => (e.currentTarget.style.display = 'none')} />}
@@ -177,6 +193,7 @@ export function Bill() {
       <CustomerHeader title="Your bill" onBack={() => navigate(`/menu/${tableId}/status`)} />
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px 12px', boxSizing: 'border-box' }}>
+        {problems}
         <style>{'@media print { .no-print { display: none !important; } }'}</style>
         <div style={{ background: '#FFFFFF', border: '1px solid var(--border, #EDE6DC)', borderRadius: 16, padding: '22px 20px', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
           <div style={{ textAlign: 'center', paddingBottom: 16, borderBottom: '1px dashed var(--border, #E2D9CD)', fontSize: 13.5, color: 'var(--muted, #57534E)', lineHeight: 1.55 }}>
