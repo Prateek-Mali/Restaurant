@@ -12,7 +12,7 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { getElapsedMinutes } from '../../utils/formatElapsedTime';
 import { useIsNew } from '../../hooks/useLook';
 import { WaveChart, ChartStyle, useChartStyle, WAVE } from '../../components/admin/WaveChart';
-import { RankBar } from '../../components/tmc/Staff';
+import { DashboardTmc } from './DashboardTmc';
 import menuService from '../../services/menuService';
 import { thumb } from '../../components/customer/MenuItemCard';
 
@@ -92,8 +92,8 @@ export function Dashboard() {
   const busyTables = tables.filter((t) => t.status === 'occupied').length;
   const cards = [
     { icon: 'money', label: 'Today sales', value: formatCurrency(todaySales), ...vsYesterday(todaySales, ySales) },
-    { icon: 'bill', label: 'Orders', value: String(todayOrders.length), ...vsYesterday(todayOrders.length, yOrders.length) },
-    { icon: 'reports', label: 'Avg bill', value: formatCurrency(avg(todayOrders, todaySales)), ...vsYesterday(avg(todayOrders, todaySales), avg(yOrders, ySales)) },
+    { icon: 'cart', label: 'Orders', value: String(todayOrders.length), ...vsYesterday(todayOrders.length, yOrders.length) },
+    { icon: 'bill', label: 'Avg bill', value: formatCurrency(avg(todayOrders, todaySales)), ...vsYesterday(avg(todayOrders, todaySales), avg(yOrders, ySales)) },
     { icon: 'table', label: 'Tables busy', value: `${busyTables}/${tables.length}`, delta: 'Live occupancy', tone: 'good' },
     { icon: 'stock', label: 'Low stock', value: String(lowStock.length), delta: lowStock.length ? 'Needs reorder' : 'All stocked', tone: lowStock.length ? 'bad' : 'good' },
   ];
@@ -136,7 +136,18 @@ export function Dashboard() {
     };
   });
 
-  const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: isNew ? 18 : 14, padding: '22px 24px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' };
+  const excel30 = () => {
+    const since = new Date();
+    since.setDate(since.getDate() - 29);
+    since.setHours(0, 0, 0, 0);
+    const last30 = allOrders.filter((o) => o.status !== 'cancelled' && new Date(o.createdAt) >= since);
+    downloadExcel(last30, since.toLocaleDateString('en-CA'), new Date().toLocaleDateString('en-CA'));
+  };
+
+  if (isNew)
+    return <DashboardTmc {...{ thisWeek, thisMonth, cards, hourBars, peakHour, hourLabel, hourLong, chart, setChart, topDishes, photoOf, lowStock, orders }} peakValue={byHour[peakHour]} onExcel={excel30} restaurantName={user?.restaurant?.name} />;
+
+  const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 14, padding: '22px 24px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' };
   const cardTitle = { fontWeight: 600, fontSize: 19, color: 'var(--text, #1F2937)' };
   const outlineBtn = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 16px', border: '1px solid var(--border-strong, #D1D5DB)', borderRadius: 10, background: '#FFFFFF', color: 'var(--text, #1F2937)', fontWeight: 600, fontSize: 'var(--fs-14, 14px)', cursor: 'pointer', textDecoration: 'none', fontFamily: 'inherit' };
   const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px 0', borderBottom: '1px solid #F0F0F0' };
@@ -152,13 +163,7 @@ export function Dashboard() {
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button
-            onClick={() => {
-              const since = new Date();
-              since.setDate(since.getDate() - 29);
-              since.setHours(0, 0, 0, 0);
-              const last30 = allOrders.filter((o) => o.status !== 'cancelled' && new Date(o.createdAt) >= since);
-              downloadExcel(last30, since.toLocaleDateString('en-CA'), new Date().toLocaleDateString('en-CA'));
-            }}
+            onClick={excel30}
             style={outlineBtn}
           >
             Download Excel (30 days)
@@ -189,7 +194,7 @@ export function Dashboard() {
         ) : <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, height: 200 }}>
           {hourBars.map((b) => (
             <div key={b.hour} title={`${hourLong(b.hour)}: ${formatCurrency(b.value)}`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
-              <div style={{ width: '100%', height: b.pct, minHeight: 6, background: isNew ? (b.hour === peakHour ? 'var(--brass, #F2A625)' : 'var(--accent, #1B1A17)') : b.hour === peakHour ? 'var(--accent, #DC2626)' : 'var(--border, #E5E7EB)', borderRadius: isNew ? '6px 6px 0 0' : '6px 6px 2px 2px', ...(isNew && !b.value ? { background: 'var(--soft, #F5F3EE)' } : null) }} />
+              <div style={{ width: '100%', height: b.pct, minHeight: 6, background: b.hour === peakHour ? 'var(--accent, #DC2626)' : 'var(--border, #E5E7EB)', borderRadius: '6px 6px 2px 2px' }} />
               <div style={{ fontSize: 'var(--fs-12, 12px)', color: 'var(--muted, #6B7280)', marginTop: 8 }}>{hourLabel(b.hour)}</div>
             </div>
           ))}
@@ -202,13 +207,7 @@ export function Dashboard() {
           {topDishes.length === 0 ? (
             <div style={{ fontSize: 'var(--fs-14, 14px)', color: 'var(--muted, #6B7280)', padding: '14px 0' }}>No orders yet today</div>
           ) : (
-            isNew ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 10 }}>
-                {topDishes.map((d) => (
-                  <RankBar key={d.name} photo={photoOf[d.name]} name={d.name} right={`${d.qty} sold · ${formatCurrency(d.sales)}`} share={(d.sales / topDishes[0].sales) * 100} />
-                ))}
-              </div>
-            ) : topDishes.map((d, i) => (
+            topDishes.map((d, i) => (
               <div key={d.name} style={row}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 18, minWidth: 0 }}>
                   <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 'var(--fs-14, 14px)', color: 'var(--muted, #6B7280)' }}>{i + 1}.</span>

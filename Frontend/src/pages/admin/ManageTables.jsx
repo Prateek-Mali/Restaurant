@@ -4,10 +4,13 @@ import { TableCard } from '../../components/admin/TableCard';
 import { QRCodeModal } from '../../components/admin/QRCodeModal';
 import { LocationSetting } from '../../components/admin/LocationSetting';
 import { useAuth } from '../../hooks/useAuth';
+import { useIsNew } from '../../hooks/useLook';
+import { TablesTmc } from './TablesTmc';
 
 const field = { height: 42, padding: '0 12px', border: '1px solid var(--border-strong, #D1D5DB)', borderRadius: 10, fontSize: 'var(--fs-14, 14px)', color: 'var(--text, #1F2937)', background: '#FFFFFF', fontFamily: 'inherit', boxSizing: 'border-box' };
 
 export function ManageTables() {
+  const isNew = useIsNew();
   const { user } = useAuth();
   const [tables, setTables] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -61,6 +64,16 @@ export function ManageTables() {
     }
   }
 
+  const regenerate = async (id) => replace(await tableService.regenerateQR(id));
+
+  if (isNew)
+    return (
+      <>
+        <TablesTmc {...{ tables, loading, error, number, setNumber, nextNumber, area, setArea, areas, adding }} restaurantName={user?.restaurant?.name} onAdd={handleAddTable} onArea={handleArea} onView={setViewingTable} onRegenerate={regenerate} onDelete={handleDelete} />
+        {viewingTable && <QRCodeModal table={viewingTable} onClose={() => setViewingTable(null)} />}
+      </>
+    );
+
   const occupiedCount = tables.filter((t) => t.status === 'occupied').length;
 
   return (
@@ -97,7 +110,7 @@ export function ManageTables() {
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 20 }}>
           {tables.map((t) => (
-            <TableCard key={t._id} table={t} restaurantName={user?.restaurant?.name} onView={setViewingTable} onRegenerate={async (id) => replace(await tableService.regenerateQR(id))} onArea={handleArea} onDelete={handleDelete} />
+            <TableCard key={t._id} table={t} restaurantName={user?.restaurant?.name} onView={setViewingTable} onRegenerate={regenerate} onArea={handleArea} onDelete={handleDelete} />
           ))}
         </div>
       )}

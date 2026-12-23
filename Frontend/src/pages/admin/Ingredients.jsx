@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import ingredientService, { qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { useAuth } from '../../hooks/useAuth';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { useIsNew } from '../../hooks/useLook';
+import { StockTmc } from './StockTmc';
 
 const UNITS = ['g', 'kg', 'ml', 'L', 'pcs'];
 const EMPTY = { name: '', unit: 'g', stock: '', alertAt: '', cost: '', supplierName: '', supplierPhone: '' };
@@ -10,6 +12,7 @@ const btn = { padding: '8px 12px', border: '1px solid var(--border, #E5E7EB)', b
 const cell = { padding: '12px 10px', borderTop: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-13-5, 13.5px)', color: 'var(--text, #1F2937)', verticalAlign: 'middle' };
 
 export function Ingredients() {
+  const isNew = useIsNew();
   const { user } = useAuth();
   const [items, setItems] = useState(null);
   const [form, setForm] = useState(EMPTY);
@@ -39,6 +42,7 @@ export function Ingredients() {
       setForm(EMPTY);
       setEditingId(null);
       load();
+      return true;
     } catch (err) {
       setError(err.response?.data?.message || 'Could not save. Please try again.');
     }
@@ -89,6 +93,16 @@ export function Ingredients() {
     bySupplier[k] = bySupplier[k] || { name: i.supplierName, items: [] };
     bySupplier[k].items.push(i);
   });
+  const pickDays = (d) => {
+    setDays(d);
+    loadHistory(d);
+  };
+
+  if (isNew)
+    return (
+      <StockTmc {...{ items, history, days, form, set, editingId, error, low, bySupplier }} setDays={pickDays} units={UNITS} restaurantName={user?.restaurant?.name} onSave={save} onEdit={edit}
+        onCancelEdit={() => { setEditingId(null); setForm(EMPTY); setError(''); }} onReceived={received} onWaste={waste} onCount={count} onRemove={remove} />
+    );
 
   return (
     <div>
@@ -97,7 +111,7 @@ export function Ingredients() {
         Stock goes down by each dish's recipe when the kitchen taps "Start preparing". Track only your costly items.
       </div>
 
-      <StockHistory history={history} days={days} setDays={(d) => { setDays(d); loadHistory(d); }} />
+      <StockHistory history={history} days={days} setDays={pickDays} />
 
       {low.length > 0 && (
         <div style={{ background: 'var(--accent-light, #FEF2F2)', border: '1px solid var(--accent-light, #FEE2E2)', borderRadius: 14, padding: 16, marginBottom: 18 }}>

@@ -3,10 +3,13 @@ import authService from '../../services/authService';
 import { useAuth } from '../../hooks/useAuth';
 import { StaffForm } from '../../components/admin/StaffForm';
 import { roleLabel } from '../../utils/roles';
+import { useIsNew } from '../../hooks/useLook';
+import { StaffTmc } from './StaffTmc';
 
 const EMPTY_FORM = { name: '', email: '', role: 'chef', password: '' };
 
 export function ManageStaff() {
+  const isNew = useIsNew();
   const { user: currentUser } = useAuth();
   const [staff, setStaff] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -40,6 +43,7 @@ export function ManageStaff() {
     try {
       await authService.registerStaff(form);
       setFormOpen(false);
+      setForm(EMPTY_FORM);
       await loadStaff();
     } catch (err) {
       setError(err.response?.data?.message || 'Could not create staff member');
@@ -58,6 +62,9 @@ export function ManageStaff() {
     setStaff((prev) => prev.filter((p) => p._id !== id));
     setConfirmRemoveId(null);
   }
+
+  if (isNew)
+    return <StaffTmc staff={staff} loading={loading} selfId={currentUser?.id} form={form} setForm={setForm} onSave={handleSave} saving={saving} error={error} onToggle={handleToggleActive} onRemove={handleRemove} />;
 
   const activeCount = staff.filter((p) => p.active).length;
 

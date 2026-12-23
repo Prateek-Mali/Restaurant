@@ -87,6 +87,9 @@ to{transform:scaleY(1.12) skewX(5deg)}
 [data-tmc] .tmc-bare:focus{outline:0}
 [data-tmc] ::placeholder{color:var(--faint,#8C877B)}
 
+/* 2nd design page margins (phones override this below). */
+:where([data-tmc]) .admin-main{padding:26px 28px 32px !important}
+
 /* Admin on phones (all looks): the side menu slides in from a slim top bar. !important beats inline styles. */
 .admin-topbar,.admin-backdrop{display:none}
 @media (max-width:800px){

@@ -3,6 +3,9 @@ import menuService from '../../services/menuService';
 import { MenuItemTable } from '../../components/admin/MenuItemTable';
 import { MenuItemForm } from '../../components/admin/MenuItemForm';
 import ingredientService from '../../services/ingredientService';
+import { useIsNew } from '../../hooks/useLook';
+import { MenuTmc } from './MenuTmc';
+import { DishTmc } from './DishTmc';
 
 // Category is a path now: section → group → (subgroup, for Mains only).
 const EMPTY_FORM = {
@@ -26,6 +29,7 @@ const EMPTY_FORM = {
 };
 
 export function ManageMenu() {
+  const isNew = useIsNew();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
@@ -128,6 +132,13 @@ export function ManageMenu() {
     await menuService.deleteMenuItem(id);
     setItems((prev) => prev.filter((i) => i._id !== id));
   }
+
+  if (isNew)
+    return formOpen ? (
+      <DishTmc mode={formMode} form={form} ingredients={ingredients} onChange={setForm} onCancel={() => setFormOpen(false)} onSave={handleSave} saving={saving} error={formError} />
+    ) : (
+      <MenuTmc items={items} loading={loading} onAdd={openAddForm} onEdit={openEditForm} onToggle={handleToggle} onDelete={handleDelete} />
+    );
 
   const availableCount = items.filter((i) => i.isAvailable).length;
 

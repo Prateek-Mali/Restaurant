@@ -1,7 +1,7 @@
 import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
 import { useEffect, useState } from 'react';
 import { ServerNote } from '../../components/chef/ServerNote';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import tableService from '../../services/tableService';
 import orderService from '../../services/orderService';
 import reservationService from '../../services/reservationService';
@@ -9,6 +9,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { useSocket } from '../../hooks/useSocket';
 import { useIsNew } from '../../hooks/useLook';
 import { FloorTable, StaffButton } from '../../components/tmc/Staff';
+import { TmcIcon } from '../../components/tmc/TmcIcon';
+import { PageHead } from '../../components/tmc/Admin';
 
 // Floor view: every table grouped by area and coloured by what is happening there.
 // Tap a table to order for it; 👁 shows its orders; ₹ opens Payments to bill it.
@@ -20,7 +22,14 @@ const STATES = {
   eating: { label: 'Eating', bg: 'var(--blue-bg, #CFE8FF)', border: '1.5px solid #5AA6E8', text: 'var(--blue, #1E4E79)' },
 };
 
-const NEW_DOT = { free: '#FFFFFF', kitchen: 'var(--brass, #F2A625)', ready: '#1E6B41', eating: 'var(--text, #1B1A17)' };
+// Legend swatches in the 2nd design: [background, icon colour, icon]
+const SWATCH = {
+  free: ['#FFFFFF', 'var(--text, #1B1A17)', 'add'],
+  kitchen: ['var(--brass, #F2A625)', 'var(--text, #1B1A17)', 'kitchen'],
+  ready: ['#1E6B41', '#FFFFFF', 'food-ready'],
+  eating: ['var(--text, #1B1A17)', '#FFFFFF', 'eating'],
+  reserved: ['var(--linen, #EFECE5)', 'var(--text, #1B1A17)', 'booking'],
+};
 
 // What is happening at a table, from its unpaid orders.
 function stateOf(tab) {
@@ -41,12 +50,14 @@ const iconBtn = { width: 34, height: 34, borderRadius: 999, border: '1px solid v
 export function TakeOrder() {
   const isNew = useIsNew();
   const navigate = useNavigate();
+  const inAdmin = useLocation().pathname.startsWith('/admin');
   const { user } = useAuth();
   const socket = useSocket();
   const [tables, setTables] = useState(null);
   const [tabs, setTabs] = useState({}); // table id → { orders, totalAmount }
   const [booked, setBooked] = useState({}); // table id → today's next booking
   const [view, setView] = useState(null); // table whose orders are shown
+  const [details, setDetails] = useState(false); // new look: the bar at the bottom first, the orders after "See orders"
   const [, tick] = useState(0);
   const [offline, setOffline] = useState(false);
   const canBill = ['admin', 'chef', 'cashier'].includes(user?.role);
@@ -98,32 +109,52 @@ export function TakeOrder() {
   const viewBooking = view && booked[view._id];
 
   return (
-    <div style={{ padding: 'clamp(14px, 4vw, 24px)', background: 'var(--bg, #F7F7F7)', minHeight: 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
+    <div style={{ padding: isNew && inAdmin ? 0 : 'clamp(14px, 4vw, 24px)', background: 'var(--bg, #F7F7F7)', minHeight: isNew && inAdmin ? 0 : 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
+      {isNew ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginBottom: 18, fontSize: 17 }}>
+          <PageHead title="Live tables" sub="Tap a table to take an order">
+            <StaffButton icon="booking" onClick={() => navigate(inAdmin ? '/admin/bookings' : '/chef/bookings')}>Table booking</StaffButton>
+          </PageHead>
+          <div style={{ display: 'flex', gap: '10px 18px', flexWrap: 'wrap' }}>
+            {Object.entries(SWATCH).map(([k, [bg, ink, icon]]) => (
+              <span key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 16 }}>
+                <span style={{ width: 30, height: 30, borderRadius: 9, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', background: bg, color: ink, border: k === 'free' || k === 'reserved' ? '1.5px solid var(--faint, #8C877B)' : 0 }}><TmcIcon name={icon} size={17} /></span>
+                {k === 'reserved' ? 'Reserved' : STATES[k].label} {k === 'reserved' ? Object.keys(booked).length : counts[k]}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <div style={{ flex: '1 1 auto' }}>
-          <div style={isNew ? { fontFamily: 'var(--font-head, inherit)', fontWeight: 700, letterSpacing: '-.01em', fontSize: 30, lineHeight: 1.15 } : { fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 22 }}>Tables</div>
+          <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 22 }}>Tables</div>
           <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginTop: 2 }}>Tap a table to take an order.</div>
         </div>
-        {isNew ? <StaffButton icon="booking" onClick={() => navigate('/chef/bookings')}>Table booking</StaffButton> : <button onClick={() => navigate('/chef/bookings')} style={{ border: 0, borderRadius: 10, padding: '10px 14px', background: 'var(--accent, #DC2626)', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+        <button onClick={() => navigate('/chef/bookings')} style={{ border: 0, borderRadius: 10, padding: '10px 14px', background: 'var(--accent, #DC2626)', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
           + Table booking
-        </button>}
+        </button>
       </div>
 
       {/* Legend with live counts */}
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 16, fontSize: 12.5, color: 'var(--muted, #4B5563)' }}>
         {Object.entries(STATES).map(([k, s]) => (
           <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 14, height: 14, borderRadius: 4, background: isNew ? NEW_DOT[k] : s.bg, border: isNew ? (k === 'free' ? '1.5px solid #8C877B' : 0) : s.border, boxSizing: 'border-box' }} />
+            <span style={{ width: 14, height: 14, borderRadius: 4, background: s.bg, border: s.border, boxSizing: 'border-box' }} />
             {s.label} <b>{counts[k]}</b>
           </span>
         ))}
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ width: 14, height: 14, borderRadius: 4, border: isNew ? '1.5px solid #66625A' : '2px solid var(--purple, #8B5CF6)', background: isNew ? '#EFECE5' : 'transparent', boxSizing: 'border-box' }} />
+          <span style={{ width: 14, height: 14, borderRadius: 4, border: '2px solid var(--purple, #8B5CF6)', background: 'transparent', boxSizing: 'border-box' }} />
           Reserved
         </span>
       </div>
+        </>
+      )}
 
-      <QrOrderingSwitch />
+      <div style={{ marginBottom: isNew ? 18 : 0 }}>
+        <QrOrderingSwitch />
+      </div>
 
       <ServerNote show={offline} />
       {!tables ? (
@@ -133,8 +164,8 @@ export function TakeOrder() {
       ) : (
         Object.entries(areas).map(([area, list]) => (
           <div key={area} style={{ marginBottom: 22 }}>
-            <div style={isNew ? { fontFamily: 'var(--font-head, inherit)', fontWeight: 700, letterSpacing: '-.01em', fontSize: 22, margin: '0 0 12px' } : { fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 16, margin: '0 0 10px' }}>{area}</div>
-            <div style={{ display: 'grid', gridTemplateColumns: isNew ? 'repeat(auto-fill, minmax(150px, 1fr))' : 'repeat(auto-fill, minmax(118px, 1fr))', gap: '14px 12px' }}>
+            <div style={isNew ? { fontFamily: 'var(--font-head, inherit)', fontWeight: 700, letterSpacing: '-.01em', fontSize: 22, margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: 10 } : { fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 16, margin: '0 0 10px' }}>{isNew && <TmcIcon name={/roof/i.test(area) ? 'new' : 'dashboard'} size={24} />}{area}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: isNew ? 'repeat(auto-fill, minmax(min(176px, 46%), 1fr))' : 'repeat(auto-fill, minmax(118px, 1fr))', gap: '14px 12px' }}>
               {list.map((t) => {
                 const tab = tabs[t._id];
                 const st = STATES[stateOf(tab)];
@@ -183,8 +214,22 @@ export function TakeOrder() {
         ))
       )}
 
-      {view && (
-        <div onClick={() => setView(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.4)', zIndex: 70, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      {isNew && view && !details && (
+        <div style={{ position: 'sticky', bottom: 12, zIndex: 20, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', borderRadius: 18, padding: '14px 16px', background: 'var(--side-bg, #1B1A17)', color: '#FFFFFF', fontSize: 17 }}>
+          <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: 54, height: 56, borderRadius: 12, flexShrink: 0, fontWeight: 700, background: 'var(--brass, #F2A625)', color: 'var(--text, #1B1A17)' }}><TmcIcon name="table" size={18} />T{view.tableNumber}</span>
+          <span style={{ display: 'flex', flexDirection: 'column', flex: '1 1 170px', minWidth: 0 }}>
+            <span style={{ fontWeight: 700, fontSize: 18 }}>Table {view.tableNumber} {viewTab ? { kitchen: 'is in the kitchen', ready: 'has food ready', eating: 'is eating' }[stateOf(viewTab)] : viewBooking ? 'is reserved' : 'is free'}</span>
+            <span style={{ fontSize: 16, color: 'var(--side-muted, #C9C4B8)' }}>{viewTab ? `${viewTab.orders.length} ${viewTab.orders.length === 1 ? 'order' : 'orders'}, ${rupees(viewTab.totalAmount)} so far` : viewBooking ? `${viewBooking.name}, ${new Date(viewBooking.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'No open orders'}</span>
+          </span>
+          <StaffButton kind="second" icon="take-order" onClick={() => setDetails(true)}>{viewTab ? 'See orders' : 'See booking'}</StaffButton>
+          <StaffButton kind={viewTab && canBill ? 'second' : 'onblack'} icon="add" onClick={() => navigate(`/menu/${view.tableId}`)}>{viewTab ? 'Add items' : 'Take order'}</StaffButton>
+          {canBill && viewTab && <StaffButton kind="onblack" icon="money" onClick={() => navigate('/chef/payments')}>Bill this table</StaffButton>}
+          <button type="button" aria-label="Close" onClick={() => setView(null)} style={{ width: 44, height: 44, border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', display: 'grid', placeItems: 'center' }}><TmcIcon name="close" size={20} /></button>
+        </div>
+      )}
+
+      {view && (!isNew || details) && (
+        <div onClick={() => { setView(null); setDetails(false); }} style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.4)', zIndex: 70, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 420, maxHeight: '85vh', overflowY: 'auto', background: 'var(--bg, #F7F7F7)', borderRadius: 18, padding: 20, boxSizing: 'border-box' }}>
             <div style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}>
               <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 18, flex: 1 }}>
@@ -228,7 +273,7 @@ export function TakeOrder() {
               ))
             )}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
-              <button onClick={() => setView(null)} style={{ ...iconBtn, width: 'auto', borderRadius: 10, padding: '12px 16px', fontSize: 14.5, fontWeight: 700 }}>
+              <button onClick={() => { setView(null); setDetails(false); }} style={{ ...iconBtn, width: 'auto', borderRadius: 10, padding: '12px 16px', fontSize: 14.5, fontWeight: 700 }}>
                 Close
               </button>
               {canBill && viewTab && (

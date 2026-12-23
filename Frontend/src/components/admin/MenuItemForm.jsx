@@ -1,6 +1,7 @@
 import { useMenuTaxonomy, getSections, getGroups, getSubgroups, needsSubgroup } from '../../hooks/useMenuTaxonomy';
 
-export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel, onSave, saving, error }) {
+// Section → group → cuisine choices for the dish form (used by both looks).
+export function useCategory(form, onChange) {
   const { taxonomy, loading } = useMenuTaxonomy();
 
   const sections = getSections(taxonomy);
@@ -20,6 +21,12 @@ export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel,
     const firstSub = getSubgroups(taxonomy, form.section, group)[0]?.key ?? '';
     onChange({ ...form, group, subgroup: firstSub });
   }
+
+  return { taxonomy, loading, sections, groups, subgroups, showSubgroup, changeSection, changeGroup };
+}
+
+export function MenuItemForm({ mode, form, ingredients = [], onChange, onCancel, onSave, saving, error }) {
+  const { taxonomy, loading, sections, groups, subgroups, showSubgroup, changeSection, changeGroup } = useCategory(form, onChange);
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.35)', display: 'flex', justifyContent: 'flex-end', zIndex: 50 }}>

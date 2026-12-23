@@ -9,11 +9,11 @@ const BUBBLE = '#2C6E5A';
 
 export function WaveChart({ labels, series, format = String, height = 230, sel = null, onSel, note, legend = true, title = 'Wave chart' }) {
   const box = useRef(null);
-  const [w, setW] = useState(600);
+  const [w, setW] = useState(280); // starts phone-narrow, so it never pushes the page wide before it is measured
   const [hover, setHover] = useState(null);
   useLayoutEffect(() => {
     const el = box.current;
-    const ro = new ResizeObserver(() => setW(el.clientWidth || 600));
+    const ro = new ResizeObserver(() => setW(el.clientWidth || 280));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
