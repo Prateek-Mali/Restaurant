@@ -1,9 +1,10 @@
 import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
 import { useEffect, useState } from 'react';
 import paymentService from '../../services/paymentService';
+import reportService from '../../services/reportService';
 import orderService from '../../services/orderService';
 import tableService from '../../services/tableService';
-import { downloadExcel, paidFor } from './Reports';
+import { daysAgo, downloadExcel, paidFor, soldAt, sortOrders, totalOf } from './Reports';
 import { Link } from 'react-router-dom';
 import ingredientService, { qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { useAuth } from '../../hooks/useAuth';
@@ -26,15 +27,9 @@ const STATUS_META = {
   cancelled: ['var(--soft, #F3F4F6)', 'var(--muted, #6B7280)'],
 };
 
-function dateKey(offsetDays) {
-  const d = new Date();
-  d.setDate(d.getDate() - offsetDays);
-  return d.toISOString().slice(0, 10);
-}
-
 // Money made in the last so many days, today included.
 function sumRange(revenueByDate, days) {
-  const keys = new Set(Array.from({ length: days }, (_, i) => dateKey(i)));
+  const keys = new Set(Array.from({ length: days }, (_, i) => daysAgo(i)));
   return revenueByDate.filter((d) => keys.has(d._id)).reduce((sum, d) => sum + d.revenue, 0);
 }
 
@@ -73,17 +68,17 @@ export function Dashboard() {
   const thisWeek = sumRange(revenue.revenueByDate, 7);
   const thisMonth = sumRange(revenue.revenueByDate, 30);
 
-  // Today vs yesterday, from the orders themselves (cancelled ones left out).
+  // Today vs yesterday. Sales are paid orders, on the day they were paid, like in Reports.
   // ponytail: counts all orders on the client; move to an API sum if a restaurant has many thousands.
   const dayOrders = (offset) => {
     const d = new Date();
     d.setDate(d.getDate() - offset);
-    return allOrders.filter((o) => o.status !== 'cancelled' && new Date(o.createdAt).toDateString() === d.toDateString());
+    return sortOrders(allOrders.filter((o) => soldAt(o).toDateString() === d.toDateString())).paid;
   };
   const todayOrders = dayOrders(0);
   const yOrders = dayOrders(1);
-  const todaySales = todayOrders.reduce((sum, o) => sum + paidFor(o), 0);
-  const ySales = yOrders.reduce((sum, o) => sum + paidFor(o), 0);
+  const todaySales = totalOf(todayOrders);
+  const ySales = totalOf(yOrders);
   const avg = (list, total) => (list.length ? Math.round(total / list.length) : 0);
   const vsYesterday = (now, before) => {
     if (!before) return { delta: now ? 'First sales vs yesterday' : 'No sales yet', tone: 'muted' };
@@ -93,7 +88,7 @@ export function Dashboard() {
   const busyTables = tables.filter((t) => t.status === 'occupied').length;
   const cards = [
     { icon: 'money', label: 'Today sales', value: formatCurrency(todaySales), ...vsYesterday(todaySales, ySales) },
-    { icon: 'cart', label: 'Orders', value: String(todayOrders.length), ...vsYesterday(todayOrders.length, yOrders.length) },
+    { icon: 'cart', label: 'Paid orders', value: String(todayOrders.length), ...vsYesterday(todayOrders.length, yOrders.length) },
     { icon: 'bill', label: 'Avg bill', value: formatCurrency(avg(todayOrders, todaySales)), ...vsYesterday(avg(todayOrders, todaySales), avg(yOrders, ySales)) },
     { icon: 'table', label: 'Tables busy', value: `${busyTables}/${tables.length}`, delta: 'Live occupancy', tone: 'good' },
     { icon: 'stock', label: 'Low stock', value: String(lowStock.length), delta: lowStock.length ? 'Needs reorder' : 'All stocked', tone: lowStock.length ? 'bad' : 'good' },
@@ -101,7 +96,7 @@ export function Dashboard() {
 
   // Sales by hour today, from the first to the last busy hour (at least 11 AM–10 PM). Peak hour in red.
   const byHour = Array(24).fill(0);
-  todayOrders.forEach((o) => (byHour[new Date(o.createdAt).getHours()] += paidFor(o)));
+  todayOrders.forEach((o) => (byHour[soldAt(o).getHours()] += paidFor(o)));
   const busyHours = byHour.map((v, h) => (v ? h : null)).filter((h) => h !== null);
   const fromHour = Math.min(11, ...busyHours);
   const toHour = Math.max(22, ...busyHours);
@@ -137,12 +132,14 @@ export function Dashboard() {
     };
   });
 
-  const excel30 = () => {
+  const excel30 = async () => {
     const since = new Date();
     since.setDate(since.getDate() - 29);
     since.setHours(0, 0, 0, 0);
-    const last30 = allOrders.filter((o) => o.status !== 'cancelled' && new Date(o.createdAt) >= since);
-    downloadExcel(last30, since.toLocaleDateString('en-CA'), new Date().toLocaleDateString('en-CA'));
+    const { paid, unpaid } = sortOrders(allOrders.filter((o) => soldAt(o) >= since));
+    const [from, to] = [since, new Date()].map((d) => d.toLocaleDateString('en-CA'));
+    const list = await reportService.getExpenses(from, to).then((d) => d.expenses).catch(() => null);
+    downloadExcel(paid, from, to, { list, total: (list || []).reduce((s, e) => s + e.amount, 0) }, totalOf(unpaid));
   };
 
   if (isNew)

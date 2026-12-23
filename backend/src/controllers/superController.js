@@ -12,7 +12,9 @@ const CashCheck = require('../models/CashCheck');
 const Expense = require('../models/Expense');
 const Photo = require('../models/Photo');
 const Settings = require('../models/Settings');
-const { billsToSave, writeBills } = require('../utils/billsCsv');
+const { startOfIndianDay } = require('../utils/dailySummary');
+const { soldIn, SOLD_AT } = require('../utils/dateFilter');
+const { billsToSave, sendBills } = require('../utils/billsCsv');
 const { httpError } = require('../utils/tenant');
 
 // Everything here is for the platform owner (role superadmin) only.
@@ -22,11 +24,6 @@ const EDITABLE = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'stat
 const SOLD = { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] }; // what the customer really paid
 const dayAgo = () => new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-function startOfToday() {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
 
 function pick(body) {
   const out = {};
@@ -48,14 +45,15 @@ function byRestaurant(rows, field) {
 // GET /api/super/restaurants — every restaurant with live numbers, so the owner
 // can see at a glance who is busy, who went quiet and who has errors.
 async function listRestaurants(req, res) {
-  const [restaurants, tables, staff, todayOrders, lastOrders, errors] = await Promise.all([
+  const [restaurants, tables, staff, todayOrders, todaySales, lastOrders, errors] = await Promise.all([
     Restaurant.find().sort({ createdAt: -1 }),
     Table.aggregate([{ $group: { _id: '$restaurant', count: { $sum: 1 } } }]),
     User.aggregate([{ $match: { restaurant: { $ne: null } } }, { $group: { _id: '$restaurant', count: { $sum: 1 } } }]),
     Order.aggregate([
-      { $match: { createdAt: { $gte: startOfToday() }, status: { $ne: 'cancelled' } } },
-      { $group: { _id: '$restaurant', count: { $sum: 1 }, revenue: { $sum: SOLD } } },
+      { $match: { createdAt: { $gte: startOfIndianDay() }, status: { $ne: 'cancelled' } } },
+      { $group: { _id: '$restaurant', count: { $sum: 1 } } },
     ]),
+    Order.aggregate([{ $match: { status: 'paid', ...soldIn({ $gte: startOfIndianDay() }) } }, { $group: { _id: '$restaurant', revenue: { $sum: SOLD } } }]),
     Order.aggregate([{ $group: { _id: '$restaurant', last: { $max: '$createdAt' } } }]),
     ErrorLog.aggregate([
       { $match: { createdAt: { $gte: dayAgo() }, restaurant: { $ne: null } } },
@@ -66,7 +64,7 @@ async function listRestaurants(req, res) {
   const tableCount = byRestaurant(tables, 'count');
   const staffCount = byRestaurant(staff, 'count');
   const ordersToday = byRestaurant(todayOrders, 'count');
-  const revenueToday = byRestaurant(todayOrders, 'revenue');
+  const revenueToday = byRestaurant(todaySales, 'revenue');
   const lastOrderAt = byRestaurant(lastOrders, 'last');
   const errors24h = byRestaurant(errors, 'count');
 
@@ -194,17 +192,7 @@ async function saveSettings(req, res) {
 // GET /api/super/restaurants/:id/bills — every bill as a CSV file.
 async function downloadBills(req, res) {
   const { _id } = await findRestaurant(req.params.id);
-  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="bills.csv"' });
-  try {
-    const billsSaved = await writeBills(_id, (text) => res.write(text) || new Promise((go) => { res.once('drain', go); res.once('close', go); }));
-    if (res.destroyed) return; // the download was stopped
-    await Restaurant.updateOne({ _id }, { billsSaved }); // before the end, so a full file always counts
-    res.end();
-  } catch (err) {
-    if (!res.headersSent) throw err;
-    console.error(err);
-    res.destroy(); // a broken file must look broken, not finished
-  }
+  await sendBills(res, _id, { done: (billsSaved) => Restaurant.updateOne({ _id }, { billsSaved }) });
 }
 
 // DELETE /api/super/restaurants/:id — removes the restaurant and its data, but never its bills.
@@ -311,17 +299,17 @@ async function sendEarnings(req, res, ids) {
   if (span > 400 * 86400000) throw httpError(400, 'Pick at most about a year');
   const prevStart = new Date(start.getTime() - span);
   const mine = ids ? { restaurant: { $in: ids } } : {};
-  const live = { ...mine, status: { $ne: 'cancelled' } };
+  const sold = (range) => ({ ...mine, status: 'paid', ...soldIn(range) });
 
   const [restaurants, perDay, prev, lines, ingredients, stockMoves] = await Promise.all([
     Restaurant.find(ids ? { _id: { $in: ids } } : {}).select('name status paidUntil').sort({ createdAt: 1 }),
     Order.aggregate([
-      { $match: { ...live, createdAt: { $gte: start, $lt: end } } },
-      { $group: { _id: { r: '$restaurant', d: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'Asia/Kolkata' } } }, sales: { $sum: SOLD }, orders: { $sum: 1 } } },
+      { $match: sold({ $gte: start, $lt: end }) },
+      { $group: { _id: { r: '$restaurant', d: { $dateToString: { format: '%Y-%m-%d', date: SOLD_AT, timezone: 'Asia/Kolkata' } } }, sales: { $sum: SOLD }, orders: { $sum: 1 } } },
     ]),
-    Order.aggregate([{ $match: { ...live, createdAt: { $gte: prevStart, $lt: start } } }, { $group: { _id: '$restaurant', sales: { $sum: SOLD } } }]),
+    Order.aggregate([{ $match: sold({ $gte: prevStart, $lt: start }) }, { $group: { _id: '$restaurant', sales: { $sum: SOLD } } }]),
     Order.aggregate([
-      { $match: { ...live, createdAt: { $gte: start, $lt: end } } },
+      { $match: sold({ $gte: start, $lt: end }) },
       { $unwind: '$items' },
       { $group: { _id: { r: '$restaurant', m: '$items.menuItem' }, plates: { $sum: { $multiply: ['$items.quantity', { $ifNull: ['$items.portion', 1] }] } } } },
     ]),
@@ -368,7 +356,7 @@ async function getHealth(req, res) {
   const [restaurants, activeRestaurants, ordersToday, errors24h] = await Promise.all([
     Restaurant.countDocuments(),
     Restaurant.countDocuments({ status: 'active' }),
-    Order.countDocuments({ createdAt: { $gte: startOfToday() } }),
+    Order.countDocuments({ createdAt: { $gte: startOfIndianDay() } }),
     ErrorLog.countDocuments({ createdAt: { $gte: dayAgo() } }),
   ]);
   const DB_STATES = ['disconnected', 'connected', 'connecting', 'disconnecting'];

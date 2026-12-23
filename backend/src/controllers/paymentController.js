@@ -1,11 +1,11 @@
 const Order = require('../models/Order');
-const { dateFilter } = require('../utils/dateFilter');
+const { dateFilter, SOLD_AT } = require('../utils/dateFilter');
 
 const PAID = { $sum: { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] } }; // what customers really paid
 
 // GET /api/payments/revenue — admin only
 async function getRevenueSummary(req, res) {
-  const matchStage = { restaurant: req.restaurantId, status: 'paid', ...dateFilter(req.query) };
+  const matchStage = { restaurant: req.restaurantId, status: 'paid', ...dateFilter({ ...req.query, by: 'sold' }) };
 
   const [totalsResult, revenueByDate, topItems] = await Promise.all([
     Order.aggregate([
@@ -16,7 +16,7 @@ async function getRevenueSummary(req, res) {
       { $match: matchStage },
       {
         $group: {
-          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+          _id: { $dateToString: { format: '%Y-%m-%d', date: SOLD_AT, timezone: 'Asia/Kolkata' } },
           revenue: PAID,
           orderCount: { $sum: 1 },
         },

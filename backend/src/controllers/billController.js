@@ -1,27 +1,36 @@
 const mongoose = require('mongoose');
 const Bill = require('../models/Bill');
+const CashCheck = require('../models/CashCheck');
+const Expense = require('../models/Expense');
 const Order = require('../models/Order');
+const Restaurant = require('../models/Restaurant');
 const Table = require('../models/Table');
 const { getIO, kitchenRoom } = require('../config/socket');
 const { PAYMENT_UPDATED } = require('../sockets/orderEvents');
 const { logAction } = require('../utils/activity');
+const { sendBills } = require('../utils/billsCsv');
 const { fail } = require('../utils/fail');
 const { httpError } = require('../utils/tenant');
 
 const PAGE = 30;
 
-// The filters of the Bills page → a database filter. Days are India dates, both included.
-function wanted({ no, from, to, table, mode, staff, show }) {
-  // A number finds that bill in any date: 12 or 0012, or the number on a paper bill (OFF-ABC-0001).
-  if (no) return /^\d{1,9}$/.test(no) ? { billNo: Number(no) } : { offlineNo: String(no).trim().toUpperCase() };
+// India days (YYYY-MM-DD, both included) → a database range.
+function daysRange(from, to) {
   const at = (day, time) => {
     const d = new Date(`${day}T${time}+05:30`);
     if (!/^\d{4}-\d\d-\d\d$/.test(day) || Number.isNaN(+d)) throw httpError(400, 'Wrong date. Please pick the dates again.');
     return d;
   };
+  return { ...(from && { $gte: at(from, '00:00:00.000') }), ...(to && { $lte: at(to, '23:59:59.999') }) };
+}
+
+// The filters of the Bills page → a database filter. Days are India dates, both included.
+function wanted({ no, from, to, table, mode, staff, show }) {
+  // A number finds that bill in any date: 12 or 0012, or the number on a paper bill (OFF-ABC-0001).
+  if (no) return /^\d{1,9}$/.test(no) ? { billNo: Number(no) } : { offlineNo: String(no).trim().toUpperCase() };
   if (staff && !mongoose.isValidObjectId(staff)) throw httpError(400, 'Wrong staff');
   return {
-    ...((from || to) && { paidAt: { ...(from && { $gte: at(from, '00:00:00.000') }), ...(to && { $lte: at(to, '23:59:59.999') }) } }),
+    ...((from || to) && { paidAt: daysRange(from, to) }),
     ...(table && { tableNumber: Number(table) }),
     ...(mode && { payMode: String(mode) }),
     ...(staff && { settledBy: new mongoose.Types.ObjectId(String(staff)) }),
@@ -32,18 +41,20 @@ function wanted({ no, from, to, table, mode, staff, show }) {
 
 const ZERO = { bills: 0, cancelled: 0, guests: 0, noGuests: 0, sales: 0, gst: 0, discount: 0, cash: 0, upi: 0, card: 0 };
 
-// Totals of all bills that match, not only the page on screen. Cancelled bills are counted, never added.
-async function totalsOf(match) {
+const rounded = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 100) / 100 : v]));
+
+// Adds bills up, one row per _id. Cancelled bills are counted, never added.
+function addUp(_id) {
   const paid = { $eq: [{ $ifNull: ['$cancelled', null] }, null] };
   const sum = (value, when = paid) => ({ $sum: { $cond: [when, value, 0] } });
   const by = (mode) => sum('$payable', { $and: [paid, { $eq: ['$payMode', mode] }] });
-  const [t] = await Bill.aggregate([
-    { $match: match },
-    { $group: { _id: null, bills: sum(1), cancelled: sum(1, { $not: [paid] }), guests: sum({ $ifNull: ['$guests', 0] }), noGuests: sum({ $cond: [{ $gt: ['$guests', 0] }, 0, 1] }), sales: sum('$payable'), gst: sum({ $add: ['$cgst', '$sgst'] }), discount: sum('$discount'), cash: by('cash'), upi: by('upi'), card: by('card') } },
-  ]);
-  if (!t) return ZERO;
-  delete t._id;
-  return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v * 100) / 100]));
+  return { $group: { _id, bills: sum(1), cancelled: sum(1, { $not: [paid] }), guests: sum({ $ifNull: ['$guests', 0] }), noGuests: sum({ $cond: [{ $gt: ['$guests', 0] }, 0, 1] }), first: { $min: '$billNo' }, last: { $max: '$billNo' }, sales: sum('$payable'), gst: sum({ $add: ['$cgst', '$sgst'] }), discount: sum('$discount'), cash: by('cash'), upi: by('upi'), card: by('card') } };
+}
+
+// Totals of all bills that match, not only the page on screen.
+async function totalsOf(match) {
+  const [t] = await Bill.aggregate([{ $match: match }, addUp(null)]);
+  return t ? rounded(t) : ZERO;
 }
 
 // GET /api/bills — admin. Newest first, 30 at a time; before = the last bill number already shown.
@@ -67,6 +78,63 @@ async function billFilters(req, res) {
   ]);
   res.json({ success: true, tables: tables.sort((a, b) => a - b), staff });
 }
+
+// GET /api/bills/days?from&to — admin: the day book. One row per India day, newest first, and what looks wrong.
+async function dayBook(req, res) {
+  const { from, to } = req.query;
+  if (!from || !to || from > to) return fail(res, 400, 'Pick the dates');
+  const range = daysRange(from, to);
+  const its = { restaurant: req.restaurantId };
+  const dayOf = (field) => ({ $dateToString: { format: '%Y-%m-%d', date: field, timezone: 'Asia/Kolkata' } });
+  const paidOrders = (when, field) => [
+    { $match: { ...its, status: 'paid', ...when } },
+    { $set: { got: { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] } } },
+    { $group: { _id: dayOf(field), orders: { $sum: 1 }, sales: { $sum: '$got' }, cash: { $sum: { $cond: [{ $eq: ['$payMode', 'cash'] }, '$got', 0] } } } },
+  ];
+
+  // All read at one moment, so a bill being paid right now can't look like a mistake.
+  const data = await mongoose.connection.transaction(async (session) => ({
+    billSeq: (await Restaurant.findById(req.restaurantId).select('billSeq').session(session)).billSeq || 0,
+    numbers: [...(await Bill.distinct('billNo', its).session(session)), ...(await Order.distinct('billNo', its).session(session))],
+    bills: await Bill.aggregate([{ $match: { ...its, paidAt: range } }, addUp(dayOf('$paidAt'))]).session(session),
+    orders: await Order.aggregate(paidOrders({ paidAt: range }, '$paidAt')).session(session),
+    old: await Order.aggregate(paidOrders({ paidAt: null, createdAt: range }, '$createdAt')).session(session), // paid before the bill book
+    expenses: await Expense.aggregate([{ $match: { ...its, day: { $gte: from, $lte: to } } }, { $group: { _id: '$day', amount: { $sum: '$amount' } } }]).session(session),
+    checks: await CashCheck.find({ ...its, day: { $gte: from, $lte: to } }).session(session).lean(),
+  }), { readConcern: { level: 'snapshot' } });
+
+  const days = {};
+  const on = (day) => (days[day] ||= { day, ...ZERO, expenses: 0 });
+  data.bills.forEach(({ _id, ...row }) => Object.assign(on(_id), row));
+  data.expenses.forEach((e) => (on(e._id).expenses = e.amount));
+  const cashOn = {};
+  [...data.orders, ...data.old].forEach((o) => (cashOn[o._id] = (cashOn[o._id] || 0) + o.cash));
+  // Counted against what should be in the drawer, like the cash check in Reports.
+  data.checks.forEach((c) => (on(c.day).cashGap = c.counted - (c.opening + (cashOn[c.day] || 0) - c.paidOut)));
+
+  const soldOn = Object.fromEntries(data.orders.map((o) => [o._id, o.sales]));
+  const different = [...new Set([...Object.keys(soldOn), ...data.bills.map((b) => b._id)])]
+    .map((day) => rounded({ day, bills: days[day]?.sales || 0, sales: soldOn[day] || 0 }))
+    .filter((d) => Math.abs(d.bills - d.sales) >= 0.01);
+  const have = new Set(data.numbers);
+  const missing = Array.from({ length: data.billSeq }, (_, i) => i + 1).filter((n) => !have.has(n));
+
+  res.json({
+    success: true,
+    days: Object.values(days).map(rounded).sort((a, b) => b.day.localeCompare(a.day)),
+    missing: missing.slice(0, 50), // of all bills ever: a missing number has no date
+    missingCount: missing.length,
+    different,
+    old: rounded({ orders: data.old.reduce((t, o) => t + o.orders, 0), sales: data.old.reduce((t, o) => t + o.sales, 0) }),
+  });
+}
+
+// GET /api/bills/csv?from&to&rows=bills|dishes — admin: a file with one row per bill, or one row per dish.
+const downloadCsv = (req, res) => {
+  const { from, to, rows } = req.query;
+  if (!from || !to || from > to) return fail(res, 400, 'Pick the dates');
+  return sendBills(res, req.restaurantId, { range: daysRange(from, to), dishes: rows === 'dishes' });
+};
 
 // PATCH /api/bills/:billNo/cancel { reason, after } — admin. The bill stays, with its number, marked cancelled.
 // after 'returned': the money was given back, its orders are cancelled, so every sales total leaves them out.
@@ -103,4 +171,4 @@ async function cancelBill(req, res) {
   res.json({ success: true, bill });
 }
 
-module.exports = { listBills, billFilters, cancelBill };
+module.exports = { dayBook, downloadCsv, listBills, billFilters, cancelBill };
