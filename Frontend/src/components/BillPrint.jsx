@@ -1,10 +1,11 @@
 import { formatCurrency } from '../utils/formatCurrency';
+import { halfTaxOf } from '../utils/whatsapp';
 
 // The bill a cashier prints after settling: logo, bill number, items, discount, GST split.
-// Menu prices include 5% GST; GST is worked out on what the customer pays after discount.
+// The same bill as a WhatsApp message: billText in utils/whatsapp.js.
 export function BillPrint({ bill }) {
   const r = bill.restaurant || {};
-  const halfTax = Math.round(((bill.payable - bill.payable / 1.05) / 2) * 100) / 100;
+  const halfTax = halfTaxOf(bill.payable);
   const row = { display: 'flex', justifyContent: 'space-between', padding: '3px 0' };
   return (
     <div style={{ fontFamily: "'Public Sans', system-ui, sans-serif", fontSize: 13, color: 'var(--text, #2B2420)', lineHeight: 1.45 }}>

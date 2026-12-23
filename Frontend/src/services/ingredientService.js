@@ -1,3 +1,4 @@
+import { waUrl } from '../utils/whatsapp';
 import api from './api';
 
 const ingredientService = {
@@ -20,12 +21,10 @@ export default ingredientService;
 export const qtyText = (n) => String(Number(Number(n || 0).toFixed(3)));
 export const isLow = (i) => i.alertAt > 0 && i.stock <= i.alertAt;
 
-// WhatsApp link to a supplier listing the low items. Free: a normal wa.me link, no API.
+// WhatsApp link to a supplier listing the low items.
 export function whatsappLink(phone, supplierName, items, restaurantName) {
-  const digits = String(phone || '').replace(/\D/g, '');
-  const number = digits.length === 10 ? `91${digits}` : digits;
   // A purchase order has the amount to send (qty); a low-stock list only has what is left.
   const list = items.map((i) => (i.qty ? `- ${i.name}: ${qtyText(i.qty)} ${i.unit}` : `- ${i.name} (left: ${qtyText(i.stock)} ${i.unit})`)).join('\n');
   const text = `Hello ${supplierName || ''}, please send:\n${list}\n\n${restaurantName || ''}`.trim();
-  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+  return waUrl(phone, text);
 }

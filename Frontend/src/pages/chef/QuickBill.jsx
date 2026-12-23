@@ -6,6 +6,7 @@ import tableService from '../../services/tableService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { Problem } from '../../components/Problem';
 import { BillPrint } from '../../components/BillPrint';
+import { SendBill } from '../../components/SendBill';
 import { useIsNew } from '../../hooks/useLook';
 import { QuickBillTmc } from './QuickBillTmc';
 import { nextOfflineNo } from '../../utils/offlineOrders';
@@ -211,6 +212,7 @@ export function QuickBill() {
             <div className="bill-print">
               <BillPrint bill={bill} />
             </div>
+            <SendBill bill={bill} />
             <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
               <div onClick={() => window.print()} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: 'var(--text, #111111)', color: '#fff', fontWeight: 800, fontSize: 'var(--fs-13-5, 13.5px)', cursor: 'pointer' }}>
                 Print bill
