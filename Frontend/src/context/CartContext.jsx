@@ -34,6 +34,7 @@ export function CartProvider({ children }) {
           label: [variant ? `${menuItem.name} (${variant.name})` : menuItem.name, extras.length ? `+ ${addons.join(', ')}` : ''].join(' ').trim(),
           price: (variant ? variant.price : menuItem.price) + extras.reduce((s, a) => s + a.price, 0),
           quantity: (prev[key]?.quantity || 0) + moved,
+          note: prev[key]?.note || all[replaceKey]?.note,
         },
       };
     });
@@ -53,6 +54,10 @@ export function CartProvider({ children }) {
     });
   }
 
+  function setNote(key, note) {
+    setLines((prev) => ({ ...prev, [key]: { ...prev[key], note } }));
+  }
+
   function removeItem(key) {
     setLines(({ [key]: removed, ...rest }) => rest);
   }
@@ -67,7 +72,7 @@ export function CartProvider({ children }) {
 
   return (
     <CartContext.Provider
-      value={{ lines, lineList, totalQuantity, subtotal, addItem, incItem, decItem, removeItem, clearCart }}
+      value={{ lines, lineList, totalQuantity, subtotal, addItem, incItem, decItem, setNote, removeItem, clearCart }}
     >
       {children}
     </CartContext.Provider>

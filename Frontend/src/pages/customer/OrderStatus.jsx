@@ -99,7 +99,7 @@ export function OrderStatus() {
                 <span style={{ width: 44, height: 44, borderRadius: 10, background: D.soft, overflow: 'hidden', flexShrink: 0 }}>
                   {photo(it.name) && <img src={photo(it.name)} alt="" style={{ width: 44, height: 44, objectFit: 'cover', display: 'block' }} />}
                 </span>
-                <span style={{ flex: 1, fontWeight: 500 }}>{it.quantity} × {it.name}</span>
+                <span style={{ flex: 1, fontWeight: 500 }}>{it.quantity} × {it.name}{it.note && <span style={{ display: 'block', fontSize: 16, color: D.mut }}>{it.note}</span>}</span>
                 <span>{formatCurrency(it.price * it.quantity)}</span>
               </div>
             ))}
@@ -160,6 +160,7 @@ export function OrderStatus() {
             <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '7px 0', fontSize: 15, color: 'var(--text, #1F1A17)' }}>
               <span>
                 {it.quantity}× {it.name}
+                {it.note && <span style={{ display: 'block', color: 'var(--muted, #6B6259)' }}>{it.note}</span>}
               </span>
               <span>{formatCurrency(it.price * it.quantity)}</span>
             </div>

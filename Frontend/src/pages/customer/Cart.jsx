@@ -17,7 +17,7 @@ import { apiMessage } from '../../utils/apiMessage';
 export function Cart() {
   const { tableId } = useParams();
   const navigate = useNavigate();
-  const { lineList, subtotal, addItem, incItem, decItem, removeItem, clearCart } = useCart();
+  const { lineList, subtotal, addItem, incItem, decItem, setNote, removeItem, clearCart } = useCart();
   const [editing, setEditing] = useState(null); // cart line whose size/add-ons are being changed
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
@@ -38,7 +38,7 @@ export function Cart() {
       const order = await orderService.placeOrder({
         tableId,
         location,
-        items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons })),
+        items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons, note: l.note })),
       });
       clearCart();
       if (staff) return navigate('/chef/tables'); // sent to the kitchen; back to the floor
@@ -71,7 +71,7 @@ export function Cart() {
         <>
           <div style={{ flex: 1, overflowY: 'auto', padding: isNew ? '4px 18px 16px' : '16px 18px 12px', boxSizing: 'border-box' }}>
             {lineList.map((line) => (
-              <CartLineItem key={line.key} line={line} onInc={incItem} onDec={decItem} onRemove={removeItem} onEdit={setEditing} />
+              <CartLineItem key={line.key} line={line} onInc={incItem} onDec={decItem} onNote={setNote} onRemove={removeItem} onEdit={setEditing} />
             ))}
 
             {isNew ? (

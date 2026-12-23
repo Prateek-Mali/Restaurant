@@ -75,6 +75,7 @@ function OldOrderCard({ order, now, isNew, onAdvance, station }) {
         {order.items.filter((it) => !station || stationOf(it) === station).map((it, idx) => (
           <div key={idx} style={{ fontSize: 14.5, color: 'var(--border-strong, #D1D5DB)' }}>
             {it.quantity}× {it.name}
+            {it.note && <div style={{ color: '#FBBF24', fontWeight: 700, fontSize: 15 }}>{it.note}</div>}
           </div>
         ))}
         <div
@@ -126,7 +127,7 @@ function NewOrderCard({ order, now, isNew, onAdvance, station }) {
       late={min > 10}
       where={[order.token ? 'Takeaway' : 'Dine in', order.table?.area, takenOffline(order)].filter(Boolean).join(', ')}
       onReprint={() => printKot(order, user?.restaurant?.name, station)}
-      lines={order.items.filter((it) => !station || stationOf(it) === station).map((it) => ({ qty: it.quantity, ...splitName(it.name) }))}
+      lines={order.items.filter((it) => !station || stationOf(it) === station).map((it) => ({ qty: it.quantity, ...splitName(it.name), ask: it.note }))}
       action={action && <StaffButton kind="kitchen" icon={order.status === 'placed' ? 'kitchen' : order.status === 'preparing' ? 'food-ready' : 'eating'} onClick={() => onAdvance(order._id, action.next)}>{action.label}</StaffButton>}
     />
   );

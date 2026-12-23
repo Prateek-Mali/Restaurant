@@ -140,6 +140,7 @@ export function Ticket({ badge, time, late, where, onReprint, lines, action, fre
             <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, paddingTop: 3 }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 17 }}>{l.veg}{l.name}</span>
               {l.note && <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--brass-dark, #8A5300)' }}>{l.note}</span>}
+              {l.ask && <span style={{ alignSelf: 'flex-start', marginTop: 3, padding: '3px 9px', borderRadius: 8, fontSize: 17, fontWeight: 700, color: '#A3341F', background: '#FBE9E5', overflowWrap: 'anywhere' }}>{l.ask}</span>}
             </div>
           </div>
         ))}

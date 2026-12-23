@@ -315,6 +315,7 @@ export function TakeOrder() {
                   {o.items.map((it, i) => (
                     <div key={i} style={{ fontSize: 13.5 }}>
                       {it.quantity}× {it.name}
+                      {it.note && <b> ({it.note})</b>}
                     </div>
                   ))}
                 </div>

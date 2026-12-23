@@ -1,5 +1,6 @@
 // Customer phone parts of the TMC 2nd design ("Elements: customer phone"), with the design's
 // sizes. Drawn in the Ink and Chilli looks; Classic keeps the old parts.
+import { DishNote } from '../customer/DishNote';
 import { useState } from 'react';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { TmcIcon } from './TmcIcon';
@@ -162,7 +163,7 @@ export function CartBarNew({ totalQuantity, subtotal, onClick, onBrowse }) {
 }
 
 // Cart line: 76 photo, corner 12; the size can be tapped to change it.
-export function CartLineNew({ line, onInc, onDec, onEdit }) {
+export function CartLineNew({ line, onInc, onDec, onNote, onEdit }) {
   const { menuItem, quantity } = line;
   const canEdit = (menuItem.variants?.length > 0 || menuItem.addons?.length > 0) && onEdit;
   const extra = [line.variant, ...(line.addons || []).map((a) => `+ ${a}`)].filter(Boolean).join(', ');
@@ -184,6 +185,7 @@ export function CartLineNew({ line, onInc, onDec, onEdit }) {
           )}
           <Qty value={quantity} onLess={() => onDec(line.key)} onMore={() => onInc(line.key)} />
         </div>
+        <DishNote dish={line.label} value={line.note} onChange={(note) => onNote(line.key, note)} />
       </div>
     </div>
   );
