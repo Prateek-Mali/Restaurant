@@ -63,9 +63,9 @@ export const sendOrder = (rid, order) => sendNew(orderList, rid, { ...order, cli
 
 const needsOrders = (rid, b) => orderList.all(rid).some((o) => b.body.clientIds.includes(o.clientId));
 // bill: { table, orders, payable, discount, payMode, payments, print }. Not sent? It gets a paper number: { offlineNo }.
-export async function sendBill(rid, { table, orders, payable, discount, payMode, payments, guests, print }) {
+export async function sendBill(rid, { table, orders, payable, discount, payMode, payments, udhaarCustomer, guests, print }) {
   const clientId = newId();
-  const body = { orderIds: orders.filter((o) => !o.waiting).map((o) => o._id), clientIds: orders.filter((o) => o.waiting).map((o) => o._id), discount, payMode, payments, guests, clientId, printedTotal: payable };
+  const body = { orderIds: orders.filter((o) => !o.waiting).map((o) => o._id), clientIds: orders.filter((o) => o.waiting).map((o) => o._id), discount, payMode, payments, udhaarCustomer, guests, clientId, printedTotal: payable };
   // Orders of this bill that are still on this device go up first, however old they are.
   body.clientIds.forEach((id) => orderList.patch(rid, id, { sendAnyway: true }));
   if (body.clientIds.length) await sendWaiting(rid);

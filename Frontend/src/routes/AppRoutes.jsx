@@ -37,6 +37,7 @@ import { Bill } from '../pages/customer/Bill';
 import { SuperLayout } from '../components/layout/SuperLayout';
 import { Restaurants } from '../pages/super/Restaurants';
 import { RestaurantDetail } from '../pages/super/RestaurantDetail';
+import { Udhaar } from '../pages/chef/Udhaar';
 import { Errors } from '../pages/super/Errors';
 import { Earnings } from '../pages/super/Earnings';
 import { Settings } from '../pages/super/Settings';
@@ -97,6 +98,14 @@ export function AppRoutes() {
           }
         />
         <Route
+          path="udhaar"
+          element={
+            <ProtectedRoute roles={['admin', 'cashier']} redirectTo="/chef">
+              <Udhaar />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="bookings"
           element={
             <ProtectedRoute roles={['admin', 'waiter', 'cashier']} redirectTo="/chef">
@@ -148,6 +157,7 @@ export function AppRoutes() {
         <Route path="floor" element={<TakeOrder />} />
         <Route path="floor/:tableId" element={<OrderPad />} />
         <Route path="quick-bill" element={<QuickBill />} />
+        <Route path="udhaar" element={<Udhaar />} />
         <Route path="staff" element={<ManageStaff />} />
         <Route path="bills" element={<Bills />} />
         <Route path="close-day" element={<CloseDay />} />

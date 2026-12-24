@@ -11,11 +11,14 @@ const { logAction } = require('../utils/activity');
 const { dayOfDate } = require('../utils/businessDay');
 const { fail } = require('../utils/fail');
 const { httpError } = require('../utils/tenant');
+const { receivedOn } = require('../utils/udhaar');
 
 const UNPAID = ['placed', 'preparing', 'ready', 'served'];
 
 // Everything the closing report shows about one day, and the bills it was made from.
 async function figuresOf(restaurant, day, paidAt, session) {
+  const got = { cash: 0, upi: 0, card: 0 }; // udhaar paid back on this day: money in, but not a sale
+  Object.values(await receivedOn(restaurant, paidAt, 0, session)).forEach((d) => Object.keys(got).forEach((mode) => (got[mode] += d[mode])));
   const its = { restaurant };
   const [sums] = await Bill.aggregate([{ $match: { ...its, paidAt } }, addUp(null)]).session(session);
   const bills = await Bill.find({ ...its, paidAt }).select('billNo payable cancelled').sort({ billNo: 1 }).session(session).lean();
@@ -32,17 +35,19 @@ async function figuresOf(restaurant, day, paidAt, session) {
     { $sort: { table: 1 } },
   ]).session(session);
   const { _id, ...totals } = sums || ZERO;
-  return { figures: rounded({ ...totals, expenses: spent?.amount || 0, missing: missing.slice(0, 50), unpaid }), bills };
+  return { figures: rounded({ ...totals, expenses: spent?.amount || 0, gotCash: got.cash, gotUpi: got.upi, gotCard: got.card, missing: missing.slice(0, 50), unpaid }), bills };
 }
 
 // What changed since the day was closed. The closed copy itself stays as it was.
 function sinceClosing(doc, now) {
   const paid = new Set(doc.paidBills.map(String));
   const gone = new Set(doc.cancelledBills.map(String));
+  const got = (f) => (f.gotCash || 0) + (f.gotUpi || 0) + (f.gotCard || 0); // not there on days closed before the udhaar book
   const short = (b) => ({ billNo: b.billNo, payable: b.payable, cancelled: !!b.cancelled });
   return {
     added: now.bills.filter((b) => !paid.has(String(b._id)) && !gone.has(String(b._id))).map(short),
     cancelled: now.bills.filter((b) => paid.has(String(b._id)) && b.cancelled).map(short),
+    udhaar: Math.round((got(now.figures) - got(doc.figures)) * 100) / 100,
     expenses: Math.round((now.figures.expenses - doc.figures.expenses) * 100) / 100,
   };
 }
@@ -90,7 +95,7 @@ async function closeDay(req, res) {
   } catch (err) {
     throw err.code === 11000 ? already : err; // closed on two devices at once
   }
-  const gap = Math.round((cash.counted - (cash.opening + figures.cash - cash.paidOut)) * 100) / 100;
+  const gap = Math.round((cash.counted - (cash.opening + figures.cash + figures.gotCash - cash.paidOut)) * 100) / 100;
   await logAction(req, 'day.close', `${day} closed: ${figures.bills} ${figures.bills === 1 ? 'bill' : 'bills'}, sales ₹${figures.sales}, cash ${gap ? `₹${Math.abs(gap)} ${gap < 0 ? 'missing' : 'extra'}` : 'correct'}`);
   res.json({ success: true });
 }

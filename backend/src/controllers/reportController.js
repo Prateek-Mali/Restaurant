@@ -4,10 +4,12 @@ const CashCheck = require('../models/CashCheck');
 const DayClose = require('../models/DayClose');
 const Expense = require('../models/Expense');
 const { logAction } = require('../utils/activity');
+const { zoneOf } = require('../utils/businessDay');
 const Restaurant = require('../models/Restaurant');
 const User = require('../models/User');
 const { buildDailySummary, summaryHtml, sendMail, rupees } = require('../utils/dailySummary');
 const { fail } = require('../utils/fail');
+const { receivedOn } = require('../utils/udhaar');
 
 // GET /api/reports/activity?limit — admin: newest staff actions first.
 async function getActivity(req, res) {
@@ -24,7 +26,9 @@ async function getCashChecks(req, res) {
   const { from, to } = req.query;
   if (!isDay(from) || !isDay(to)) return fail(res, 400, 'Pick the dates');
   const checks = await CashCheck.find({ restaurant: req.restaurantId, day: { $gte: from, $lte: to } }).sort({ day: -1 });
-  res.json({ success: true, checks });
+  const { dayEndsAt } = await Restaurant.findById(req.restaurantId).select('dayEndsAt');
+  const range = { $gte: new Date(`${from}T00:00:00.000${zoneOf(dayEndsAt)}`), $lte: new Date(`${to}T23:59:59.999${zoneOf(dayEndsAt)}`) };
+  res.json({ success: true, checks, received: await receivedOn(req.restaurantId, range, dayEndsAt) }); // received: udhaar paid back, it is in the drawer too
 }
 
 // The checked amounts of a cash check, or the reason they are refused.
