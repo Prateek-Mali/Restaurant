@@ -16,6 +16,8 @@ const restaurantSchema = new mongoose.Schema(
     plan: { type: String, trim: true, default: '' }, // name of the last plan, set by Renew
     // Admin or waiter can pause customer QR ordering (e.g. in a rush). Staff can still order.
     qrOrdering: { type: Boolean, default: true },
+    // Customers check their mobile number with a code (OTP) before the first order. See controllers/otpController.js.
+    askOtp: { type: Boolean, default: undefined },
     // Colour set for all screens of this restaurant; the admin can switch back any time.
     theme: { type: String, enum: ['new', 'classic', 'chilli'], default: 'new' },
     // Admin turns on the public "Book a table" page (/book/<restaurant id>).

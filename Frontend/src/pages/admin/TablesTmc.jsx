@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { IconButton, StaffButton, TableBadge, TableTypePicker } from '../../components/tmc/Staff';
 import { AMBER, Empty, ErrorLine, Field, GREEN, PageHead, Panel, Pill, RED, col, field, page, small } from '../../components/tmc/Admin';
 import { LocationSetting } from '../../components/admin/LocationSetting';
-import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
+import { PhoneCheckSwitch, QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
 import { printQr } from '../../components/admin/TableCard';
 
 // Tables & QR screen of the 2nd design. ManageTables.jsx holds the data and the saving.
@@ -17,6 +17,7 @@ export function TablesTmc({ tables, loading, error, restaurantName, number, setN
 
       <LocationSetting>
         <QrOrderingSwitch />
+        <PhoneCheckSwitch />
         <Panel>
           <form onSubmit={onAdd} style={{ ...col, gap: 8 }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
