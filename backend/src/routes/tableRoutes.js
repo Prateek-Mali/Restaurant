@@ -24,8 +24,8 @@ const router = express.Router();
 router.get('/resolve/:tableId', resolveTable);
 router.post('/resolve/:tableId/near', checkNear);
 router.post('/call/:tableId', callWaiter);
-// Waiters (and the cashier, for counter / takeaway orders) list tables to order on a customer's behalf.
-router.get('/', protect, restrictTo('admin', 'waiter', 'cashier'), getAllTables);
+// Waiters (and the cashier, for counter / takeaway orders) list tables to order on a customer's behalf. The chef: for Quick bill.
+router.get('/', protect, restrictTo('admin', 'waiter', 'cashier', 'chef'), getAllTables);
 router.get('/qr-ordering', protect, restrictTo('admin', 'waiter'), getQrOrdering);
 router.patch('/qr-ordering', protect, restrictTo('admin', 'waiter'), setQrOrdering);
 router.patch('/theme', protect, restrictTo('admin'), setTheme);

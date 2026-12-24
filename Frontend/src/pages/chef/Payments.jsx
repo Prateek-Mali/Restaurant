@@ -405,8 +405,8 @@ export function Payments() {
 
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 10, fontSize: 13, color: 'var(--muted, #6B7280)' }}>
                   <span style={{ flex: 1 }}>Discount</span>
-                  <input type="number" min="0" step="any" value={b.d.value} placeholder="0" onChange={(e) => setD(tab, { value: e.target.value })} style={{ width: 70, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 13 }} />
-                  <select value={b.d.type} onChange={(e) => setD(tab, { type: e.target.value })} style={{ padding: '6px 4px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 13 }}>
+                  <input aria-label="Discount" type="number" min="0" step="any" value={b.d.value} placeholder="0" onChange={(e) => setD(tab, { value: e.target.value })} style={{ width: 70, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 13 }} />
+                  <select aria-label="Discount in ₹ or %" value={b.d.type} onChange={(e) => setD(tab, { type: e.target.value })} style={{ padding: '6px 4px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 13 }}>
                     <option value="amount">₹</option>
                     <option value="percent">%</option>
                   </select>

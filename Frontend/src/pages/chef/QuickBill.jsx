@@ -272,7 +272,7 @@ export function QuickBill() {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
           <div style={{ ...box, flex: '1 1 420px', minWidth: 0 }}>
             <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search dish" style={{ flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-14, 14px)' }} />
+              <input aria-label="Search dish" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search dish" style={{ flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-14, 14px)' }} />
               <select
                 value={cache.tableId}
                 onChange={(e) => pickTable(e.target.value)}
@@ -321,8 +321,8 @@ export function QuickBill() {
             ))}
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '12px 0 10px', fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>
               <span style={{ flex: 1 }}>Discount</span>
-              <input type="number" min="0" step="any" value={disc.value} placeholder="0" onChange={(e) => setDisc({ ...disc, value: e.target.value })} style={{ width: 70, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-13, 13px)' }} />
-              <select value={disc.type} onChange={(e) => setDisc({ ...disc, type: e.target.value })} style={{ padding: '6px 4px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-13, 13px)' }}>
+              <input aria-label="Discount" type="number" min="0" step="any" value={disc.value} placeholder="0" onChange={(e) => setDisc({ ...disc, value: e.target.value })} style={{ width: 70, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-13, 13px)' }} />
+              <select aria-label="Discount in ₹ or %" value={disc.type} onChange={(e) => setDisc({ ...disc, type: e.target.value })} style={{ padding: '6px 4px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-13, 13px)' }}>
                 <option value="amount">₹</option>
                 <option value="percent">%</option>
               </select>

@@ -1,4 +1,7 @@
 {
+  "headers": [
+    { "source": "/(.*)", "headers": [{ "key": "X-Frame-Options", "value": "SAMEORIGIN" }, { "key": "X-Content-Type-Options", "value": "nosniff" }] }
+  ],
   "rewrites": [
     { "source": "/api/photos/:id", "destination": "https://restaurant-t2vj.onrender.com/api/photos/:id" },
     { "source": "/(.*)", "destination": "/index.html" }

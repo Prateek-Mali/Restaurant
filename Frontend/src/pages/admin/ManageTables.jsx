@@ -106,8 +106,8 @@ export function ManageTables() {
           </div>
         </div>
         <form onSubmit={handleAddTable} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <input type="number" min="1" placeholder={`Table # (${nextNumber})`} value={number} onChange={(e) => setNumber(e.target.value)} style={{ ...field, width: 130 }} />
-          <input list="table-areas" placeholder="Area (optional)" value={area} onChange={(e) => setArea(e.target.value)} style={{ ...field, width: 160 }} />
+          <input aria-label="Table number" type="number" min="1" placeholder={`Table # (${nextNumber})`} value={number} onChange={(e) => setNumber(e.target.value)} style={{ ...field, width: 130 }} />
+          <input aria-label="Area" list="table-areas" placeholder="Area (optional)" value={area} onChange={(e) => setArea(e.target.value)} style={{ ...field, width: 160 }} />
           <datalist id="table-areas">
             {areas.map((a) => (
               <option key={a} value={a} />

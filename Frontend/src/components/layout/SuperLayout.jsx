@@ -4,6 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { applyTheme, themeName } from '../../utils/theme';
 import { ThemeSwitch } from './ThemeSwitch';
 import { useIsNew } from '../../hooks/useLook';
+import { useNarrow } from '../../hooks/useNarrow';
 import { BarLogo } from '../tmc/Staff';
 import { TmcIcon } from '../tmc/TmcIcon';
 
@@ -23,19 +24,18 @@ export function SuperLayout() {
   const [theme, setTheme] = useState(() => themeName(localStorage.getItem('theme')));
   const pick = (t) => { setTheme(t); applyTheme(t); };
   const isNew = useIsNew();
+  const narrow = useNarrow(900); // phone: the menu sits on top of the page, not beside it
 
   return (
-    <div style={{ minHeight: '100vh', width: '100%', fontFamily: 'var(--font, Inter), system-ui, sans-serif', background: 'var(--bg, #F7F7F7)', display: 'flex' }}>
+    <div style={{ minHeight: '100vh', width: '100%', fontFamily: 'var(--font, Inter), system-ui, sans-serif', background: 'var(--bg, #F7F7F7)', display: 'flex', flexDirection: narrow ? 'column' : 'row' }}>
       <div
         style={{
           width: 232,
           flexShrink: 0,
           background: 'var(--text, #111111)',
-          padding: '24px 16px',
+          padding: narrow ? '16px 16px 10px' : '24px 16px',
           boxSizing: 'border-box',
-          position: 'sticky',
-          top: 0,
-          height: '100vh',
+          ...(narrow ? { width: '100%' } : { position: 'sticky', top: 0, height: '100vh' }),
         }}
       >
         {isNew ? (
@@ -55,6 +55,7 @@ export function SuperLayout() {
           </>
         )}
 
+        <nav style={narrow ? { display: 'flex', flexWrap: 'wrap', gap: 4 } : undefined}>
         {NAV_ITEMS.map((item) => (
           <NavLink
             key={item.to}
@@ -80,17 +81,18 @@ export function SuperLayout() {
             {item.label}
           </NavLink>
         ))}
+        </nav>
 
-        <div style={{ marginTop: 24 }}>
+        <div style={{ marginTop: narrow ? 8 : 24, maxWidth: 260 }}>
           <ThemeSwitch value={theme} onPick={pick} />
         </div>
-        <div onClick={logout} style={{ marginTop: 8, padding: '11px 12px', fontWeight: 700, fontSize: 14, color: isNew ? 'var(--side-muted, #C9C4B8)' : 'var(--muted, #6B7280)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10 }}>
+        <button type="button" onClick={logout} style={{ border: 0, background: 'none', width: '100%', fontFamily: 'inherit', textAlign: 'left', marginTop: 8, padding: '11px 12px', fontWeight: 700, fontSize: 14, color: isNew ? 'var(--side-muted, #C9C4B8)' : '#D9D1C7', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10 }}>
           {isNew && <TmcIcon name="sign-out" size={19} />}
           Sign out
-        </div>
+        </button>
       </div>
 
-      <div style={{ flex: 1, padding: '36px 40px', boxSizing: 'border-box', minWidth: 0 }}>
+      <div style={{ flex: 1, padding: narrow ? '24px 16px' : '36px 40px', boxSizing: 'border-box', minWidth: 0 }}>
         <Outlet />
       </div>
     </div>
