@@ -11,7 +11,7 @@ const COLUMNS = [
   ['Bill no', (b) => b.billNo], ['Status', (b) => (b.cancelled ? 'Cancelled' : b.fromOldOrders ? 'Paid, from an old order' : 'Paid')], ['Paid at', (b) => (b.fromOldOrders ? '' : time(b.paidAt))], ['Ordered at', (b) => time(b.orderedAt)],
   ['Table', (b) => b.tableNumber], ['Area', (b) => b.area], ['Guests', (b) => b.guests], ['Dishes', (b) => dishes(b.items)],
   ['Total', (b) => b.totalAmount], ['Discount', (b) => b.discount], ['Paid amount', (b) => b.payable], ['Taxable', (b) => b.taxable], ['CGST', (b) => b.cgst], ['SGST', (b) => b.sgst],
-  ['Pay mode', (b) => (b.payments?.length ? paidByText(b) : b.payMode)], ['Udhaar customer', (b) => b.udhaar?.name], ['Udhaar amount', (b) => b.udhaar?.amount], ['Settled by', (b) => b.settledByName], ['Paper bill no', (b) => b.offlineNo], ['Total on paper bill', (b) => b.printedTotal],
+  ['Pay mode', (b) => (b.payments?.length ? paidByText(b) : b.payMode)], ['Settled by', (b) => b.settledByName], ['Paper bill no', (b) => b.offlineNo], ['Total on paper bill', (b) => b.printedTotal],
   ['Cancelled at', (b) => time(b.cancelled?.at)], ['Cancelled by', (b) => b.cancelled?.byName], ['Cancel reason', (b) => b.cancelled?.reason], ['After cancel', (b) => ({ returned: 'Money returned', again: 'Billed again' })[b.cancelled?.after]],
   ['Restaurant', (b) => b.seller?.name], ['Address', (b) => b.seller?.address], ['GSTIN', (b) => b.seller?.gstin], ['FSSAI', (b) => b.seller?.fssai],
 ];

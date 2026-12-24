@@ -34,7 +34,7 @@ export function billText(bill) {
     `CGST 2.5%: ${formatCurrency(halfTax)}`,
     `SGST 2.5%: ${formatCurrency(halfTax)}`,
     `*Total (incl. GST): ${formatCurrency(bill.payable)}*`,
-    bill.payMode && (bill.payMode === 'udhaar' ? 'To pay later (udhaar)' : `Paid by ${paidByText(bill)}`),
+    bill.payMode && `Paid by ${paidByText(bill)}`,
     '',
     'Thank you, visit again!',
   ].filter((l) => l || l === '').join('\n');

@@ -3,12 +3,11 @@ import { useAuth } from '../../hooks/useAuth';
 import { billList, newId, orderList, remember, seen, sendBill } from '../../utils/offlineOrders';
 import { Guests, guestCount } from '../../components/chef/Guests';
 import { SplitBill } from '../../components/chef/SplitBill';
-import { UdhaarPicker } from '../../components/chef/UdhaarPicker';
 import { ServerNote } from '../../components/chef/ServerNote';
 import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { PAY_MODES, udhaarPart } from '../../utils/payment';
+import { PAY_MODES } from '../../utils/payment';
 import { getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
 import { BillPrint } from '../../components/BillPrint';
 import { SendBill } from '../../components/SendBill';
@@ -62,7 +61,6 @@ export function Payments() {
   const [disc, setDisc] = useState({}); // table id → { type: 'amount' | 'percent', value }
   const [guests, setGuests] = useState({}); // table id → how many people, as typed
   const [splitting, setSplitting] = useState(null); // table id whose split box is open
-  const [asking, setAsking] = useState(null); // udhaar: { amount, go } while picking who pays later
   const [bill, setBill] = useState(null); // last settled bill, shown for printing
   const [error, setError] = useState('');
   const [offline, setOffline] = useState(false);
@@ -158,16 +156,14 @@ export function Payments() {
 
   // Friends pay for their own dishes. Straight to the server, never saved for later: only it can tell that
   // another device did not take money for the same dish.
-  async function payDishes(tab, { orders, payments, dishes }, udhaarCustomer) {
+  async function payDishes(tab, { orders, payments, dishes }) {
     const id = tab.table._id;
     const { discount, total } = sumFor(tab, orders);
     if (discount && (discount.value > (discount.type === 'percent' ? 100 : total))) return setError('The discount is more than the bill.');
-    const later = udhaarPart({ payments });
-    if (later && !udhaarCustomer) return setAsking({ amount: later, go: (c) => payDishes(tab, { orders, payments, dishes }, c) });
     setCheckingOutId(id);
     setError('');
     try {
-      const { bill: paid } = await orderService.checkoutTable(id, { orderIds: dishes.map((d) => d.id), dishes, discount, payMode: 'mixed', payments, udhaarCustomer, guests: guestCount(guests[id]), clientId: newId() }, { timeout: 30000 });
+      const { bill: paid } = await orderService.checkoutTable(id, { orderIds: dishes.map((d) => d.id), dishes, discount, payMode: 'mixed', payments, guests: guestCount(guests[id]), clientId: newId() }, { timeout: 30000 });
       setBill(paid);
       if (discount?.type === 'amount') setDisc((p) => ({ ...p, [id]: undefined })); // ₹ off is given once, a % stays for the next friend
       setGuests((p) => ({ ...p, [id]: undefined })); // counted on the first bill only
@@ -180,18 +176,16 @@ export function Payments() {
     }
   }
 
-  async function handleCheckout(tab, payMode, payments, udhaarCustomer) {
+  async function handleCheckout(tab, payMode, payments) {
     const tableMongoId = tab.table._id;
     const { orders, discount, total, off, payable } = billFor(tab);
     // Checked here too: without internet the server can't say no in time.
     if (discount && (discount.value > (discount.type === 'percent' ? 100 : total))) return setError('The discount is more than the bill.');
-    const later = udhaarPart({ payMode, payments }, payable);
-    if (later && !udhaarCustomer) return setAsking({ amount: later, go: (c) => handleCheckout(tab, payMode, payments, c) });
     setCheckingOutId(tableMongoId);
     setError('');
     try {
       const print = { restaurant: seen(rid).info || { name: user.restaurant.name }, tableNumber: tab.table.tableNumber, area: tab.table.area, items: orders.flatMap((o) => o.items), totalAmount: total, discount: off, payable, payMode, payments };
-      const { sent, refused, offline: paper } = await sendBill(rid, { table: tab.table, orders, payable, discount, payMode, payments, udhaarCustomer, guests: guestCount(guests[tableMongoId]), print });
+      const { sent, refused, offline: paper } = await sendBill(rid, { table: tab.table, orders, payable, discount, payMode, payments, guests: guestCount(guests[tableMongoId]), print });
       if (refused) {
         setError(refused);
         loadTabs();
@@ -252,7 +246,6 @@ export function Payments() {
       onClose={() => { setSplitting(null); setError(''); }}
     />
   );
-  const picker = asking && <UdhaarPicker rid={rid} amount={asking.amount} onPick={(c) => { setAsking(null); asking.go(c._id); }} onClose={() => setAsking(null)} />;
   const openSplit = (tab) => { setError(''); setSplitting(tab.table._id); };
 
   if (isNew) {
@@ -324,14 +317,14 @@ export function Payments() {
                   <Guests value={guests[id] || ''} onChange={(v) => setGuests((p) => ({ ...p, [id]: v }))} />
                   <div>
                     <div style={{ fontWeight: 600, marginBottom: 6 }}>How did the customer pay?</div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
                       {PAY_MODES.map(([m, label]) => (
                         <StaffButton key={m} kind={mode[id] === m ? 'main' : 'second'} icon={m} aria-pressed={mode[id] === m} onClick={() => setMode((p) => ({ ...p, [id]: m }))} style={{ padding: '0 6px' }}>{label}</StaffButton>
                       ))}
                     </div>
                   </div>
                   <StaffButton icon="yes" disabled={!mode[id] || busy || !b.orders.length} onClick={() => handleCheckout(tab, mode[id])} style={{ minHeight: 52, fontSize: 18, background: '#1E6B41' }}>
-                    {busy ? 'Saving…' : mode[id] === 'udhaar' ? 'Give udhaar' : 'Mark as paid'}
+                    {busy ? 'Saving…' : 'Mark as paid'}
                   </StaffButton>
                   <StaffButton kind="second" disabled={busy || !b.orders.length} onClick={() => openSplit(tab)}>Split bill</StaffButton>
                 </div>
@@ -340,7 +333,7 @@ export function Payments() {
           </div>
         )}
         {error && <div style={{ marginTop: 14, color: '#A3341F', fontWeight: 600 }}>{error}</div>}
-        {splitModal}{picker}
+        {splitModal}
         {billModal}
       </div>
     );
@@ -467,7 +460,7 @@ export function Payments() {
 
       {error && <div style={{ marginTop: 14, fontSize: 13, color: 'var(--accent-dark, #B91C1C)', fontWeight: 600 }}>{error}</div>}
 
-      {splitModal}{picker}
+      {splitModal}
       {billModal}
     </div>
   );

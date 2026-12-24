@@ -30,7 +30,6 @@ const billSchema = new mongoose.Schema(
     sgst: money,
     payMode: { type: String, required: isNew }, // 'mixed' when paid in more than one way
     payments: { type: [{ _id: false, mode: String, amount: money }], default: undefined }, // only when paid in parts; adds up to payable
-    udhaar: { type: new mongoose.Schema({ customer: mongoose.Schema.Types.ObjectId, name: String, amount: Number }, { _id: false }), default: undefined }, // the part to be paid later, and by whom (utils/udhaar.js)
     settledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     settledByName: text,
     orders: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Order' }],
@@ -51,7 +50,6 @@ const billSchema = new mongoose.Schema(
 billSchema.index({ restaurant: 1, billNo: 1 }, { unique: true, partialFilterExpression: { billNo: { $type: 'number' } } });
 billSchema.index({ restaurant: 1, clientId: 1 }, { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } });
 billSchema.index({ restaurant: 1, paidAt: -1 });
-billSchema.index({ restaurant: 1, 'udhaar.customer': 1 }, { partialFilterExpression: { 'udhaar.customer': { $exists: true } } });
 
 // Nobody can delete or edit a bill, not even by a mistake in our own code. Only two things may be
 // added later: the number of the paper bill, and the cancellation.

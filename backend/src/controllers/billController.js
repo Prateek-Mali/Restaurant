@@ -12,7 +12,6 @@ const { zoneOf } = require('../utils/businessDay');
 const { sendBills } = require('../utils/billsCsv');
 const { fail } = require('../utils/fail');
 const { httpError } = require('../utils/tenant');
-const { receivedOn } = require('../utils/udhaar');
 
 const PAGE = 30;
 const isId = (v) => /^[a-f\d]{24}$/.test(v);
@@ -44,7 +43,7 @@ function wanted({ no, from, to, table, mode, staff, show }, endsAt) {
 
 const endsAtOf = async (restaurant) => (await Restaurant.findById(restaurant).select('dayEndsAt')).dayEndsAt;
 
-const ZERO = { bills: 0, cancelled: 0, cancelledAmount: 0, guests: 0, noGuests: 0, sales: 0, gst: 0, discount: 0, cash: 0, upi: 0, card: 0, udhaar: 0, other: 0 };
+const ZERO = { bills: 0, cancelled: 0, cancelledAmount: 0, guests: 0, noGuests: 0, sales: 0, gst: 0, discount: 0, cash: 0, upi: 0, card: 0, other: 0 };
 
 const rounded = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 100) / 100 : v]));
 
@@ -62,7 +61,7 @@ function addUp(_id) {
   const paid = { $eq: [{ $ifNull: ['$cancelled', null] }, null] };
   const sum = (value, when = paid) => ({ $sum: { $cond: [when, value, 0] } });
   const by = (mode) => sum(paidBy(mode, '$payable'));
-  return { $group: { _id, bills: sum(1), cancelled: sum(1, { $not: [paid] }), cancelledAmount: sum('$payable', { $not: [paid] }), guests: sum({ $ifNull: ['$guests', 0] }), noGuests: sum({ $cond: [{ $gt: ['$guests', 0] }, 0, 1] }), first: { $min: '$billNo' }, last: { $max: '$billNo' }, sales: sum('$payable'), gst: sum({ $add: ['$cgst', '$sgst'] }), discount: sum('$discount'), cash: by('cash'), upi: by('upi'), card: by('card'), udhaar: by('udhaar'), other: sum('$payable', { $and: [paid, { $not: [{ $in: ['$payMode', ['cash', 'upi', 'card', 'udhaar', 'mixed']] }] }] }) } }; // other: online, or not recorded on an old order
+  return { $group: { _id, bills: sum(1), cancelled: sum(1, { $not: [paid] }), cancelledAmount: sum('$payable', { $not: [paid] }), guests: sum({ $ifNull: ['$guests', 0] }), noGuests: sum({ $cond: [{ $gt: ['$guests', 0] }, 0, 1] }), first: { $min: '$billNo' }, last: { $max: '$billNo' }, sales: sum('$payable'), gst: sum({ $add: ['$cgst', '$sgst'] }), discount: sum('$discount'), cash: by('cash'), upi: by('upi'), card: by('card'), other: sum('$payable', { $and: [paid, { $not: [{ $in: ['$payMode', ['cash', 'upi', 'card', 'mixed']] }] }] }) } }; // other: online, or not recorded on an old order
 }
 
 // Totals of all bills that match, not only the page on screen.
@@ -116,7 +115,6 @@ async function dayBook(req, res) {
     orders: await Order.aggregate(paidOrders({ paidAt: range }, '$paidAt')).session(session),
     old: await Order.aggregate(paidOrders({ paidAt: null, createdAt: range }, '$createdAt')).session(session), // paid before the bill book
     expenses: await Expense.aggregate([{ $match: { ...its, day: { $gte: from, $lte: to } } }, { $group: { _id: '$day', amount: { $sum: '$amount' } } }]).session(session),
-    received: await receivedOn(req.restaurantId, range, endsAt, session),
     checks: await CashCheck.find({ ...its, day: { $gte: from, $lte: to } }).session(session).lean(),
   }), { readConcern: { level: 'snapshot' } });
 
@@ -126,7 +124,6 @@ async function dayBook(req, res) {
   data.expenses.forEach((e) => (on(e._id).expenses = e.amount));
   const cashOn = {};
   [...data.orders, ...data.old].forEach((o) => (cashOn[o._id] = (cashOn[o._id] || 0) + o.cash));
-  Object.entries(data.received).forEach(([day, got]) => (cashOn[day] = (cashOn[day] || 0) + got.cash)); // udhaar paid back in cash
   // Counted against what should be in the drawer, like the cash check in Reports.
   data.checks.forEach((c) => (on(c.day).cashGap = c.counted - (c.opening + (cashOn[c.day] || 0) - c.paidOut)));
 

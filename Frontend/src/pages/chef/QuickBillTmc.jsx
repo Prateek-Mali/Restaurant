@@ -159,7 +159,7 @@ export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, o
 
             <Guests value={guests} onChange={setGuests} />
             <Segments options={PAY_MODES.map(([mode, label]) => [mode, label, mode])} value={payMode} onChange={setPayMode} />
-            <StaffButton kind="kitchen" icon="print" disabled={!lines.length} onClick={() => { setDiscOpen(false); onPaid(); }}>{payMode === 'udhaar' ? 'Udhaar, make bill' : 'Paid, make bill'}</StaffButton>
+            <StaffButton kind="kitchen" icon="print" disabled={!lines.length} onClick={() => { setDiscOpen(false); onPaid(); }}>Paid, make bill</StaffButton>
             <ErrorLine>{error}</ErrorLine>
 
             {waiting.length > 0 && (

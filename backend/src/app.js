@@ -13,7 +13,6 @@ const paymentRoutes = require('./routes/paymentRoutes');
 const superRoutes = require('./routes/superRoutes');
 const reportRoutes = require('./routes/reportRoutes');
 const reservationRoutes = require('./routes/reservationRoutes');
-const udhaarRoutes = require('./routes/udhaarRoutes');
 const photoRoutes = require('./routes/photoRoutes');
 const restaurantRoutes = require('./routes/restaurantRoutes');
 const { visitorIp } = require('./utils/visitorIp');
@@ -47,7 +46,6 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/super', superRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/reservations', reservationRoutes);
-app.use('/api/udhaar', udhaarRoutes);
 app.use('/api/photos', photoRoutes);
 app.use('/api/restaurant', restaurantRoutes);
 

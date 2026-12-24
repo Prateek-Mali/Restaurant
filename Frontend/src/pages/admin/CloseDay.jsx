@@ -26,12 +26,11 @@ function notUploaded(rid) {
 }
 
 const gapText = (gap) => (Math.abs(gap) < 0.01 ? 'Correct' : `${formatCurrency(Math.abs(gap))} ${gap < 0 ? 'missing' : 'extra'}`);
-const shouldBe = (f, cash) => Math.round((Number(cash.opening || 0) + f.cash + (f.gotCash || 0) - Number(cash.paidOut || 0)) * 100) / 100;
+const shouldBe = (f, cash) => Math.round((Number(cash.opening || 0) + f.cash - Number(cash.paidOut || 0)) * 100) / 100;
 
 // The report as groups of [name, value]. The page, the paper and the WhatsApp message all use it.
 function reportOf(f, cash) {
   const rs = formatCurrency;
-  const got = (f.gotCash || 0) + (f.gotUpi || 0) + (f.gotCard || 0); // empty on days closed before the udhaar book
   const counted = cash && cash.counted !== '' && cash.counted !== undefined;
   return [
     ['Bills', [
@@ -41,14 +40,13 @@ function reportOf(f, cash) {
       ['Cancelled bills', f.cancelled ? `${f.cancelled} (${rs(f.cancelledAmount)})` : 0],
     ]],
     ['Money in', [
-      ['Cash', rs(f.cash)], ['UPI', rs(f.upi)], ['Card', rs(f.card)], f.udhaar > 0 && ['Udhaar, to be paid later', rs(f.udhaar)], f.other > 0 && ['Not recorded', rs(f.other)],
+      ['Cash', rs(f.cash)], ['UPI', rs(f.upi)], ['Card', rs(f.card)], f.other > 0 && ['Not recorded', rs(f.other)],
       ['Total sales', rs(f.sales), true],
       ['GST in sales', rs(f.gst)], ['Discount given', rs(f.discount)],
     ]],
-    ...(got ? [['Udhaar paid back (not sales)', [['Cash', rs(f.gotCash)], ['UPI', rs(f.gotUpi)], ['Card', rs(f.gotCard)]]]] : []),
     ['Money out', [['Expenses', rs(f.expenses)]]],
     ['Cash in the drawer', [
-      ['In the morning', rs(Number(cash?.opening || 0))], ['Cash sales', `+ ${rs(f.cash)}`], f.gotCash > 0 && ['Udhaar paid back', `+ ${rs(f.gotCash)}`], ['Paid out', `− ${rs(Number(cash?.paidOut || 0))}`],
+      ['In the morning', rs(Number(cash?.opening || 0))], ['Cash sales', `+ ${rs(f.cash)}`], ['Paid out', `− ${rs(Number(cash?.paidOut || 0))}`],
       ['Should be', rs(shouldBe(f, cash || {})), true],
       ['Counted', counted ? rs(Number(cash.counted)) : 'Not counted yet'],
       counted && ['Result', gapText(Number(cash.counted) - shouldBe(f, cash)), true],
@@ -67,7 +65,6 @@ const billNames = (list) => list.map((b) => `Bill ${b.billNo ? no(b.billNo) : 'w
 const sinceOf = (s) => (s ? [
   s.added.length > 0 && `Added after closing: ${billNames(s.added)}`,
   s.cancelled.length > 0 && `Cancelled after closing: ${s.cancelled.map((b) => `Bill ${no(b.billNo)}, ${formatCurrency(b.payable)}`).join('; ')}`,
-  s.udhaar && `Udhaar payments changed after closing: ${s.udhaar > 0 ? '+' : '−'} ${formatCurrency(Math.abs(s.udhaar))}`,
   s.expenses !== 0 && `Expenses changed after closing: ${s.expenses > 0 ? '+' : '−'} ${formatCurrency(Math.abs(s.expenses))}`,
 ].filter(Boolean) : []);
 
