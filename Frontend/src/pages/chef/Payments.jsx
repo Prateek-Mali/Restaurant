@@ -205,7 +205,7 @@ export function Payments() {
     setCheckingOutId(tableMongoId);
     setError('');
     try {
-      const print = { restaurant: seen(rid).info || { name: user.restaurant.name }, tableNumber: tab.table.tableNumber, area: tab.table.area, items: orders.flatMap((o) => o.items), totalAmount: total, discount: off, payable, payMode, payments, guestPhone: phoneOf(tab) || undefined };
+      const print = { restaurant: seen(rid).info || { name: user.restaurant.name }, tableNumber: tab.table.tableNumber, area: tab.table.area, items: orders.flatMap((o) => o.items), totalAmount: total, discount: off, payable, payMode, payments, guestPhone: phoneOf(tab) || undefined, orderedAt: new Date(Math.min(...orders.map((o) => new Date(o.offlineAt || o.createdAt)))) };
       const { sent, refused, offline: paper } = await sendBill(rid, { table: tab.table, orders, payable, discount, payMode, payments, guests: guestCount(guests[tableMongoId]), guestPhone: phones[tableMongoId], print });
       if (refused) {
         setError(refused);

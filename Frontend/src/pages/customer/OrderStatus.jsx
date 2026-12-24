@@ -75,6 +75,7 @@ export function OrderStatus() {
   const copy = STAGE_COPY[step] || STAGE_COPY.placed;
   const elapsedSec = Math.max(0, Math.floor((now - new Date(order.createdAt).getTime()) / 1000));
   const elapsedLabel = elapsedSec < 60 ? `${elapsedSec}s ago` : `${Math.floor(elapsedSec / 60)} min ago`;
+  const cameLabel = new Date(Math.min(...orders.map((o) => new Date(o.offlineAt || o.createdAt)))).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const placedAtLabel = new Date(order.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
   if (isNew) {
@@ -94,6 +95,7 @@ export function OrderStatus() {
               <span className="tmc-dot" style={{ width: 9, height: 9, borderRadius: 5, background: D.brass, flexShrink: 0 }} />
               {copy.sub} Placed {placedAtLabel}, {elapsedLabel}.
             </div>
+            <div style={{ color: D.mut, paddingTop: 5 }}>You came at {cameLabel}</div>
             <div style={{ paddingTop: 18 }}><Progress stage={stageIndex} accepted={step === 'accepted'} /></div>
             {me.code && <div style={{ paddingTop: 18 }}><ShowCode code={me.code} /></div>}
           </div>
@@ -148,6 +150,7 @@ export function OrderStatus() {
             <div style={{ fontSize: 13.5, color: 'var(--border-strong, #D6CCBF)' }}>{order.token ? 'Your token' : 'Right now'}</div>
             <div style={{ fontWeight: 700, fontSize: order.token ? 44 : 24, lineHeight: 1.15, marginTop: 4 }}>{order.token ? `#${order.token}` : copy.headline}</div>
             <div style={{ fontSize: 13.5, color: 'var(--border-strong, #D6CCBF)', marginTop: 4 }}>{order.token ? 'Collect at the counter when this number is called' : copy.sub}</div>
+            <div style={{ fontSize: 13.5, color: 'var(--border-strong, #D6CCBF)', marginTop: 4 }}>You came at {cameLabel}</div>
           </div>
           <div style={{ textAlign: 'right', flexShrink: 0 }}>
             <div style={{ fontSize: 13, color: 'var(--border-strong, #D6CCBF)', display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end' }}>

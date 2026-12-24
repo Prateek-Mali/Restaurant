@@ -48,7 +48,7 @@ export function Customers() {
               <div key={c.phone} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 0', borderTop: i ? `1px solid ${C.line}` : 0, color: C.ink }}>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{c.phone}</span>
-                  <span style={{ ...quiet, display: 'block' }}>{c.visits} {c.visits === 1 ? 'visit' : 'visits'}, last came {new Date(c.last).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                  <span style={{ ...quiet, display: 'block' }}>{c.visits} {c.visits === 1 ? 'visit' : 'visits'}, last came {new Date(c.came || c.last).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
                 </span>
                 <span style={{ fontWeight: 700 }}>{formatCurrency(c.spent)}</span>
               </div>
