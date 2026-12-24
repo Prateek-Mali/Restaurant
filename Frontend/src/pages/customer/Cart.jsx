@@ -11,7 +11,7 @@ import { CustomerHeader } from '../../components/layout/CustomerHeader';
 import { CartLineItem } from '../../components/customer/CartLineItem';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { getBestLocation } from '../../utils/location';
+import { getBestLocation, locationHelp } from '../../utils/location';
 import { PhoneCheck } from '../../components/customer/PhoneCheck';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';
@@ -36,12 +36,13 @@ export function Cart() {
   async function handlePlaceOrder() {
     setPlacing(true);
     setError('');
+    let noLocation;
     try {
       // Only for restaurants that turned on the location check (staff are not checked by the server).
       const { table } = await tableService.resolveTable(tableId).then((t) => ({ table: t })).catch(() => ({ table: null }));
       let location;
       if (table?.needsLocation && !staff) {
-        location = await getBestLocation().catch(() => undefined);
+        location = await getBestLocation().catch((err) => { noLocation = err; });
       }
       const order = await orderService.placeOrder({
         tableId,
@@ -58,7 +59,7 @@ export function Cart() {
       if (err.response?.data?.code === 'PHONE_NEEDED') return setAskPhone(true);
       if (err.response?.data?.code === 'PRICE_CHANGED') await menuService.getMenu(tableId).then((m) => reprice(withHappy(m))).catch(() => {}); // the total on screen becomes the real one
       reload(); // someone at the table may have ordered first: then ask for the code
-      setError(apiMessage(err, 'Could not place order. Please try again.'));
+      setError(noLocation && err.response?.data?.code === 'LOCATION_NEEDED' ? locationHelp(noLocation) : apiMessage(err, 'Could not place order. Please try again.'));
     } finally {
       setPlacing(false);
     }

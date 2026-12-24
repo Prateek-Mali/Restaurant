@@ -3,16 +3,16 @@ import { StaffButton, Switch } from '../tmc/Staff';
 import { GREEN, Panel, RED, col, small } from '../tmc/Admin';
 
 // Location card of the 2nd design: map circle on the left, distance and the page's other cards (children) on the right.
-export function LocationTmc({ loc, on, radius, setRadius, busy, msg, onHere, onSave, onOff, children }) {
+export function LocationTmc({ loc, on, hasSpot, radius, setRadius, busy, msg, onHere, onSave, onFlip, children }) {
   const size = 40 + Math.sqrt(radius / 1000) * 60; // 50 at 30 m, 100 at 1000 m
   const main = on ? 'var(--accent, #1B1A17)' : 'var(--faint, #8C877B)';
   return (
     <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'stretch' }}>
       {loc && (
-        <Panel title="Location check" icon="location" style={{ flex: '3 1 440px' }} right={<Switch on={on} label="Location check" onClick={busy ? undefined : on ? onOff : onHere} />}>
+        <Panel title={`Location check is ${on ? 'on' : 'off'}`} icon="location" style={{ flex: '3 1 440px' }} right={<Switch on={on} label="Location check" onClick={onFlip} disabled={busy} />}>
           <span style={small}>
-            {on ? 'Only people inside the circle can order. Signed-in staff are not checked. ' : 'Off: people can order from anywhere. Stand inside the restaurant with your phone and turn it on. '}
-            {on && <a href={`https://maps.google.com/?q=${loc.lat},${loc.lng}`} target="_blank" rel="noreferrer" style={{ color: D.ink, fontWeight: 600 }}>See saved spot on map</a>}
+            {on ? 'Only people inside the circle can order. Signed-in staff are not checked. ' : hasSpot ? 'People can order from anywhere. Your spot is saved, so you can turn this on any time. ' : 'People can order from anywhere. Stand inside the restaurant with your phone and turn it on. '}
+            {hasSpot && <a href={`https://maps.google.com/?q=${loc.lat},${loc.lng}`} target="_blank" rel="noreferrer" style={{ color: D.ink, fontWeight: 600 }}>See saved spot on map</a>}
           </span>
           <svg width="100%" height="310" viewBox="0 0 420 220" preserveAspectRatio="xMidYMid slice" role="img" aria-label={`Circle of ${radius} metres around the restaurant`} style={{ display: 'block', borderRadius: 14 }}>
             <rect width="420" height="220" fill="#E4ECE9" />

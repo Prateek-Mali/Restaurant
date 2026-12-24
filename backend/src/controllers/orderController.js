@@ -3,7 +3,7 @@ const Table = require('../models/Table');
 const Restaurant = require('../models/Restaurant');
 const MenuItem = require('../models/MenuItem');
 const { getIO, kitchenRoom } = require('../config/socket');
-const { resolveTableContext, locationProblem, metresBetween } = require('../utils/tenant');
+const { resolveTableContext, locationOn, locationProblem, metresBetween } = require('../utils/tenant');
 const mongoose = require('mongoose');
 const Bill = require('../models/Bill');
 const { PAY_MODES, readPayment, paidByText, saveBill, madeAtOf } = require('../utils/bills');
@@ -250,7 +250,7 @@ async function takeOrder(req, res) {
   const token = TOKEN_AREA.test(table.area || '') ? await nextToken(restaurant._id) : undefined;
   // Keep the phone's distance on the order, so the admin can see where it was placed from.
   const loc = req.body.location;
-  const hasSpot = restaurant.geoLat != null && Number.isFinite(loc?.lat) && Number.isFinite(loc?.lng);
+  const hasSpot = locationOn(restaurant) && Number.isFinite(loc?.lat) && Number.isFinite(loc?.lng);
   const distanceM = hasSpot ? Math.round(metresBetween(restaurant.geoLat, restaurant.geoLng, loc.lat, loc.lng)) : undefined;
   const gpsAccuracyM = hasSpot && Number.isFinite(loc.accuracy) ? Math.round(loc.accuracy) : undefined;
 
