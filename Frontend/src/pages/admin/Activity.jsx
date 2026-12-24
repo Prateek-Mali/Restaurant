@@ -51,19 +51,19 @@ export function Activity() {
       <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginBottom: 18 }}>Who cancelled an order, gave a discount, marked a bill paid, or changed prices and stock. Newest first, last 300 actions, kept for 8 years.</div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-        <select value={kind} onChange={(e) => setKind(e.target.value)} style={input}>
+        <select aria-label="Kind of action" value={kind} onChange={(e) => setKind(e.target.value)} style={input}>
           <option value="">All actions</option>
           {Object.entries(KINDS).map(([k, label]) => (
             <option key={k} value={k}>{label}</option>
           ))}
         </select>
-        <select value={who} onChange={(e) => setWho(e.target.value)} style={input}>
+        <select aria-label="Staff member" value={who} onChange={(e) => setWho(e.target.value)} style={input}>
           <option value="">Everyone</option>
           {people.map((p) => (
             <option key={p} value={p}>{p}</option>
           ))}
         </select>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search (table, dish, bill…)" style={{ ...input, flex: '1 1 200px' }} />
+        <input aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search (table, dish, bill…)" style={{ ...input, flex: '1 1 200px' }} />
       </div>
 
       <div style={card}>

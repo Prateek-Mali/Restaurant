@@ -65,22 +65,26 @@ export function ChefLogin() {
         </div>
         <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginBottom: 24 }}>Restaurant staff and owners</div>
 
-        <label style={{ display: 'block', fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: 'var(--muted, #374151)', marginBottom: 6 }}>
+        <label htmlFor="email" style={{ display: 'block', fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: 'var(--muted, #374151)', marginBottom: 6 }}>
           Email
         </label>
         <input
+          id="email"
           type="email"
+          autoComplete="username"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
           style={inputStyle}
         />
 
-        <label style={{ display: 'block', fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: 'var(--muted, #374151)', margin: '16px 0 6px' }}>
+        <label htmlFor="password" style={{ display: 'block', fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: 'var(--muted, #374151)', margin: '16px 0 6px' }}>
           Password
         </label>
         <input
+          id="password"
           type="password"
+          autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required

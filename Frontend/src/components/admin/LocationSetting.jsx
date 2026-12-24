@@ -107,7 +107,7 @@ export function LocationSetting({ children }) {
           )}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16 }}>
-          <input type="range" min={30} max={1000} step={10} value={r} onChange={(e) => setRadius(e.target.value)} style={{ flex: 1, accentColor: 'var(--accent, #DC2626)' }} />
+          <input aria-label="Distance allowed in metres" type="range" min={30} max={1000} step={10} value={r} onChange={(e) => setRadius(e.target.value)} style={{ flex: 1, accentColor: 'var(--accent, #DC2626)' }} />
           <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 'var(--fs-15, 15px)', color: 'var(--text, #1F2937)', minWidth: 64, textAlign: 'right' }}>{r} m</div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

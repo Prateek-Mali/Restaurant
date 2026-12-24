@@ -41,7 +41,7 @@ export function LocationTmc({ loc, on, radius, setRadius, busy, msg, onHere, onS
           <Panel>
             <label style={{ ...col, gap: 10, fontWeight: 600 }}>
               <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>Distance<span style={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{radius} m</span></span>
-              <input type="range" min={30} max={1000} step={10} value={radius} onChange={(e) => setRadius(e.target.value)} style={{ width: '100%', height: 32, margin: 0 }} />
+              <input aria-label="Distance allowed in metres" type="range" min={30} max={1000} step={10} value={radius} onChange={(e) => setRadius(e.target.value)} style={{ width: '100%', height: 32, margin: 0 }} />
               <span style={{ ...small, display: 'flex', justifyContent: 'space-between', fontWeight: 500 }}><span>30 m</span><span>1000 m</span></span>
             </label>
             {on && <StaffButton icon="yes" disabled={busy || radius === loc.radius} onClick={onSave}>Save distance</StaffButton>}
