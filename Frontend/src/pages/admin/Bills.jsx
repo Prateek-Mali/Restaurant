@@ -5,12 +5,11 @@ import { Problem } from '../../components/Problem';
 import { SendBill } from '../../components/SendBill';
 import { apiMessage } from '../../utils/apiMessage';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { paidByText } from '../../utils/whatsapp';
+import { PAY_MODES, paidByText } from '../../utils/payment';
 import { Btn, C, Card, ErrorText, Field, Modal, PageTitle } from '../super/ui';
 import { DayBook } from './DayBook';
 import { daysAgo } from './Reports';
 
-const MODE = { cash: 'Cash', upi: 'UPI', card: 'Card' };
 const AFTER = { returned: 'Money returned', again: 'Billed again' };
 const DATES = { today: ['Today', 0, 0], yesterday: ['Yesterday', 1, 1], week: ['Last 7 days', 6, 0], month: ['Last 30 days', 29, 0], all: ['All dates'], pick: ['Pick dates'] };
 const SHOW = { '': 'All bills', paid: 'Only paid', cancelled: 'Only cancelled' };
@@ -96,7 +95,7 @@ function BillList() {
         {f.dates === 'pick' && !typed && <input type="date" aria-label="From" required max={f.to} value={f.from} onChange={(e) => e.target.value && set('from')(e)} style={input} />}
         {f.dates === 'pick' && !typed && <input type="date" aria-label="To" required min={f.from} value={f.to} onChange={(e) => e.target.value && set('to')(e)} style={input} />}
         {pick('Table', 'table', [['', 'All tables'], ...options.tables.map((n) => [n, `Table ${n}`])])}
-        {pick('Paid by', 'mode', [['', 'All payments'], ...Object.entries(MODE), ['none', 'Not recorded']])}
+        {pick('Paid by', 'mode', [['', 'All payments'], ...PAY_MODES, ['none', 'Not recorded']])}
         {pick('Staff', 'staff', [['', 'All staff'], ...options.staff.map((s) => [s._id, s.name])])}
         {pick('Paid or cancelled', 'show', Object.entries(SHOW))}
       </div>

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { PAY_MODES } from '../../utils/payment';
 import { Btn, C, ErrorText, Modal } from '../../pages/super/ui';
 
-const MODES = [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']];
 const paise = (v) => Math.round(Number(v) * 100) || 0;
 const quiet = { color: C.muted, fontSize: 'var(--fs-13, 13px)' };
 const line = { display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', color: C.ink };
@@ -74,7 +74,7 @@ export function SplitBill({ tab, orders, billOf, needsInternet, busy, error, onP
             {last ? <b style={{ width: 84, flexShrink: 0, overflowWrap: 'anywhere', color: amounts[i] < 0 ? C.accentInk : C.ink }}>{formatCurrency(amounts[i] / 100)}</b>
               : <input type="number" inputMode="decimal" min="0" step="any" placeholder="₹" aria-label={`Amount ${i + 1}`} value={r.amount} disabled={busy} onChange={(e) => setRow(i, { amount: e.target.value })} style={box} />}
             <span style={{ display: 'flex', gap: 6, flex: 1 }}>
-              {MODES.map(([m, name]) => <Btn key={m} kind={r.mode === m ? 'dark' : 'ghost'} aria-label={`Part ${i + 1}: ${name}`} aria-pressed={r.mode === m} disabled={busy} onClick={() => setRow(i, { mode: m })} style={{ minHeight: 44, flex: 1, padding: '0 4px' }}>{name}</Btn>)}
+              {PAY_MODES.map(([m, name]) => <Btn key={m} kind={r.mode === m ? 'dark' : 'ghost'} aria-label={`Part ${i + 1}: ${name}`} aria-pressed={r.mode === m} disabled={busy} onClick={() => setRow(i, { mode: m })} style={{ minHeight: 44, flex: 1, padding: '0 4px' }}>{name}</Btn>)}
             </span>
             {rows.length > 1 && <Btn aria-label={`Remove part ${i + 1}`} disabled={busy} onClick={() => setRows(rows.filter((_, n) => n !== i))} style={{ ...round, width: 28, border: 'none' }}>×</Btn>}
           </div>

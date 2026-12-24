@@ -5,6 +5,7 @@ import tableService from '../../services/tableService';
 import { useSocket } from '../../hooks/useSocket';
 import { CustomerHeader, initials } from '../../components/layout/CustomerHeader';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { upiLink } from '../../utils/payment';
 import { useIsNew } from '../../hooks/useLook';
 import { UNPAID_STATUSES } from '../../hooks/useActiveOrder';
 import { Problem } from '../../components/Problem';
@@ -137,7 +138,7 @@ export function Bill() {
   const halfTax = Math.round(((grandTotal - grandTotal / 1.05) / 2) * 100) / 100;
   const taxable = grandTotal - 2 * halfTax;
 
-  const upiLink = upiId && `upi://pay?pa=${upiId}&pn=${encodeURIComponent(restaurantName || 'Restaurant')}&am=${grandTotal.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Table ${tableNumber} bill`)}`;
+  const payLink = upiId && upiLink({ upiId, name: restaurantName, amount: grandTotal, tableNumber });
   if (isNew) {
     const mut = 'var(--muted, #57534B)';
     const rule = '1px solid #DDD9D0';
@@ -180,7 +181,7 @@ export function Bill() {
         <div className="no-print" style={{ flexShrink: 0, padding: '12px 18px 16px', borderTop: '1px solid var(--border, #E9E6DF)', display: 'flex', flexDirection: 'column', gap: 6 }}>
           {upiId ? (
             <>
-              <MainButton price={grandTotal} onClick={() => (window.location.href = upiLink)}>Pay with UPI</MainButton>
+              <MainButton price={grandTotal} onClick={() => (window.location.href = payLink)}>Pay with UPI</MainButton>
               <span style={{ textAlign: 'center', color: mut, fontSize: 16 }}>Opens GPay, PhonePe or Paytm</span>
             </>
           ) : (
@@ -265,7 +266,7 @@ export function Bill() {
           // ponytail: no auto-confirm — the cashier marks it paid after seeing the money arrive.
           <>
             <a
-              href={upiLink}
+              href={payLink}
               style={{ display: 'block', textDecoration: 'none', background: 'var(--accent, #DC2626)', color: '#fff', textAlign: 'center', padding: 16, borderRadius: 12, fontWeight: 600, fontSize: 17 }}
             >
               Pay {formatCurrency(grandTotal)} with UPI
