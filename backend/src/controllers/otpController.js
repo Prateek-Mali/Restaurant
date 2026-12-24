@@ -59,7 +59,7 @@ async function sendOtp(req, res) {
   const last = recent(mine);
   const left = last.length ? Math.ceil((last[last.length - 1] + WAIT - Date.now()) / 1000) : 0;
   if (left > 0) return fail(res, 429, `Please wait ${left} seconds before asking for a new code`);
-  if (last.length >= SENDS || recent(visitor).length >= VISITOR_SENDS) return fail(res, 429, 'Too many codes asked. Please wait 10 minutes or ask a waiter.');
+  if ((!test && last.length >= SENDS) || recent(visitor).length >= VISITOR_SENDS) return fail(res, 429, 'Too many codes asked. Please wait 10 minutes or ask a waiter.');
   if (sends.size > 10000) sends.clear(); // keep memory small under a flood
   if (codes.size > 10000) codes.clear();
   [mine, visitor].forEach((k) => sends.set(k, [...recent(k), Date.now()]));
@@ -77,7 +77,8 @@ async function sendOtp(req, res) {
   res.json({ success: true, test });
 }
 
-// The proof a phone keeps for 30 days. Its own secret, so it can never be used as a staff login.
+// The proof a phone keeps for 30 days. Without an SMS key (demo) it is good for 2 minutes and the page
+// uses it for one order, so the number is asked every time. Its own secret, so it can never be used as a staff login.
 const secret = () => `${process.env.JWT_SECRET}:guest-phone`;
 
 // POST /api/tables/resolve/:tableId/otp/check { phone, code } — public
@@ -105,7 +106,7 @@ const needsPhone = async (restaurant) => Boolean(restaurant.askOtp) && (await ot
 // The checked number in a phone's proof, or null (missing, changed, too old, or from another restaurant).
 function provenPhone(restaurant, token) {
   try {
-    const { phone, r } = jwt.verify(token, secret());
+    const { phone, r } = jwt.verify(token, secret(), { maxAge: process.env.FAST2SMS_KEY ? '30d' : '2m' });
     return r === String(restaurant._id) ? phone : null;
   } catch {
     return null;

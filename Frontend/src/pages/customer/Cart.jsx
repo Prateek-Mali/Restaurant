@@ -51,6 +51,7 @@ export function Cart() {
         phoneToken: localStorage.getItem('phoneToken') || undefined,
         items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons, note: l.note, price: l.price })),
       });
+      if (sessionStorage.getItem('otpDemo')) localStorage.removeItem('phoneToken'); // demo without SMS: ask again next time
       clearCart();
       if (staff) return navigate('/chef/tables'); // sent to the kitchen; back to the floor
       localStorage.setItem(`order:${tableId}`, order._id);
