@@ -26,6 +26,7 @@ export function Bill() {
   const [info, setInfo] = useState({}); // address, gstin, fssai for the printed bill
   const [failed, setFailed] = useState(''); // the orders did not load
   const [noInfo, setNoInfo] = useState(false); // the restaurant's name and UPI ID did not load
+  const cameRef = useRef(''); // still known after paying, when the orders are gone
   const missedPayment = useRef(false); // a payment came in, but loading after it failed
   const isNew = useIsNew();
 
@@ -86,6 +87,8 @@ export function Bill() {
     if (noInfo) loadInfo();
   }
 
+  const came = orders.length ? new Date(Math.min(...orders.map((o) => new Date(o.offlineAt || o.createdAt)))).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : cameRef.current;
+  cameRef.current = came;
   const grandTotal = orders.reduce((sum, o) => sum + o.totalAmount, 0);
 
   if (loading) {
@@ -100,7 +103,7 @@ export function Bill() {
         </div>
         <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 700, fontSize: 22, color: 'var(--text, #1F1A17)' }}>Thank you!</div>
         <div style={{ fontSize: 14, color: 'var(--muted, #6B6259)', lineHeight: 1.5 }}>
-          Your bill has been paid.
+          Your bill has been paid.{came && ` You came at ${came}.`}
           <br />
           See you again soon{restaurantName ? ` at ${restaurantName}` : ''}.
         </div>
@@ -135,7 +138,6 @@ export function Bill() {
     </div>
   );
   const tableNumber = orders[0].table?.tableNumber;
-  const came = new Date(Math.min(...orders.map((o) => new Date(o.createdAt)))).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   // Menu prices include GST, so the total never changes; the bill only shows the split.
   // ponytail: flat 5% (standard restaurant rate); add a per-restaurant rate if a client needs 18%.
   // Round each tax half to paise, so taxable + CGST + SGST adds up to the total exactly.

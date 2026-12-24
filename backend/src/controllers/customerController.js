@@ -14,7 +14,7 @@ const rewardOf = (r) => (r.reward?.every ? { every: r.reward.every, amount: r.re
 function visitsOf(match, endsAt) {
   return Bill.aggregate([
     { $match: { ...match, cancelled: null } },
-    { $group: { _id: '$guestPhone', days: { $addToSet: { $dateToString: { format: '%Y-%m-%d', date: '$paidAt', timezone: zoneOf(endsAt) } } }, spent: { $sum: '$payable' }, last: { $max: '$paidAt' } } },
+    { $group: { _id: '$guestPhone', days: { $addToSet: { $dateToString: { format: '%Y-%m-%d', date: '$paidAt', timezone: zoneOf(endsAt) } } }, spent: { $sum: '$payable' }, last: { $max: '$paidAt' }, came: { $max: '$orderedAt' } } },
     { $sort: { last: -1 } },
     { $limit: MOST + 1 },
   ]);
@@ -26,7 +26,7 @@ async function listCustomers(req, res) {
   const rows = await visitsOf({ restaurant: req.restaurantId, guestPhone: { $type: 'string' } }, restaurant.dayEndsAt);
   res.json({
     success: true,
-    customers: rows.slice(0, MOST).map((c) => ({ phone: c._id, visits: c.days.length, spent: Math.round(c.spent * 100) / 100, last: c.last })),
+    customers: rows.slice(0, MOST).map((c) => ({ phone: c._id, visits: c.days.length, spent: Math.round(c.spent * 100) / 100, last: c.last, came: c.came })), // came: the first order of the last visit
     more: rows.length > MOST,
     reward: rewardOf(restaurant),
   });

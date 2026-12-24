@@ -116,7 +116,7 @@ function BillList() {
           <button key={b._id} type="button" onClick={() => setOpen(b)} style={{ font: 'inherit', textAlign: 'left', width: '100%', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 16, padding: '12px 0', border: 0, borderTop: i ? `1px solid ${C.line}` : 0, color: C.ink }}>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: 'block', fontWeight: 700 }}>Bill {no(b)}, {tableOf(b)}</span>
-              <span style={{ ...quiet, display: 'block' }}>{when(b.paidAt)}, {modeOf(b)}{b.settledByName ? `, ${b.settledByName}` : ''}{b.guestPhone ? `, ${b.guestPhone}` : ''}{b.fromOldOrders ? '. Made from old orders' : ''}</span>
+              <span style={{ ...quiet, display: 'block' }}>{b.fromOldOrders ? when(b.paidAt) : `Came ${new Date(b.orderedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}, paid ${when(b.paidAt)}`}, {modeOf(b)}{b.settledByName ? `, ${b.settledByName}` : ''}{b.guestPhone ? `, ${b.guestPhone}` : ''}{b.fromOldOrders ? '. Made from old orders' : ''}</span>
               {b.cancelled && <span style={{ display: 'block', color: C.accentInk, fontSize: 'var(--fs-13, 13px)', overflowWrap: 'anywhere' }}><b>Cancelled</b>: {b.cancelled.reason}</span>}
             </span>
             <span style={{ fontWeight: 700, textDecoration: b.cancelled ? 'line-through' : 'none' }}>{formatCurrency(b.payable)}</span>

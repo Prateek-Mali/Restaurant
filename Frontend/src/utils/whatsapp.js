@@ -14,9 +14,9 @@ export const isMobile = (phone) => /^91[6-9]\d{9}$/.test(waNumber(phone)) || (/^
 // Menu prices include 5% GST; half is CGST, half SGST. Worked out on what the customer pays after discount.
 export const halfTaxOf = (payable) => Math.round(((payable - payable / 1.05) / 2) * 100) / 100;
 
-// When the guest came: the time of the first order. Empty when they paid at once, like a quick bill.
+// When the guest came: the time of the first order.
 export function cameAt({ orderedAt, date }) {
-  if (!orderedAt || new Date(date) - new Date(orderedAt) < 60000) return '';
+  if (!orderedAt) return '';
   const sameDay = new Date(orderedAt).toDateString() === new Date(date).toDateString();
   return new Date(orderedAt).toLocaleString([], sameDay ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' });
 }
