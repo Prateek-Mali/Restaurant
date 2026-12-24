@@ -3,11 +3,12 @@ import { useLayoutEffect, useRef, useState } from 'react';
 // Smooth layered area chart ("wave"): striped columns behind, soft waves, and a red dot with a
 // speech bubble for the day (or hour) you point at. Plain SVG, no library.
 // labels: ['1 Dec', ...]; series: [{ name, colour, values }]; format: n => text; note: i => extra line.
+// clear: see-through waves with strong outlines, for comparing series laid over each other.
 // With sel + onSel a tap picks a point and its bubble stays (series[0] carries the dot).
 export const WAVE = { main: '#5DB39A', dark: '#3F8F75', before: '#A9A496' };
 const BUBBLE = '#2C6E5A';
 
-export function WaveChart({ labels, series, format = String, height = 230, sel = null, onSel, note, legend = true, title = 'Wave chart' }) {
+export function WaveChart({ labels, series, format = String, height = 230, sel = null, onSel, note, legend = true, clear = false, title = 'Wave chart' }) {
   const box = useRef(null);
   const [w, setW] = useState(280); // starts phone-narrow, so it never pushes the page wide before it is measured
   const [hover, setHover] = useState(null);
@@ -75,9 +76,9 @@ export function WaveChart({ labels, series, format = String, height = 230, sel =
           style={{ display: 'block', touchAction: 'pan-y', borderRadius: 10, background: '#F4F4F4', cursor: onSel ? 'pointer' : 'default' }}
         >
           {bands.map((k) => <rect key={k} x={k * every * slot} y={0} width={(every * slot) / 2} height={base} fill="#EAEAEC" />)}
-          {layers.map((s) => <path key={s.name} d={`${curve(s.values)} V${base} H0 Z`} fill={s.colour} fillOpacity="0.88" />)}
+          {layers.map((s) => <path key={s.name} d={`${curve(s.values)} V${base} H0 Z`} fill={s.colour} fillOpacity={clear && series.length > 1 ? 0.22 : 0.88} />)}
           {/* the outlines again on top, so a wave hidden behind another can still be followed */}
-          {series.length > 1 && layers.map((s) => <path key={s.name} d={curve(s.values)} fill="none" stroke={s.colour} strokeWidth="2" />)}
+          {series.length > 1 && layers.map((s) => <path key={s.name} d={curve(s.values)} fill="none" stroke={s.colour} strokeWidth={clear ? 2.5 : 2} />)}
           {bands.map((k) => (
             <g key={k}>
               <rect x={k * every * slot} y={base} width={every * slot} height={pad.b} fill={k % 2 ? '#F4F4F4' : '#E4E4E4'} />
