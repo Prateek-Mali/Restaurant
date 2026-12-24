@@ -1,4 +1,5 @@
 import { createContext, useState } from 'react';
+import { dishName } from '../utils/happyHour';
 
 export const CartContext = createContext(null);
 
@@ -8,6 +9,10 @@ export const CartContext = createContext(null);
 export function lineKey(menuItem, variant, addons = []) {
   return [menuItem._id, variant || '', ...addons].join('|');
 }
+
+// What one costs now, with its size and add-ons.
+const priceOf = (menuItem, variant, addons) =>
+  (menuItem.variants?.find((v) => v.name === variant)?.price ?? menuItem.price) + (menuItem.addons || []).filter((a) => addons.includes(a.name)).reduce((s, a) => s + a.price, 0);
 
 export function CartProvider({ children }) {
   const [lines, setLines] = useState({});
@@ -31,12 +36,27 @@ export function CartProvider({ children }) {
           menuItem,
           variant: variant?.name,
           addons,
-          label: [variant ? `${menuItem.name} (${variant.name})` : menuItem.name, extras.length ? `+ ${addons.join(', ')}` : ''].join(' ').trim(),
-          price: (variant ? variant.price : menuItem.price) + extras.reduce((s, a) => s + a.price, 0),
+          label: [variant ? `${menuItem.name} (${variant.name})` : dishName(menuItem), extras.length ? `+ ${addons.join(', ')}` : ''].join(' ').trim(),
+          price: priceOf(menuItem, variant?.name, addons),
           quantity: (prev[key]?.quantity || 0) + moved,
           note: prev[key]?.note || all[replaceKey]?.note,
         },
       };
+    });
+  }
+
+  // The menu's prices changed (happy hour started or ended): the cart follows.
+  function reprice(menu) {
+    setLines((all) => {
+      let changed = false;
+      const next = Object.fromEntries(Object.entries(all).map(([key, l]) => {
+        const menuItem = menu.find((m) => m._id === l.menuItem._id);
+        const price = menuItem ? priceOf(menuItem, l.variant, l.addons) : l.price;
+        if (price === l.price) return [key, l];
+        changed = true;
+        return [key, { ...l, menuItem, price }];
+      }));
+      return changed ? next : all;
     });
   }
 
@@ -72,7 +92,7 @@ export function CartProvider({ children }) {
 
   return (
     <CartContext.Provider
-      value={{ lines, lineList, totalQuantity, subtotal, addItem, incItem, decItem, setNote, removeItem, clearCart }}
+      value={{ lines, lineList, totalQuantity, subtotal, addItem, reprice, incItem, decItem, setNote, removeItem, clearCart }}
     >
       {children}
     </CartContext.Provider>

@@ -6,6 +6,8 @@ const Restaurant = require('../models/Restaurant');
 const { MENU_TAXONOMY, taxonomyFor, categoryPath } = require('../config/menuTaxonomy');
 const { resolveTableContext, openRestaurant, httpError } = require('../utils/tenant');
 const { fail } = require('../utils/fail');
+const { TIME, ruleFor } = require('../utils/happyHour');
+const { withInside, openCombo, comboText, setCombo } = require('../utils/combo');
 
 // Sorting by the category path keeps a section's items together in a sensible order.
 const SORT = { section: 1, group: 1, subgroup: 1, name: 1 };
@@ -80,6 +82,43 @@ async function deleteCategory(req, res) {
   res.json({ success: true, taxonomy: taxonomyFor(restaurant) });
 }
 
+// GET /api/menu/happy-hour — admin.
+async function getHappyHour(req, res) {
+  const { happyHour } = await Restaurant.findById(req.restaurantId).select('happyHour');
+  res.json({ success: true, happyHour });
+}
+
+// PUT /api/menu/happy-hour { on, percent, from, to, days, groups } — admin.
+async function saveHappyHour(req, res) {
+  const { on, percent, from, to, days, groups } = req.body || {};
+  if (typeof on !== 'boolean') return fail(res, 400, 'Turn happy hour on or off');
+  if (!Number.isInteger(percent) || percent < 1 || percent > 90) return fail(res, 400, 'The discount must be a whole number from 1 to 90 %');
+  if (![from, to].every((t) => typeof t === 'string' && TIME.test(t)) || from === to) return fail(res, 400, 'Pick a start time and a different end time');
+  if (!Array.isArray(days) || !days.length || days.length > 7 || !days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)) return fail(res, 400, 'Pick at least one day');
+  const restaurant = await Restaurant.findById(req.restaurantId);
+  const taxonomy = taxonomyFor(restaurant);
+  const known = Object.entries(taxonomy).flatMap(([s, { groups: g }]) => Object.keys(g).map((k) => `${s}/${k}`));
+  if (!Array.isArray(groups) || !groups.every((g) => known.includes(g))) return fail(res, 400, 'Pick the categories again');
+  restaurant.happyHour = { on, percent, from, to, days: [...new Set(days)].sort(), groups: [...new Set(groups)] };
+  await restaurant.save();
+  const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const { happyHour } = restaurant;
+  await logAction(req, 'menu.happy', on ? `Happy hour on: ${percent}% off, ${from} to ${to}, ${happyHour.days.length === 7 ? 'every day' : happyHour.days.map((d) => names[d]).join(', ')}, ${groups.length ? `${happyHour.groups.length} categories` : 'whole menu'}` : 'Happy hour turned off');
+  res.json({ success: true, happyHour });
+}
+
+// Adds what a combo contains, in words, or why it can't be sold now.
+function withCombo(out, item, dishes, area) {
+  delete out.combo;
+  if (!item.combo?.length) return out;
+  const { parts, problem, soldOut, separately } = openCombo(item, dishes, area);
+  out.comboText = comboText(parts);
+  out.comboProblem = problem || (soldOut && `${soldOut} is sold out`) || undefined;
+  if (separately > out.price) out.oldPrice = separately;
+  return out;
+}
+const withContents = (text, description) => [text, description].filter(Boolean).join('. ');
+
 // The most ordered dishes of the last 60 days: Map of dish id -> place (1 is the top). A dish
 // needs 3 sold, so a new restaurant doesn't call its only order popular.
 // ponytail: counted on every menu open; cache it for a few minutes if a restaurant gets very busy.
@@ -114,14 +153,19 @@ async function getMenu(req, res) {
   ]);
   // Each customer sees the price for their table's area; the area list itself stays private.
   const taxonomy = taxonomyFor(restaurant);
+  const dishes = await withInside(items, restaurant._id);
   const priced = items.map((i) => {
     const out = withPath(i, taxonomy);
     out.price = i.priceIn(table.area);
     delete out.areaPrices;
+    withCombo(out, i, dishes, table.area);
+    if (out.comboText) out.description = withContents(out.comboText, i.description);
+    const happy = ruleFor(restaurant, i);
+    if (happy) out.happy = happy; // the normal price goes out with the rule: the screen lowers it when the time comes
     if (popular.has(String(i._id))) out.popular = popular.get(String(i._id));
     return out;
   });
-  res.json({ success: true, items: priced });
+  res.json({ success: true, items: priced.filter((i) => !i.comboProblem) });
 }
 
 // GET /api/menu/public/:restaurantId — public. The menu on the restaurant's website.
@@ -134,10 +178,12 @@ async function getPublicMenu(req, res) {
     popularDishes(restaurant._id).catch(() => new Map()),
   ]);
   const sections = Object.entries(taxonomyFor(restaurant)).map(([key, s]) => ({ key, label: s.label }));
-  const dishes = items.map((i) => ({
+  const inside = await withInside(items, restaurant._id);
+  const combos = new Map(items.filter((i) => i.combo.length).map((i) => [i, openCombo(i, inside)]));
+  const dishes = items.filter((i) => !combos.get(i)?.problem && !combos.get(i)?.soldOut).map((i) => ({
     _id: i._id,
     name: i.name,
-    description: i.description || '',
+    description: withContents(combos.has(i) && comboText(combos.get(i).parts), i.description),
     // A dish with sizes costs what its size costs: show the lowest, as "from".
     price: i.variants.length ? Math.min(...i.variants.map((v) => v.price)) : i.price,
     from: i.variants.length > 0,
@@ -152,7 +198,8 @@ async function getPublicMenu(req, res) {
 // GET /api/menu/all — admin-only. Includes unavailable items for menu management.
 async function getAllMenuItems(req, res) {
   const [items, taxonomy] = await Promise.all([MenuItem.find({ restaurant: req.restaurantId }).sort(SORT), myTaxonomy(req)]);
-  res.json({ success: true, items: items.map((i) => withPath(i, taxonomy)) });
+  const dishes = await withInside(items, req.restaurantId);
+  res.json({ success: true, items: items.map((i) => ({ ...withCombo(withPath(i, taxonomy), i, dishes), combo: i.combo })) });
 }
 
 // Keeps only rows with an ingredient and an amount above 0.
@@ -171,12 +218,14 @@ async function createMenuItem(req, res) {
 
   // The model's pre-validate hook checks that section/group/subgroup actually
   // exist together in the taxonomy.
-  const item = await MenuItem.create({
+  const item = new MenuItem({
     restaurant: req.restaurantId,
     ...Object.fromEntries(FIELDS.map((f) => [f, req.body[f]])),
     subgroup: subgroup || null,
     recipe: cleanRecipe(recipe),
   });
+  if (req.body.combo !== undefined) await setCombo(item, req.body.combo);
+  await item.save();
 
   await logAction(req, 'menu.add', `Added ${item.name} at ₹${item.price}`);
   res.status(201).json({ success: true, item: withPath(item, await myTaxonomy(req)) });
@@ -191,12 +240,15 @@ async function updateMenuItem(req, res) {
   // don't run on update queries, so the taxonomy check would be skipped entirely and
   // an edit could park an item in a category that doesn't exist.
   // Snapshot for the staff action log (the admin form sends every field, so compare values).
-  const LOGGED = ['name', 'price', 'isAvailable', 'stock', 'variants', 'addons', 'areaPrices'];
+  const LOGGED = ['name', 'price', 'isAvailable', 'stock', 'variants', 'addons', 'areaPrices', 'combo'];
   const before = Object.fromEntries(LOGGED.map((f) => [f, JSON.stringify(item.toObject()[f] ?? null)]));
   for (const field of FIELDS) if (req.body[field] !== undefined) item[field] = req.body[field];
   if (req.body.recipe !== undefined) item.recipe = cleanRecipe(req.body.recipe);
   // Moving an item to a section that takes no subgroup must clear the stale one.
   if (req.body.subgroup === '' || req.body.subgroup === null) item.subgroup = null;
+
+  // Also when only the sizes were sent: a combo must stay without them.
+  if (req.body.combo !== undefined || item.combo.length) await setCombo(item, req.body.combo ?? item.combo);
 
   // Restocked: put a sold-out dish back on the menu.
   if (item.isModified('stock') && item.stock > 0) item.isAvailable = true;
@@ -212,13 +264,17 @@ async function updateMenuItem(req, res) {
   if (changed('variants')) changes.push('sizes changed');
   if (changed('addons')) changes.push('add-ons changed');
   if (changed('areaPrices')) changes.push('area prices changed');
+  if (changed('combo')) changes.push('combo dishes changed');
   if (changes.length) await logAction(req, 'menu.edit', `${item.name}: ${changes.join(', ')}`);
   res.json({ success: true, item: withPath(item, await myTaxonomy(req)) });
 }
 
 // DELETE /api/menu/:id — admin-only
 async function deleteMenuItem(req, res) {
-  const item = await MenuItem.findOneAndDelete({ _id: req.params.id, restaurant: req.restaurantId });
+  const mine = { restaurant: req.restaurantId };
+  const inside = await MenuItem.find({ ...mine, 'combo.menuItem': String(req.params.id) }).select('name');
+  if (inside.length) return fail(res, 409, `This dish is in ${inside.map((c) => c.name).join(', ')}. Change or delete the combo first.`);
+  const item = await MenuItem.findOneAndDelete({ ...mine, _id: req.params.id });
   if (!item) return fail(res, 404, 'Menu item not found');
   await logAction(req, 'menu.delete', `Deleted ${item.name} (₹${item.price})`);
   res.json({ success: true, message: 'Menu item deleted' });
@@ -237,6 +293,8 @@ async function toggleAvailability(req, res) {
 }
 
 module.exports = {
+  getHappyHour,
+  saveHappyHour,
   getTaxonomy,
   saveCategory,
   deleteCategory,

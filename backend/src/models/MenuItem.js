@@ -39,6 +39,8 @@ const menuItemSchema = new mongoose.Schema({
   station: { type: String, trim: true, maxlength: 30, default: '' },
   // Optional price per table area, e.g. [{ area: 'AC hall', price: 150 }]. Other areas pay price.
   areaPrices: [{ _id: false, area: { type: String, required: true, trim: true }, price: { type: Number, required: true, min: 0 } }],
+  // Not empty = a combo: one price for all these dishes. See utils/combo.js.
+  combo: [{ _id: false, menuItem: { type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem', required: true }, variant: String, qty: { type: Number, default: 1, min: 1 } }],
   createdAt: { type: Date, default: Date.now },
 });
 

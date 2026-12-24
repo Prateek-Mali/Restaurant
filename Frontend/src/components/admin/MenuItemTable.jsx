@@ -32,8 +32,9 @@ export function MenuItemTable({ items, busy, onToggle, onEdit, onDelete }) {
                 {m.name}
               </div>
               <div style={{ fontSize: 'var(--fs-12, 12px)', color: 'var(--muted, #6B7280)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {m.description}
+                {m.comboText || m.description}
               </div>
+              {m.comboProblem && <div style={{ fontSize: 'var(--fs-12, 12px)', color: 'var(--accent-dark, #B91C1C)' }}>Not on the menu: {m.comboProblem}</div>}
             </div>
           </div>
           {/* categoryPath is built server-side from the taxonomy, e.g. "Main Menu · Veg · Rajasthani" */}

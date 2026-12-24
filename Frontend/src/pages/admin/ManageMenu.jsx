@@ -8,6 +8,8 @@ import { useIsNew } from '../../hooks/useLook';
 import { MenuTmc } from './MenuTmc';
 import { DishTmc } from './DishTmc';
 import { Categories } from '../../components/admin/Categories';
+import { HappyHour } from '../../components/admin/HappyHour';
+import { emptyPart } from '../../components/admin/ComboPicker';
 import { Problem } from '../../components/Problem';
 import { useAction } from '../../hooks/useAction';
 import { Btn } from '../super/ui';
@@ -32,6 +34,7 @@ const EMPTY_FORM = {
   addons: [],
   areaPrices: [],
   station: '',
+  combo: [],
 };
 
 export function ManageMenu() {
@@ -46,6 +49,7 @@ export function ManageMenu() {
 
   const [uploading, setUploading] = useState(false); // a dish photo is on its way
   const [categories, setCategories] = useState(false); // the categories box is open
+  const [happy, setHappy] = useState(false); // the happy hour box is open
   const [ingredients, setIngredients] = useState([]);
   const [failed, setFailed] = useState(false); // the menu did not load
   const [noStock, setNoStock] = useState(false); // ingredients did not load
@@ -78,6 +82,7 @@ export function ManageMenu() {
     setFormOpen(true);
   }
   const openAddForm = () => openForm(EMPTY_FORM, null);
+  const openCombo = () => openForm({ ...EMPTY_FORM, combo: [emptyPart, emptyPart] }, null);
 
   function openEditForm(item) {
     const dish = {
@@ -98,6 +103,7 @@ export function ManageMenu() {
       addons: item.addons || [],
       areaPrices: item.areaPrices || [],
       station: item.station || '',
+      combo: item.combo || [],
     };
     openForm(dish, item._id);
   }
@@ -119,6 +125,7 @@ export function ManageMenu() {
           .filter((v) => String(v.name).trim())
           .map((v) => ({ name: String(v.name).trim(), price: Number(v.price) || 0, portion: v.portion === '' || v.portion == null ? 1 : Number(v.portion) })),
         addons: form.addons.filter((a) => String(a.name).trim()).map((a) => ({ name: String(a.name).trim(), price: Number(a.price) || 0 })),
+        combo: form.combo.filter((c) => c.menuItem).map((c) => ({ ...c, qty: Number(c.qty) })),
         areaPrices: form.areaPrices.filter((a) => String(a.area).trim()).map((a) => ({ area: String(a.area).trim(), price: Number(a.price) || 0 })),
       };
       if (editingId) await menuService.updateMenuItem(editingId, payload);
@@ -137,7 +144,7 @@ export function ManageMenu() {
   const handleToggle = (id) =>
     run(async () => {
       const updated = await menuService.toggleAvailability(id);
-      setItems((prev) => prev.map((i) => (i._id === id ? updated : i)));
+      setItems((prev) => prev.map((i) => (i._id === id ? { ...i, isAvailable: updated.isAvailable } : i)));
     }, 'Could not change this dish.', id);
 
   const handleDelete = (id) =>
@@ -146,7 +153,7 @@ export function ManageMenu() {
       setItems((prev) => prev.filter((i) => i._id !== id));
     }, 'Could not delete this dish.', id);
 
-  const formProps = { mode: editingId ? 'edit' : 'add', form, ingredients, onChange: setForm, onCancel: () => setFormOpen(false), onSave: handleSave, onUploading: setUploading, saving: saving || uploading, error: formError };
+  const formProps = { mode: editingId ? 'edit' : 'add', id: editingId, menu: items, form, ingredients, onChange: setForm, onCancel: () => setFormOpen(false), onSave: handleSave, onUploading: setUploading, saving: saving || uploading, error: formError };
 
   const categoryBox = categories && (
     <Categories
@@ -157,6 +164,7 @@ export function ManageMenu() {
       }}
     />
   );
+  const happyBox = happy && <HappyHour onClose={() => setHappy(false)} />;
   const problems = (
     <>
       {problem}
@@ -170,7 +178,8 @@ export function ManageMenu() {
       <>
         {problems}
         {categoryBox}
-        {formOpen ? <DishTmc {...formProps} /> : <MenuTmc key={String(categories)} onCategories={() => setCategories(true)} items={items} loading={loading} busy={busy} onAdd={openAddForm} onEdit={openEditForm} onToggle={handleToggle} onDelete={handleDelete} />}
+        {happyBox}
+        {formOpen ? <DishTmc {...formProps} /> : <MenuTmc key={String(categories)} onCategories={() => setCategories(true)} onHappy={() => setHappy(true)} onCombo={openCombo} items={items} loading={loading} busy={busy} onAdd={openAddForm} onEdit={openEditForm} onToggle={handleToggle} onDelete={handleDelete} />}
       </>
     );
 
@@ -179,7 +188,12 @@ export function ManageMenu() {
       {problem}
       <ClassicHead title="Menu items" sub={`${items.length} items · ${items.filter((i) => i.isAvailable).length} available`} action="+ Add item" onAction={openAddForm} />
       {categoryBox}
-      <div style={{ marginBottom: 16 }}><Btn onClick={() => setCategories(true)}>Food categories</Btn></div>
+      {happyBox}
+      <div style={{ marginBottom: 16, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <Btn onClick={() => setCategories(true)}>Food categories</Btn>
+        <Btn onClick={() => setHappy(true)}>Happy hour</Btn>
+        <Btn onClick={openCombo}>+ Add combo</Btn>
+      </div>
 
       {loading ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Loading menu…</div>

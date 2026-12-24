@@ -6,6 +6,8 @@ import api from './api';
 const getTaxonomy = (tableId) => api.get('/menu/taxonomy', { params: { tableId } }).then((r) => r.data.taxonomy);
 const saveCategory = (payload) => api.put('/menu/categories', payload).then((r) => r.data.taxonomy);
 const deleteCategory = (section, key) => api.delete(`/menu/categories/${section}/${key}`).then((r) => r.data.taxonomy);
+const getHappyHour = () => api.get('/menu/happy-hour').then((r) => r.data.happyHour);
+const saveHappyHour = (body) => api.put('/menu/happy-hour', body);
 const getMenu = (tableId) => api.get('/menu', { params: { tableId } }).then((r) => r.data.items);
 // The public website: { sections, dishes }
 const getPublicMenu = (restaurantId) => api.get(`/menu/public/${restaurantId}`).then(({ data: { sections, dishes } }) => ({ sections, dishes }));
@@ -19,6 +21,8 @@ export default {
   getTaxonomy,
   saveCategory,
   deleteCategory,
+  getHappyHour,
+  saveHappyHour,
   getMenu,
   getPublicMenu,
   getAllMenuItems,

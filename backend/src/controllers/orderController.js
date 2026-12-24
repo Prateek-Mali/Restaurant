@@ -13,6 +13,8 @@ const { logAction } = require('../utils/activity');
 const { NEW_ORDER, ORDER_STATUS_UPDATED, PAYMENT_UPDATED } = require('../sockets/orderEvents');
 const { fail } = require('../utils/fail');
 const { dateFilter } = require('../utils/dateFilter');
+const { isOn, happyPrice, ruleFor } = require('../utils/happyHour');
+const { withInside, openCombo, comboText, dishesIn } = require('../utils/combo');
 
 const UNPAID_STATUSES = ['placed', 'preparing', 'ready', 'served'];
 const TOKEN_AREA = /takeaway|take away|parcel|counter|pickup/i; // tables whose orders get a pickup token
@@ -39,8 +41,9 @@ function tell(restaurantId, tableId, event, data) {
 }
 
 // One order line priced from the menu (size and add-ons come in as names only).
+// dishes: the menu, with everything inside the combos. at: when it was ordered, for happy hour.
 // Returns the line, or an error message string.
-function buildLine(menuItem, requested, area) {
+function buildLine(menuItem, requested, { area, dishes, restaurant, at }) {
   const quantity = Number(requested.quantity) || 1;
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
     return 'Quantity must be between 1 and 50';
@@ -56,6 +59,15 @@ function buildLine(menuItem, requested, area) {
     price = v.price;
     portion = v.portion ?? 1;
   }
+  const happy = ruleFor(restaurant, menuItem);
+  if (happy && isOn(happy, at)) price = happyPrice(price, happy.percent); // add-ons keep their price
+  let parts;
+  if (menuItem.combo?.length) {
+    const combo = openCombo(menuItem, dishes, area);
+    if (combo.problem) return `${menuItem.name} can't be ordered right now`;
+    parts = combo.parts;
+    name += ` (${comboText(parts)})`;
+  }
   const { addons: addonNames = [] } = requested;
   if (!Array.isArray(addonNames) || new Set(addonNames).size !== addonNames.length) {
     return 'Invalid add-ons';
@@ -66,7 +78,23 @@ function buildLine(menuItem, requested, area) {
     price += a.price;
   }
   if (addonNames.length) name += ` + ${addonNames.join(', ')}`;
-  return { menuItem: menuItem._id, name, price, quantity, portion, station: menuItem.station || '' };
+  return { menuItem: menuItem._id, name, price, quantity, portion, station: menuItem.station || '', ...(parts && { parts }) };
+}
+
+// The same, but if happy hour ended in the last 15 minutes, the lower price the person saw still counts.
+const more = (price, seen) => Number.isFinite(seen) && price > seen + 0.005;
+function linePriced(menuItem, requested, at, seen) {
+  const line = buildLine(menuItem, requested, at);
+  if (typeof line === 'string' || !more(line.price, seen)) return line;
+  const before = buildLine(menuItem, requested, { ...at, at: at.at - 15 * 60 * 1000 });
+  return more(before.price, seen) ? line : before;
+}
+
+// How many of each dish these lines use, with the ones inside combos: Map of dish id → count.
+function countDishes(lines) {
+  const count = new Map();
+  for (const d of lines.flatMap(dishesIn)) count.set(String(d.menuItem), (count.get(String(d.menuItem)) || 0) + d.quantity);
+  return count;
 }
 
 // Optional discount on a whole bill: { type: 'amount' | 'percent', value }. Returns ₹ off, or an error string.
@@ -139,7 +167,8 @@ async function placeOrder(req, res) {
   // Only this restaurant's dishes: an id from another restaurant's menu is treated
   // as nonexistent, so nobody can order across restaurants.
   const menuItems = await MenuItem.find({ _id: { $in: items.map((i) => i?.menuItem) }, restaurant: restaurant._id });
-  const menuItemMap = new Map(menuItems.map((m) => [m._id.toString(), m]));
+  const menuItemMap = await withInside(menuItems, restaurant._id);
+  const now = { area: table.area, dishes: menuItemMap, restaurant, at: (offlineAt || new Date()).getTime() };
 
   const orderItems = [];
   for (const requested of items) {
@@ -147,15 +176,20 @@ async function placeOrder(req, res) {
     if (!menuItem || !menuItem.isAvailable) {
       return fail(res, 400, menuItem ? `${menuItem.name} is sold out right now` : 'A dish in your cart is no longer on the menu');
     }
-    const line = buildLine(menuItem, requested, table.area);
+    const line = linePriced(menuItem, requested, now, requested.price);
     if (typeof line === 'string') return fail(res, 400, line);
+    const gone = line.parts && openCombo(menuItem, menuItemMap).soldOut;
+    if (gone) return fail(res, 400, `${menuItem.name} is not available: ${gone} is sold out`);
+    // Never charge more than the screen showed. An order taken without internet is already with the guest: it goes through.
+    if (clientId === undefined && more(line.price, requested.price)) {
+      return res.status(409).json({ success: false, code: 'PRICE_CHANGED', message: `${menuItem.name} costs ₹${line.price} now. Please check the total and order again.` });
+    }
     if (typeof requested.note === 'string') line.note = requested.note.replace(/\s+/g, ' ').trim().slice(0, 100) || undefined;
     orderItems.push(line);
   }
 
   // Stock: take each dish's portions atomically, so two phones can't both get the last one.
-  const wanted = new Map();
-  orderItems.forEach((i) => wanted.set(String(i.menuItem), (wanted.get(String(i.menuItem)) || 0) + i.quantity));
+  const wanted = countDishes(orderItems);
   const taken = [];
   for (const [id, qty] of wanted) {
     const m = menuItemMap.get(id);
@@ -248,11 +282,10 @@ async function updateOrderStatus(req, res) {
 
   // Cancelled: give the portions back to dishes that track stock.
   if (cancelling) {
-    await Promise.all(
-      order.items.map((i) => MenuItem.updateOne({ _id: i.menuItem, stock: { $ne: null } }, { $inc: { stock: i.quantity } }))
-    );
+    const back = countDishes(order.items);
+    await Promise.all([...back].map(([id, qty]) => MenuItem.updateOne({ _id: id, stock: { $ne: null } }, { $inc: { stock: qty } })));
     // A dish that went sold out from this order is back on the menu.
-    await MenuItem.updateMany({ _id: { $in: order.items.map((i) => i.menuItem) }, stock: { $gt: 0 } }, { isAvailable: true });
+    await MenuItem.updateMany({ _id: { $in: [...back.keys()] }, stock: { $gt: 0 } }, { isAvailable: true });
   }
 
   tell(req.restaurantId, order.table?.tableId, ORDER_STATUS_UPDATED, order);
@@ -462,6 +495,7 @@ async function uploadOfflineBills(req, res) {
     return res.status(400).json({ success: false, message: 'bills must be a list of at most 50' });
   }
   const results = [];
+  const restaurant = await Restaurant.findById(req.restaurantId).select('happyHour');
   for (const b of bills) {
     const clientId = b?.clientId;
     if (typeof clientId !== 'string' || !/^[\w-]{8,64}$/.test(clientId)) {
@@ -489,11 +523,13 @@ async function uploadOfflineBills(req, res) {
     const ids = b.items.map((i) => String(i?.menuItem));
     if (!ids.every((id) => mongoose.isValidObjectId(id)) || (await MenuItem.exists({ _id: { $in: ids }, restaurant: { $ne: req.restaurantId } }))) { fail('Bad bill'); continue; }
     const menuItems = await MenuItem.find({ _id: { $in: ids }, restaurant: req.restaurantId });
-    const map = new Map(menuItems.map((m) => [String(m._id), m]));
+    const map = await withInside(menuItems, req.restaurantId);
+    const createdAt = madeAtOf(b.madeAt); // the time the bill was really made
+    const then = { area: table.area, dishes: map, restaurant, at: createdAt.getTime() };
     const lines = [];
     for (const [i, requested] of b.items.entries()) {
       const m = map.get(ids[i]);
-      let line = m ? buildLine(m, requested, table.area) : 'A dish on this bill was deleted from the menu';
+      let line = m ? linePriced(m, requested, then, printed[i]?.price) : 'A dish on this bill was deleted from the menu';
       const paper = printedLine(printed[i], requested);
       if (paper && (typeof line === 'string' || line.price !== paper.price)) {
         line = { menuItem: ids[i], ...(m && { station: m.station || '' }), ...(typeof line === 'object' && line), ...paper };
@@ -508,7 +544,6 @@ async function uploadOfflineBills(req, res) {
     const discount = parseDiscount(b.discount, total);
     if (typeof discount === 'string') { fail(discount); continue; }
 
-    const createdAt = madeAtOf(b.madeAt); // the time the bill was really made
     const offlineNo = typeof b.offlineNo === 'string' ? b.offlineNo.slice(0, 30) : null;
     const payMode = PAY_MODES.includes(b.payMode) ? b.payMode : 'cash'; // bills saved before this field existed were cash
 
@@ -530,8 +565,9 @@ async function uploadOfflineBills(req, res) {
     }
     await useIngredients([order._id]);
     // Dish stock counts: take what was sold; at 0 the dish shows sold out.
-    for (const l of lines) await MenuItem.updateOne({ _id: l.menuItem, stock: { $ne: null } }, { $inc: { stock: -l.quantity } });
-    await MenuItem.updateMany({ _id: { $in: lines.map((l) => l.menuItem) }, stock: { $lte: 0 } }, { stock: 0, isAvailable: false });
+    const sold = countDishes(lines);
+    for (const [id, qty] of sold) await MenuItem.updateOne({ _id: id, stock: { $ne: null } }, { $inc: { stock: -qty } });
+    await MenuItem.updateMany({ _id: { $in: [...sold.keys()] }, stock: { $lte: 0 } }, { stock: 0, isAvailable: false });
     await logAction(req, 'bill.quick', `Quick bill ${order.billNo}${offlineNo ? ` (${offlineNo})` : ''}, Table ${table.tableNumber}: ₹${total - discount} by ${payMode.toUpperCase()}${udhaar ? ` (${udhaar.name})` : ''}${discount ? ` (discount ₹${discount})` : ''}${changed ? `, saved as printed because ${changed}` : ''}${paperSaid(b.printedTotal, total - discount)}`);
     results.push({ clientId, billNo: order.billNo });
   }

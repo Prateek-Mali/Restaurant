@@ -1,4 +1,5 @@
 import { useMenuTaxonomy, getSections, getGroups, getSubgroups, needsSubgroup } from '../../hooks/useMenuTaxonomy';
+import { ComboPicker } from './ComboPicker';
 import { Problem } from '../Problem';
 import { PhotoPicker, isUploaded } from './PhotoPicker';
 import { Drawer, Field, OnOff, inputStyle } from './Classic';
@@ -34,7 +35,7 @@ const addLink = { fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: 'var(-
 const removeX = { cursor: 'pointer', color: 'var(--accent-dark, #B91C1C)', fontWeight: 600, padding: '0 4px' };
 const divider = <div style={{ height: 1, background: 'var(--border, #E5E7EB)', margin: '4px 0' }} />;
 
-export function MenuItemForm({ mode, form, ingredients, onChange, onUploading, ...drawer }) {
+export function MenuItemForm({ mode, id, menu, form, ingredients, onChange, onUploading, ...drawer }) {
   const { taxonomy, loading, problem, sections, groups, subgroups, showSubgroup, changeSection, changeGroup } = useCategory(form, onChange);
   const put = (k) => (v) => onChange({ ...form, [k]: v });
   const set = (k) => (e) => put(k)(e.target.value);
@@ -54,6 +55,8 @@ export function MenuItemForm({ mode, form, ingredients, onChange, onUploading, .
       <Field label="Name in Hindi (optional)"><input value={form.nameHi} onChange={set('nameHi')} placeholder="जैसे: पनीर टिक्का" style={inputStyle} /></Field>
       <Field label="Description in Hindi (optional)"><textarea value={form.descriptionHi} onChange={set('descriptionHi')} style={{ ...inputStyle, resize: 'vertical', minHeight: 50 }} /></Field>
       <Field label="Price (₹)"><input type="number" min="0" step="0.01" value={form.price} onChange={set('price')} style={inputStyle} /></Field>
+
+      <div><div style={{ fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 600, marginBottom: 6, color: 'var(--text, #1F2937)' }}>Combo (optional)</div><ComboPicker {...{ form, menu, id, onChange }} /></div>
 
       <Field label="Price per area (optional): tables in this area pay this instead">
         <OptionRows rows={form.areaPrices} cols={[['area', 'AC hall', 'text', 2], ['price', '₹', 'number', 1]]} blank={{ area: '', price: '' }} addLabel="+ Add area price" onRows={put('areaPrices')} />

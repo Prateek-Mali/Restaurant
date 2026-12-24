@@ -12,6 +12,8 @@ const orderItemSchema = new mongoose.Schema(
     station: { type: String, default: '' },
     // What the guest asked the kitchen for: "less spicy".
     note: { type: String, default: undefined },
+    // A combo's dishes, for one combo: stock, recipe and station come from these.
+    parts: { type: [{ _id: false, menuItem: mongoose.Schema.Types.ObjectId, name: String, qty: Number, portion: Number, station: String }], default: undefined },
   },
   { _id: false }
 );
