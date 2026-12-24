@@ -10,6 +10,7 @@ import { Payments } from '../pages/chef/Payments';
 import { TakeOrder } from '../pages/chef/TakeOrder';
 import { OrderPad } from '../pages/chef/OrderPad';
 import { QuickBill } from '../pages/chef/QuickBill';
+import { Printer } from '../pages/chef/Printer';
 import { Bookings } from '../pages/chef/Bookings';
 import { TokenScreen } from '../pages/chef/TokenScreen';
 import { BookTable } from '../pages/customer/BookTable';
@@ -98,6 +99,14 @@ export function AppRoutes() {
           }
         />
         <Route
+          path="printer"
+          element={
+            <ProtectedRoute roles={['chef', 'admin', 'cashier']} redirectTo="/chef">
+              <Printer />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="bookings"
           element={
             <ProtectedRoute roles={['admin', 'waiter', 'cashier']} redirectTo="/chef">
@@ -153,6 +162,7 @@ export function AppRoutes() {
         <Route path="bills" element={<Bills />} />
         <Route path="close-day" element={<CloseDay />} />
         <Route path="customers" element={<Customers />} />
+        <Route path="printer" element={<Printer />} />
         <Route path="expenses" element={<Expenses />} />
         <Route path="reports" element={<Reports />} />
         <Route path="activity" element={<Activity />} />

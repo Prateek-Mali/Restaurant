@@ -1,14 +1,23 @@
+import { useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
+import { autoPrint, printBill } from '../utils/printBill';
 import { formatCurrency } from '../utils/formatCurrency';
 import { paidByText } from '../utils/payment';
 import { cameAt, halfTaxOf } from '../utils/whatsapp';
 
 // The bill a cashier prints after settling: logo, bill number, items, discount, GST split.
-// mark: a word on top of a copy, like Duplicate. Printing the page prints only this.
+// mark: a word on top of a copy, like Duplicate. auto: a bill just paid, it prints by itself if this computer is set to (Printer page).
 // The same bill as a WhatsApp message: billText in utils/whatsapp.js.
-export function BillPrint({ bill, mark }) {
+export function BillPrint({ bill, mark, auto }) {
+  useEffect(() => {
+    if (!auto || !autoPrint.on()) return;
+    const t = setTimeout(printBill, 50); // cleared when React runs this twice in dev, so one paper comes out
+    return () => clearTimeout(t);
+  }, [auto]);
   const r = bill.restaurant || {};
   const halfTax = halfTaxOf(bill.payable);
-  const row = { display: 'flex', justifyContent: 'space-between', padding: '3px 0' };
+  const row = { display: 'flex', justifyContent: 'space-between', gap: 8, padding: '3px 0' };
   return (
     <div className="bill-print" style={{ fontFamily: "'Public Sans', system-ui, sans-serif", fontSize: 13, color: 'var(--text, #2B2420)', lineHeight: 1.45 }}>
       <style>{'@media print { body * { visibility: hidden; } .bill-print, .bill-print * { visibility: visible; } .bill-print { position: absolute; left: 0; top: 0; width: 80mm; } }'}</style>
@@ -31,7 +40,7 @@ export function BillPrint({ bill, mark }) {
       {bill.items.map((it, i) => (
         <div key={i} style={row}>
           <span>{it.quantity}× {it.name}</span>
-          <span>{formatCurrency(it.price * it.quantity)}</span>
+          <span style={{ whiteSpace: 'nowrap' }}>{formatCurrency(it.price * it.quantity)}</span>
         </div>
       ))}
       <div style={{ borderTop: '1px dashed var(--faint, #B3ABA1)', marginTop: 8, paddingTop: 8 }}>
@@ -50,4 +59,10 @@ export function BillPrint({ bill, mark }) {
       <div style={{ textAlign: 'center', marginTop: 10, fontSize: 12, color: 'var(--faint, #8C8073)' }}>Thank you, visit again!</div>
     </div>
   );
+}
+
+// Under the Print button of a finished bill.
+export function PrinterLink() {
+  const { user } = useAuth();
+  return <Link to={user?.role === 'admin' ? '/admin/printer' : '/chef/printer'} style={{ display: 'block', textAlign: 'center', padding: '12px 0 0', fontSize: 15, color: 'var(--muted, #5C5148)' }}>Set up the printer</Link>;
 }
