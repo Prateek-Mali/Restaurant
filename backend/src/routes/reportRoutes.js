@@ -1,5 +1,6 @@
 const express = require('express');
 const { getExpenses, addExpense, changeExpense, deleteExpense, getCashChecks, saveCashCheck, getActivity, sendMySummary, cronDailySummary } = require('../controllers/reportController');
+const { getDay, closeDay, openDay, setDayEnd } = require('../controllers/closeController');
 const { getMyOutlets } = require('../controllers/superController');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
 
@@ -10,6 +11,10 @@ router.get('/outlets', protect, restrictTo('admin'), getMyOutlets);
 router.get('/activity', protect, restrictTo('admin'), getActivity);
 router.get('/cash', protect, restrictTo('admin'), getCashChecks);
 router.put('/cash/:day', protect, restrictTo('admin'), saveCashCheck);
+router.put('/day-end', protect, restrictTo('admin'), setDayEnd);
+router.get('/close/:day', protect, restrictTo('admin'), getDay);
+router.post('/close/:day', protect, restrictTo('admin'), closeDay);
+router.post('/close/:day/open', protect, restrictTo('admin'), openDay);
 router.get('/expenses', protect, restrictTo('admin'), getExpenses);
 router.post('/expenses', protect, restrictTo('admin'), addExpense);
 router.put('/expenses/:id', protect, restrictTo('admin'), changeExpense);

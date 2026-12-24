@@ -4,7 +4,7 @@ import paymentService from '../../services/paymentService';
 import reportService from '../../services/reportService';
 import orderService from '../../services/orderService';
 import tableService from '../../services/tableService';
-import { daysAgo, downloadExcel, paidFor, soldAt, sortOrders, totalOf } from './Reports';
+import { dayOfSale, daysAgo, downloadExcel, paidFor, soldAt, sortOrders, totalOf } from './Reports';
 import { Link } from 'react-router-dom';
 import ingredientService, { qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { useAuth } from '../../hooks/useAuth';
@@ -70,11 +70,7 @@ export function Dashboard() {
 
   // Today vs yesterday. Sales are paid orders, on the day they were paid, like in Reports.
   // ponytail: counts all orders on the client; move to an API sum if a restaurant has many thousands.
-  const dayOrders = (offset) => {
-    const d = new Date();
-    d.setDate(d.getDate() - offset);
-    return sortOrders(allOrders.filter((o) => soldAt(o).toDateString() === d.toDateString())).paid;
-  };
+  const dayOrders = (offset) => sortOrders(allOrders.filter((o) => dayOfSale(o) === daysAgo(offset))).paid;
   const todayOrders = dayOrders(0);
   const yOrders = dayOrders(1);
   const todaySales = totalOf(todayOrders);
@@ -133,11 +129,8 @@ export function Dashboard() {
   });
 
   const excel30 = async () => {
-    const since = new Date();
-    since.setDate(since.getDate() - 29);
-    since.setHours(0, 0, 0, 0);
-    const { paid, unpaid } = sortOrders(allOrders.filter((o) => soldAt(o) >= since));
-    const [from, to] = [since, new Date()].map((d) => d.toLocaleDateString('en-CA'));
+    const [from, to] = [daysAgo(29), daysAgo(0)];
+    const { paid, unpaid } = sortOrders(allOrders.filter((o) => dayOfSale(o) >= from));
     const list = await reportService.getExpenses(from, to).then((d) => d.expenses).catch(() => null);
     downloadExcel(paid, from, to, { list, total: (list || []).reduce((s, e) => s + e.amount, 0) }, totalOf(unpaid));
   };

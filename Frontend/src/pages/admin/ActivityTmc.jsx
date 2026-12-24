@@ -6,12 +6,12 @@ import { AMBER, BLUE, Empty, GREEN, IconBox, IconInput, PageHead, Panel, PURPLE,
 const ACTION = {
   'bill.paid': 'Bill paid', 'bill.quick': 'Quick bill', 'bill.cancel': 'Bill cancelled', 'order.cancel': 'Order cancelled', 'order.paid': 'Order marked paid',
   'menu.add': 'Dish added', 'menu.edit': 'Dish changed', 'menu.delete': 'Dish deleted', 'menu.availability': 'Menu switch',
-  'cash.check': 'Cash counted', 'expense.add': 'Expense added', 'expense.change': 'Expense changed', 'expense.delete': 'Expense deleted', 'stock.count': 'Stock counted', 'stock.cost': 'Cost changed', 'stock.waste': 'Stock wasted', 'stock.delete': 'Ingredient deleted',
+  'cash.check': 'Cash counted', 'day.close': 'Day closed', 'day.open': 'Day opened again', 'day.end': 'Day end time changed', 'expense.add': 'Expense added', 'expense.change': 'Expense changed', 'expense.delete': 'Expense deleted', 'stock.count': 'Stock counted', 'stock.cost': 'Cost changed', 'stock.waste': 'Stock wasted', 'stock.delete': 'Ingredient deleted',
   'table.add': 'Table added', 'table.move': 'Table moved', 'table.area': 'Area changed', 'table.newqr': 'New QR made', 'table.seats': 'Table type changed', 'table.plan': 'Floor plan changed', 'table.delete': 'Table deleted',
   'qr.ordering': 'QR ordering', 'qr.location': 'Location check', 'booking.online': 'Online booking', 'booking.add': 'Booking added', 'booking.edit': 'Booking changed',
   'message.new': 'Customer message', login: 'Signed in', account: 'Login changed', 'stock.received': 'Stock received', theme: 'Colours changed',
 };
-const KIND = { bill: ['payments', GREEN], order: ['close', RED], blocked: ['location', RED], menu: ['menu', AMBER], stock: ['stock', AMBER], expense: ['money', AMBER], table: ['table', D.ink], qr: ['qr-code', BLUE], booking: ['booking', PURPLE], message: ['email', BLUE], login: ['login', D.mut], account: ['password', D.ink], theme: ['colours', D.ink] };
+const KIND = { bill: ['payments', GREEN], order: ['close', RED], blocked: ['location', RED], menu: ['menu', AMBER], stock: ['stock', AMBER], expense: ['money', AMBER], day: ['time', GREEN], table: ['table', D.ink], qr: ['qr-code', BLUE], booking: ['booking', PURPLE], message: ['email', BLUE], login: ['login', D.mut], account: ['password', D.ink], theme: ['colours', D.ink] };
 
 const rupees = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
 const PAID_BY = { CASH: 'Cash', UPI: 'UPI', CARD: 'Card' };

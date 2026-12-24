@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const ActivityLog = require('../models/ActivityLog');
 const CashCheck = require('../models/CashCheck');
+const DayClose = require('../models/DayClose');
 const Expense = require('../models/Expense');
 const { logAction } = require('../utils/activity');
 const Restaurant = require('../models/Restaurant');
@@ -26,16 +27,22 @@ async function getCashChecks(req, res) {
   res.json({ success: true, checks });
 }
 
+// The checked amounts of a cash check, or the reason they are refused.
+function cashFields({ opening, paidOut, counted, note }) {
+  if (![opening, paidOut, counted].every((n) => typeof n === 'number' && n >= 0 && n <= 1e7)) return 'Enter the cash amounts, 0 or more';
+  return { opening, paidOut, counted, note: typeof note === 'string' ? note.trim().slice(0, 200) : '' };
+}
+
 // PUT /api/reports/cash/:day { opening, paidOut, counted, note } — admin: save or correct one day.
 async function saveCashCheck(req, res) {
   const { day } = req.params;
   if (!isDay(day) || day > today()) return fail(res, 400, 'Pick today or an earlier day');
-  const { opening, paidOut, counted } = req.body;
-  if (![opening, paidOut, counted].every((n) => typeof n === 'number' && n >= 0 && n <= 1e7)) return fail(res, 400, 'Enter the cash amounts, 0 or more');
-  const note = typeof req.body.note === 'string' ? req.body.note.trim().slice(0, 200) : '';
-  const before = await CashCheck.findOneAndUpdate({ restaurant: req.restaurantId, day }, { opening, paidOut, counted, note, by: req.user.name }, { upsert: true, runValidators: true });
+  const cash = cashFields(req.body);
+  if (typeof cash === 'string') return fail(res, 400, cash);
+  if (await DayClose.exists({ restaurant: req.restaurantId, day, closed: true })) return fail(res, 409, 'This day is closed. Open it again on the Close day page to change the cash.');
+  const before = await CashCheck.findOneAndUpdate({ restaurant: req.restaurantId, day }, { ...cash, by: req.user.name }, { upsert: true, runValidators: true });
   const text = (c) => `opening ₹${c.opening}, paid out ₹${c.paidOut}, counted ₹${c.counted}`;
-  await logAction(req, 'cash.check', `${day}: ${text({ opening, paidOut, counted })}${before ? ` (before: ${text(before)})` : ''}`);
+  await logAction(req, 'cash.check', `${day}: ${text(cash)}${before ? ` (before: ${text(before)})` : ''}`);
   res.json({ success: true, check: await CashCheck.findOne({ restaurant: req.restaurantId, day }) });
 }
 
@@ -117,4 +124,4 @@ async function cronDailySummary(req, res) {
   res.json({ success: true, results });
 }
 
-module.exports = { getExpenses, addExpense, changeExpense, deleteExpense, getCashChecks, saveCashCheck, getActivity, sendMySummary, cronDailySummary };
+module.exports = { cashFields, isDay, getExpenses, addExpense, changeExpense, deleteExpense, getCashChecks, saveCashCheck, getActivity, sendMySummary, cronDailySummary };

@@ -12,10 +12,16 @@ const getOutlets = (from, to) => api.get('/reports/outlets', { params: { from, t
 const getCash = (from, to) => api.get('/reports/cash', { params: { from, to } }).then((r) => r.data.checks);
 const saveCash = (day, payload) => api.put(`/reports/cash/${day}`, payload).then((r) => r.data.check);
 
+// Closing a day: its report, and opening it again with a reason.
+const getDay = (day) => api.get(`/reports/close/${day}`).then((r) => r.data);
+const closeDay = (day, cash) => api.post(`/reports/close/${day}`, cash);
+const openDay = (day, reason) => api.post(`/reports/close/${day}/open`, { reason });
+const setDayEnd = (hour) => api.put('/reports/day-end', { hour });
+
 // Rent, salary, gas and other running costs.
 const getExpenses = (from, to) => api.get('/reports/expenses', { params: { from, to } }).then((r) => r.data);
 const addExpense = (body) => api.post('/reports/expenses', body);
 const changeExpense = (id, body) => api.put(`/reports/expenses/${id}`, body);
 const deleteExpense = (id) => api.delete(`/reports/expenses/${id}`);
 
-export default { getExpenses, addExpense, changeExpense, deleteExpense, getCash, saveCash, getOutlets, getActivity, sendDailySummary };
+export default { getDay, closeDay, openDay, setDayEnd, getExpenses, addExpense, changeExpense, deleteExpense, getCash, saveCash, getOutlets, getActivity, sendDailySummary };

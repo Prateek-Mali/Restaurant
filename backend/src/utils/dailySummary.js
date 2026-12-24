@@ -1,5 +1,6 @@
 const Order = require('../models/Order');
 const Ingredient = require('../models/Ingredient');
+const Restaurant = require('../models/Restaurant');
 const { soldIn } = require('./dateFilter');
 
 const IST = 5.5 * 3600 * 1000;
@@ -14,7 +15,8 @@ const rupees = (n) => `₹${(Math.round(n * 100) / 100).toLocaleString('en-IN')}
 
 // Today's numbers for one restaurant: sales, how they were paid, cancels, top dishes, low stock.
 async function buildDailySummary(restaurantId, now = new Date()) {
-  const start = startOfIndianDay(now);
+  const late = ((await Restaurant.findById(restaurantId).select('dayEndsAt'))?.dayEndsAt || 0) * 3600 * 1000; // open past midnight
+  const start = new Date(startOfIndianDay(new Date(now - late)).getTime() + late);
   const orders = await Order.find({ restaurant: restaurantId, ...soldIn({ $gte: start, $lte: now }) }).lean();
   const paid = orders.filter((o) => o.status === 'paid');
   const unpaid = orders.filter((o) => !['paid', 'cancelled'].includes(o.status));
