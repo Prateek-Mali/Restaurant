@@ -1,5 +1,6 @@
 import { formatCurrency } from '../../utils/formatCurrency';
-import { WaveChart, ChartStyle, useChartStyle, WAVE } from './WaveChart';
+import { ChartStyle, useChartStyle } from './WaveChart';
+import { EarnedProfit, wavesOf } from './EarnedProfit';
 
 // Simple charts for Reports, drawn with plain divs (no chart library).
 const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, padding: 20 };
@@ -61,16 +62,9 @@ export function ReportCharts({ sales, gst, rawCost, profit, days, dishes, expens
           <div style={title}>Sales and profit by {byMonth ? 'month' : 'day'}</div>
           <ChartStyle value={style} options={[['wave', 'Wave'], ['plain', 'Bars']]} onChange={setStyle} />
         </div>
-        <div style={sub}>{style === 'wave' ? 'Light wave = sales · dark wave = profit · tap to see the amounts' : 'Full bar = sales · green part = profit'}{expenses ? ' · profit here is before expenses' : ''}</div>
+        <div style={sub}>{style === 'wave' ? 'Tap the wave to see the amounts' : 'Full bar = sales · green part = profit'}{expenses ? ' · profit here is before expenses' : ''}</div>
         {style === 'wave' ? (
-          <WaveChart
-            labels={daily.map(([d]) => new Date(`${d}T00:00:00`).toLocaleDateString([], byMonth ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' }))}
-            series={[
-              { name: 'Sales', colour: WAVE.main, values: daily.map(([, v]) => v.amount) },
-              { name: 'Profit', colour: WAVE.dark, values: daily.map(([, v]) => v.amount / 1.05 - v.cost) },
-            ]}
-            format={formatCurrency}
-          />
+          <EarnedProfit {...wavesOf(daily, byMonth)} height={260} />
         ) : (<>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 150 }}>
           {daily.map(([d, v]) => {
