@@ -38,7 +38,7 @@ export function Printer() {
           <input type="checkbox" checked={auto} onChange={(e) => pick(e.target.checked)} style={{ width: 22, height: 22, margin: 0, flexShrink: 0 }} />
           Print the bill by itself after payment
         </label>
-        <div style={quiet}>Turn this on only at the counter. It works in Payments and Quick bill, also without internet.</div>
+        <div style={quiet}>Turn this on only at the counter. It works in Payments and Quick bill, also without internet. Bills that waiters print from their phones come out here too, while this website is open.</div>
       </Card>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'start' }}>
         <Card style={{ flex: '1 1 320px' }}>
@@ -58,7 +58,7 @@ export function Printer() {
         </Card>
         <Card style={{ flex: '1 1 260px' }}>
           <BillPrint bill={test} mark="TEST, NOT A BILL" />
-          <Btn kind="dark" onClick={printBill} style={{ minHeight: 48, width: '100%', marginTop: 16 }}>Print test bill</Btn>
+          <Btn kind="dark" onClick={() => printBill()} style={{ minHeight: 48, width: '100%', marginTop: 16 }}>Print test bill</Btn>
         </Card>
       </div>
     </div>

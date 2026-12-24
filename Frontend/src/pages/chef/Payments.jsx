@@ -11,7 +11,8 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { PAY_MODES } from '../../utils/payment';
 import { getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
 import { BillPrint, PrinterLink } from '../../components/BillPrint';
-import { printBill } from '../../utils/printBill';
+import { useAction } from '../../hooks/useAction';
+import { autoPrint, printBill } from '../../utils/printBill';
 import { SendBill } from '../../components/SendBill';
 import tableService from '../../services/tableService';
 import { useIsNew } from '../../hooks/useLook';
@@ -234,6 +235,12 @@ export function Payments() {
   const at = seen(rid).tabsAt;
   const note = `Can't reach the server. You can still take payment: bills are saved on this device and upload by themselves.${at ? ` These bills are from ${new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : ''} Newer orders on other phones don't show here, so ask the waiter first.`;
 
+  // A waiter's phone has no printer: the bill comes out at the counter.
+  const atCounter = waiter && !autoPrint.on();
+  const counter = useAction();
+  const [printedNo, setPrintedNo] = useState(null);
+  const print = () => (atCounter ? counter.run(async () => { await orderService.printAtCounter(bill.billNo); setPrintedNo(bill.billNo); }, 'Could not print at the counter.') : printBill());
+  const printText = counter.busy() ? 'Printing…' : 'Print bill';
   const oldBtn = { flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, fontSize: 13.5, cursor: 'pointer' };
   const billModal = bill && (
     <div style={{ position: 'fixed', inset: 0, background: isNew ? 'rgba(27,26,23,0.55)' : 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
@@ -243,17 +250,19 @@ export function Payments() {
         <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
           {isNew ? (
             <>
-              <StaffButton icon="print" onClick={() => printBill()} style={{ flex: 1 }}>Print bill</StaffButton>
+              <StaffButton icon="print" onClick={print} style={{ flex: 1 }}>{printText}</StaffButton>
               <StaffButton kind="second" onClick={() => setBill(null)} style={{ flex: 1 }}>Done</StaffButton>
             </>
           ) : (
             <>
-              <div onClick={() => printBill()} style={{ ...oldBtn, background: 'var(--text, #111111)', color: '#fff', fontWeight: 800 }}>Print bill</div>
+              <div onClick={print} style={{ ...oldBtn, background: 'var(--text, #111111)', color: '#fff', fontWeight: 800 }}>{printText}</div>
               <div onClick={() => setBill(null)} style={{ ...oldBtn, border: '1px solid var(--border, #E5E7EB)', color: 'var(--muted, #6B7280)', fontWeight: 700 }}>Done</div>
             </>
           )}
         </div>
         <PrinterLink />
+        {atCounter && printedNo === bill.billNo && !counter.busy() && <div role="status" style={{ marginTop: 12, textAlign: 'center', fontWeight: 700, color: '#1E6B41' }}>Sent to the counter printer</div>}
+        {counter.problem}
       </div>
     </div>
   );

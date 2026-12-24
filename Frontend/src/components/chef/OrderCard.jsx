@@ -16,9 +16,11 @@ const ACTION_BY_STATUS = {
 
 // A QR order waits for the waiter or the kitchen to confirm it. Staff orders are confirmed already.
 const canAccept = (order) => order.status === 'placed' && !order.acceptedAt;
+// The next step, if this person may take it. Nothing is cooked before the order is confirmed. The API enforces both.
+const actionFor = (order, role) => (canAccept(order) || (role === 'waiter' && order.status !== 'ready') ? null : ACTION_BY_STATUS[order.status]);
 // The API enforces the same: a waiter only before it is confirmed.
 const canCancel = (order, role) => order.status === 'placed' && (role === 'admin' || (role === 'waiter' && !order.acceptedAt));
-const confirmText = (order) => order.status === 'placed' && (order.acceptedAt ? 'Confirmed' : 'QR order, not confirmed');
+const confirmText = (order) => order.status === 'placed' && (order.acceptedAt ? 'Confirmed' : 'QR order, waiting for the waiter');
 
 // Asks once more, so a wrong tap cancels nothing.
 function CancelOrder({ onCancel, render }) {
@@ -37,8 +39,7 @@ function OldOrderCard({ order, now, isNew, onAdvance, station }) {
   const elapsedMin = getElapsedMinutes(order.createdAt, now);
   const elapsedColor = getElapsedColor(elapsedMin);
   const { user } = useAuth();
-  // Waiters see the whole board but don't cook; the API enforces the same rule.
-  const action = user?.role === 'waiter' && order.status !== 'ready' ? null : ACTION_BY_STATUS[order.status];
+  const action = actionFor(order, user?.role);
 
   const borderColor = isNew ? '#EF4444' : elapsedMin > 10 ? '#FF5A5A' : '#333333';
 
@@ -152,7 +153,7 @@ const splitName = ({ name: full, parts }) => {
 function NewOrderCard({ order, now, isNew, onAdvance, station }) {
   const { user } = useAuth();
   const min = getElapsedMinutes(order.createdAt, now);
-  const action = user?.role === 'waiter' && order.status !== 'ready' ? null : ACTION_BY_STATUS[order.status];
+  const action = actionFor(order, user?.role);
   const t = order.table?.tableNumber ?? '—';
   return (
     <Ticket

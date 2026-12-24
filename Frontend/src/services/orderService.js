@@ -14,7 +14,11 @@ const checkoutTable = (tableId, body, config) => api.patch(`/orders/checkout/${t
 const moveTable = (from, to) => api.patch('/orders/move-table', { from, to }).then((r) => r.data);
 const uploadOfflineBills = (bills) => api.post('/orders/offline-bills', { bills }).then((r) => r.data);
 
+// On the counter's printer. The server waits for the counter computer to answer.
+const printAtCounter = (billNo) => api.post('/orders/print-bill', { billNo }, { timeout: 30000 });
+
 export default {
+  printAtCounter,
   uploadOfflineBills,
   moveTable,
   getKitchenOrders,
