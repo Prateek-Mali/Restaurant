@@ -185,7 +185,7 @@ function AddRestaurant({ onClose, onCreated }) {
         <Field label="Name" value={form.adminName} onChange={set('adminName')} placeholder={form.ownerName || 'Owner'} />
         <div style={two}>
           <Field label="Login email" type="email" value={form.adminEmail} onChange={set('adminEmail')} required />
-          <Field label="Password" type="text" value={form.adminPassword} onChange={set('adminPassword')} required minLength={6} hint="Share this with the owner" />
+          <Field label="Password" type="text" value={form.adminPassword} onChange={set('adminPassword')} required minLength={8} hint="Share this with the owner" />
         </div>
 
         <FormEnd error={error} onCancel={onClose} disabled={saving}>{saving ? 'Creating…' : 'Create restaurant'}</FormEnd>

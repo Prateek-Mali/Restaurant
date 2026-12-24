@@ -10,6 +10,8 @@ const { logAction } = require('../utils/activity');
 const { startOfIndianDay } = require('../utils/dailySummary');
 const { fail } = require('../utils/fail');
 const { openRestaurant } = require('../utils/tenant');
+const { oneByOne } = require('../utils/oneByOne');
+const { visitorIp } = require('../utils/visitorIp');
 const { roomOf, placed } = require('../utils/floorPlan');
 
 const when = (d) => new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -113,20 +115,11 @@ async function publicTables(req, res) {
   res.json({ success: true, room, tables: placed(tables, room).map((t) => ({ ...t, n: t.tableNumber, booked: taken.has(String(t._id)) })) });
 }
 
-// Requests are saved one after another, so two people can't both get a table by sending at the same moment.
-// ponytail: one line for the whole server, kept in memory; with several servers this needs a lock in the database.
-let line = Promise.resolve();
-const oneByOne = (job) => {
-  const mine = line.then(job);
-  line = mine.catch(() => {});
-  return mine;
-};
-
 // POST /api/reservations/public/:restaurantId — a customer asks for a table; staff confirm it.
 // ponytail: per-visitor limit kept in memory (resets on restart): 3 requests an hour.
 const recent = new Map();
 const lastHour = (map, ip) => (map.get(ip) || []).filter((t) => Date.now() - t < 3600 * 1000);
-const publicRequest = (req, res) => oneByOne(() => takeRequest(req, res));
+const publicRequest = (req, res) => oneByOne('booking', () => takeRequest(req, res)); // or two people could both get a table;
 async function takeRequest(req, res) {
   const r = await openRestaurant(req.params.restaurantId);
   if (!r) return fail(res, 404, 'Restaurant not found');
@@ -144,7 +137,7 @@ async function takeRequest(req, res) {
   if (!inHours(r, when)) return fail(res, 400, `We are open ${time12(r.openAt)} to ${time12(r.closeAt)}. Pick a time in those hours.`);
 
   const now = Date.now();
-  const mine = lastHour(recent, req.ip);
+  const mine = lastHour(recent, visitorIp(req));
   if (mine.length >= 3) return fail(res, 429, 'Too many booking requests. Please call the restaurant.');
   const waiting = await Reservation.countDocuments({ restaurant: r._id, status: 'requested', createdAt: { $gte: new Date(now - DAY) } });
   if (waiting >= 100) return fail(res, 429, 'Too many booking requests today. Please call the restaurant.');
@@ -165,7 +158,7 @@ async function takeRequest(req, res) {
 
   const code = crypto.randomBytes(24).toString('hex');
   const booking = await Reservation.create({ restaurant: r._id, name, phone, people, at: when, table: chosen?._id || null, note: note || '', status: 'requested', source: 'online', by: 'Online', code });
-  recent.set(req.ip, [...mine, now]);
+  recent.set(visitorIp(req), [...mine, now]);
   getIO().to(kitchenRoom(r._id)).emit('booking_request', { id: String(booking._id), name: booking.name, people, at: booking.at });
   res.status(201).json({ success: true, id: booking._id, code });
 }
@@ -207,10 +200,10 @@ async function publicMessage(req, res) {
   if (![name, reach, text].every((v) => typeof v === 'string' && v.trim())) return fail(res, 400, 'Enter your name, phone or email, and message');
   if (name.length > 60 || reach.length > 80) return fail(res, 400, 'Name, phone or email is too long');
   if (text.length > 1000) return fail(res, 400, 'Message is too long (1000 letters max)');
-  const mine = lastHour(wrote, req.ip);
+  const mine = lastHour(wrote, visitorIp(req));
   if (mine.length >= 3) return fail(res, 429, 'Too many messages. Please call the restaurant.');
   await ActivityLog.create({ restaurant: r._id, name: name.trim(), action: 'message.new', details: `${reach.trim()}: ${text.trim()}` });
-  wrote.set(req.ip, [...mine, Date.now()]);
+  wrote.set(visitorIp(req), [...mine, Date.now()]);
   res.status(201).json({ success: true });
 }
 

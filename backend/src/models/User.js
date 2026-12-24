@@ -7,7 +7,7 @@ const STAFF_ROLES = ['admin', 'chef', 'waiter', 'cashier'];
 const userSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-  password: { type: String, required: true, select: false },
+  password: { type: String, required: true, minlength: [8, 'Password must be at least 8 characters'], select: false },
   // superadmin = the platform owner: belongs to no restaurant and manages all of them.
   role: { type: String, enum: ['superadmin', ...STAFF_ROLES], required: true },
   restaurant: {
@@ -25,7 +25,7 @@ const userSchema = new mongoose.Schema({
   // Forgot password: hash of the emailed one-time link, and when it stops working.
   resetHash: { type: String, select: false },
   resetUntil: { type: Date },
-  // Set on a password reset; tokens issued before it stop working (logs out everywhere).
+  // Set on every password change; tokens issued before it stop working (logs out everywhere).
   passwordChangedAt: { type: Date },
   createdAt: { type: Date, default: Date.now },
 });
@@ -34,6 +34,7 @@ userSchema.pre('save', async function hashPassword(next) {
   if (!this.isModified('password')) return next();
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
+  if (!this.isNew) this.passwordChangedAt = new Date();
   next();
 });
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useActiveOrder } from '../../hooks/useActiveOrder';
+import { stepOf, useActiveOrder } from '../../hooks/useActiveOrder';
 import { CustomerHeader } from '../../components/layout/CustomerHeader';
 import { OrderStatusTracker } from '../../components/customer/OrderStatusTracker';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -10,9 +10,10 @@ import { Problem } from '../../components/Problem';
 import { lowest, withHappy } from '../../utils/happyHour';
 import menuService from '../../services/menuService';
 
-const STAGE_INDEX = { placed: 0, preparing: 1, ready: 2, served: 3, paid: 3 };
+const STAGE_INDEX = { placed: 0, accepted: 0, preparing: 1, ready: 2, served: 3, paid: 3 };
 const STAGE_COPY = {
   placed: { headline: 'Order placed', sub: 'The kitchen has received your order.' },
+  accepted: { headline: 'Order accepted', sub: 'The kitchen said yes and will start soon.' },
   preparing: { headline: 'Preparing your food', sub: 'Your dishes are being cooked fresh.' },
   ready: { headline: 'Ready for pickup', sub: 'Your order is ready — a server is bringing it over.' },
   served: { headline: 'Served — enjoy!', sub: "Bon appétit. Tap below whenever you're ready to pay." },
@@ -68,8 +69,9 @@ export function OrderStatus() {
   }
 
   const old = failed && <Problem onRetry={reload}>{failed} What you see may be old.</Problem>;
-  const stageIndex = STAGE_INDEX[order.status] ?? 0;
-  const copy = STAGE_COPY[order.status] || STAGE_COPY.placed;
+  const step = stepOf(order);
+  const stageIndex = STAGE_INDEX[step] ?? 0;
+  const copy = STAGE_COPY[step] || STAGE_COPY.placed;
   const elapsedSec = Math.max(0, Math.floor((now - new Date(order.createdAt).getTime()) / 1000));
   const elapsedLabel = elapsedSec < 60 ? `${elapsedSec}s ago` : `${Math.floor(elapsedSec / 60)} min ago`;
   const placedAtLabel = new Date(order.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -91,7 +93,7 @@ export function OrderStatus() {
               <span className="tmc-dot" style={{ width: 9, height: 9, borderRadius: 5, background: D.brass, flexShrink: 0 }} />
               {copy.sub} Placed {placedAtLabel}, {elapsedLabel}.
             </div>
-            <div style={{ paddingTop: 18 }}><Progress stage={stageIndex} /></div>
+            <div style={{ paddingTop: 18 }}><Progress stage={stageIndex} accepted={step === 'accepted'} /></div>
           </div>
           <div style={{ padding: '24px 18px 0' }}>
             <h2 style={h2}>Your order</h2>
@@ -153,7 +155,7 @@ export function OrderStatus() {
           </div>
         </div>
 
-        <OrderStatusTracker stageIndex={stageIndex} placedAt={placedAtLabel} />
+        <OrderStatusTracker accepted={step === 'accepted'} stageIndex={stageIndex} placedAt={placedAtLabel} />
 
         <div style={{ ...card, padding: '16px 18px' }}>
           <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--text, #1F1A17)', marginBottom: 6 }}>Items in this order</div>

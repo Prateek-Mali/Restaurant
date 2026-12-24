@@ -12,7 +12,7 @@ export function StaffForm({ form, onChange, ...drawer }) {
           {STAFF_ROLES.map((r) => <option key={r.value} value={r.value}>{r.label} — {r.hint}</option>)}
         </select>
       </Field>
-      <Field label="Password"><input type="password" value={form.password} onChange={set('password')} style={inputStyle} /></Field>
+      <Field label="Password (8 letters or more)"><input type="password" value={form.password} onChange={set('password')} style={inputStyle} /></Field>
     </Drawer>
   );
 }

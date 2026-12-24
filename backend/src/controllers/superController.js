@@ -19,6 +19,7 @@ const { startOfIndianDay } = require('../utils/dailySummary');
 const { soldIn, SOLD_AT } = require('../utils/dateFilter');
 const { billsToSave, sendBills } = require('../utils/billsCsv');
 const { httpError } = require('../utils/tenant');
+const { recheckStaff } = require('../config/socket');
 
 // Everything here is for the platform owner (role superadmin) only.
 
@@ -99,7 +100,7 @@ async function createRestaurant(req, res) {
   if (!admin?.name || !admin?.email || !admin?.password) {
     throw httpError(400, 'Owner login needs a name, email and password');
   }
-  if (admin.password.length < 6) throw httpError(400, 'Password must be at least 6 characters');
+  if (typeof admin.email !== 'string') throw httpError(400, 'Enter a valid email');
   if (await User.exists({ email: admin.email.toLowerCase() })) {
     throw httpError(409, 'A user with this email already exists');
   }
@@ -229,6 +230,7 @@ async function addStaff(req, res) {
   const restaurant = await findRestaurant(req.params.id);
   const { name, email, password, role } = req.body;
   if (!name || !email || !password) throw httpError(400, 'name, email and password are required');
+  if (typeof email !== 'string') throw httpError(400, 'Enter a valid email');
   if (!User.STAFF_ROLES.includes(role)) throw httpError(400, 'role must be one of: ' + User.STAFF_ROLES.join(', '));
   if (await User.exists({ email: email.toLowerCase() })) throw httpError(409, 'A user with this email already exists');
 
@@ -268,11 +270,12 @@ async function updateStaff(req, res) {
   }
   if (password !== undefined) {
     if (typeof password !== 'string') throw httpError(400, 'Enter a password');
-    if (password.length < 6) throw httpError(400, 'Password must be at least 6 characters');
+    if (password.length < 8) throw httpError(400, 'Password must be at least 8 characters');
     user.password = password;
   }
   if (active !== undefined) user.active = Boolean(active);
   await user.save();
+  await recheckStaff(user._id);
   res.json({ success: true, user });
 }
 
@@ -280,6 +283,7 @@ async function updateStaff(req, res) {
 async function deleteStaff(req, res) {
   const user = await findStaff(req);
   await user.deleteOne();
+  await recheckStaff(user._id);
   res.json({ success: true, message: 'Staff member removed' });
 }
 

@@ -282,7 +282,7 @@ function AddLogin({ restaurantId, onClose, onDone }) {
       <form onSubmit={submit}>
         <Field label="Name" value={form.name} onChange={set('name')} required autoFocus />
         <Field label="Email" type="email" value={form.email} onChange={set('email')} required />
-        <Field label="Password" type="text" value={form.password} onChange={set('password')} required minLength={6} />
+        <Field label="Password" type="text" value={form.password} onChange={set('password')} required minLength={8} />
         <label style={{ display: 'block', marginBottom: 14 }}>
           <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 600, color: C.body, marginBottom: 6 }}>Role</div>
           <select value={form.role} onChange={set('role')} style={select}>
@@ -378,7 +378,7 @@ function ResetPassword({ restaurantId, user, onClose }) {
         </>
       ) : (
         <form onSubmit={submit}>
-          <Field label="New password" type="text" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoFocus />
+          <Field label="New password" type="text" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoFocus />
           <FormEnd error={error} onCancel={onClose} disabled={saving}>{saving ? 'Saving…' : 'Set password'}</FormEnd>
         </form>
       )}

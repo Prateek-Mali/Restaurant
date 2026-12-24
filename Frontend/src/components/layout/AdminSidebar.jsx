@@ -12,6 +12,7 @@ import { TmcIcon } from '../tmc/TmcIcon';
 
 // Small line icons (24x24 paths), so the menu needs no icon library.
 const ICONS = {
+  account: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
   dashboard: 'M3 3h7v7H3zM14 3h7v4h-7zM14 11h7v10h-7zM3 14h7v7H3z',
   floor: 'M4 10h16M6 10v9M18 10v9M8 6h8a2 2 0 0 1 2 2v2H6V8a2 2 0 0 1 2-2z',
   'quick-bill': 'M13 3 5 13h6l-1 8 9-11h-6z',
@@ -57,13 +58,14 @@ const NAV_ITEMS = [
   { to: '/admin/reports', label: 'Reports', icon: 'reports' },
   { to: '/admin/activity', label: 'Activity', icon: 'activity' },
   { to: '/admin/details', label: 'My restaurant', icon: 'details' },
+  { to: '/admin/account', label: 'My account', icon: 'account' },
 ];
 
 // Only for an owner with more than one restaurant.
 const OUTLETS = { to: '/admin/outlets', label: 'My outlets', icon: 'outlets' };
 
 // The design's icon for each menu row (New look).
-const NEW_ICON = { floor: 'table', tables: 'qr-code', plan: 'move', bookings: 'booking', staff: 'people', activity: 'time', expenses: 'money', bills: 'bill', 'close-day': 'yes', outlets: 'restaurant', details: 'note', logout: 'sign-out' };
+const NEW_ICON = { floor: 'table', tables: 'qr-code', plan: 'move', bookings: 'booking', staff: 'people', activity: 'time', expenses: 'money', bills: 'bill', 'close-day': 'yes', outlets: 'restaurant', details: 'note', account: 'password', logout: 'sign-out' };
 
 const initials = (name = '') => { const w = name.split(/\s+/).filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join('') : w[0] || 'R').slice(0, 3).toUpperCase(); };
 

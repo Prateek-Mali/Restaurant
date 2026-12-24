@@ -197,13 +197,13 @@ export function CartLineNew({ line, onInc, onDec, onNote, onEdit }) {
 const STEPS = ['Placed', 'Cooking', 'Ready', 'Served'];
 
 // Order progress: four 5 px bars, yellow up to now.
-export function Progress({ stage }) {
+export function Progress({ stage, accepted }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 6, width: '100%' }}>
       {STEPS.map((s, i) => (
         <div key={s} style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 16, fontWeight: i === stage ? 700 : 500, color: i <= stage ? D.ink : D.mut }}>
           <div style={{ height: 5, borderRadius: 3, background: i <= stage ? D.brass : D.line }} />
-          {s}
+          {accepted && i === 0 ? 'Accepted' : s}
         </div>
       ))}
     </div>
@@ -223,7 +223,7 @@ export function WaitPicture({ stage, onBack, onCall }) {
   );
 }
 
-const BANNER = { placed: 'Order placed', preparing: 'Cooking your food', ready: 'Food is ready', served: 'Served, enjoy' };
+const BANNER = { placed: 'Order placed', accepted: 'Order accepted', preparing: 'Cooking your food', ready: 'Food is ready', served: 'Served, enjoy' };
 
 // Order banner on the menu: 46 high, goes back to the waiting screen.
 export function OrderBanner({ status, onClick }) {

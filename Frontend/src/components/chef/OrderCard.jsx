@@ -13,6 +13,9 @@ const ACTION_BY_STATUS = {
   ready: { label: 'Mark served', bg: '#FFFFFF', next: 'served' },
 };
 
+// Optional: tells the guest the order is taken, before cooking starts. Staff orders are accepted already.
+const canAccept = (order, action) => action && order.status === 'placed' && !order.acceptedAt;
+
 function OldOrderCard({ order, now, isNew, onAdvance, station }) {
   const elapsedMin = getElapsedMinutes(order.createdAt, now);
   const elapsedColor = getElapsedColor(elapsedMin);
@@ -86,6 +89,9 @@ function OldOrderCard({ order, now, isNew, onAdvance, station }) {
         </div>
       </div>
 
+      {canAccept(order, action) && (
+        <button type="button" onClick={() => onAdvance(order._id, 'accepted')} style={{ width: '100%', minHeight: 48, marginBottom: 10, borderRadius: 12, border: '2px solid #4ADE80', background: 'transparent', color: '#4ADE80', font: 'inherit', fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>Accept</button>
+      )}
       {action && (
         <div
           onClick={() => onAdvance(order._id, action.next)}
@@ -134,7 +140,10 @@ function NewOrderCard({ order, now, isNew, onAdvance, station }) {
       where={[order.token ? 'Takeaway' : 'Dine in', order.table?.area, takenOffline(order)].filter(Boolean).join(', ')}
       onReprint={() => printKot(order, user?.restaurant?.name, station)}
       lines={order.items.filter((it) => !station || stationsOf(it).includes(station)).map((it) => ({ qty: it.quantity, ...splitName(it), ask: it.note }))}
-      action={action && <StaffButton kind="kitchen" icon={order.status === 'placed' ? 'kitchen' : order.status === 'preparing' ? 'food-ready' : 'eating'} onClick={() => onAdvance(order._id, action.next)}>{action.label}</StaffButton>}
+      action={action && <>
+        {canAccept(order, action) && <StaffButton kind="second" icon="yes" onClick={() => onAdvance(order._id, 'accepted')}>Accept</StaffButton>}
+        <StaffButton kind="kitchen" icon={order.status === 'placed' ? 'kitchen' : order.status === 'preparing' ? 'food-ready' : 'eating'} onClick={() => onAdvance(order._id, action.next)}>{action.label}</StaffButton>
+      </>}
     />
   );
 }

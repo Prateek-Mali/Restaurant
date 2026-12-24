@@ -7,6 +7,7 @@ import { OrderBanner } from '../tmc/Customer';
 // glance-and-move-on strip, so it stays terse.
 const STATUS_LABEL = {
   placed: 'Order placed',
+  accepted: 'Order accepted',
   preparing: 'Preparing your food',
   ready: 'Ready — on its way',
   served: 'Served — enjoy!',
@@ -14,6 +15,7 @@ const STATUS_LABEL = {
 
 const STATUS_COLOR = {
   placed: 'var(--accent, #DC2626)',
+  accepted: 'var(--green, #15803D)',
   preparing: 'var(--amber, #B8862C)',
   ready: 'var(--green, #15803D)',
   served: 'var(--muted, #6B6259)',

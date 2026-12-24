@@ -32,11 +32,24 @@ function initSocket(server) {
     socket.on('join_kitchen', async (token) => {
       const user = token ? await userFromToken(token) : null;
       if (!user || !user.restaurant || (await accessBlock(user))) return;
-      socket.join(kitchenRoom(user.restaurant));
+      socket.data.token = token;
+      socket.join([kitchenRoom(user.restaurant), `staff:${user._id}`]);
     });
   });
 
   return io;
+}
+
+// After a login was removed, turned off or changed: its open screens that may no longer listen stop getting orders.
+// The website then shows the login page, or connects again if it has a newer login.
+async function recheckStaff(userId) {
+  const { userFromToken, accessBlock } = require('../middleware/authMiddleware');
+  for (const id of [...(io?.sockets.adapter.rooms.get(`staff:${userId}`) || [])]) {
+    const socket = io.sockets.sockets.get(id);
+    if (!socket) continue;
+    const user = await userFromToken(socket.data.token);
+    if (!user || (await accessBlock(user)) || !socket.rooms.has(kitchenRoom(user.restaurant))) socket.disconnect(true);
+  }
 }
 
 function getIO() {
@@ -46,4 +59,4 @@ function getIO() {
   return io;
 }
 
-module.exports = { initSocket, getIO, kitchenRoom };
+module.exports = { initSocket, getIO, kitchenRoom, recheckStaff };

@@ -7,6 +7,9 @@ import { useSocket } from './useSocket';
 // UNPAID_STATUSES on the backend (orderController.js) — if one changes, change both.
 export const UNPAID_STATUSES = new Set(['placed', 'preparing', 'ready', 'served']);
 
+// A new order the kitchen said yes to is shown as its own step.
+export const stepOf = (o) => (o.status === 'placed' && o.acceptedAt ? 'accepted' : o.status);
+
 // Tells a customer screen whether this table has an open order, and keeps it live.
 // Used to decide whether to surface "Order status" / "Bill" navigation — on a fresh
 // scan with no orders yet, there's nothing to link to, so it stays hidden.
@@ -57,7 +60,7 @@ export function useActiveOrder(tableId) {
     orders,
     hasActiveOrder: orders.length > 0,
     // The newest order is the one worth reporting — it's what the kitchen is working on.
-    latestStatus: orders[0]?.status ?? null,
+    latestStatus: orders[0] ? stepOf(orders[0]) : null,
     total: orders.reduce((sum, o) => sum + o.totalAmount, 0),
   };
 }

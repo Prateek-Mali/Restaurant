@@ -1,6 +1,6 @@
 const { logAction } = require('../utils/activity');
 const Restaurant = require('../models/Restaurant');
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID } = require('crypto');
 const Table = require('../models/Table');
 const Order = require('../models/Order');
 const Reservation = require('../models/Reservation');
@@ -66,7 +66,7 @@ async function createTable(req, res) {
   const existing = await Table.findOne({ restaurant: req.restaurantId, tableNumber });
   if (existing) return fail(res, 409, 'A table with this number already exists');
 
-  const table = await Table.create({ restaurant: req.restaurantId, tableNumber, seats, tableId: uuidv4() });
+  const table = await Table.create({ restaurant: req.restaurantId, tableNumber, seats, tableId: randomUUID() });
   await logAction(req, 'table.add', `Added Table ${table.tableNumber}`);
 
   res.status(201).json({ success: true, table: await withFreshQR(table) });
@@ -137,7 +137,7 @@ async function regenerateQR(req, res) {
   const table = await Table.findOne({ _id: req.params.id, restaurant: req.restaurantId });
   if (!table) return fail(res, 404, 'Table not found');
 
-  table.tableId = uuidv4();
+  table.tableId = randomUUID();
   await table.save();
   await logAction(req, 'table.newqr', `New QR for Table ${table.tableNumber} (old QR stops working)`);
 
