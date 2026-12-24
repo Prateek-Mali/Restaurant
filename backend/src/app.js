@@ -22,6 +22,8 @@ app.set('trust proxy', 1); // Render/Vercel proxy: req.ip is the visitor's addre
 
 // Reflects whatever origin the request came from. Safe here since auth uses a
 // Bearer token in headers, not cookies — there's no session to leak cross-origin.
+app.disable('x-powered-by');
+app.use((req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
 app.use(cors({ origin: true }));
 app.use(express.json());
 

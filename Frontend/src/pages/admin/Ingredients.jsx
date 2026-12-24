@@ -136,15 +136,15 @@ export function Ingredients() {
       <div style={{ background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, padding: 16, marginBottom: 18 }}>
         <div style={{ fontWeight: 600, fontSize: 'var(--fs-14, 14px)', color: 'var(--text, #1F2937)', marginBottom: 10 }}>{editingId ? `Edit ${form.name}` : 'Add ingredient'}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8 }}>
-          <input placeholder="Name (e.g. Paneer)" value={form.name} onChange={set('name')} style={input} />
-          <select value={form.unit} onChange={set('unit')} style={input}>
+          <input aria-label="Name" placeholder="Name (e.g. Paneer)" value={form.name} onChange={set('name')} style={input} />
+          <select aria-label="Unit" value={form.unit} onChange={set('unit')} style={input}>
             {UNITS.map((u) => <option key={u}>{u}</option>)}
           </select>
-          <input type="number" min="0" placeholder="In stock now" value={form.stock} onChange={set('stock')} style={input} />
-          <input type="number" min="0" placeholder="Alert when below" value={form.alertAt} onChange={set('alertAt')} style={input} />
-          <input type="number" min="0" placeholder={`₹ per ${form.unit}`} value={form.cost} onChange={set('cost')} style={input} />
-          <input placeholder="Supplier name" value={form.supplierName} onChange={set('supplierName')} style={input} />
-          <input placeholder="Supplier WhatsApp no." value={form.supplierPhone} onChange={set('supplierPhone')} style={input} />
+          <input aria-label="In stock now" type="number" min="0" placeholder="In stock now" value={form.stock} onChange={set('stock')} style={input} />
+          <input aria-label="Alert when below" type="number" min="0" placeholder="Alert when below" value={form.alertAt} onChange={set('alertAt')} style={input} />
+          <input aria-label="Cost per unit in ₹" type="number" min="0" placeholder={`₹ per ${form.unit}`} value={form.cost} onChange={set('cost')} style={input} />
+          <input aria-label="Supplier name" placeholder="Supplier name" value={form.supplierName} onChange={set('supplierName')} style={input} />
+          <input aria-label="Supplier WhatsApp number" placeholder="Supplier WhatsApp no." value={form.supplierPhone} onChange={set('supplierPhone')} style={input} />
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <button onClick={save} disabled={!form.name || busy()} style={{ ...btn, background: 'var(--accent, #DC2626)', color: '#FFFFFF', border: 0, opacity: form.name ? 1 : 0.5 }}>

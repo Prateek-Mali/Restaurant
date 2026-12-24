@@ -128,9 +128,10 @@ async function placeOrder(req, res) {
     return refuse(403, far.code, far.message, why);
   }
 
-  // Stops spam: a table can place at most 3 orders in 10 minutes. Paid ones don't count: a split bill makes more of them.
-  const recentOrders = await Order.countDocuments({ table: table._id, status: { $ne: 'paid' }, createdAt: { $gte: new Date(Date.now() - 10 * 60 * 1000) } });
-  if (recentOrders >= 3 && !offlineAt) { // orders saved while offline arrive together
+  // Stops fake orders: customers of a table can place at most 3 in 10 minutes. Staff have no limit, and theirs don't count.
+  // Paid ones don't count: a split bill makes more of them.
+  const recentOrders = isStaff ? 0 : await Order.countDocuments({ table: table._id, takenBy: null, status: { $ne: 'paid' }, createdAt: { $gte: new Date(Date.now() - 10 * 60 * 1000) } });
+  if (recentOrders >= 3) {
     return refuse(429, 'TOO_MANY_ORDERS', 'Too many orders from this table. Please wait a few minutes or ask a waiter.', 'more than 3 orders in 10 minutes');
   }
 

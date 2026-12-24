@@ -115,7 +115,7 @@ export function RestaurantDetail() {
         ))}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 20, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(380px, 100%), 1fr))', gap: 20, alignItems: 'start' }}>
         <Card>
           <div style={{ fontSize: 'var(--fs-14, 14px)', color: C.body, marginBottom: 18 }}>
             {restaurant.plan && <>{restaurant.plan} plan. </>}Paid until <b style={{ color: C.ink }}>{dateText(restaurant.paidUntil)}</b>. Access stops automatically after this date.

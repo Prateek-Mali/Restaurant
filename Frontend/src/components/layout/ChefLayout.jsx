@@ -55,7 +55,7 @@ export function ChefLayout() {
             </div>
           </div>
           {!narrow && <nav style={{ display: 'flex', gap: 6, flexWrap: 'wrap', flex: '1 1 300px', minWidth: 0 }}>{tabLinks}</nav>}
-          <button onClick={logout} style={{ border: 0, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 8, borderRadius: 12, minHeight: 44, padding: '0 12px', cursor: 'pointer' }}>
+          <button onClick={logout} aria-label="Sign out" style={{ border: 0, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 8, borderRadius: 12, minHeight: 44, padding: '0 12px', cursor: 'pointer' }}>
             <TmcIcon name="sign-out" size={20} />
             {!narrow && 'Sign out'}
           </button>

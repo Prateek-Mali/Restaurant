@@ -289,9 +289,9 @@ function OldReports() {
             </button>
           );
         })}
-        <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} style={input} />
+        <input aria-label="From" type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} style={input} />
         <span style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-13, 13px)' }}>to</span>
-        <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} style={input} />
+        <input aria-label="To" type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} style={input} />
         <button
           onClick={() => downloadExcel(list, from, to, expenses, unpaid)}
           disabled={!list.length}
@@ -335,7 +335,7 @@ function OldReports() {
             <div style={card}>
               <div style={{ ...title, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ flex: 1 }}>Dish-wise sales &amp; profit</span>
-                <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={{ ...input, padding: '4px 6px', fontSize: 'var(--fs-12, 12px)' }}>
+                <select aria-label="Sort dishes by" value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={{ ...input, padding: '4px 6px', fontSize: 'var(--fs-12, 12px)' }}>
                   <option value="amount">Top sales</option>
                   <option value="profit">Top profit</option>
                   <option value="cost">Highest food cost %</option>

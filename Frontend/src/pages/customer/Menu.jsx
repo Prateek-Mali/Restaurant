@@ -241,6 +241,7 @@ export function Menu() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search dishes or Hindi name"
+            aria-label="Search dishes"
             style={{ width: '100%', height: 44, boxSizing: 'border-box', padding: '0 12px 0 40px', borderRadius: 12, border: '1px solid var(--border, #E2D9CD)', background: '#fff', fontSize: 15, color: 'var(--text, #1F1A17)', fontFamily: 'inherit' }}
           />
         </div>

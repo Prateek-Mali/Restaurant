@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import orderService from '../../services/orderService';
 import { playNewOrderChime } from '../../utils/playNotificationSound';
 import { useIsNew } from '../../hooks/useLook';
+import { useNarrow } from '../../hooks/useNarrow';
 import { ServerNote } from '../../components/chef/ServerNote';
 import { TokenTile } from '../../components/tmc/Staff';
 
@@ -12,6 +13,7 @@ export function TokenScreen() {
   const [offline, setOffline] = useState(false);
   const readySeen = useRef(null);
   const isNew = useIsNew();
+  const narrow = useNarrow(); // a phone: one list under the other
 
   useEffect(() => {
     let stop = false;
@@ -51,9 +53,9 @@ export function TokenScreen() {
       </div>
     );
     return (
-      <div style={{ minHeight: '100vh', background: 'var(--side-bg, #1B1A17)', display: 'flex' }}>
+      <div style={{ minHeight: '100vh', background: 'var(--side-bg, #1B1A17)', display: 'flex', flexDirection: narrow ? 'column' : 'row' }}>
         {ncol('Preparing', making, false)}
-        <div style={{ width: 2, background: 'var(--side-line, #35332D)' }} />
+        <div style={{ [narrow ? 'height' : 'width']: 2, background: 'var(--side-line, #35332D)' }} />
         {ncol('Ready to collect', ready, true)}
         {note}
       </div>
@@ -75,9 +77,9 @@ export function TokenScreen() {
   );
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--text, #111111)', display: 'flex', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--text, #111111)', display: 'flex', flexDirection: narrow ? 'column' : 'row', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
       {col('Preparing', making, '#F5C26B')}
-      <div style={{ width: 2, background: '#2A2A2A' }} />
+      <div style={{ [narrow ? 'height' : 'width']: 2, background: '#2A2A2A' }} />
       {col('Ready to collect', ready, '#4ADE80')}
       {note}
     </div>
