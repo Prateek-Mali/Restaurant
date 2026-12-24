@@ -18,6 +18,7 @@ export function Bill() {
   const socket = useSocket();
 
   const [orders, setOrders] = useState([]);
+  const [phone, setPhone] = useState(''); // this phone's own checked number
   const [loading, setLoading] = useState(true);
   const [justPaid, setJustPaid] = useState(false);
   const [restaurantName, setRestaurantName] = useState('');
@@ -44,7 +45,9 @@ export function Bill() {
   async function loadOrders(payment) {
     const paid = payment === true || missedPayment.current;
     try {
-      const open = (await orderService.getOrdersByTable(tableId)).filter((o) => UNPAID_STATUSES.has(o.status));
+      const { orders: all, me } = await orderService.getTableOrders(tableId);
+      setPhone(me?.guestPhone || '');
+      const open = all.filter((o) => UNPAID_STATUSES.has(o.status));
       setOrders(open);
       setFailed('');
       missedPayment.current = false;
@@ -132,6 +135,7 @@ export function Bill() {
     </div>
   );
   const tableNumber = orders[0].table?.tableNumber;
+  const came = new Date(Math.min(...orders.map((o) => new Date(o.createdAt)))).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   // Menu prices include GST, so the total never changes; the bill only shows the split.
   // ponytail: flat 5% (standard restaurant rate); add a per-restaurant rate if a client needs 18%.
   // Round each tax half to paise, so taxable + CGST + SGST adds up to the total exactly.
@@ -159,9 +163,11 @@ export function Bill() {
               {info.gstin && <div>GSTIN {info.gstin}</div>}
               {info.fssai && <div>FSSAI {info.fssai}</div>}
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, color: mut, fontSize: 16, padding: '14px 0 10px', borderBottom: rule }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 10px', color: mut, fontSize: 16, padding: '14px 0 10px', borderBottom: rule }}>
               <span>Table {tableNumber}, not paid yet</span>
               <span>{new Date().toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
+              <span>Came {came}</span>
+              {phone && <span>Mobile {phone}</span>}
             </div>
             <div style={{ padding: '10px 0', borderBottom: rule }}>
               {orders.flatMap((o) => o.items).map((it, i) => row(`${it.quantity} × ${it.name}`, formatCurrency(it.price * it.quantity), i))}
@@ -216,10 +222,12 @@ export function Bill() {
             {info.fssai && <div style={mono}>FSSAI: {info.fssai}</div>}
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '12px 0', borderBottom: '1px dashed var(--border, #E2D9CD)', fontSize: 14.5, color: 'var(--muted, #57534E)' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 10px', padding: '12px 0', borderBottom: '1px dashed var(--border, #E2D9CD)', fontSize: 14.5, color: 'var(--muted, #57534E)' }}>
             <span>Table {tableNumber}</span>
             {/* The bill number is given when the cashier settles; it is on the printed bill. */}
             <span>Not paid yet · {new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
+            <span>Came {came}</span>
+            {phone && <span>Mobile {phone}</span>}
           </div>
 
           <div style={{ padding: '6px 0', borderBottom: '1px dashed var(--border, #E2D9CD)' }}>

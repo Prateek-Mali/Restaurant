@@ -1,6 +1,6 @@
 import { formatCurrency } from '../utils/formatCurrency';
 import { paidByText } from '../utils/payment';
-import { halfTaxOf } from '../utils/whatsapp';
+import { cameAt, halfTaxOf } from '../utils/whatsapp';
 
 // The bill a cashier prints after settling: logo, bill number, items, discount, GST split.
 // mark: a word on top of a copy, like Duplicate. Printing the page prints only this.
@@ -25,6 +25,8 @@ export function BillPrint({ bill, mark }) {
         <div>
           {bill.tableNumber === undefined ? '' : `Table ${bill.tableNumber}`}{bill.area ? ` · ${bill.area}` : ''}{bill.tableNumber === undefined ? '' : ' · '}{new Date(bill.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
         </div>
+        {cameAt(bill) && <div>Came: {cameAt(bill)}</div>}
+        {bill.guestPhone && <div>Mobile: {bill.guestPhone}</div>}
       </div>
       {bill.items.map((it, i) => (
         <div key={i} style={row}>

@@ -30,6 +30,7 @@ function saveBill({ restaurantId, user, table, discount, payMode, payments, paid
         table: table._id,
         tableNumber: table.tableNumber,
         area: table.area || undefined,
+        guestPhone: orders.map((o) => o.guestPhone).find(Boolean),
         guests: guestsOf(guests),
         items: orders.flatMap((o) => o.items.map(({ menuItem, name, price, quantity }) => ({ menuItem, name, price, quantity }))),
         totalAmount,

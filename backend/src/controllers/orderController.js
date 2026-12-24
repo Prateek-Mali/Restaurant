@@ -35,7 +35,7 @@ async function nextToken(restaurantId) {
 const TABLE_FIELDS = 'tableNumber tableId area'; // what the screens need to know about an order's table
 const sumOf = (orders) => orders.reduce((sum, o) => sum + o.totalAmount, 0);
 // A table's open orders with what tableGuard needs.
-const openWithPhones = (table) => Order.find({ table: table._id, status: { $in: UNPAID_STATUSES } }).select('+phone +tableCode').sort({ createdAt: -1 });
+const openWithPhones = (table) => Order.find({ table: table._id, status: { $in: UNPAID_STATUSES } }).select('+phone +tableCode +guestPhone').sort({ createdAt: -1 });
 const itemsText = (items) => items.map((i) => `${i.quantity}× ${i.name}`).join(', ');
 
 // Live update for the kitchen and cashier screens and for the table's own phones.
@@ -283,7 +283,9 @@ async function getOrdersByTable(req, res) {
     .select('-takenBy -takenByName -distanceM -gpsAccuracyM -clientId -stockUsed')
     .populate('table', TABLE_FIELDS)
     .sort({ createdAt: -1 });
-  res.json({ success: true, orders, me });
+  // The number for their bill: only to the phone that gave it, never to others at the table.
+  const guestPhone = phoneOf(req) && open.find((o) => o.phone === phoneOf(req) && o.guestPhone)?.guestPhone;
+  res.json({ success: true, orders, me: { ...me, guestPhone } });
 }
 
 // GET /api/orders/kitchen — chef/admin only. Active orders, oldest first.
@@ -366,7 +368,7 @@ async function getOpenTabs(req, res) {
 }
 
 // Everything the cashier needs to print a saved bill.
-const printable = ({ seller, billNo, paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, payMode, payments }) => ({ restaurant: seller, billNo, date: paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, payMode, payments });
+const printable = ({ seller, billNo, orderedAt, guestPhone, paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, payMode, payments }) => ({ restaurant: seller, billNo, orderedAt, guestPhone, date: paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, payMode, payments });
 
 // For the log, when the paper bill printed without internet showed another total (a price changed meanwhile).
 const paperSaid = (printed, payable) => (Number.isFinite(printed) && Math.abs(printed - payable) >= 0.01 ? `, but the paper bill said ₹${printed}` : '');
@@ -429,7 +431,7 @@ async function checkoutTable(req, res) {
     delete filter._id;
     filter.$or = [{ _id: { $in: seen } }, { clientId: { $in: clientIds } }];
   }
-  let orders = await Order.find(filter).sort({ createdAt: 1 });
+  let orders = await Order.find(filter).select('+guestPhone').sort({ createdAt: 1 });
   // All or nothing: the customer paid for exactly these orders. If another device already billed, moved
   // or cancelled one, a person must look, or the money and the bills would not match.
   if (billId !== undefined && orders.length !== seen.length + clientIds.length) {

@@ -6,7 +6,6 @@ const updateOrderStatus = (orderId, status) => api.patch(`/orders/${orderId}/sta
 const placeOrder = (payload, config) => api.post('/orders', payload, { ...config, headers: { 'X-Phone': phoneId() } }).then((r) => r.data.order);
 // { orders, me }: me says if this phone is on the bill (code), needs the code (needCode) or just paid (waitUntil).
 const getTableOrders = (tableId) => api.get(`/orders/table/${tableId}`, { headers: { 'X-Phone': phoneId() } }).then((r) => r.data);
-const getOrdersByTable = (tableId) => getTableOrders(tableId).then((d) => d.orders);
 const getAllOrders = (params) => api.get('/orders', { params }).then((r) => r.data.orders);
 const getOpenTabs = () => api.get('/orders/open-tabs').then((r) => r.data.tabs);
 
@@ -22,7 +21,6 @@ export default {
   updateOrderStatus,
   placeOrder,
   getTableOrders,
-  getOrdersByTable,
   getAllOrders,
   getOpenTabs,
   checkoutTable,
