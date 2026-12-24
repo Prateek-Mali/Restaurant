@@ -35,6 +35,8 @@ export function PhoneCheck({ tableId, onDone, onClose }) {
     const r = await tableService.sendOtp(tableId, phone);
     setCode('');
     setSent(r);
+    if (r.test) sessionStorage.setItem('otpDemo', '1');
+    else sessionStorage.removeItem('otpDemo');
     setWait(30);
   }, 'Could not send the code. Check the internet and try again.');
   const check = () => run(async () => onDone(await tableService.checkOtp(tableId, phone, code)), 'Could not check the code. Check the internet and try again.');
@@ -48,7 +50,7 @@ export function PhoneCheck({ tableId, onDone, onClose }) {
       >
         <div id="phone-title" style={{ fontWeight: 700, fontSize: 22 }}>{sent ? 'Enter the code' : 'Your mobile number'}</div>
         <label htmlFor={sent ? 'otp-code' : 'otp-phone'} style={{ color: 'var(--muted, #57534B)' }}>
-          {sent ? `6-digit code for +91 ${phone}${sent.test ? ' (demo, no SMS)' : ''}` : 'We send a code to check it. You do this once, then you can order.'}
+          {sent ? `6-digit code for +91 ${phone}${sent.test ? ' (demo, no SMS)' : ''}` : 'We send a code to check it. Then your order is placed.'}
         </label>
         {sent ? (
           <input key="code" id="otp-code" autoFocus inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} style={{ ...box, letterSpacing: 10, textAlign: 'center', fontWeight: 700 }} />
