@@ -18,12 +18,14 @@ export function useActiveOrder(tableId) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState('');
+  const [me, setMe] = useState({}); // this phone at this table: { code }, { needCode } or { waitUntil }
 
   const load = useCallback(() => {
     if (!tableId) return Promise.resolve();
     return orderService
-      .getOrdersByTable(tableId)
-      .then((all) => {
+      .getTableOrders(tableId)
+      .then(({ orders: all, me: mine }) => {
+        setMe(mine || {});
         setOrders(all.filter((o) => UNPAID_STATUSES.has(o.status)));
         setFailed('');
       })
@@ -33,6 +35,13 @@ export function useActiveOrder(tableId) {
   useEffect(() => {
     load().finally(() => setLoading(false));
   }, [load]);
+
+  // The wait after paying is over: look again.
+  useEffect(() => {
+    if (!me.waitUntil) return;
+    const timer = setTimeout(load, Math.max(1000, new Date(me.waitUntil) - Date.now() + 1000));
+    return () => clearTimeout(timer);
+  }, [me.waitUntil, load]);
 
   useEffect(() => {
     if (!socket || !tableId) return;
@@ -56,6 +65,7 @@ export function useActiveOrder(tableId) {
   return {
     loading,
     failed,
+    me,
     reload: load,
     orders,
     hasActiveOrder: orders.length > 0,

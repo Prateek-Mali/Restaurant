@@ -5,6 +5,8 @@ import menuService from '../../services/menuService';
 import { withHappy } from '../../utils/happyHour';
 import tableService from '../../services/tableService';
 import { useCart } from '../../hooks/useCart';
+import { useActiveOrder } from '../../hooks/useActiveOrder';
+import { AskCode } from '../../components/customer/TableCode';
 import { CustomerHeader } from '../../components/layout/CustomerHeader';
 import { CartLineItem } from '../../components/customer/CartLineItem';
 import { OptionPicker } from '../../components/customer/OptionPicker';
@@ -26,6 +28,8 @@ export function Cart() {
   const { user } = useAuth();
   const staff = Boolean(user?.restaurant); // a waiter ordering for a table
   const isNew = useIsNew();
+  const { me, reload } = useActiveOrder(tableId);
+  const [code, setCode] = useState('');
 
   async function handlePlaceOrder() {
     setPlacing(true);
@@ -40,6 +44,7 @@ export function Cart() {
       const order = await orderService.placeOrder({
         tableId,
         location,
+        code: me.needCode && !staff ? code : undefined,
         items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons, note: l.note, price: l.price })),
       });
       clearCart();
@@ -48,6 +53,7 @@ export function Cart() {
       navigate(`/menu/${tableId}/status`);
     } catch (err) {
       if (err.response?.data?.code === 'PRICE_CHANGED') await menuService.getMenu(tableId).then((m) => reprice(withHappy(m))).catch(() => {}); // the total on screen becomes the real one
+      reload(); // someone at the table may have ordered first: then ask for the code
       setError(apiMessage(err, 'Could not place order. Please try again.'));
     } finally {
       setPlacing(false);
@@ -94,7 +100,8 @@ export function Cart() {
               <div style={{ fontSize: 12.5, color: 'var(--muted, #6B6259)' }}>GST is added on the final bill.</div>
             </div>}
 
-            {error && <div style={{ marginTop: 12, fontSize: 14, color: 'var(--accent-dark, #B91C1C)', fontWeight: 500 }}>{error}</div>}
+            {me.needCode && !staff && <AskCode value={code} onChange={setCode} />}
+            {error && <div role="alert" style={{ marginTop: 12, fontSize: 14, color: 'var(--accent-dark, #B91C1C)', fontWeight: 500 }}>{error}</div>}
           </div>
 
           <div style={{ flexShrink: 0, padding: isNew ? '14px 18px 18px' : '14px 20px 28px', boxSizing: 'border-box', background: isNew ? '#FFFFFF' : 'var(--bg, #FFFBF5)', borderTop: '1px solid var(--border, #EDE6DC)' }}>

@@ -13,6 +13,7 @@ const { NEW_ORDER, ORDER_STATUS_UPDATED, PAYMENT_UPDATED } = require('../sockets
 const { fail } = require('../utils/fail');
 const { dateFilter } = require('../utils/dateFilter');
 const { oneByOne } = require('../utils/oneByOne');
+const { phoneOf, standing, codeProblem, newCode } = require('../utils/tableGuard');
 const { isOn, happyPrice, ruleFor } = require('../utils/happyHour');
 const { withInside, openCombo, comboText, dishesIn } = require('../utils/combo');
 
@@ -32,6 +33,8 @@ async function nextToken(restaurantId) {
 }
 const TABLE_FIELDS = 'tableNumber tableId area'; // what the screens need to know about an order's table
 const sumOf = (orders) => orders.reduce((sum, o) => sum + o.totalAmount, 0);
+// A table's open orders with what tableGuard needs.
+const openWithPhones = (table) => Order.find({ table: table._id, status: { $in: UNPAID_STATUSES } }).select('+phone +tableCode').sort({ createdAt: -1 });
 const itemsText = (items) => items.map((i) => `${i.quantity}× ${i.name}`).join(', ');
 
 // Live update for the kitchen and cashier screens and for the table's own phones.
@@ -172,6 +175,22 @@ async function takeOrder(req, res) {
     return refuse(403, far.code, far.message, why);
   }
 
+  // Only phones on this bill, or with its code, can add to it. A phone that just paid waits.
+  const phone = isStaff ? undefined : phoneOf(req);
+  let tableCode;
+  if (!isStaff) {
+    const open = await openWithPhones(table);
+    const me = await standing({ restaurantId: restaurant._id, phone, open, anyone: TOKEN_AREA.test(table.area || '') });
+    if (me.waitUntil) {
+      const mins = Math.ceil((me.waitUntil - Date.now()) / 60000);
+      return refuse(429, 'JUST_PAID', `Your bill is paid, thank you! This phone can order again in ${mins} minute${mins === 1 ? '' : 's'}. Want something now? Please ask a waiter.`, 'this phone paid a few minutes ago');
+    }
+    const problem = me.needCode && codeProblem(tableId, open, req.body.code);
+    if (problem?.code === 'CODE_NEEDED') return res.status(403).json({ success: false, ...problem });
+    if (problem) return refuse(403, problem.code, problem.message, 'wrong table code');
+    tableCode = me.code || (me.needCode ? req.body.code : phone && newCode());
+  }
+
   // Stops fake orders: customers of a table can place at most 3 in 10 minutes. Staff have no limit, and theirs don't count.
   // Paid ones don't count: a split bill makes more of them.
   const recentOrders = isStaff ? 0 : await Order.countDocuments({ table: table._id, takenBy: null, status: { $ne: 'paid' }, createdAt: { $gte: new Date(Date.now() - 10 * 60 * 1000) } });
@@ -232,7 +251,7 @@ async function takeOrder(req, res) {
 
   let order;
   try {
-    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, clientId, offlineAt, acceptedAt: isStaff ? new Date() : undefined, takenBy: isStaff ? req.user._id : undefined, takenByName: isStaff ? req.user.name : 'Customer (QR)' });
+    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, phone, tableCode, clientId, offlineAt, acceptedAt: isStaff ? new Date() : undefined, takenBy: isStaff ? req.user._id : undefined, takenByName: isStaff ? req.user.name : 'Customer (QR)' });
   } catch (err) {
     if (err.code !== 11000) throw err; // the same order arrived twice at once: give back the stock, keep the first
     await giveBack(taken);
@@ -251,13 +270,15 @@ async function takeOrder(req, res) {
 
 // GET /api/orders/table/:tableId — public, the customer's open orders. Never older ones: they belong to other guests.
 async function getOrdersByTable(req, res) {
-  const { table } = await resolveTableContext(req.params.tableId);
+  const { table, restaurant } = await resolveTableContext(req.params.tableId);
+  const open = await openWithPhones(table);
+  const me = await standing({ restaurantId: restaurant._id, phone: phoneOf(req), open, anyone: TOKEN_AREA.test(table.area || '') });
 
   const orders = await Order.find({ table: table._id, status: { $in: UNPAID_STATUSES } })
     .select('-takenBy -takenByName -distanceM -gpsAccuracyM -clientId -stockUsed')
     .populate('table', TABLE_FIELDS)
     .sort({ createdAt: -1 });
-  res.json({ success: true, orders });
+  res.json({ success: true, orders, me });
 }
 
 // GET /api/orders/kitchen — chef/admin only. Active orders, oldest first.

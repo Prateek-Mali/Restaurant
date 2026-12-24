@@ -27,7 +27,7 @@ export function Menu() {
   const { tableId } = useParams();
   const navigate = useNavigate();
   const { lineList, totalQuantity, subtotal, addItem, reprice, incItem, decItem, clearCart } = useCart();
-  const { hasActiveOrder, latestStatus, total } = useActiveOrder(tableId);
+  const { hasActiveOrder, latestStatus, total, me } = useActiveOrder(tableId);
   const { taxonomy, loading: taxonomyLoading, failed: taxonomyFailed, reload: reloadTaxonomy } = useMenuTaxonomy(tableId);
   const { user } = useAuth();
   const isNew = useIsNew();
@@ -156,7 +156,9 @@ export function Menu() {
   }
 
   // Paused by the admin or a waiter: customers can look but not order. Staff still can.
-  const paused = table.qrOrdering === false && !['admin', 'waiter', 'cashier'].includes(user?.role);
+  const off = table.qrOrdering === false && !['admin', 'waiter', 'cashier'].includes(user?.role);
+  const justPaid = !user?.restaurant && me.waitUntil; // this phone paid its bill in the last 10 minutes
+  const paused = off || justPaid;
   const q = search.trim().toLowerCase();
   const filteredItems = items.filter(
     (i) =>
@@ -217,7 +219,9 @@ export function Menu() {
 
       {paused && !user?.restaurant && (
         <div style={{ margin: '8px 20px 0', padding: '12px 14px', borderRadius: 12, background: 'var(--accent-light, #FEF2F2)', color: 'var(--accent-dark, #B91C1C)', fontSize: 13, fontWeight: 600 }}>
-          Ordering from the phone is turned off right now. You can still see the menu, but you can't order. Please ask a waiter to take your order.
+          {off
+            ? "Ordering from the phone is turned off right now. You can still see the menu, but you can't order. Please ask a waiter to take your order."
+            : `Your bill is paid, thank you! This phone can order again after ${new Date(justPaid).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Want something now? Please ask a waiter.`}
         </div>
       )}
 

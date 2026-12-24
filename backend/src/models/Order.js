@@ -59,13 +59,16 @@ const orderSchema = new mongoose.Schema(
     takenByName: { type: String, default: undefined },
     // The kitchen said yes to a new order, before cooking. Not a status, so an accepted order is still 'placed' everywhere else.
     acceptedAt: { type: Date, default: undefined },
+    // Customer orders: the phone's own secret id, and the code others at the table need (utils/tableGuard.js). Never sent out with an order.
+    phone: { type: String, default: undefined, select: false },
+    tableCode: { type: String, default: undefined, select: false },
     // Kitchen times, for the kitchen time report.
     cookingAt: { type: Date, default: undefined },
     readyAt: { type: Date, default: undefined },
     // When staff took this order, if it reached the server later (no internet). Shown to the kitchen.
     offlineAt: { type: Date, default: undefined },
   },
-  { timestamps: true }
+  { timestamps: true, toJSON: { transform: (_, o) => { delete o.phone; delete o.tableCode; } } }
 );
 
 orderSchema.pre('validate', function calculateTotal(next) {
@@ -75,6 +78,7 @@ orderSchema.pre('validate', function calculateTotal(next) {
 
 // Fast count of a table's recent orders (order limit).
 orderSchema.index({ table: 1, createdAt: -1 });
+orderSchema.index({ restaurant: 1, phone: 1, paidAt: -1 }, { partialFilterExpression: { phone: { $type: 'string' } } });
 orderSchema.index({ restaurant: 1, clientId: 1 }, { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } });
 orderSchema.index({ restaurant: 1, billClientId: 1 }, { partialFilterExpression: { billClientId: { $type: 'string' } } });
 
