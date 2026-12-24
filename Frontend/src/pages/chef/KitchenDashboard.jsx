@@ -5,7 +5,7 @@ import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
 import { StatusColumn } from '../../components/chef/StatusColumn';
 import { playNewOrderChime } from '../../utils/playNotificationSound';
-import { printKot, stationOf } from '../../utils/printKot';
+import { printKot, stationsOf } from '../../utils/printKot';
 import { useAuth } from '../../hooks/useAuth';
 import { useNarrow } from '../../hooks/useNarrow';
 import { useIsNew } from '../../hooks/useLook';
@@ -14,7 +14,7 @@ import { Switch } from '../../components/tmc/Staff';
 import '../../styles/chef.css';
 
 // Station buttons: the stations seen in today's orders, Kitchen first.
-const STATIONS_OF = (orders, station) => [...new Set(['Kitchen', station, ...orders.flatMap((o) => o.items.map(stationOf))].filter(Boolean))];
+const STATIONS_OF = (orders, station) => [...new Set(['Kitchen', station, ...orders.flatMap((o) => o.items.flatMap(stationsOf))].filter(Boolean))];
 const STATION_ICON = { Kitchen: 'kitchen', Tandoor: 'tandoor', Bar: 'bar' };
 
 const COLUMN_DEFS = [
@@ -143,7 +143,7 @@ export function KitchenDashboard() {
 
   const columns = COLUMN_DEFS.map((cd) => ({
     ...cd,
-    orders: orders.filter((o) => o.status === cd.key && (!station || o.items.some((it) => stationOf(it) === station))).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
+    orders: orders.filter((o) => o.status === cd.key && (!station || o.items.some((it) => stationsOf(it).includes(station)))).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
   }));
 
   return (

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import orderService from '../../services/orderService';
+import menuService from '../../services/menuService';
+import { withHappy } from '../../utils/happyHour';
 import tableService from '../../services/tableService';
 import { useCart } from '../../hooks/useCart';
 import { CustomerHeader } from '../../components/layout/CustomerHeader';
@@ -17,7 +19,7 @@ import { apiMessage } from '../../utils/apiMessage';
 export function Cart() {
   const { tableId } = useParams();
   const navigate = useNavigate();
-  const { lineList, subtotal, addItem, incItem, decItem, setNote, removeItem, clearCart } = useCart();
+  const { lineList, subtotal, addItem, reprice, incItem, decItem, setNote, removeItem, clearCart } = useCart();
   const [editing, setEditing] = useState(null); // cart line whose size/add-ons are being changed
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
@@ -38,13 +40,14 @@ export function Cart() {
       const order = await orderService.placeOrder({
         tableId,
         location,
-        items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons, note: l.note })),
+        items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons, note: l.note, price: l.price })),
       });
       clearCart();
       if (staff) return navigate('/chef/tables'); // sent to the kitchen; back to the floor
       localStorage.setItem(`order:${tableId}`, order._id);
       navigate(`/menu/${tableId}/status`);
     } catch (err) {
+      if (err.response?.data?.code === 'PRICE_CHANGED') await menuService.getMenu(tableId).then((m) => reprice(withHappy(m))).catch(() => {}); // the total on screen becomes the real one
       setError(apiMessage(err, 'Could not place order. Please try again.'));
     } finally {
       setPlacing(false);

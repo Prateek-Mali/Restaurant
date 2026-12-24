@@ -56,7 +56,9 @@ export async function loadPlateCost() {
   return Object.fromEntries(menu.map((d) => [d._id, (d.recipe || []).reduce((s, r) => s + r.qty * (cost[r.ingredient] || 0), 0)]));
 }
 
-export const plateCostOf = (line, plateCost) => (plateCost[line.menuItem] || 0) * (line.portion ?? 1) * line.quantity; // Half plate = half the recipe
+// Half plate = half the recipe. A combo costs what the dishes inside it cost.
+export const plateCostOf = (line, plateCost) =>
+  line.quantity * [{ ...line, qty: 1 }, ...(line.parts || [])].reduce((sum, d) => sum + (plateCost[d.menuItem] || 0) * (d.portion ?? 1) * d.qty, 0);
 
 export const paidFor = (o) => o.totalAmount - (o.discount || 0); // what the customer really paid
 // How it was paid: [{ mode, amount }]. Parts of a mixed payment are for the whole bill, on its first order.

@@ -1,5 +1,7 @@
 // Customer phone parts of the TMC 2nd design ("Elements: customer phone"), with the design's
 // sizes. Drawn in the Ink and Chilli looks; Classic keeps the old parts.
+import { OldPrice } from '../OldPrice';
+import { lowest } from '../../utils/happyHour';
 import { DishNote } from '../customer/DishNote';
 import { useState } from 'react';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -102,7 +104,7 @@ export function DishCard({ item, quantity = 0, onAdd, onInc, onDec, onOpen, lead
   const hi = lang === 'hi';
   const sold = !item.isAvailable;
   const hasOptions = item.variants?.length > 0 || item.addons?.length > 0;
-  const price = item.variants?.length ? Math.min(...item.variants.map((v) => v.price)) : item.price;
+  const price = lowest(item);
   const name = (hi && item.nameHi) || item.name;
   const other = hi ? item.nameHi && item.name : item.nameHi;
   const desc = (hi && item.descriptionHi) || item.description;
@@ -122,6 +124,7 @@ export function DishCard({ item, quantity = 0, onAdd, onInc, onDec, onOpen, lead
         <div style={{ fontWeight: 600, color: D.ink, paddingTop: 1 }}>
           {formatCurrency(price)}
           {item.variants?.length ? <span style={{ fontWeight: 500, color: D.mut }}> onwards</span> : ''}
+          <OldPrice item={item} />
         </div>
         {item.stock != null && item.stock <= 5 && !sold && <div style={{ fontSize: 15, color: '#A3341F' }}>Only {item.stock} left</div>}
       </div>

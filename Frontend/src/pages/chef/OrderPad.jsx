@@ -7,6 +7,7 @@ import { useCart } from '../../hooks/useCart';
 import { useNarrow } from '../../hooks/useNarrow';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { remember, seen, sendOrder } from '../../utils/offlineOrders';
+import { useHappyMenu } from '../../hooks/useHappyMenu';
 import { Problem } from '../../components/Problem';
 import { DishNote } from '../../components/customer/DishNote';
 import { OptionPicker } from '../../components/customer/OptionPicker';
@@ -26,9 +27,11 @@ export function OrderPad() {
   const floor = inAdmin ? '/admin/floor' : '/chef/tables';
   const narrow = useNarrow();
   const stacked = useNarrow(inAdmin ? 1120 : 870); // no room for the order beside the dishes
-  const { lineList, totalQuantity, subtotal, addItem, incItem, decItem, setNote, clearCart } = useCart();
+  const { lineList, totalQuantity, subtotal, addItem, reprice, incItem, decItem, setNote, clearCart } = useCart();
   const [tables, setTables] = useState([]);
-  const [menu, setMenu] = useState(null);
+  const [loaded, setMenu] = useState(null);
+  const menu = useHappyMenu(loaded);
+  useEffect(() => { if (menu) reprice(menu); }, [menu]); // eslint-disable-line react-hooks/exhaustive-deps
   const [search, setSearch] = useState('');
   const [picking, setPicking] = useState(null);
   const [sending, setSending] = useState(false);
@@ -80,7 +83,7 @@ export function OrderPad() {
       const { refused } = await sendOrder(rid, {
         tableId,
         tableName: `Table ${table.tableNumber}${table.area ? `, ${table.area}` : ''}`,
-        items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons, note: l.note })),
+        items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons, note: l.note, price: l.price })),
         bill: lineList.map((l) => ({ name: l.label, price: l.price, quantity: l.quantity })), // to bill it before it is sent
         lines: lineList.map((l) => `${l.quantity}× ${l.label}${l.note?.trim() ? ` (${l.note.trim()})` : ''}`),
       });

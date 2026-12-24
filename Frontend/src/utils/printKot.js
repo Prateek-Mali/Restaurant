@@ -5,9 +5,10 @@
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 // station: print only that station's lines (e.g. 'Bar'); '' = Kitchen; undefined = all.
-export const stationOf = (it) => it.station || 'Kitchen';
+// A combo shows at every station that makes a dish in it.
+export const stationsOf = (it) => (it.parts?.length ? it.parts : [it]).map((x) => x.station || 'Kitchen');
 export function printKot(order, restaurantName = '', station) {
-  const lines = station ? order.items.filter((it) => stationOf(it) === station) : order.items;
+  const lines = station ? order.items.filter((it) => stationsOf(it).includes(station)) : order.items;
   if (!lines.length) return; // nothing for this station
   const time = new Date(order.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const items = lines.map((it) => `<tr><td class="q">${it.quantity} ×</td><td>${esc(it.name)}${it.note ? `<br><b>** ${esc(it.note)} **</b>` : ''}</td></tr>`).join('');

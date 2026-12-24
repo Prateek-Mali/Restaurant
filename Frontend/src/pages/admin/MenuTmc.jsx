@@ -19,7 +19,7 @@ export function DishPhoto({ url, width = 44, height = 48, radius = 9 }) {
 }
 
 // Menu items screen of the 2nd design. ManageMenu.jsx holds the data and the saving.
-export function MenuTmc({ items, loading, busy, onAdd, onCategories, onEdit, onToggle, onDelete }) {
+export function MenuTmc({ items, loading, busy, onAdd, onCategories, onHappy, onCombo, onEdit, onToggle, onDelete }) {
   const { taxonomy, failed, reload } = useMenuTaxonomy();
   const [section, setSection] = useState('');
   const [q, setQ] = useState('');
@@ -30,6 +30,8 @@ export function MenuTmc({ items, loading, busy, onAdd, onCategories, onEdit, onT
     <div style={page}>
       <PageHead title="Menu items" sub={loading ? 'Loading menu…' : `${items.length} dishes, ${items.filter((i) => i.isAvailable).length} available`}>
         <StaffButton kind="second" icon="menu" onClick={onCategories}>Categories</StaffButton>
+        <StaffButton kind="second" icon="time" onClick={onHappy}>Happy hour</StaffButton>
+        <StaffButton kind="second" icon="add" onClick={onCombo}>Add combo</StaffButton>
         <StaffButton icon="add" onClick={onAdd}>Add menu item</StaffButton>
       </PageHead>
 
@@ -51,6 +53,8 @@ export function MenuTmc({ items, loading, busy, onAdd, onCategories, onEdit, onT
                 <span style={col}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}><VegMarkNew isVeg={m.isVeg} />{m.name}</span>
                   {m.nameHi && <span style={small}>{m.nameHi}</span>}
+                  {m.comboText && <span style={small}>{m.comboText}</span>}
+                  {m.comboProblem && <span style={{ ...small, color: RED }}>Not on the menu: {m.comboProblem}</span>}
                 </span>
               </span>
             </td>

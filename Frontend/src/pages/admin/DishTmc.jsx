@@ -2,6 +2,7 @@ import { D, bare, VegMarkNew } from '../../components/tmc/Customer';
 import { IconButton, StaffButton, Switch } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { ErrorLine, Field, PageHead, Panel, RED, col, field, line, page, picked, plainInput, small } from '../../components/tmc/Admin';
+import { ComboPicker } from '../../components/admin/ComboPicker';
 import { useCategory } from '../../components/admin/MenuItemForm';
 import { PhotoPicker, isUploaded } from '../../components/admin/PhotoPicker';
 import { DishPhoto } from './MenuTmc';
@@ -21,7 +22,7 @@ function Rows({ rows, cols, name, onRows }) {
 }
 
 // Add or edit dish: a full page in the 2nd design. ManageMenu.jsx holds the form and the saving.
-export function DishTmc({ mode, form, ingredients, onChange, onCancel, onSave, onUploading, saving, error }) {
+export function DishTmc({ mode, id, menu, form, ingredients, onChange, onCancel, onSave, onUploading, saving, error }) {
   const cat = useCategory(form, onChange);
   const set = (k) => (e) => onChange({ ...form, [k]: e.target.value });
   const put = (k) => (v) => onChange({ ...form, [k]: v });
@@ -89,6 +90,10 @@ export function DishTmc({ mode, form, ingredients, onChange, onCancel, onSave, o
                 <datalist id="stations"><option value="Kitchen" /><option value="Bar" /><option value="Tandoor" /></datalist>
               </Field>
             </div>
+          </Panel>
+
+          <Panel title="Combo" icon="add">
+            <ComboPicker {...{ form, menu, id, onChange }} />
           </Panel>
 
           <Panel title="Recipe for 1 plate" icon="recipe" right={ingredients.length > 0 && <StaffButton kind="quiet" icon="add" onClick={() => put('recipe')([...recipe, { ingredient: '', qty: '' }])}>Add ingredient</StaffButton>}>

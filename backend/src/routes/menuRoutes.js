@@ -10,6 +10,8 @@ const {
   updateMenuItem,
   deleteMenuItem,
   toggleAvailability,
+  getHappyHour,
+  saveHappyHour,
 } = require('../controllers/menuController');
 const { protect, restrictTo, optionalAuth } = require('../middleware/authMiddleware');
 
@@ -21,6 +23,8 @@ router.get('/', getMenu);
 router.get('/public/:restaurantId', getPublicMenu);
 
 router.get('/all', protect, restrictTo('admin'), getAllMenuItems);
+router.get('/happy-hour', protect, restrictTo('admin'), getHappyHour);
+router.put('/happy-hour', protect, restrictTo('admin'), saveHappyHour);
 router.put('/categories', protect, restrictTo('admin'), saveCategory);
 router.delete('/categories/:section/:key', protect, restrictTo('admin'), deleteCategory);
 router.post('/', protect, restrictTo('admin'), createMenuItem);

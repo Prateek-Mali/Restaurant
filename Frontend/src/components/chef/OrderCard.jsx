@@ -1,4 +1,4 @@
-import { printKot, stationOf } from '../../utils/printKot';
+import { printKot, stationsOf } from '../../utils/printKot';
 import { useIsNew } from '../../hooks/useLook';
 import { StaffButton, TableBadge, Ticket } from '../tmc/Staff';
 import { useAuth } from '../../hooks/useAuth';
@@ -72,7 +72,7 @@ function OldOrderCard({ order, now, isNew, onAdvance, station }) {
 
       {order.offlineAt && <div style={{ color: '#FBBF24', fontSize: 14, fontWeight: 700, marginBottom: 8 }}>{takenOffline(order)}</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 16 }}>
-        {order.items.filter((it) => !station || stationOf(it) === station).map((it, idx) => (
+        {order.items.filter((it) => !station || stationsOf(it).includes(station)).map((it, idx) => (
           <div key={idx} style={{ fontSize: 14.5, color: 'var(--border-strong, #D1D5DB)' }}>
             {it.quantity}× {it.name}
             {it.note && <div style={{ color: '#FBBF24', fontWeight: 700, fontSize: 15 }}>{it.note}</div>}
@@ -109,7 +109,13 @@ function OldOrderCard({ order, now, isNew, onAdvance, station }) {
 }
 
 // "Paneer Tikka (Half) + Extra cheese" -> name "Paneer Tikka", note "Half, Extra cheese" (the ticket's brown line).
-const splitName = (full) => {
+const splitName = ({ name: full, parts }) => {
+  if (parts?.length) {
+    // A combo: what is inside goes on the brown line.
+    const inside = parts.map((p) => (p.qty > 1 ? `${p.qty} ${p.name}` : p.name)).join(' + ');
+    const [name, extras] = full.split(` (${inside})`);
+    if (extras !== undefined) return { name, note: inside + extras };
+  }
   const m = /^(.*?)(?: \(([^)]+)\))?(?: \+ (.+))?$/.exec(full) || [];
   return { name: m[1] || full, note: [m[2], m[3]].filter(Boolean).join(', ') };
 };
@@ -127,7 +133,7 @@ function NewOrderCard({ order, now, isNew, onAdvance, station }) {
       late={min > 10}
       where={[order.token ? 'Takeaway' : 'Dine in', order.table?.area, takenOffline(order)].filter(Boolean).join(', ')}
       onReprint={() => printKot(order, user?.restaurant?.name, station)}
-      lines={order.items.filter((it) => !station || stationOf(it) === station).map((it) => ({ qty: it.quantity, ...splitName(it.name), ask: it.note }))}
+      lines={order.items.filter((it) => !station || stationsOf(it).includes(station)).map((it) => ({ qty: it.quantity, ...splitName(it), ask: it.note }))}
       action={action && <StaffButton kind="kitchen" icon={order.status === 'placed' ? 'kitchen' : order.status === 'preparing' ? 'food-ready' : 'eating'} onClick={() => onAdvance(order._id, action.next)}>{action.label}</StaffButton>}
     />
   );

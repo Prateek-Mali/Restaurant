@@ -7,6 +7,7 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
 import { D, MainButton, Progress, SecondButton, WaitPicture } from '../../components/tmc/Customer';
 import { Problem } from '../../components/Problem';
+import { lowest, withHappy } from '../../utils/happyHour';
 import menuService from '../../services/menuService';
 
 const STAGE_INDEX = { placed: 0, preparing: 1, ready: 2, served: 3, paid: 3 };
@@ -25,7 +26,7 @@ export function OrderStatus() {
   const [menu, setMenu] = useState([]); // TMC look: dish photos and the sweets row
   const isNew = useIsNew();
   useEffect(() => {
-    if (isNew) menuService.getMenu(tableId).then(setMenu).catch(() => {});
+    if (isNew) menuService.getMenu(tableId).then((m) => setMenu(withHappy(m))).catch(() => {});
   }, [isNew, tableId]);
 
   // Shares one source of truth with the menu's ActiveOrderBanner. Previously this
@@ -114,7 +115,7 @@ export function OrderStatus() {
                       {d.imageUrl && <img src={d.imageUrl} alt="" style={{ width: 124, height: 104, objectFit: 'cover', display: 'block' }} />}
                     </span>
                     <span style={{ display: 'block', fontWeight: 600, paddingTop: 7 }}>{d.name}</span>
-                    {formatCurrency(d.variants?.length ? Math.min(...d.variants.map((v) => v.price)) : d.price)}
+                    {formatCurrency(lowest(d))}
                   </button>
                 ))}
               </div>

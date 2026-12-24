@@ -34,6 +34,8 @@ const restaurantSchema = new mongoose.Schema(
     closeAt: { type: String, default: null, match: [/^([01]\d|2[0-3]):[0-5]\d$/, 'Closing time looks wrong'] },
     // Open past midnight: until this hour (India time) sales still count on the day before. See utils/businessDay.js.
     dayEndsAt: { type: Number, default: 0, min: 0, max: 6 },
+    // Lower prices at set times (utils/happyHour.js). days: 0 = Sunday. groups: 'section/group', empty = the whole menu.
+    happyHour: { on: Boolean, percent: Number, from: String, to: String, days: [Number], groups: [String] },
     // Printed on the customer's bill. GSTIN set = bill shows the GST breakup.
     address: { type: String, trim: true, default: null },
     gstin: { type: String, trim: true, uppercase: true, default: null, match: [/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'GSTIN looks wrong (15 characters, e.g. 08ABCDE1234F1Z5)'] },

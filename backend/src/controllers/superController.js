@@ -314,7 +314,10 @@ async function sendEarnings(req, res, ids) {
     Order.aggregate([
       { $match: sold({ $gte: start, $lt: end }) },
       { $unwind: '$items' },
-      { $group: { _id: { r: '$restaurant', m: '$items.menuItem' }, plates: { $sum: { $multiply: ['$items.quantity', { $ifNull: ['$items.portion', 1] }] } } } },
+      // Each line's own dish, and the dishes inside it when it is a combo.
+      { $project: { restaurant: 1, n: '$items.quantity', used: { $concatArrays: [[{ menuItem: '$items.menuItem', portion: '$items.portion', qty: 1 }], { $ifNull: ['$items.parts', []] }] } } },
+      { $unwind: '$used' },
+      { $group: { _id: { r: '$restaurant', m: '$used.menuItem' }, plates: { $sum: { $multiply: ['$n', '$used.qty', { $ifNull: ['$used.portion', 1] }] } } } },
     ]),
     Ingredient.find(mine).select('restaurant stock cost'),
     StockLog.aggregate([

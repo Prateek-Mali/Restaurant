@@ -1,6 +1,7 @@
 const Order = require('../models/Order');
 const MenuItem = require('../models/MenuItem');
 const Ingredient = require('../models/Ingredient');
+const { dishesIn } = require('./combo');
 
 // Takes each order's ingredients out of stock once, when cooking starts (or when it's
 // settled without ever going through the kitchen). The stockUsed flag is set atomically,
@@ -10,13 +11,14 @@ async function useIngredients(orderIds) {
     const order = await Order.findOneAndUpdate({ _id: id, stockUsed: { $ne: true } }, { stockUsed: true });
     if (!order) continue;
 
-    const dishes = await MenuItem.find({ _id: { $in: order.items.map((i) => i.menuItem) } }).select('recipe');
+    const used = order.items.flatMap(dishesIn);
+    const dishes = await MenuItem.find({ _id: { $in: used.map((i) => i.menuItem) } }).select('recipe');
     const recipes = new Map(dishes.map((d) => [String(d._id), d.recipe || []]));
     const need = new Map();
-    for (const item of order.items) {
+    for (const item of used) {
       for (const r of recipes.get(String(item.menuItem)) || []) {
         const key = String(r.ingredient);
-        need.set(key, (need.get(key) || 0) + r.qty * item.quantity * (item.portion ?? 1));
+        need.set(key, (need.get(key) || 0) + r.qty * item.quantity * item.portion);
       }
     }
     if (!need.size) continue;

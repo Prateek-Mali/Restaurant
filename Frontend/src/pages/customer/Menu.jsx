@@ -18,13 +18,15 @@ import { getBestLocation } from '../../utils/location';
 import { useIsNew } from '../../hooks/useLook';
 import { MenuList, MenuLoading } from '../../components/tmc/MenuList';
 import { D, bare, CallWaiterButton, BrowseButton, BrowseRow, Sheet, WaiterChoices, VegMarkNew } from '../../components/tmc/Customer';
+import { useHappyMenu } from '../../hooks/useHappyMenu';
+import { HappyBanner } from '../../components/customer/HappyBanner';
 import { Problem } from '../../components/Problem';
 import { apiMessage, wrongLink } from '../../utils/apiMessage';
 
 export function Menu() {
   const { tableId } = useParams();
   const navigate = useNavigate();
-  const { lineList, totalQuantity, subtotal, addItem, incItem, decItem, clearCart } = useCart();
+  const { lineList, totalQuantity, subtotal, addItem, reprice, incItem, decItem, clearCart } = useCart();
   const { hasActiveOrder, latestStatus, total } = useActiveOrder(tableId);
   const { taxonomy, loading: taxonomyLoading, failed: taxonomyFailed, reload: reloadTaxonomy } = useMenuTaxonomy(tableId);
   const { user } = useAuth();
@@ -34,7 +36,9 @@ export function Menu() {
   const goTo = useRef(null); // New look: scrolls the menu to a group
 
   const [table, setTable] = useState(null);
-  const [items, setItems] = useState([]);
+  const [loaded, setItems] = useState([]);
+  const items = useHappyMenu(loaded);
+  useEffect(() => reprice(items), [items]); // eslint-disable-line react-hooks/exhaustive-deps
   const [selection, setSelection] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -216,6 +220,8 @@ export function Menu() {
           Ordering from the phone is turned off right now. You can still see the menu, but you can't order. Please ask a waiter to take your order.
         </div>
       )}
+
+      <HappyBanner items={items} />
 
       {!isNew && !q && <CategoryTabs taxonomy={taxonomy} section={selection.section} group={selection.group} subgroup={selection.subgroup} onChange={setSelection} />}
 

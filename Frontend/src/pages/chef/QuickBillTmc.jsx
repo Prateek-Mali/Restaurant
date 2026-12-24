@@ -1,3 +1,4 @@
+import { OldPrice } from '../../components/OldPrice';
 import { Guests } from '../../components/chef/Guests';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -35,7 +36,7 @@ export function DishGrid({ dishes, inBill, onDish }) {
               <Photo url={m.imageUrl} w={86} h={92} r={14} />
               {n && <span aria-label={`${n} in the bill`} style={{ position: 'absolute', right: 10, top: 10, minWidth: 30, height: 30, padding: '0 6px', boxSizing: 'border-box', borderRadius: 15, display: 'grid', placeItems: 'center', background: D.ink, color: '#FFFFFF', fontWeight: 700, fontSize: 16 }}>{n}</span>}
               <span style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minHeight: 44, fontWeight: 600, lineHeight: 1.2, textAlign: 'left' }}><VegMarkNew isVeg={m.isVeg} />{m.name}</span>
-              <span style={{ fontWeight: 700 }}>{m.variants?.length ? `${formatCurrency(Math.min(...m.variants.map((v) => v.price)))} onwards` : formatCurrency(m.price)}</span>
+              <span style={{ fontWeight: 700 }}>{m.variants?.length ? `${formatCurrency(Math.min(...m.variants.map((v) => v.price)))} onwards` : formatCurrency(m.price)}<OldPrice item={m} /></span>
             </button>
           );
         })}

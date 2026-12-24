@@ -1,3 +1,5 @@
+import { OldPrice } from '../OldPrice';
+import { lowest } from '../../utils/happyHour';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
 import { DishCard, VegMarkNew } from '../tmc/Customer';
@@ -25,7 +27,7 @@ function OldMenuItemCard({ item, quantity, onAdd, onInc, onDec, lang }) {
   const hi = lang === 'hi';
   const available = item.isAvailable;
   const hasOptions = item.variants?.length > 0 || item.addons?.length > 0;
-  const price = item.variants?.length ? Math.min(...item.variants.map((v) => v.price)) : item.price;
+  const price = lowest(item);
   const subtitle = hi ? item.nameHi && item.name : item.nameHi;
 
   return (
@@ -54,6 +56,7 @@ function OldMenuItemCard({ item, quantity, onAdd, onInc, onDec, lang }) {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 'auto', paddingTop: 10 }}>
           <div style={{ minWidth: 0 }}>
             <span style={{ fontWeight: 700, fontSize: 18, color: 'var(--text, #1F1A17)' }}>{formatCurrency(price)}</span>
+            <OldPrice item={item} />
             {hasOptions && <span style={{ fontSize: 12, color: 'var(--muted, #6B6259)', marginLeft: 6 }}>{item.variants?.length ? 'onwards' : 'customisable'}</span>}
             {item.stock != null && item.stock <= 5 && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--accent-dark, #B91C1C)' }}>Only {item.stock} left</div>}
           </div>

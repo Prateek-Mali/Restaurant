@@ -7,6 +7,9 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { PAY_MODES } from '../../utils/payment';
 import { UdhaarPicker } from '../../components/chef/UdhaarPicker';
 import { Guests, guestCount } from '../../components/chef/Guests';
+import { useHappyMenu } from '../../hooks/useHappyMenu';
+import { OldPrice } from '../../components/OldPrice';
+import { dishName } from '../../utils/happyHour';
 import { Problem } from '../../components/Problem';
 import { BillPrint } from '../../components/BillPrint';
 import { SendBill } from '../../components/SendBill';
@@ -127,17 +130,18 @@ export function QuickBill() {
 
   // Shown while no menu is saved on this device yet.
   const menuNote = !online ? 'Open this screen once with internet, so the menu is saved on this device.' : noMenu ? <Problem onRetry={refreshMenu} style={{ margin: 0 }}>Could not load the menu.</Problem> : 'Loading the menu…';
+  const menu = useHappyMenu(cache?.menu);
   const table = cache?.tables.find((t) => t._id === cache.tableId);
 
   function addLine(item, choice = {}) {
     const variant = item.variants?.length ? item.variants.find((v) => v.name === choice.variant) : null;
     const addons = (item.addons || []).filter((a) => (choice.addons || []).includes(a.name));
     const price = (variant ? variant.price : item.price) + addons.reduce((s, a) => s + a.price, 0);
-    const name = item.name + (variant ? ` (${variant.name})` : '') + (addons.length ? ` + ${addons.map((a) => a.name).join(', ')}` : '');
+    const name = dishName(item) + (variant ? ` (${variant.name})` : '') + (addons.length ? ` + ${addons.map((a) => a.name).join(', ')}` : '');
     const key = [item._id, variant?.name, ...addons.map((a) => a.name)].join('|');
     setLines((ls) =>
       ls.some((l) => l.key === key)
-        ? ls.map((l) => (l.key === key ? { ...l, quantity: l.quantity + 1 } : l))
+        ? ls.map((l) => (l.key === key ? { ...l, price, quantity: l.quantity + 1 } : l))
         : [...ls, { key, menuItem: item._id, variant: variant?.name, addons: addons.map((a) => a.name), name, price, quantity: 1 }]
     );
   }
@@ -189,7 +193,7 @@ export function QuickBill() {
   const waiting = queue.filter((b) => !b.error);
   const failed = queue.filter((b) => b.error);
   const q = search.trim().toLowerCase();
-  const dishes = (cache?.menu || []).filter((m) => !q || m.name.toLowerCase().includes(q) || (m.nameHi || '').includes(q));
+  const dishes = (menu || []).filter((m) => !q || m.name.toLowerCase().includes(q) || (m.nameHi || '').includes(q));
   function pickTable(tableId) {
     const next = { ...cache, tableId };
     setCache(next);
@@ -304,6 +308,7 @@ export function QuickBill() {
                   <div style={{ fontSize: 'var(--fs-13-5, 13.5px)', fontWeight: 700 }}>{m.name}</div>
                   <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: 'var(--muted, #6B7280)' }}>
                     {m.variants?.length ? m.variants.map((v) => `${v.name} ${formatCurrency(v.price)}`).join(' · ') : formatCurrency(m.price)}
+                    <OldPrice item={m} />
                   </div>
                 </div>
               ))}
