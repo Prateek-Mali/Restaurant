@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const Restaurant = require('../models/Restaurant');
+const Settings = require('../models/Settings');
 const { resolveTableContext } = require('../utils/tenant');
 const { logAction } = require('../utils/activity');
 const { visitorIp } = require('../utils/visitorIp');
@@ -8,7 +9,7 @@ const { fail } = require('../utils/fail');
 
 // Customer's mobile number checked with a one-time code (OTP) before the first order.
 // FAST2SMS_KEY set: a real SMS goes out (paid, per message).
-// OTP_TEST_PHONE + OTP_TEST_CODE set: that one number gets that fixed code and no SMS. For demos.
+// Test number + test code saved by the super admin (Plans & settings): that one number gets that fixed code and no SMS. For demos.
 // Neither set: the check cannot be turned on, and is skipped if it was on.
 const LIFE = 5 * 60 * 1000;
 const WAIT = 30 * 1000; // between two codes to one number
@@ -19,8 +20,12 @@ const TRIES = 5; // wrong tries per code
 
 const tenDigits = (v) => (typeof v === 'string' ? v.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '') : '');
 const isMobile = (p) => /^[6-9]\d{9}$/.test(p);
-const testPhone = () => (/^\d{6}$/.test(process.env.OTP_TEST_CODE || '') && isMobile(tenDigits(process.env.OTP_TEST_PHONE)) ? tenDigits(process.env.OTP_TEST_PHONE) : null);
-const otpMode = () => (process.env.FAST2SMS_KEY ? 'live' : testPhone() ? 'test' : 'off');
+// { phone, code } or null when the super admin has not filled in both.
+async function testLogin() {
+  const { otpTestPhone: phone, otpTestCode: code } = await Settings.load();
+  return phone && code ? { phone, code } : null;
+}
+const otpMode = async () => (process.env.FAST2SMS_KEY ? 'live' : (await testLogin()) ? 'test' : 'off');
 
 // ponytail: kept in memory like the other limits, so a restart asks for a new code; move to the database with several servers.
 const codes = new Map(); // '<restaurant>:<phone>' → { code, until, wrong }
@@ -46,8 +51,9 @@ async function sendOtp(req, res) {
   if (!isMobile(phone)) return fail(res, 400, 'Enter a 10-digit mobile number');
   if (!restaurant.askOtp) return fail(res, 400, 'This restaurant does not ask for a mobile number');
 
-  const test = phone === testPhone();
-  if (!test && otpMode() !== 'live') return res.status(503).json({ success: false, code: 'SMS_OFF', message: 'Test mode: SMS is not connected yet, so only the test number works.' });
+  const demo = await testLogin();
+  const test = phone === demo?.phone;
+  if (!test && !process.env.FAST2SMS_KEY) return res.status(503).json({ success: false, code: 'SMS_OFF', message: 'Test mode: SMS is not connected yet, so only the test number works.' });
 
   const [mine, visitor] = [`p:${phone}`, `ip:${visitorIp(req)}`];
   const last = recent(mine);
@@ -58,7 +64,7 @@ async function sendOtp(req, res) {
   if (codes.size > 10000) codes.clear();
   [mine, visitor].forEach((k) => sends.set(k, [...recent(k), Date.now()]));
 
-  const code = test ? process.env.OTP_TEST_CODE : String(crypto.randomInt(1e6)).padStart(6, '0');
+  const code = test ? demo.code : String(crypto.randomInt(1e6)).padStart(6, '0');
   if (!test) {
     try {
       await sendSms(phone, code);
@@ -94,7 +100,7 @@ async function checkOtp(req, res) {
 }
 
 // Must a customer of this restaurant show a checked number?
-const needsPhone = (restaurant) => Boolean(restaurant.askOtp) && otpMode() !== 'off';
+const needsPhone = async (restaurant) => Boolean(restaurant.askOtp) && (await otpMode()) !== 'off';
 
 // The checked number in a phone's proof, or null (missing, changed, too old, or from another restaurant).
 function provenPhone(restaurant, token) {
@@ -109,14 +115,15 @@ function provenPhone(restaurant, token) {
 // GET / PATCH /api/tables/phone-check { on } — admin
 async function getPhoneCheck(req, res) {
   const r = await Restaurant.findById(req.restaurantId).select('askOtp');
-  res.json({ success: true, on: Boolean(r.askOtp), mode: otpMode() });
+  res.json({ success: true, on: Boolean(r.askOtp), mode: await otpMode() });
 }
 async function setPhoneCheck(req, res) {
   const on = Boolean(req.body?.on);
-  if (on && otpMode() === 'off') return fail(res, 400, 'Connect an SMS company first. Without it, customers could not get their code.');
+  const mode = await otpMode();
+  if (on && mode === 'off') return fail(res, 400, 'Connect an SMS company first. Without it, customers could not get their code.');
   await Restaurant.updateOne({ _id: req.restaurantId }, { askOtp: on });
   await logAction(req, 'qr.phone', `Mobile number check (OTP) turned ${on ? 'ON' : 'OFF'}`);
-  res.json({ success: true, on, mode: otpMode() });
+  res.json({ success: true, on, mode });
 }
 
 module.exports = { sendOtp, checkOtp, needsPhone, provenPhone, getPhoneCheck, setPhoneCheck };

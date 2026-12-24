@@ -186,7 +186,7 @@ async function getSettings(req, res) {
 }
 async function saveSettings(req, res) {
   const settings = await Settings.load();
-  for (const f of ['supportPhone', 'supportEmail', 'trialDays', 'remindDays', 'plans']) if (req.body?.[f] !== undefined) settings[f] = req.body[f];
+  for (const f of ['supportPhone', 'supportEmail', 'trialDays', 'remindDays', 'plans', 'otpTestPhone', 'otpTestCode']) if (req.body?.[f] !== undefined) settings[f] = req.body[f];
   await settings.save();
   res.json({ success: true, settings });
 }
