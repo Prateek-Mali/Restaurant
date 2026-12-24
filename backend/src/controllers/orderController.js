@@ -6,7 +6,6 @@ const { getIO, kitchenRoom } = require('../config/socket');
 const { resolveTableContext, locationProblem, metresBetween } = require('../utils/tenant');
 const mongoose = require('mongoose');
 const Bill = require('../models/Bill');
-const { udhaarOf } = require('../utils/udhaar');
 const { PAY_MODES, readPayment, paidByText, saveBill, madeAtOf } = require('../utils/bills');
 const { useIngredients } = require('../utils/inventory');
 const { logAction } = require('../utils/activity');
@@ -436,15 +435,13 @@ async function checkoutTable(req, res) {
   const how = readPayment(req.body || {}, totalAmount - discount, !!paperNo);
   if (typeof how === 'string') return fail(res, 400, how);
   const { payMode, payments } = how;
-  const udhaar = await udhaarOf(req.restaurantId, how, totalAmount - discount, req.body.udhaarCustomer);
-  if (typeof udhaar === 'string') return fail(res, 400, udhaar);
 
   const orderIds = orders.map((o) => o._id);
   await useIngredients(wholeIds); // orders settled straight from "placed" were still cooked
   const paidAt = madeAtOf(madeAt);
   let bill;
   try {
-    bill = await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, payments, udhaar, paidAt, guests: req.body.guests, clientId: billId, offlineNo: paperNo, printedTotal }, async (session, billNo) => {
+    bill = await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, payments, paidAt, guests: req.body.guests, clientId: billId, offlineNo: paperNo, printedTotal }, async (session, billNo) => {
       const paid = { status: 'paid', paidAt, billNo, payMode, settledBy: req.user._id, settledByName: req.user.name, billClientId: billId, ...(paperNo ? { offlineNo: paperNo } : {}) };
       const still = { table: table._id, status: { $in: UNPAID_STATUSES } };
       for (const { order, part, left } of splits) {
@@ -474,7 +471,7 @@ async function checkoutTable(req, res) {
     await table.save();
   }
 
-  await logAction(req, 'bill.paid', `Bill ${billNo}${paperNo ? ` (${paperNo})` : ''}, Table ${table.tableNumber}: ₹${totalAmount - discount} by ${paidByText(how)}${udhaar ? ` (${udhaar.name})` : ''}${splits.length ? ' for some dishes' : ''}${discount ? ` (discount ₹${discount} on ₹${totalAmount})` : ''}${paperSaid(printedTotal, totalAmount - discount)}`);
+  await logAction(req, 'bill.paid', `Bill ${billNo}${paperNo ? ` (${paperNo})` : ''}, Table ${table.tableNumber}: ₹${totalAmount - discount} by ${paidByText(how)}${splits.length ? ' for some dishes' : ''}${discount ? ` (discount ₹${discount} on ₹${totalAmount})` : ''}${paperSaid(printedTotal, totalAmount - discount)}`);
 
   tell(req.restaurantId, table.tableId, PAYMENT_UPDATED, { table, totalAmount, orderIds });
 
@@ -568,12 +565,9 @@ async function uploadOfflineBills(req, res) {
     const offlineNo = typeof b.offlineNo === 'string' ? b.offlineNo.slice(0, 30) : null;
     const payMode = PAY_MODES.includes(b.payMode) ? b.payMode : 'cash'; // bills saved before this field existed were cash
 
-    const udhaar = await udhaarOf(req.restaurantId, { payMode }, total - discount, b.udhaarCustomer);
-    if (typeof udhaar === 'string') { fail(udhaar); continue; }
-
     let order;
     try {
-      await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, udhaar, paidAt: createdAt, guests: b.guests, clientId, offlineNo, printedTotal: b.printedTotal }, async (session, billNo) => {
+      await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, paidAt: createdAt, guests: b.guests, clientId, offlineNo, printedTotal: b.printedTotal }, async (session, billNo) => {
         [order] = await Order.create([{ restaurant: req.restaurantId, table: table._id, items: lines, status: 'paid', paidAt: createdAt, billNo, discount, clientId, offlineNo, createdAt, payMode, settledBy: req.user._id, settledByName: req.user.name, takenBy: req.user._id, takenByName: req.user.name }], { session });
         return [order];
       });
@@ -589,7 +583,7 @@ async function uploadOfflineBills(req, res) {
     const sold = countDishes(lines);
     for (const [id, qty] of sold) await MenuItem.updateOne({ _id: id, stock: { $ne: null } }, { $inc: { stock: -qty } });
     await MenuItem.updateMany({ _id: { $in: [...sold.keys()] }, stock: { $lte: 0 } }, { stock: 0, isAvailable: false });
-    await logAction(req, 'bill.quick', `Quick bill ${order.billNo}${offlineNo ? ` (${offlineNo})` : ''}, Table ${table.tableNumber}: ₹${total - discount} by ${payMode.toUpperCase()}${udhaar ? ` (${udhaar.name})` : ''}${discount ? ` (discount ₹${discount})` : ''}${changed ? `, saved as printed because ${changed}` : ''}${paperSaid(b.printedTotal, total - discount)}`);
+    await logAction(req, 'bill.quick', `Quick bill ${order.billNo}${offlineNo ? ` (${offlineNo})` : ''}, Table ${table.tableNumber}: ₹${total - discount} by ${payMode.toUpperCase()}${discount ? ` (discount ₹${discount})` : ''}${changed ? `, saved as printed because ${changed}` : ''}${paperSaid(b.printedTotal, total - discount)}`);
     results.push({ clientId, billNo: order.billNo });
   }
   if (results.some((r) => r.billNo)) getIO().to(kitchenRoom(req.restaurantId)).emit(PAYMENT_UPDATED, { offline: true });

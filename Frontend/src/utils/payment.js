@@ -22,13 +22,8 @@ export const upiLink = ({ upiId, name, amount, tableNumber }) =>
   `upi://pay?pa=${upiId}&pn=${encodeURIComponent(name || 'Restaurant')}&am=${amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Table ${tableNumber} bill`)}`;
 
 // The ways to pay that staff can pick. The server has the same list: PAY_MODES in backend/src/utils/bills.js.
-export const PAID_MODES = [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']]; // money in hand now
-export const PAY_MODES = [...PAID_MODES, ['udhaar', 'Udhaar']]; // Udhaar: pays later, needs a customer (UdhaarPicker)
-
-// How much of a bill is paid later.
-export const udhaarPart = ({ payMode, payments }, payable) => (payments ? payments.filter((p) => p.mode === 'udhaar').reduce((sum, p) => sum + p.amount, 0) : payMode === 'udhaar' ? payable : 0);
+export const PAY_MODES = [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']];
 
 const NAMES = { ...Object.fromEntries(PAY_MODES), online: 'Online' }; // online: only on old orders
 // How a bill was paid, as text: "UPI", or "Cash ₹50 + UPI ₹50" when paid in parts.
-export const paidLabel = ({ payMode }) => (payMode === 'udhaar' ? 'To pay later' : 'Paid by');
 export const paidByText = ({ payMode, payments }) => (payments?.length ? payments.map((p) => `${NAMES[p.mode]} ${formatCurrency(p.amount)}`).join(' + ') : payMode === 'mixed' ? 'In parts' : NAMES[payMode] || payMode || '');

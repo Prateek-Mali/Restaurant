@@ -46,7 +46,7 @@ const orderSchema = new mongoose.Schema(
     // is saved once, and the number printed on the paper bill while offline.
     clientId: { type: String, default: undefined },
     // How the bill was paid and who marked it paid (for cash vs UPI per cashier).
-    payMode: { type: String, enum: ['cash', 'upi', 'card', 'online', 'mixed', 'udhaar'], default: undefined },
+    payMode: { type: String, enum: ['cash', 'upi', 'card', 'online', 'mixed'], default: undefined },
     // 'mixed' only: how much was paid each way. Like the discount, for the whole bill and on its first order only.
     payments: { type: [{ _id: false, mode: String, amount: Number }], default: undefined },
     settledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: undefined },

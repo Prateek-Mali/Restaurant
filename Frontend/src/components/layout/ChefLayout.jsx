@@ -10,7 +10,6 @@ const TABS = [
   { to: '/chef', label: 'Kitchen Display', short: 'Kitchen', icon: 'kitchen', end: true, roles: ['admin', 'chef', 'waiter'] },
   { to: '/chef/payments', label: 'Payments', short: 'Payments', icon: 'payments', end: false, roles: ['admin', 'chef', 'cashier'] },
   { to: '/chef/quick-bill', label: 'Quick bill', short: 'Quick bill', icon: 'quick-bill', end: false, roles: ['admin', 'chef', 'cashier'] },
-  { to: '/chef/udhaar', label: 'Udhaar', short: 'Udhaar', icon: 'udhaar', end: false, roles: ['admin', 'cashier'] },
   { to: '/chef/tables', label: 'Take order', short: 'Tables', icon: 'take-order', end: false, roles: ['admin', 'waiter', 'cashier'] },
   { to: '/chef/bookings', label: 'Bookings', short: 'Bookings', icon: 'booking', end: false, roles: ['admin', 'waiter', 'cashier'] },
   { to: '/tokens', label: 'Token screen', short: 'Tokens', icon: 'token-screen', end: false, roles: ['admin', 'chef', 'cashier'] },

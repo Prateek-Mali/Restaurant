@@ -7,7 +7,6 @@ import { ActivityTmc } from './ActivityTmc';
 // Staff action log: who cancelled, gave a discount, changed a price or stock, and when.
 const KINDS = {
   bill: 'Bills & payments',
-  udhaar: 'Udhaar',
   order: 'Cancelled orders',
   blocked: 'Blocked customer orders',
   menu: 'Menu & prices',

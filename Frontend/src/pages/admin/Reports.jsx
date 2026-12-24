@@ -29,7 +29,7 @@ export const PRESETS = [
   ['This month', () => { const d = businessNow(); return [day(new Date(d.getFullYear(), d.getMonth(), 1)), daysAgo(0)]; }],
   ['Last month', () => { const d = businessNow(); return [day(new Date(d.getFullYear(), d.getMonth() - 1, 1)), day(new Date(d.getFullYear(), d.getMonth(), 0))]; }],
 ];
-const MODES = ['cash', 'upi', 'card', 'online', 'udhaar'];
+const MODES = ['cash', 'upi', 'card', 'online'];
 const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, padding: 20 };
 const title = { fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 600, fontSize: 'var(--fs-15, 15px)', color: 'var(--text, #1F2937)', marginBottom: 12 };
 const row = { display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--soft, #F3F4F6)', fontSize: 'var(--fs-13-5, 13.5px)', color: 'var(--text, #1F2937)' };
@@ -81,7 +81,7 @@ export function summarize(list, plateCost = {}) {
     const d = dayOfSale(o);
     const amount = paidFor(o);
     const k = `${d}|${o.settledByName || (o.payMode === 'online' ? 'Online payment' : 'Not recorded')}`;
-    const pay = (byPay[k] ||= { cash: 0, upi: 0, card: 0, online: 0, udhaar: 0, other: 0, total: 0 });
+    const pay = (byPay[k] ||= { cash: 0, upi: 0, card: 0, online: 0, other: 0, total: 0 });
     partsOf(o).forEach((p) => (pay[MODES.includes(p.mode) ? p.mode : 'other'] += p.amount));
     pay.total += amount;
     const bill = o.billNo || o._id;
@@ -171,8 +171,8 @@ export async function downloadExcel(list, from, to, expenses, unpaid) {
     ['SGST 2.5%', money(filing.halfTax)],
     ['Total GST', money(filing.halfTax * 2)],
     [],
-    ['PAYMENTS BY CASHIER', 'Cashier', 'Cash', 'UPI', 'Card', 'Online', 'Udhaar', 'Total'],
-    ...pays.map(([k, v]) => [...k.split('|'), money(v.cash), money(v.upi), money(v.card), money(v.online), money(v.udhaar), money(v.total)]),
+    ['PAYMENTS BY CASHIER', 'Cashier', 'Cash', 'UPI', 'Card', 'Online', 'Total'],
+    ...pays.map(([k, v]) => [...k.split('|'), money(v.cash), money(v.upi), money(v.card), money(v.online), money(v.total)]),
     [],
     ['TABLE-WISE', 'Orders', 'Amount'],
     ...tables.map(([t, v]) => [`Table ${t}`, v.orders, money(v.amount)]),
@@ -378,7 +378,7 @@ function OldReports() {
                     </span>
                     <b>{formatCurrency(v.total)}</b>
                     <div style={{ width: '100%', fontSize: 'var(--fs-12, 12px)', color: 'var(--muted, #6B7280)' }}>
-                      {[['Cash', v.cash], ['UPI', v.upi], ['Card', v.card], ['Online', v.online], ['Udhaar', v.udhaar], ['Not recorded', v.other]]
+                      {[['Cash', v.cash], ['UPI', v.upi], ['Card', v.card], ['Online', v.online], ['Not recorded', v.other]]
                         .filter(([, n]) => n)
                         .map(([l, n]) => `${l} ${formatCurrency(n)}`)
                         .join(' · ')}

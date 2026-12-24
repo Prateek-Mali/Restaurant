@@ -10,12 +10,11 @@ const ACTION = {
   'table.add': 'Table added', 'table.move': 'Table moved', 'table.area': 'Area changed', 'table.newqr': 'New QR made', 'table.seats': 'Table type changed', 'table.plan': 'Floor plan changed', 'table.delete': 'Table deleted',
   'qr.ordering': 'QR ordering', 'qr.location': 'Location check', 'booking.online': 'Online booking', 'booking.add': 'Booking added', 'booking.edit': 'Booking changed',
   'message.new': 'Customer message', login: 'Signed in', account: 'Login changed', 'staff.add': 'Staff added', 'staff.switch': 'Staff login', 'staff.remove': 'Staff removed', 'stock.received': 'Stock received', theme: 'Colours changed',
-  'udhaar.add': 'Udhaar customer added', 'udhaar.change': 'Udhaar customer changed', 'udhaar.remove': 'Udhaar customer removed', 'udhaar.paid': 'Udhaar paid back', 'udhaar.delete': 'Udhaar payment deleted',
 };
-const KIND = { bill: ['payments', GREEN], udhaar: ['udhaar', AMBER], order: ['close', RED], blocked: ['location', RED], menu: ['menu', AMBER], stock: ['stock', AMBER], expense: ['money', AMBER], day: ['time', GREEN], table: ['table', D.ink], qr: ['qr-code', BLUE], booking: ['booking', PURPLE], message: ['email', BLUE], login: ['login', D.mut], staff: ['person', D.ink], account: ['password', D.ink], theme: ['colours', D.ink] };
+const KIND = { bill: ['payments', GREEN], order: ['close', RED], blocked: ['location', RED], menu: ['menu', AMBER], stock: ['stock', AMBER], expense: ['money', AMBER], day: ['time', GREEN], table: ['table', D.ink], qr: ['qr-code', BLUE], booking: ['booking', PURPLE], message: ['email', BLUE], login: ['login', D.mut], staff: ['person', D.ink], account: ['password', D.ink], theme: ['colours', D.ink] };
 
 const rupees = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
-const PAID_BY = { CASH: 'Cash', UPI: 'UPI', CARD: 'Card', UDHAAR: 'Udhaar' };
+const PAID_BY = { CASH: 'Cash', UPI: 'UPI', CARD: 'Card' };
 
 // The saved line turned into a title with the main fact, and a line below it.
 // A line that does not match (older wording) keeps the plain name and its full text.

@@ -26,7 +26,7 @@ const ALL_COLUMNS = [
   ['Bills', (d) => d.bills],
   ['Guests', (d) => d.guests || (d.bills ? 'Not recorded' : 0)],
   ['Bill numbers', (d) => (d.first ? (d.first === d.last ? no(d.first) : `${no(d.first)} to ${no(d.last)}`) : '')],
-  ...[['Sales', 'sales'], ['Discount', 'discount'], ['GST', 'gst'], ['Cash', 'cash'], ['UPI', 'upi'], ['Card', 'card'], ['Udhaar', 'udhaar'], [OTHER, 'other']].map(([name, k]) => [name, (d) => formatCurrency(d[k])]),
+  ...[['Sales', 'sales'], ['Discount', 'discount'], ['GST', 'gst'], ['Cash', 'cash'], ['UPI', 'upi'], ['Card', 'card'], [OTHER, 'other']].map(([name, k]) => [name, (d) => formatCurrency(d[k])]),
   ['Cancelled bills', (d) => d.cancelled],
   ['Expenses', (d) => formatCurrency(d.expenses)],
   ['Cash check', (d) => (d.total ? '' : cash(d.cashGap))],
@@ -60,8 +60,8 @@ export function DayBook({ input }) {
   const download = (rows) => run(async () => saveFile(await billService.csv(from, to, rows), `${rows}-${from}-to-${to}.csv`), 'Could not download the file.', 'file');
 
   const days = data?.days || [];
-  const total = days.reduce((t, d) => { ['bills', 'guests', 'sales', 'discount', 'gst', 'cash', 'upi', 'card', 'udhaar', 'other', 'cancelled', 'expenses'].forEach((k) => (t[k] = (t[k] || 0) + d[k])); return t; }, { total: true });
-  const columns = ALL_COLUMNS.filter(([name]) => (name !== OTHER || total.other > 0) && (name !== 'Udhaar' || total.udhaar > 0));
+  const total = days.reduce((t, d) => { ['bills', 'guests', 'sales', 'discount', 'gst', 'cash', 'upi', 'card', 'other', 'cancelled', 'expenses'].forEach((k) => (t[k] = (t[k] || 0) + d[k])); return t; }, { total: true });
+  const columns = ALL_COLUMNS.filter(([name]) => name !== OTHER || total.other > 0);
   const warn = data && [
     data.missingCount > 0 && `Bill ${data.missingCount === 1 ? 'number' : 'numbers'} missing: ${data.missing.map(no).join(', ')}${data.missingCount > data.missing.length ? ` and ${data.missingCount - data.missing.length} more` : ''}. Every number should have a bill, so check this.`,
     ...data.different.map((d) => `${dayName(d.day)}: bills say ${formatCurrency(d.bills)}, but paid orders say ${formatCurrency(d.sales)}. Check this day.`),

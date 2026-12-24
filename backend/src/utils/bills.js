@@ -14,7 +14,7 @@ function gstOf(payable) {
 // saved, or none of them. So a number is never lost or given twice, also when two devices settle
 // together or the server stops halfway (the database then repeats or undoes the whole step).
 // getOrders(session, billNo) marks or creates the orders and returns them; if it throws, nothing is saved.
-function saveBill({ restaurantId, user, table, discount, payMode, payments, udhaar, paidAt = new Date(), guests, clientId, offlineNo, printedTotal }, getOrders) {
+function saveBill({ restaurantId, user, table, discount, payMode, payments, paidAt = new Date(), guests, clientId, offlineNo, printedTotal }, getOrders) {
   return mongoose.connection.transaction(async (session) => {
     // First step on purpose: bills of one restaurant wait for each other here.
     const seller = await Restaurant.findByIdAndUpdate(restaurantId, { $inc: { billSeq: 1 } }, { new: true, session });
@@ -38,7 +38,6 @@ function saveBill({ restaurantId, user, table, discount, payMode, payments, udha
         ...gstOf(payable),
         payMode,
         payments,
-        udhaar: udhaar || undefined,
         settledBy: user._id,
         settledByName: user.name,
         orders: orders.map((o) => o._id),
@@ -56,18 +55,18 @@ function saveBill({ restaurantId, user, table, discount, payMode, payments, udha
 // The restaurant's details, copied on the bill.
 const sellerOf = (r) => ({ name: r.name, address: r.address || undefined, gstin: r.gstin || undefined, fssai: r.fssai || undefined, logoUrl: r.logoUrl || undefined });
 
-const PAY_MODES = ['cash', 'upi', 'card', 'udhaar']; // udhaar: pays later, needs a customer (utils/udhaar.js)
+const PAY_MODES = ['cash', 'upi', 'card'];
 
 // How a bill was paid: one mode, or parts [{ mode, amount }] that add up to exactly the amount to pay.
 // Gives { payMode, payments }, or a text saying what is wrong. Counted in paise, so nothing is lost by rounding.
 // late: the bill was made without internet. The money is already taken, so if the total changed meanwhile
 // the biggest part takes the difference (the bill also keeps the total on the paper).
 function readPayment({ payMode, payments }, payable, late) {
-  if (payments === undefined) return PAY_MODES.includes(payMode) ? { payMode } : 'Pick how the customer paid: Cash, UPI, Card or Udhaar';
+  if (payments === undefined) return PAY_MODES.includes(payMode) ? { payMode } : 'Pick how the customer paid: Cash, UPI or Card';
   const wrong = 'The parts must add up to the amount to pay';
   if (!Array.isArray(payments) || !payments.length || payments.length > 20) return wrong;
   const parts = payments.map((p) => ({ mode: p?.mode, paise: Math.round(p?.amount * 100) }));
-  if (!parts.every((p) => PAY_MODES.includes(p.mode) && (p.paise > 0 || payments.length === 1))) return 'Every part needs an amount and Cash, UPI, Card or Udhaar';
+  if (!parts.every((p) => PAY_MODES.includes(p.mode) && (p.paise > 0 || payments.length === 1))) return 'Every part needs an amount and Cash, UPI or Card';
   const gap = Math.round(payable * 100) - parts.reduce((sum, p) => sum + p.paise, 0);
   const biggest = parts.reduce((a, b) => (b.paise > a.paise ? b : a));
   if (gap && (!late || biggest.paise + gap <= 0)) return wrong;

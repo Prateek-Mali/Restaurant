@@ -9,7 +9,7 @@ const sendDailySummary = () => api.post('/reports/daily-summary').then((r) => r.
 const getOutlets = (from, to) => api.get('/reports/outlets', { params: { from, to } }).then((r) => r.data);
 
 // Day-end cash checks (YYYY-MM-DD).
-const getCash = (from, to) => api.get('/reports/cash', { params: { from, to } }).then((r) => r.data);
+const getCash = (from, to) => api.get('/reports/cash', { params: { from, to } }).then((r) => r.data.checks);
 const saveCash = (day, payload) => api.put(`/reports/cash/${day}`, payload).then((r) => r.data.check);
 
 // Closing a day: its report, and opening it again with a reason.
