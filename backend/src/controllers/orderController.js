@@ -154,7 +154,7 @@ async function takeOrder(req, res) {
     const done = await Order.findOne({ restaurant: restaurant._id, clientId }).populate('table', TABLE_FIELDS);
     if (done) return res.json({ success: true, order: done });
     const age = Date.now() - new Date(req.body.madeAt);
-    if (age > 60 * 1000 && age < 24 * 3600 * 1000) offlineAt = new Date(req.body.madeAt);
+    if (age > (req.body.kitchenTold === true ? 0 : 60 * 1000) && age < 24 * 3600 * 1000) offlineAt = new Date(req.body.madeAt);
   }
 
   // A refused customer order goes in the Activity log, so the owner can see why it was stopped.
@@ -256,7 +256,7 @@ async function takeOrder(req, res) {
 
   let order;
   try {
-    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, guestPhone, phone, tableCode, clientId, offlineAt, acceptedAt: isStaff ? new Date() : undefined, takenBy: isStaff ? req.user._id : undefined, takenByName: isStaff ? req.user.name : 'Customer (QR)' });
+    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, guestPhone, phone, tableCode, clientId, offlineAt, kitchenTold: (isStaff && req.body.kitchenTold === true) || undefined, acceptedAt: isStaff ? new Date() : undefined, takenBy: isStaff ? req.user._id : undefined, takenByName: isStaff ? req.user.name : 'Customer (QR)' });
   } catch (err) {
     if (err.code !== 11000) throw err; // the same order arrived twice at once: give back the stock, keep the first
     await giveBack(taken);
@@ -352,7 +352,9 @@ async function getAllOrders(req, res) {
 
 // GET /api/orders/open-tabs — chef/admin only. Every table with unpaid orders, combined into one running bill.
 async function getOpenTabs(req, res) {
+  const settles = req.user.role !== 'waiter'; // waiters see this list too, but not the guests' numbers
   const orders = await Order.find({ restaurant: req.restaurantId, status: { $in: UNPAID_STATUSES } })
+    .select('+guestPhone')
     .populate('table', TABLE_FIELDS)
     .sort({ createdAt: 1 });
 
@@ -361,6 +363,7 @@ async function getOpenTabs(req, res) {
     if (!order.table) continue;
     const tab = (tabs[order.table._id] ||= { table: order.table, orders: [], totalAmount: 0 });
     tab.orders.push(order);
+    if (settles) tab.guestPhone ||= order.guestPhone;
     tab.totalAmount += order.totalAmount;
   }
 
@@ -469,7 +472,7 @@ async function checkoutTable(req, res) {
   const paidAt = madeAtOf(madeAt);
   let bill;
   try {
-    bill = await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, payments, paidAt, guests: req.body.guests, clientId: billId, offlineNo: paperNo, printedTotal }, async (session, billNo) => {
+    bill = await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, payments, paidAt, guests: req.body.guests, guestPhone: req.body.guestPhone, clientId: billId, offlineNo: paperNo, printedTotal }, async (session, billNo) => {
       const paid = { status: 'paid', paidAt, billNo, payMode, settledBy: req.user._id, settledByName: req.user.name, billClientId: billId, ...(paperNo ? { offlineNo: paperNo } : {}) };
       const still = { table: table._id, status: { $in: UNPAID_STATUSES } };
       for (const { order, part, left } of splits) {

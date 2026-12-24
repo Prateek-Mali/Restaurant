@@ -69,6 +69,7 @@ const orderSchema = new mongoose.Schema(
     readyAt: { type: Date, default: undefined },
     // When staff took this order, if it reached the server later (no internet). Shown to the kitchen.
     offlineAt: { type: Date, default: undefined },
+    kitchenTold: { type: Boolean, default: undefined }, // the waiter already showed it to the kitchen, without internet
   },
   { timestamps: true, toJSON: { transform: (_, o) => { delete o.guestPhone; delete o.phone; delete o.tableCode; } } }
 );

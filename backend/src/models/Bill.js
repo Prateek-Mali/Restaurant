@@ -20,7 +20,7 @@ const billSchema = new mongoose.Schema(
     table: { type: mongoose.Schema.Types.ObjectId, ref: 'Table' },
     tableNumber: mongoose.Schema.Types.Mixed, // as it was on that day
     area: text,
-    guestPhone: text, // the mobile number checked with the OTP, if any. Only for staff and on the bill itself
+    guestPhone: text, // the mobile number: typed by the cashier, or checked with the OTP. Only for staff and on the bill itself
     guests: { type: Number, default: undefined, min: 1, max: 500 }, // optional
     items: [{ _id: false, menuItem: mongoose.Schema.Types.ObjectId, name: { type: String, required: true }, price: money, quantity: { type: Number, required: true, min: 1 } }],
     totalAmount: money, // before the discount
@@ -51,6 +51,7 @@ const billSchema = new mongoose.Schema(
 billSchema.index({ restaurant: 1, billNo: 1 }, { unique: true, partialFilterExpression: { billNo: { $type: 'number' } } });
 billSchema.index({ restaurant: 1, clientId: 1 }, { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } });
 billSchema.index({ restaurant: 1, paidAt: -1 });
+billSchema.index({ restaurant: 1, guestPhone: 1 }, { partialFilterExpression: { guestPhone: { $type: 'string' } } }); // customers
 
 // Nobody can delete or edit a bill, not even by a mistake in our own code. Only two things may be
 // added later: the number of the paper bill, and the cancellation.

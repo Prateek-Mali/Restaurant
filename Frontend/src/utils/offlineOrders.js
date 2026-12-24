@@ -49,7 +49,7 @@ async function sendOne(list, rid, x, post) {
     busy.delete(x.clientId);
   }
 }
-const postOrder = (o, config) => orderService.placeOrder({ tableId: o.tableId, items: o.items, clientId: o.clientId, madeAt: o.madeAt }, config);
+const postOrder = (o, config) => orderService.placeOrder({ tableId: o.tableId, items: o.items, clientId: o.clientId, madeAt: o.madeAt, kitchenTold: o.given }, config);
 const postBill = (b, config) => orderService.checkoutTable(b.table._id, b.body, config);
 
 // Saved on the device first, then sent. A refusal comes back to the screen, so it can be fixed there.
@@ -63,9 +63,9 @@ export const sendOrder = (rid, order) => sendNew(orderList, rid, { ...order, cli
 
 const needsOrders = (rid, b) => orderList.all(rid).some((o) => b.body.clientIds.includes(o.clientId));
 // bill: { table, orders, payable, discount, payMode, payments, print }. Not sent? It gets a paper number: { offlineNo }.
-export async function sendBill(rid, { table, orders, payable, discount, payMode, payments, guests, print }) {
+export async function sendBill(rid, { table, orders, payable, discount, payMode, payments, guests, guestPhone, print }) {
   const clientId = newId();
-  const body = { orderIds: orders.filter((o) => !o.waiting).map((o) => o._id), clientIds: orders.filter((o) => o.waiting).map((o) => o._id), discount, payMode, payments, guests, clientId, printedTotal: payable };
+  const body = { orderIds: orders.filter((o) => !o.waiting).map((o) => o._id), clientIds: orders.filter((o) => o.waiting).map((o) => o._id), discount, payMode, payments, guests, guestPhone, clientId, printedTotal: payable };
   // Orders of this bill that are still on this device go up first, however old they are.
   body.clientIds.forEach((id) => orderList.patch(rid, id, { sendAnyway: true }));
   if (body.clientIds.length) await sendWaiting(rid);

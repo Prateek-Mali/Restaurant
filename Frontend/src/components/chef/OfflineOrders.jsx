@@ -17,6 +17,7 @@ export function OfflineOrders({ style }) {
   const [orders, setOrders] = useState([]);
   const [bills, setBills] = useState([]);
   const [online, setOnline] = useState(navigator.onLine);
+  const [ticket, setTicket] = useState(null); // the order shown big for the kitchen
 
   useEffect(() => {
     if (!rid) return undefined;
@@ -49,6 +50,11 @@ export function OfflineOrders({ style }) {
 
   if (!orders.length && !bills.length && (online || !isNew || !takesOrders)) return null;
 
+  const untold = orders.filter((o) => !o.given).length;
+  function given(o) {
+    orderList.patch(rid, o.clientId, { given: true }); // the kitchen screen will say so, so it is not cooked twice
+    setTicket(null);
+  }
   function sendNow(o) {
     orderList.patch(rid, o.clientId, { error: undefined, note: undefined, sendAnyway: true });
     sendWaiting(rid);
@@ -70,8 +76,8 @@ export function OfflineOrders({ style }) {
       {(orders.length > 0 || !bills.length) && <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <TmcIcon name="offline" size={24} />
         <span style={{ flex: 1 }}>
-          <b>{orders.length ? `${orders.length} ${orders.length === 1 ? 'order' : 'orders'} not in the kitchen yet.` : 'No internet.'}</b>{' '}
-          {orders.length ? 'Show this to the kitchen if it is urgent.' : 'You can still take orders. They are sent when it is back.'}
+          <b>{untold ? `${untold} ${untold === 1 ? 'order' : 'orders'} not in the kitchen yet.` : orders.length ? 'The kitchen has seen these orders.' : 'No internet.'}</b>{' '}
+          {untold ? 'Tap Kitchen ticket and show it to the kitchen.' : orders.length ? 'They are sent when the internet is back.' : 'You can still take orders. They are sent when it is back.'}
         </span>
       </div>}
       {orders.map((o) => {
@@ -81,9 +87,10 @@ export function OfflineOrders({ style }) {
             <span style={{ flex: '1 1 220px', minWidth: 0 }}>
               <b>{o.tableName}</b>, {new Date(o.madeAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}: {o.lines.join(', ')}
               <span style={{ display: 'block', fontWeight: 600, color: held ? '#A3341F' : 'inherit' }}>
-                {o.error ? `Not sent: ${o.error}` : isOld(o) ? 'More than 1 hour old. Still needed?' : o.note || 'Sends by itself when the internet is back.'}
+                {o.error ? `Not sent: ${o.error}` : isOld(o) ? 'More than 1 hour old. Still needed?' : o.note || (o.given ? 'The kitchen has seen it.' : 'Sends by itself when the internet is back.')}
               </span>
             </span>
+            {!o.error && <StaffButton kind={o.given ? 'second' : 'main'} icon="kitchen" onClick={() => setTicket(o)}>Kitchen ticket</StaffButton>}
             {held && <StaffButton kind="second" onClick={() => sendNow(o)}>{o.error ? 'Try again' : 'Send now'}</StaffButton>}
             <StaffButton kind="sayno" onClick={() => remove(o)}>Remove</StaffButton>
           </div>
@@ -105,6 +112,19 @@ export function OfflineOrders({ style }) {
           {b.error && canBill && <StaffButton kind="sayno" onClick={() => removeBill(b)}>Remove</StaffButton>}
         </div>
       ))}
+      {ticket && (
+        <div role="dialog" aria-modal="true" aria-label="Kitchen ticket" style={{ position: 'fixed', inset: 0, zIndex: 60, background: '#FFFFFF', color: '#111111', padding: 20, boxSizing: 'border-box', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div>
+            <div style={{ fontSize: 34, fontWeight: 800, lineHeight: 1.15 }}>{ticket.tableName}</div>
+            <div style={{ fontSize: 18 }}>Taken {new Date(ticket.madeAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, no internet</div>
+          </div>
+          <div style={{ flex: 1 }}>
+            {ticket.lines.map((l, i) => <div key={i} style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.3, padding: '12px 0', borderTop: '2px solid #111111', overflowWrap: 'anywhere' }}>{l}</div>)}
+          </div>
+          <StaffButton icon="yes" onClick={() => given(ticket)} style={{ minHeight: 56, fontSize: 18, flexShrink: 0 }}>Kitchen has it</StaffButton>
+          <StaffButton kind="second" onClick={() => setTicket(null)} style={{ flexShrink: 0 }}>Back</StaffButton>
+        </div>
+      )}
     </div>
   );
 }
