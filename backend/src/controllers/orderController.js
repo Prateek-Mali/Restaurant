@@ -13,6 +13,7 @@ const { logAction } = require('../utils/activity');
 const { NEW_ORDER, ORDER_STATUS_UPDATED, PAYMENT_UPDATED } = require('../sockets/orderEvents');
 const { fail } = require('../utils/fail');
 const { dateFilter } = require('../utils/dateFilter');
+const { oneByOne } = require('../utils/oneByOne');
 const { isOn, happyPrice, ruleFor } = require('../utils/happyHour');
 const { withInside, openCombo, comboText, dishesIn } = require('../utils/combo');
 
@@ -37,7 +38,8 @@ const itemsText = (items) => items.map((i) => `${i.quantity}× ${i.name}`).join(
 // Live update for the kitchen and cashier screens and for the table's own phones.
 function tell(restaurantId, tableId, event, data) {
   getIO().to(kitchenRoom(restaurantId)).emit(event, data);
-  if (tableId) getIO().to(`table:${tableId}`).emit(event, data); // no id: the table was deleted, so no phone to tell
+  // The phones only get a sign to load again: the order itself holds staff names. No id: the table was deleted, so no phone to tell
+  if (tableId) getIO().to(`table:${tableId}`).emit(event, {});
 }
 
 // One order line priced from the menu (size and add-ons come in as names only).
@@ -114,13 +116,27 @@ function parseDiscount(d, totalAmount) {
   return discount > totalAmount ? 'Discount is more than the bill' : discount;
 }
 
+// Gives dishes with a stock count their portions back. Back on the menu only if they had run out (0):
+// a dish someone switched off by hand stays off.
+async function giveBack(count) {
+  for (const [_id, qty] of count) {
+    const ranOut = await MenuItem.updateOne({ _id, stock: 0 }, { $inc: { stock: qty }, isAvailable: true });
+    if (!ranOut.modifiedCount) await MenuItem.updateOne({ _id, stock: { $ne: null } }, { $inc: { stock: qty } });
+  }
+}
+
 // POST /api/orders — public, called by the customer using their tableId
-async function placeOrder(req, res) {
-  const { tableId, items } = req.body;
+// Customer orders of one table go one after another, or many sent at once would all pass the limit of 3.
+const placeOrder = (req, res) => (req.user ? takeOrder(req, res) : oneByOne(`order:${req.body?.tableId}`, () => takeOrder(req, res)));
+const MOST_PLATES = 100; // in one customer order; a bigger party orders again or asks a waiter
+async function takeOrder(req, res) {
+  const { tableId, items } = req.body || {};
 
   if (!tableId || !Array.isArray(items) || items.length === 0) return fail(res, 400, 'tableId and a non-empty items array are required');
 
   const { table, restaurant } = await resolveTableContext(tableId);
+
+  if (items.length > 100) return fail(res, 400, 'Too many dishes in one order. Please send it in two orders.');
 
   // Paused by the admin or a waiter: only this restaurant's staff can still place orders.
   const isStaff = req.user && String(req.user.restaurant) === String(restaurant._id);
@@ -188,6 +204,8 @@ async function placeOrder(req, res) {
     orderItems.push(line);
   }
 
+  if (!isStaff && orderItems.reduce((sum, l) => sum + l.quantity, 0) > MOST_PLATES) return fail(res, 400, `One order can have up to ${MOST_PLATES} plates. Please ask a waiter for a bigger order.`);
+
   // Stock: take each dish's portions atomically, so two phones can't both get the last one.
   const wanted = countDishes(orderItems);
   const taken = [];
@@ -215,10 +233,10 @@ async function placeOrder(req, res) {
 
   let order;
   try {
-    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, clientId, offlineAt, takenBy: isStaff ? req.user._id : undefined, takenByName: isStaff ? req.user.name : 'Customer (QR)' });
+    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, clientId, offlineAt, acceptedAt: isStaff ? new Date() : undefined, takenBy: isStaff ? req.user._id : undefined, takenByName: isStaff ? req.user.name : 'Customer (QR)' });
   } catch (err) {
     if (err.code !== 11000) throw err; // the same order arrived twice at once: give back the stock, keep the first
-    for (const [id, qty] of taken) await MenuItem.updateOne({ _id: id }, { $inc: { stock: qty }, isAvailable: true });
+    await giveBack(taken);
     return res.json({ success: true, order: await Order.findOne({ restaurant: restaurant._id, clientId }).populate('table', TABLE_FIELDS) });
   }
 
@@ -232,11 +250,12 @@ async function placeOrder(req, res) {
   res.status(201).json({ success: true, order: populatedOrder });
 }
 
-// GET /api/orders/table/:tableId — public, customer polls their own order status
+// GET /api/orders/table/:tableId — public, the customer's open orders. Never older ones: they belong to other guests.
 async function getOrdersByTable(req, res) {
   const { table } = await resolveTableContext(req.params.tableId);
 
-  const orders = await Order.find({ table: table._id })
+  const orders = await Order.find({ table: table._id, status: { $in: UNPAID_STATUSES } })
+    .select('-takenBy -takenByName -distanceM -gpsAccuracyM -clientId -stockUsed')
     .populate('table', TABLE_FIELDS)
     .sort({ createdAt: -1 });
   res.json({ success: true, orders });
@@ -254,7 +273,7 @@ async function getKitchenOrders(req, res) {
 // PATCH /api/orders/:id/status — chef/admin only
 async function updateOrderStatus(req, res) {
   const { status } = req.body;
-  if (![...UNPAID_STATUSES, 'cancelled'].includes(status)) return fail(res, 400, status === 'paid' ? 'Take the payment on the Payments screen, so it gets a bill number' : 'Invalid status value');
+  if (![...UNPAID_STATUSES, 'accepted', 'cancelled'].includes(status)) return fail(res, 400, status === 'paid' ? 'Take the payment on the Payments screen, so it gets a bill number' : 'Invalid status value');
   if (req.user.role === 'waiter' && status !== 'served') return fail(res, 403, 'Waiters can only mark orders as served');
 
   const its = { _id: String(req.params.id), restaurant: req.restaurantId };
@@ -262,6 +281,13 @@ async function updateOrderStatus(req, res) {
   if (!now) return fail(res, 404, 'Order not found');
   // Paid and cancelled are final: undoing them would hide cash from sales or bill a customer twice.
   if (['paid', 'cancelled'].includes(now.status)) return fail(res, 400, `This order is already ${now.status} and can't be changed`);
+
+  // Accepted: only noted on the order. Tapped twice, or cooking already began: nothing changes.
+  if (status === 'accepted') {
+    const order = await Order.findOneAndUpdate({ ...its, status: 'placed', acceptedAt: null }, { acceptedAt: new Date() }, { new: true }).populate('table', TABLE_FIELDS);
+    if (order) tell(req.restaurantId, order.table?.tableId, ORDER_STATUS_UPDATED, order);
+    return res.json({ success: true, order: order || (await Order.findOne(its).populate('table', TABLE_FIELDS)) });
+  }
 
   const cancelling = status === 'cancelled';
   const was = now.status;
@@ -281,12 +307,7 @@ async function updateOrderStatus(req, res) {
   if (!['placed', 'cancelled'].includes(status)) await useIngredients([order._id]);
 
   // Cancelled: give the portions back to dishes that track stock.
-  if (cancelling) {
-    const back = countDishes(order.items);
-    await Promise.all([...back].map(([id, qty]) => MenuItem.updateOne({ _id: id, stock: { $ne: null } }, { $inc: { stock: qty } })));
-    // A dish that went sold out from this order is back on the menu.
-    await MenuItem.updateMany({ _id: { $in: [...back.keys()] }, stock: { $gt: 0 } }, { isAvailable: true });
-  }
+  if (cancelling) await giveBack(countDishes(order.items));
 
   tell(req.restaurantId, order.table?.tableId, ORDER_STATUS_UPDATED, order);
 

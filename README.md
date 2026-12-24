@@ -176,7 +176,7 @@ Protected routes require `Authorization: Bearer <token>`.
 | Method | Endpoint | Access |
 |---|---|---|
 | `POST` | `/api/orders` | Public — place an order |
-| `GET` | `/api/orders/table/:tableId` | Public — that table's orders |
+| `GET` | `/api/orders/table/:tableId` | Public — that table's open orders |
 | `GET` | `/api/orders/kitchen` | Admin / Chef — active orders |
 | `GET` | `/api/orders/open-tabs` | Admin / Chef — unpaid bills grouped by table |
 | `PATCH` | `/api/orders/checkout/:tableId` | Admin / Chef — settle bill, free table |

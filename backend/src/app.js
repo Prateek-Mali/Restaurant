@@ -16,10 +16,11 @@ const reservationRoutes = require('./routes/reservationRoutes');
 const udhaarRoutes = require('./routes/udhaarRoutes');
 const photoRoutes = require('./routes/photoRoutes');
 const restaurantRoutes = require('./routes/restaurantRoutes');
+const { visitorIp } = require('./utils/visitorIp');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
-app.set('trust proxy', 1); // Render/Vercel proxy: req.ip is the visitor's address
+app.set('trust proxy', 1); // the limits use utils/visitorIp.js
 
 // Reflects whatever origin the request came from. Safe here since auth uses a
 // Bearer token in headers, not cookies — there's no session to leak cross-origin.
@@ -32,7 +33,8 @@ const DB_STATES = ['disconnected', 'connected', 'connecting', 'disconnecting'];
 
 app.get('/api/health', (req, res) => {
   const dbState = DB_STATES[mongoose.connection.readyState] || 'unknown';
-  res.json({ success: true, message: 'OK', database: dbState, version: process.env.RENDER_GIT_COMMIT?.slice(0, 7) }); // version: which code Render is running
+  // you: the address the limits count for you, to check that visitors are told apart
+  res.json({ success: true, message: 'OK', you: visitorIp(req), database: dbState, version: process.env.RENDER_GIT_COMMIT?.slice(0, 7) }); // version: which code Render is running
 });
 
 app.use('/api/auth', authRoutes);

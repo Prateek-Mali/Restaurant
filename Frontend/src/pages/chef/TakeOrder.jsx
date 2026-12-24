@@ -10,6 +10,7 @@ import menuService from '../../services/menuService';
 import { remember, seen } from '../../utils/offlineOrders';
 import { useAuth } from '../../hooks/useAuth';
 import { useSocket } from '../../hooks/useSocket';
+import { stepOf } from '../../hooks/useActiveOrder';
 import { useIsNew } from '../../hooks/useLook';
 import { FloorTable, StaffButton } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
@@ -47,7 +48,7 @@ const since = (d) => {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} m`;
 };
 const clock = (d) => new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-const ORDER_STEP = { placed: ['New', '#DC2626'], preparing: ['Preparing', '#1F5FA8'], ready: ['Ready to serve', '#15803D'], served: ['Served', '#6B7280'] };
+const ORDER_STEP = { placed: ['New', '#DC2626'], accepted: ['Accepted', '#15803D'], preparing: ['Preparing', '#1F5FA8'], ready: ['Ready to serve', '#15803D'], served: ['Served', '#6B7280'] };
 const rupees = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const plainBtn = { height: 34, borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.12)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '12px 16px', fontSize: 14.5, fontWeight: 700 };
 
@@ -310,7 +311,7 @@ export function TakeOrder() {
                       {clock(o.createdAt)}
                       {o.token ? ` · Token ${o.token}` : ''}
                     </span>
-                    <b style={{ color: (ORDER_STEP[o.status] || [])[1] || 'var(--text, #111111)' }}>{(ORDER_STEP[o.status] || [o.status])[0]}</b>
+                    <b style={{ color: (ORDER_STEP[stepOf(o)] || [])[1] || 'var(--text, #111111)' }}>{(ORDER_STEP[stepOf(o)] || [o.status])[0]}</b>
                   </div>
                   {o.items.map((it, i) => (
                     <div key={i} style={{ fontSize: 13.5 }}>

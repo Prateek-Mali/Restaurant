@@ -9,10 +9,11 @@ const STAGES = [
 ];
 
 // Vertical stepper: done = green tick, current = red, coming = grey.
-function OldOrderStatusTracker({ stageIndex, placedAt }) {
+function OldOrderStatusTracker({ stageIndex, placedAt, accepted }) {
   return (
     <div style={{ padding: '18px 18px 4px', background: '#FFFFFF', border: '1px solid var(--border, #EDE6DC)', borderRadius: 16 }}>
-      {STAGES.map(([label, sub], i) => {
+      {STAGES.map((stage, i) => {
+        const [label, sub] = accepted && i === 0 ? ['Order accepted', 'The kitchen will start soon'] : stage;
         const done = i < stageIndex || stageIndex === STAGES.length - 1;
         const now = i === stageIndex && !done;
         const color = done ? 'var(--green, #15803D)' : now ? 'var(--accent, #DC2626)' : 'var(--border-strong, #D6CCBF)';
@@ -39,5 +40,5 @@ function OldOrderStatusTracker({ stageIndex, placedAt }) {
 }
 
 export function OrderStatusTracker(props) {
-  return useIsNew() ? <Progress stage={props.stageIndex} /> : <OldOrderStatusTracker {...props} />;
+  return useIsNew() ? <Progress stage={props.stageIndex} accepted={props.accepted} /> : <OldOrderStatusTracker {...props} />;
 }

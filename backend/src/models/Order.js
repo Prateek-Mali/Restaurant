@@ -57,6 +57,8 @@ const orderSchema = new mongoose.Schema(
     // Who took the order: a staff name, or 'Customer (QR)'. Empty on orders older than this field.
     takenBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: undefined },
     takenByName: { type: String, default: undefined },
+    // The kitchen said yes to a new order, before cooking. Not a status, so an accepted order is still 'placed' everywhere else.
+    acceptedAt: { type: Date, default: undefined },
     // Kitchen times, for the kitchen time report.
     cookingAt: { type: Date, default: undefined },
     readyAt: { type: Date, default: undefined },

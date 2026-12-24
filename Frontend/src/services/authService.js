@@ -3,7 +3,11 @@ import api from './api';
 const login = (email, password) => api.post('/auth/login', { email, password }).then((r) => r.data);
 const openOutlet = (id) => api.post('/auth/outlet', { id }).then((r) => r.data);
 const getMe = () => api.get('/auth/me').then((r) => r.data.user);
-const updateMe = (payload) => api.patch('/auth/me', payload).then((r) => r.data.user);
+const updateMe = (payload) =>
+  api.patch('/auth/me', payload).then((r) => {
+    if (r.data.token) localStorage.setItem('token', r.data.token); // a new password ends the old login
+    return r.data.user;
+  });
 const getAllStaff = () => api.get('/auth/staff').then((r) => r.data.staff);
 const registerStaff = (payload) => api.post('/auth/register', payload).then((r) => r.data.user);
 const toggleStaffActive = (id) => api.patch(`/auth/staff/${id}/toggle-active`).then((r) => r.data.user);

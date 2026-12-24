@@ -1,10 +1,10 @@
 const mongoose = require('mongoose');
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID } = require('crypto');
 
 const tableSchema = new mongoose.Schema({
   restaurant: { type: mongoose.Schema.Types.ObjectId, ref: 'Restaurant', required: true, index: true },
   tableNumber: { type: Number, required: true },
-  tableId: { type: String, required: true, unique: true, default: uuidv4 },
+  tableId: { type: String, required: true, unique: true, default: () => randomUUID() },
   status: { type: String, enum: ['available', 'occupied'], default: 'available' },
   // e.g. "AC hall", "Rooftop". Dishes can have a different price per area; empty = normal prices.
   area: { type: String, trim: true, maxlength: 30, default: '' },

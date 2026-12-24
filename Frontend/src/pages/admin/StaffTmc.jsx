@@ -58,7 +58,7 @@ export function StaffTmc({ staff, loading, busy, selfId, form, setForm, onSave, 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
             <Field label="Name" icon="person"><input ref={nameBox} required className="tmc-bare" value={form.name} onChange={set('name')} style={plainInput} /></Field>
             <Field label="Email" icon="email"><input required type="email" className="tmc-bare" value={form.email} onChange={set('email')} style={plainInput} /></Field>
-            <Field label="Password" icon="password"><input required type="password" autoComplete="new-password" className="tmc-bare" value={form.password} onChange={set('password')} style={plainInput} /></Field>
+            <Field label="Password (8 letters or more)" icon="password"><input required minLength={8} type="password" autoComplete="new-password" className="tmc-bare" value={form.password} onChange={set('password')} style={plainInput} /></Field>
           </div>
           <div style={{ ...col, gap: 8 }}>
             <span style={{ fontWeight: 600, fontSize: 16 }}>What will they do?</span>

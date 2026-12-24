@@ -6,6 +6,8 @@ const User = require('../models/User');
 const Restaurant = require('../models/Restaurant');
 const { accessBlock } = require('../middleware/authMiddleware');
 const { fail } = require('../utils/fail');
+const { visitorIp } = require('../utils/visitorIp');
+const { recheckStaff } = require('../config/socket');
 
 function signToken(user) {
   return jwt.sign({ id: user._id, role: user.role, ...(user.outlets?.length ? { outlet: String(user.restaurant) } : {}) }, process.env.JWT_SECRET, {
@@ -26,7 +28,7 @@ async function login(req, res) {
 
   if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) return fail(res, 400, 'Email and password are required');
 
-  const keys = [['e:' + email.trim().toLowerCase(), 5], ['ip:' + req.ip, 20]];
+  const keys = [['e:' + email.trim().toLowerCase(), 5], ['ip:' + visitorIp(req), 20]];
   const locked = keys.find(([k, max]) => recentFails(k).length >= max);
   if (locked) {
     const mins = Math.ceil((recentFails(locked[0])[0] + LOCK_MS - Date.now()) / 60000);
@@ -76,9 +78,9 @@ async function forgotPassword(req, res) {
     return fail(res, 503, 'Password reset by email is not set up yet. Ask your restaurant admin or the super admin to change it for you.');
   }
   const now = Date.now();
-  const mine = (resetAsks.get(req.ip) || []).filter((t) => now - t < 3600 * 1000);
+  const mine = (resetAsks.get(visitorIp(req)) || []).filter((t) => now - t < 3600 * 1000);
   if (mine.length >= 5) return fail(res, 429, 'Too many tries. Please wait an hour and try again.');
-  resetAsks.set(req.ip, [...mine, now]);
+  resetAsks.set(visitorIp(req), [...mine, now]);
 
   const done = { success: true, message: 'If this email has an account, a reset link is on its way. Check your inbox and spam folder.' };
   const user = await User.findOne({ email, active: true });
@@ -106,8 +108,8 @@ async function resetPassword(req, res) {
   user.password = password;
   user.resetHash = undefined;
   user.resetUntil = undefined;
-  user.passwordChangedAt = new Date();
   await user.save();
+  await recheckStaff(user._id);
   res.json({ success: true, message: 'Password changed. You can sign in now.' });
 }
 
@@ -130,7 +132,7 @@ async function publicUser(user) {
 // It locks itself out the moment any user exists. Restaurants and their first
 // admin are then created from the super admin panel.
 async function registerStaff(req, res) {
-  const { name, email, password, role } = req.body;
+  const { name, email, password, role } = req.body || {};
 
   const userCount = await User.countDocuments();
   const isBootstrap = userCount === 0;
@@ -141,6 +143,7 @@ async function registerStaff(req, res) {
   }
 
   if (!name || !email || !password || (!isBootstrap && !role)) return fail(res, 400, 'name, email, password and role are required');
+  if (typeof email !== 'string') return fail(res, 400, 'Enter a valid email');
 
   const finalRole = isBootstrap ? 'superadmin' : role;
   if (!isBootstrap && !User.STAFF_ROLES.includes(finalRole)) return fail(res, 400, 'role must be one of: ' + User.STAFF_ROLES.join(', '));
@@ -155,6 +158,7 @@ async function registerStaff(req, res) {
     role: finalRole,
     restaurant: isBootstrap ? undefined : req.restaurantId,
   });
+  await logAction(req, 'staff.add', `${user.name} (${user.role}), ${user.email}`);
 
   res.status(201).json({
     success: true,
@@ -182,14 +186,15 @@ async function getMe(req, res) {
 // PATCH /api/auth/me — change your own email and/or password. Needs the current
 // password, so a stolen session alone can't take over the account.
 async function updateMe(req, res) {
-  const { currentPassword, email, newPassword } = req.body;
+  const { currentPassword, email, newPassword } = req.body || {};
   const user = await User.findById(req.user._id).select('+password');
 
-  if (!currentPassword || !(await user.comparePassword(currentPassword))) return fail(res, 401, 'Current password is wrong');
+  if (typeof currentPassword !== 'string' || !(await user.comparePassword(currentPassword))) return fail(res, 401, 'Current password is wrong');
   if (newPassword !== undefined && newPassword !== '') {
-    if (newPassword.length < 8) return fail(res, 400, 'New password must be at least 8 characters');
+    if (typeof newPassword !== 'string' || newPassword.length < 8) return fail(res, 400, 'New password must be at least 8 characters');
     user.password = newPassword;
   }
+  if (email !== undefined && typeof email !== 'string') return fail(res, 400, 'Enter a valid email');
   if (email && email.toLowerCase() !== user.email) {
     if (await User.exists({ email: email.toLowerCase() })) return fail(res, 409, 'Another account already uses this email');
     user.email = email.toLowerCase();
@@ -199,7 +204,9 @@ async function updateMe(req, res) {
   await user.save();
   if (what.length) await logAction(req, 'account', `Changed own ${what.join(' and ')}`);
   user.restaurant = req.restaurantId; // the outlet that is open now (after the save, so it is not stored)
-  res.json({ success: true, user: await publicUser(user) });
+  // A new password ends every older login, also this one, so it gets a new token.
+  res.json({ success: true, token: signToken(user), user: await publicUser(user) });
+  if (what.includes('password')) recheckStaff(user._id).catch((err) => console.error(err)); // after the reply, so this screen has its new token first
 }
 
 // GET /api/auth/staff — admin-only
@@ -210,11 +217,14 @@ async function getAllStaff(req, res) {
 
 // PATCH /api/auth/staff/:id/toggle-active — admin-only
 async function toggleStaffActive(req, res) {
+  if (req.params.id === String(req.user._id)) return fail(res, 400, 'You cannot turn off your own login');
   const user = await User.findOne({ _id: req.params.id, restaurant: req.restaurantId });
   if (!user) return fail(res, 404, 'Staff member not found');
 
   user.active = !user.active;
   await user.save();
+  await recheckStaff(user._id);
+  await logAction(req, 'staff.switch', `${user.name} (${user.role}): login turned ${user.active ? 'ON' : 'OFF'}`);
 
   res.json({
     success: true,
@@ -228,6 +238,8 @@ async function deleteStaff(req, res) {
 
   const user = await User.findOneAndDelete({ _id: req.params.id, restaurant: req.restaurantId });
   if (!user) return fail(res, 404, 'Staff member not found');
+  await recheckStaff(user._id);
+  await logAction(req, 'staff.remove', `${user.name} (${user.role}), ${user.email}`);
 
   res.json({ success: true, message: 'Staff member removed' });
 }

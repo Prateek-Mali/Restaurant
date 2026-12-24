@@ -167,6 +167,7 @@ export function AppRoutes() {
         <Route path="outlets" element={<Outlets />} />
         <Route path="ingredients" element={<Ingredients />} />
         <Route path="details" element={<Details />} />
+        <Route path="account" element={<Account />} />
       </Route>
 
       <Route
