@@ -27,6 +27,7 @@ const restaurantSchema = new mongoose.Schema(
     geoLat: { type: Number, default: null, min: -90, max: 90 },
     geoLng: { type: Number, default: null, min: -180, max: 180 },
     geoRadius: { type: Number, default: 100, min: 30, max: 1000 },
+    geoOff: { type: Boolean, default: undefined }, // switched off by the admin; the spot stays saved for later
     // Parts of the room drawn on the floor plan. Not set = shown.
     floorPlan: { wash: Boolean, counter: Boolean, kitchen: Boolean },
     // Shown on the public website. Hours are India time, e.g. 11:00 to 23:00; a closing time

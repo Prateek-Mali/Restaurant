@@ -47,11 +47,8 @@ export function PhoneCheck({ tableId, onDone, onClose }) {
         style={{ width: '100%', maxWidth: 480, boxSizing: 'border-box', background: '#FFFFFF', color: 'var(--text, #1F1A17)', borderRadius: '22px 22px 0 0', padding: '24px 18px', display: 'flex', flexDirection: 'column', gap: 14, fontSize: 16 }}
       >
         <div id="phone-title" style={{ fontWeight: 700, fontSize: 22 }}>{sent ? 'Enter the code' : 'Your mobile number'}</div>
-        {sent?.test && (
-          <div role="status" style={{ background: 'var(--amber-bg, #FFF1D6)', color: 'var(--amber, #7A5200)', borderRadius: 12, padding: '10px 14px', fontWeight: 600 }}>Test mode: no SMS was sent. Use the test code.</div>
-        )}
         <label htmlFor={sent ? 'otp-code' : 'otp-phone'} style={{ color: 'var(--muted, #57534B)' }}>
-          {sent ? `6-digit code for +91 ${phone}` : 'We send a code to check it. You do this once, then you can order.'}
+          {sent ? `6-digit code for +91 ${phone}${sent.test ? ' (demo, no SMS)' : ''}` : 'We send a code to check it. You do this once, then you can order.'}
         </label>
         {sent ? (
           <input key="code" id="otp-code" autoFocus inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} style={{ ...box, letterSpacing: 10, textAlign: 'center', fontWeight: 700 }} />

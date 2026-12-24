@@ -6,30 +6,34 @@ const Order = require('../models/Order');
 const Reservation = require('../models/Reservation');
 const ActivityLog = require('../models/ActivityLog');
 const { generateTableQR } = require('../utils/generateQR');
-const { resolveTableContext, locationProblem } = require('../utils/tenant');
+const { resolveTableContext, locationOn, locationProblem } = require('../utils/tenant');
 const { getIO, kitchenRoom } = require('../config/socket');
 const { WAITER_CALL } = require('../sockets/orderEvents');
 const { fail } = require('../utils/fail');
 const { W, H, PARTS, blocker, roomOf, placed } = require('../utils/floorPlan');
 
 // GET / PATCH /api/tables/location — the restaurant's spot for the location check (admin).
-// PATCH { lat, lng, radius } to set, { off: true } to turn the check off.
+// PATCH { lat, lng, radius } to set, { off: true } to turn the check off, { on: true } to turn it on again at the saved spot.
 async function getLocation(req, res) {
-  const r = await Restaurant.findById(req.restaurantId).select('geoLat geoLng geoRadius');
-  res.json({ success: true, lat: r.geoLat, lng: r.geoLng, radius: r.geoRadius || 100 });
+  const r = await Restaurant.findById(req.restaurantId).select('geoLat geoLng geoRadius geoOff');
+  res.json({ success: true, on: locationOn(r), lat: r.geoLat, lng: r.geoLng, radius: r.geoRadius || 100 });
 }
 async function setLocation(req, res) {
-  const { lat, lng, radius, off } = req.body || {};
+  const { lat, lng, radius, off, on } = req.body || {};
   let update;
-  if (off === true) update = { geoLat: null, geoLng: null };
+  if (off === true) update = { geoOff: true };
+  else if (on === true) {
+    if (!(await Restaurant.exists({ _id: req.restaurantId, geoLat: { $ne: null } }))) return fail(res, 400, 'Set the restaurant\'s spot first');
+    update = { geoOff: false };
+  }
   else {
     if (![lat, lng, radius].every(Number.isFinite) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return fail(res, 400, 'Bad location');
     if (radius < 30 || radius > 1000) return fail(res, 400, 'Distance must be 30 to 1000 m');
-    update = { geoLat: lat, geoLng: lng, geoRadius: Math.round(radius) };
+    update = { geoLat: lat, geoLng: lng, geoRadius: Math.round(radius), geoOff: false };
   }
   const r = await Restaurant.findByIdAndUpdate(req.restaurantId, update, { new: true });
-  await logAction(req, 'qr.location', r.geoLat == null ? 'Location check turned OFF' : `Location check ON, ${r.geoRadius} m`);
-  res.json({ success: true, lat: r.geoLat, lng: r.geoLng, radius: r.geoRadius });
+  await logAction(req, 'qr.location', !locationOn(r) ? 'Location check turned OFF' : `Location check ON, ${r.geoRadius} m`);
+  res.json({ success: true, on: locationOn(r), lat: r.geoLat, lng: r.geoLng, radius: r.geoRadius });
 }
 
 // POST /api/tables/call/:tableId { reason } — public: the customer's "Call waiter" button.
@@ -84,7 +88,7 @@ async function resolveTable(req, res) {
       status: table.status,
       restaurantName: restaurant.name,
       qrOrdering: restaurant.qrOrdering !== false,
-      needsLocation: restaurant.geoLat != null,
+      needsLocation: locationOn(restaurant),
       upiId: restaurant.upiId || null,
       address: restaurant.address || null,
       gstin: restaurant.gstin || null,

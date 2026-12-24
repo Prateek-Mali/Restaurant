@@ -14,7 +14,7 @@ import { ActiveOrderBanner } from '../../components/customer/ActiveOrderBanner';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 import { lineKey } from '../../context/CartContext';
 import { applyTheme } from '../../utils/theme';
-import { getBestLocation } from '../../utils/location';
+import { getBestLocation, locationHelp } from '../../utils/location';
 import { useIsNew } from '../../hooks/useLook';
 import { MenuList, MenuLoading } from '../../components/tmc/MenuList';
 import { D, bare, CallWaiterButton, BrowseButton, BrowseRow, Sheet, WaiterChoices, VegMarkNew } from '../../components/tmc/Customer';
@@ -90,19 +90,14 @@ export function Menu() {
   // Location check is ON: look at the phone's spot as soon as the menu opens, so a
   // far-away customer is told now, not after filling the cart. The server checks again on order.
   function checkWhere() {
-    if (!navigator.geolocation) return setWhere({ code: 'LOCATION_NEEDED', message: 'This browser cannot share location, so ordering from the phone will not work here. Please ask a waiter.' });
-    setWhere({ code: 'CHECKING', message: 'Checking that you are at the restaurant… (a few seconds)' });
+    setWhere({ code: 'CHECKING', message: 'Checking that you are at the restaurant… If your phone asks, tap Allow.' });
     getBestLocation().then(
       (loc) =>
         tableService
           .checkNear(tableId, loc)
           .then((r) => setWhere(r.ok ? null : r))
           .catch(() => setWhere(null)),
-      (err) =>
-        setWhere({
-          code: 'LOCATION_NEEDED',
-          message: err.code === 1 ? 'Please allow location to order. Orders are taken only from inside the restaurant.' : "Couldn't find your location. Turn on location (GPS) on your phone to order.",
-        })
+      (err) => setWhere({ code: 'LOCATION_NEEDED', message: locationHelp(err) })
     );
   }
   useEffect(() => {

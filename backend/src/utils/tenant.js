@@ -49,11 +49,14 @@ function metresBetween(lat1, lng1, lat2, lng2) {
   return 2 * 6371000 * Math.asin(Math.sqrt(a));
 }
 
+// A spot is saved and the admin has not switched the check off.
+const locationOn = (r) => r.geoLat != null && !r.geoOff;
+
 // Location check, used when ordering and for the early warning on the menu.
 // null = OK (or the restaurant has no spot set); otherwise { code, message }.
 // ponytail: a phone's GPS can be faked; this stops casual orders from outside, not a determined faker.
 function locationProblem(restaurant, loc) {
-  if (restaurant.geoLat == null) return null;
+  if (!locationOn(restaurant)) return null;
   if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) {
     return { code: 'LOCATION_NEEDED', message: 'Please allow location to order. Orders are taken only from inside the restaurant.' };
   }
@@ -71,4 +74,4 @@ function locationProblem(restaurant, loc) {
   return null;
 }
 
-module.exports = { httpError, openRestaurant, assertRestaurantOpen, resolveTableContext, locationProblem, metresBetween, BLOCK_MESSAGES };
+module.exports = { httpError, openRestaurant, assertRestaurantOpen, resolveTableContext, locationOn, locationProblem, metresBetween, BLOCK_MESSAGES };

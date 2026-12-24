@@ -3,6 +3,7 @@ import tableService from '../../services/tableService';
 import { getBestLocation } from '../../utils/location';
 import { useIsNew } from '../../hooks/useLook';
 import { LocationTmc } from './LocationTmc';
+import { OnOff } from './Classic';
 import { Problem } from '../Problem';
 import { apiMessage } from '../../utils/apiMessage';
 
@@ -29,7 +30,8 @@ export function LocationSetting({ children }) {
   useEffect(load, []);
   const problem = failed && <Problem onRetry={load}>Could not load the location check. Check the internet and try again.</Problem>;
   if (!loc && !isNew) return problem || null;
-  const on = loc?.lat != null;
+  const hasSpot = loc?.lat != null;
+  const on = Boolean(loc?.on);
 
   // Gives back true when it was saved.
   async function save(body) {
@@ -45,6 +47,14 @@ export function LocationSetting({ children }) {
     }
     setBusy(false);
     return ok;
+  }
+
+  // Off keeps the saved spot, so turning it on again needs no phone and no GPS.
+  function flip() {
+    setMsg('');
+    if (on) save({ off: true });
+    else if (hasSpot) save({ on: true });
+    else useHere();
   }
 
   function useHere() {
@@ -74,7 +84,7 @@ export function LocationSetting({ children }) {
     return (
       <>
       {problem}
-      <LocationTmc {...{ loc, on, setRadius, busy, msg }} radius={Number(radius) || 100} onHere={useHere} onSave={() => save({ lat: loc.lat, lng: loc.lng, radius: Number(radius) })} onOff={() => save({ off: true })}>
+      <LocationTmc {...{ loc, on, hasSpot, setRadius, busy, msg }} radius={Number(radius) || 100} onHere={useHere} onSave={() => save({ lat: loc.lat, lng: loc.lng, radius: Number(radius) })} onFlip={flip}>
         {children}
       </LocationTmc>
       </>
@@ -97,10 +107,11 @@ export function LocationSetting({ children }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ fontWeight: 600, fontSize: 19, color: 'var(--text, #1F2937)' }}>QR ordering location check</div>
           <span style={{ fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 500, borderRadius: 999, padding: '2px 9px', background: on ? 'var(--green-bg, #DCFCE7)' : 'var(--soft, #F3F4F6)', color: on ? 'var(--green, #15803D)' : 'var(--muted, #6B7280)' }}>{on ? 'ON' : 'OFF'}</span>
+          <span style={{ marginLeft: 'auto' }}><OnOff on={on} onClick={flip} disabled={busy} size={44} aria-label="Location check" /></span>
         </div>
         <div style={{ fontSize: 'var(--fs-14-5, 14.5px)', color: 'var(--muted, #4B5563)', lineHeight: 1.55, margin: '6px 0 16px' }}>
-          {on ? 'Customers can order from the QR only when their phone is within this distance. Signed-in staff are not checked, so test it on a phone that is not signed in (or a private window). ' : 'Stop orders from people who are not in the restaurant. Stand inside the restaurant with your phone and press the button. '}
-          {on && (
+          {on ? 'Customers can order from the QR only when their phone is within this distance. Signed-in staff are not checked, so test it on a phone that is not signed in (or a private window). ' : hasSpot ? 'People can order from anywhere. Your spot is saved, so you can turn this on any time. ' : 'Stop orders from people who are not in the restaurant. Stand inside the restaurant with your phone and press the button. '}
+          {hasSpot && (
             <a href={`https://maps.google.com/?q=${loc.lat},${loc.lng}`} target="_blank" rel="noreferrer" style={{ color: 'var(--accent, #DC2626)' }}>
               See saved spot on map
             </a>
@@ -112,17 +123,12 @@ export function LocationSetting({ children }) {
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button disabled={busy} onClick={useHere} style={{ ...btn, background: 'var(--text, #1F2937)', color: '#fff', border: 0 }}>
-            {busy ? 'Getting location…' : on ? 'Update to my current spot' : 'Use my current spot'}
+            {busy ? 'Getting location…' : hasSpot ? 'Update to my current spot' : 'Use my current spot'}
           </button>
           {on && (
-            <>
               <button disabled={busy || r === loc.radius} onClick={() => save({ lat: loc.lat, lng: loc.lng, radius: r })} style={btn}>
                 Save distance
               </button>
-              <button disabled={busy} onClick={() => save({ off: true })} style={btn}>
-                Turn off
-              </button>
-            </>
           )}
         </div>
         {msg && <div style={{ fontSize: 'var(--fs-13-5, 13.5px)', color: 'var(--muted, #4B5563)', marginTop: 10 }}>{msg}</div>}
