@@ -13,7 +13,7 @@ export function OfflineOrders({ style }) {
   const rid = user?.restaurant?.id;
   const isNew = useIsNew();
   const takesOrders = ['admin', 'waiter', 'cashier'].includes(user?.role);
-  const canBill = ['admin', 'chef', 'cashier'].includes(user?.role);
+  const canBill = ['admin', 'chef', 'cashier', 'waiter'].includes(user?.role);
   const [orders, setOrders] = useState([]);
   const [bills, setBills] = useState([]);
   const [online, setOnline] = useState(navigator.onLine);
@@ -109,7 +109,7 @@ export function OfflineOrders({ style }) {
             {(b.error || b.note) && <span style={{ display: 'block', fontWeight: 600, color: '#A3341F' }}>{b.error ? `Not uploaded: ${b.error}` : b.note}</span>}
           </span>
           {b.error && canBill && <StaffButton kind="second" onClick={() => retryBill(b)}>Try again</StaffButton>}
-          {b.error && canBill && <StaffButton kind="sayno" onClick={() => removeBill(b)}>Remove</StaffButton>}
+          {b.error && canBill && user.role !== 'waiter' && <StaffButton kind="sayno" onClick={() => removeBill(b)}>Remove</StaffButton>}
         </div>
       ))}
       {ticket && (

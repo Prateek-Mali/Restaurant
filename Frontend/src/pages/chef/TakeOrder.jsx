@@ -73,7 +73,7 @@ export function TakeOrder() {
     setView(null);
     setDetails(false);
   };
-  const canBill = ['admin', 'chef', 'cashier'].includes(user?.role);
+  const canBill = ['admin', 'chef', 'cashier', 'waiter'].includes(user?.role);
 
   async function loadTabs() {
     try {

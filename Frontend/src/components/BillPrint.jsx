@@ -64,5 +64,6 @@ export function BillPrint({ bill, mark, auto }) {
 // Under the Print button of a finished bill.
 export function PrinterLink() {
   const { user } = useAuth();
+  if (user?.role === 'waiter') return null; // the printer is set up at the counter
   return <Link to={user?.role === 'admin' ? '/admin/printer' : '/chef/printer'} style={{ display: 'block', textAlign: 'center', padding: '12px 0 0', fontSize: 15, color: 'var(--muted, #5C5148)' }}>Set up the printer</Link>;
 }
