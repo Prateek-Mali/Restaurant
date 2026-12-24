@@ -23,13 +23,15 @@ const PRESETS = [
 const short = (n) => (n >= 1e7 ? `₹${(n / 1e7).toFixed(1)}Cr` : n >= 1e5 ? `₹${(n / 1e5).toFixed(1)}L` : n >= 1e3 ? `₹${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}k` : `₹${Math.round(n)}`);
 const dayLabel = (d, withYear) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
 const input = { padding: '9px 10px', border: `1px solid ${C.line}`, borderRadius: 10, fontSize: 'var(--fs-14, 14px)', background: '#fff', fontFamily: 'inherit', color: C.ink };
+const chip = (on) => ({ ...input, display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, cursor: 'pointer', fontWeight: 600, background: on ? C.ink : '#fff', color: on ? '#fff' : C.ink, border: on ? `1px solid ${C.ink}` : input.border });
 
 // mine: an owner's own outlets instead (admin's My outlets page): { load, current, onOpen }.
 export function Earnings({ mine }) {
   const word = mine ? 'outlet' : 'restaurant';
   const [chart, setChart] = useChartStyle();
   const [[from, to], setRange] = useState(PRESETS[1][1]());
-  const [only, setOnly] = useState(''); // '' = all restaurants
+  const [picked, setPicked] = useState([]); // ids tapped to compare; none = all restaurants
+  const [show, setShow] = useState('earned'); // the big graph: 'earned' or 'profit'
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
 
@@ -45,8 +47,10 @@ export function Earnings({ mine }) {
   useEffect(load, [from, to]);
 
   const all = data?.restaurants || [];
-  const colour = Object.fromEntries(all.map((r, i) => [r.id, SERIES[i] || OTHER]));
-  const shown = only ? all.filter((r) => r.id === only) : all;
+  const colour = Object.fromEntries(all.map((r, i) => [r.id, SERIES[i % SERIES.length]]));
+  const some = all.filter((r) => picked.includes(r.id));
+  const shown = some.length ? some : all;
+  const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const sum = (k) => shown.reduce((t, r) => t + r[k], 0);
   const sales = sum('sales');
   const prev = sum('prevSales');
@@ -59,11 +63,14 @@ export function Earnings({ mine }) {
   const preset = PRESETS.find(([, f]) => { const [a, b] = f(); return a === from && b === to; })?.[0];
   const period = preset ? preset.toLowerCase() : `${dayLabel(from)} – ${dayLabel(to)}`;
 
+  const perDayOf = (r) => (show === 'profit' ? r.byDay.map((v, i) => v / 1.05 - r.costByDay[i]) : r.byDay);
+  const total = show === 'profit' ? sum('profit') : sales;
+  const what = show === 'profit' ? 'profit before expenses' : 'earned';
   // Lines: each restaurant in its own colour; past 8, the rest add up into "Other restaurants".
-  const lines = shown.slice(0, 8).map((r) => ({ id: r.id, name: r.name, colour: colour[r.id], values: r.byDay }));
+  const lines = shown.slice(0, 8).map((r) => ({ id: r.id, name: r.name, colour: colour[r.id], values: perDayOf(r) }));
   if (shown.length > 8) {
-    const rest = shown.slice(8);
-    lines.push({ id: 'other', name: `Other ${word}s (${rest.length})`, colour: OTHER, values: data.days.map((_, i) => rest.reduce((t, r) => t + r.byDay[i], 0)) });
+    const rest = shown.slice(8).map(perDayOf);
+    lines.push({ id: 'other', name: `Other ${word}s (${rest.length})`, colour: OTHER, values: data.days.map((_, i) => rest.reduce((t, r) => t + r[i], 0)) });
   }
 
   // Sales and food cost per day for the graphs; more than 31 days add up per month.
@@ -91,13 +98,24 @@ export function Earnings({ mine }) {
         <input type="date" aria-label="From" value={from} max={to} onChange={(e) => e.target.value && setRange([e.target.value, to])} style={input} />
         <span style={{ color: C.muted, fontSize: 'var(--fs-13, 13px)' }}>to</span>
         <input type="date" aria-label="To" value={to} min={from} max={ago(0)} onChange={(e) => e.target.value && setRange([from, e.target.value])} style={input} />
-        <select aria-label={mine ? 'Outlet' : 'Restaurant'} value={only} onChange={(e) => setOnly(e.target.value)} style={{ ...input, marginLeft: 'auto', minWidth: 190 }}>
-          <option value="">All {word}s ({all.length})</option>
-          {all.map((r) => (
-            <option key={r.id} value={r.id}>{r.name}</option>
-          ))}
-        </select>
       </div>
+
+      {/* Tap one name to see only that one; tap more to lay them over each other. */}
+      {all.length > 1 && (
+        <div role="group" aria-label={`Choose ${word}s`} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 18, maxHeight: 200, overflowY: 'auto' }}>
+          <button type="button" aria-pressed={!some.length} onClick={() => setPicked([])} style={chip(!some.length)}>All {word}s ({all.length})</button>
+          {all.map((r) => {
+            const on = picked.includes(r.id);
+            return (
+              <button key={r.id} type="button" aria-pressed={on} onClick={() => toggle(r.id)} style={chip(on)}>
+                <span style={{ width: 11, height: 11, borderRadius: 3, background: colour[r.id], flexShrink: 0 }} />
+                {r.name}
+              </button>
+            );
+          })}
+          <span style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted }}>Tap one to see it alone, or more to compare them.</span>
+        </div>
+      )}
 
       {error && <Problem onRetry={load}>{error}</Problem>}
       {!data && !error && <div style={{ color: C.muted, fontSize: 'var(--fs-14, 14px)' }}>Loading earnings…</div>}
@@ -116,11 +134,14 @@ export function Earnings({ mine }) {
           </div>
 
           <Card style={{ marginBottom: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
-              <div style={{ fontSize: 17, fontWeight: 700, color: C.ink }}>{sales ? `${rupees(sales)} earned, ${period}` : `No earnings, ${period}`}</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
+              <div style={{ fontSize: 17, fontWeight: 700, color: C.ink }}>{some.length === 1 ? `${some[0].name}: ` : ''}{sales ? `${rupees(total)} ${what}, ${period}` : `No earnings, ${period}`}</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <ChartStyle value={show} options={[['earned', 'Earned'], ['profit', 'Profit']]} onChange={setShow} />
               <ChartStyle value={chart} options={[['wave', 'Wave'], ['plain', 'Lines']]} onChange={setChart} />
+              </div>
             </div>
-            <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, margin: '2px 0 12px' }}>Earned per day{lines.length > 1 ? `, one ${chart === 'wave' ? 'wave' : 'line'} per ${word}` : ''}. Point at a day to see the amounts.</div>
+            <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, margin: '2px 0 12px' }}>{show === 'profit' ? 'Profit before expenses, per day' : 'Earned per day'}{lines.length > 1 ? `, one ${chart === 'wave' ? 'wave' : 'line'} per ${word}, laid over each other` : ''}. Point at a day to see the amounts.</div>
             {lines.length > 1 && chart !== 'wave' && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginBottom: 10 }}>
                 {lines.map((l) => (
@@ -132,7 +153,7 @@ export function Earnings({ mine }) {
               </div>
             )}
             {chart === 'wave' ? (
-              <WaveChart labels={data.days.map((d) => dayLabel(d))} series={lines.map((l) => ({ name: l.name, colour: l.colour, values: l.values }))} format={rupees} height={280} />
+              <WaveChart labels={data.days.map((d) => dayLabel(d))} series={lines.map((l) => ({ name: l.name, colour: l.colour, values: l.values }))} format={rupees} height={280} clear />
             ) : (
               <LineChart days={data.days} lines={lines} />
             )}
@@ -240,7 +261,7 @@ function LineChart({ days, lines }) {
   const p10 = 10 ** Math.floor(Math.log10(max / 4));
   const nice = 4 * [1, 2, 2.5, 5, 10].map((m) => m * p10).find((s) => s * 4 >= max);
   const x = (i) => pad.l + (days.length === 1 ? (w - pad.l - pad.r) / 2 : (i * (w - pad.l - pad.r)) / (days.length - 1));
-  const y = (v) => pad.t + (1 - v / nice) * (H - pad.t - pad.b);
+  const y = (v) => pad.t + (1 - Math.max(0, v) / nice) * (H - pad.t - pad.b);
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * nice);
   const every = Math.max(1, Math.ceil(days.length / Math.max(2, Math.floor((w - pad.l) / 70))));
   const withYear = days[0]?.slice(0, 4) !== days[days.length - 1]?.slice(0, 4);
@@ -253,7 +274,7 @@ function LineChart({ days, lines }) {
 
   return (
     <div ref={box} style={{ position: 'relative' }}>
-      <svg width={w} height={H} role="img" aria-label="Earned per day" onPointerMove={move} onPointerLeave={() => setHover(null)} style={{ display: 'block', touchAction: 'pan-y' }}>
+      <svg width={w} height={H} role="img" aria-label="Money per day" onPointerMove={move} onPointerLeave={() => setHover(null)} style={{ display: 'block', touchAction: 'pan-y' }}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} stroke={t ? '#e7e7e7' : '#c2c2c2'} />
