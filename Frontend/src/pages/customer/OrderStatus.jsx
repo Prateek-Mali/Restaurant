@@ -13,13 +13,15 @@ import menuService from '../../services/menuService';
 
 const STAGE_INDEX = { placed: 0, accepted: 0, preparing: 1, ready: 2, served: 3, paid: 3 };
 const STAGE_COPY = {
-  placed: { headline: 'Order placed', sub: 'The kitchen has received your order.' },
-  accepted: { headline: 'Order accepted', sub: 'The kitchen said yes and will start soon.' },
+  placed: { headline: 'Order placed', sub: 'We have your order and will confirm it soon.' },
+  accepted: { headline: 'Order accepted', sub: 'The restaurant confirmed it. The kitchen will start soon.' },
   preparing: { headline: 'Preparing your food', sub: 'Your dishes are being cooked fresh.' },
   ready: { headline: 'Ready for pickup', sub: 'Your order is ready — a server is bringing it over.' },
   served: { headline: 'Served — enjoy!', sub: "Bon appétit. Tap below whenever you're ready to pay." },
   paid: { headline: 'Paid — thank you!', sub: 'See you again soon.' },
 };
+
+const CANCELLED = 'The restaurant cancelled your last order. There is nothing to pay for it. Please ask a waiter, or order again from the menu.';
 
 export function OrderStatus() {
   const { tableId } = useParams();
@@ -50,9 +52,9 @@ export function OrderStatus() {
   useEffect(() => {
     if (!loading && !failed && orders.length === 0 && trackedId) {
       localStorage.removeItem(`order:${tableId}`);
-      navigate(`/menu/${tableId}/bill`);
+      if (!me.cancelled) navigate(`/menu/${tableId}/bill`);
     }
-  }, [loading, failed, orders.length, trackedId, tableId, navigate]);
+  }, [loading, failed, orders.length, trackedId, me.cancelled, tableId, navigate]);
 
   if (loading) {
     return <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', padding: 24, color: 'var(--muted, #6B6259)' }}>Loading order…</div>;
@@ -63,13 +65,13 @@ export function OrderStatus() {
       <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
         <CustomerHeader title="Order status" onBack={() => navigate(`/menu/${tableId}`)} />
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40, textAlign: 'center', color: 'var(--muted, #6B6259)', fontSize: 13 }}>
-          {failed ? <Problem onRetry={reload}>{failed}</Problem> : 'No active order for this table yet. Place an order from the menu to see live status here.'}
+          {failed ? <Problem onRetry={reload}>{failed}</Problem> : me.cancelled ? <Problem>{CANCELLED}</Problem> : 'No active order for this table yet. Place an order from the menu to see live status here.'}
         </div>
       </div>
     );
   }
 
-  const old = failed && <Problem onRetry={reload}>{failed} What you see may be old.</Problem>;
+  const old = me.cancelled ? <Problem>{CANCELLED}</Problem> : failed && <Problem onRetry={reload}>{failed} What you see may be old.</Problem>;
   const step = stepOf(order);
   const stageIndex = STAGE_INDEX[step] ?? 0;
   const copy = STAGE_COPY[step] || STAGE_COPY.placed;

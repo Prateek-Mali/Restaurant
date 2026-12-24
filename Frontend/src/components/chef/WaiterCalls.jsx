@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useAuth } from '../../hooks/useAuth';
 import { useSocket } from '../../hooks/useSocket';
 import { playNewOrderChime } from '../../utils/playNotificationSound';
 import { useIsNew } from '../../hooks/useLook';
@@ -11,6 +12,8 @@ const WANTS = { Water: 'wants water', 'Bill please': 'wants the bill', 'Needs he
 
 export function WaiterCalls() {
   const socket = useSocket();
+  const { user } = useAuth();
+  const waiter = user?.role === 'waiter';
   const [calls, setCalls] = useState([]);
   const [, tick] = useState(0);
   const isNew = useIsNew();
@@ -18,15 +21,20 @@ export function WaiterCalls() {
   useEffect(() => {
     if (!socket) return undefined;
     const join = () => socket.emit('join_kitchen', localStorage.getItem('token'));
-    const onCall = (c) => {
+    const onCall = (c, quiet) => {
       setCalls((list) => [...list, c]);
-      playNewOrderChime();
+      if (quiet !== true) playNewOrderChime();
     };
+    // A QR order nobody confirmed yet: the waiter looks at the table first. The kitchen screen rings by itself.
+    const onOrder = (o) => !o.acceptedAt && onCall({ id: o._id, at: new Date(), icon: 'take-order', title: `Table ${o.table?.tableNumber ?? ''}: new QR order`, reason: 'Check the table, then confirm it in Kitchen' }, window.location.pathname === '/chef');
+    const onChanged = (o) => setCalls((list) => list.filter((c) => c.id !== o._id));
     const onBooking = (b) => onCall({ id: b.id, at: new Date(), title: 'New booking request', reason: `${b.name} · ${b.people} people · ${new Date(b.at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` });
     join();
     socket.on('connect', join);
     socket.on('waiter_call', onCall);
     socket.on('booking_request', onBooking);
+    if (waiter) socket.on('new_order', onOrder);
+    socket.on('order_status_updated', onChanged);
     const timer = setInterval(() => {
       setCalls((list) => list.filter((c) => Date.now() - new Date(c.at) < 15 * 60000));
       tick((n) => n + 1);
@@ -35,9 +43,11 @@ export function WaiterCalls() {
       socket.off('connect', join);
       socket.off('waiter_call', onCall);
       socket.off('booking_request', onBooking);
+      socket.off('new_order', onOrder);
+      socket.off('order_status_updated', onChanged);
       clearInterval(timer);
     };
-  }, [socket]);
+  }, [socket, waiter]);
 
   if (!calls.length) return null;
   return (
@@ -48,8 +58,8 @@ export function WaiterCalls() {
           return (
             <CallStrip
               key={c.id}
-              icon={c.title ? 'booking' : 'call-waiter'}
-              booking={!!c.title}
+              icon={c.icon || (c.title ? 'booking' : 'call-waiter')}
+              booking={!!c.title && !c.icon}
               title={c.title || `Table ${c.tableNumber}${c.area ? ` · ${c.area}` : ''} ${WANTS[c.reason] || c.reason}`}
               sub={c.title ? c.reason : min ? `${min} min ago` : 'just now'}
               onDone={() => setCalls((list) => list.filter((x) => x.id !== c.id))}
@@ -57,7 +67,7 @@ export function WaiterCalls() {
           );
         return (
           <div key={c.id} role="alert" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 14, background: 'var(--accent, #DC2626)', color: '#fff', boxShadow: '0 6px 20px rgba(0,0,0,0.18)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
-            <div style={{ fontSize: 22 }}>{c.title ? '📅' : '🔔'}</div>
+            <div style={{ fontSize: 22 }}>{c.title && !c.icon ? '📅' : '🔔'}</div>
             <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 800, fontSize: 15 }}>
                 {c.title || `Table ${c.tableNumber}${c.area ? ` · ${c.area}` : ''}`}

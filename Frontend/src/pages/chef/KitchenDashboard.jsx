@@ -55,8 +55,8 @@ export function KitchenDashboard() {
   const k = isNew
     ? { bg: 'var(--bg, #FAF9F6)', title: 'var(--text, #1B1A17)', dim: 'var(--muted, #66625A)', bar: 'var(--soft, #F5F3EE)', line: 'var(--border, #E9E6DF)', on: 'var(--accent, #1B1A17)', onText: '#FFFFFF' }
     : { bg: 'var(--text, #111111)', title: '#FFFFFF', dim: '#A3A3A3', bar: '#1C1C1C', line: '#2A2A2A', on: '#FFFFFF', onText: '#111111', live: '#4ADE80' };
-  // On a phone one column fits: the waiter starts on Ready (food to serve), the kitchen on New.
-  const [showCol, setShowCol] = useState(user?.role === 'waiter' ? 'ready' : 'placed');
+  // On a phone one column fits: start on New (orders to confirm or cook).
+  const [showCol, setShowCol] = useState('placed');
   // Per device: only the kitchen screen next to the printer should auto-print.
   const [autoKot, setAutoKot] = useState(() => localStorage.getItem('autoKot') === '1');
   // '' = all stations. A bar tablet picks "Bar" and sees and prints only bar dishes.
@@ -141,9 +141,11 @@ export function KitchenDashboard() {
   const { run, problem } = useAction();
   const handleAdvance = (orderId, nextStatus) => run(async () => applyUpdate(await orderService.updateOrderStatus(orderId, nextStatus)), 'Could not change this order.', orderId);
 
+  // The waiter's own work comes first: orders to confirm. The kitchen keeps oldest first.
+  const toConfirm = (o) => (user?.role === 'waiter' && o.status === 'placed' && !o.acceptedAt ? 1 : 0);
   const columns = COLUMN_DEFS.map((cd) => ({
     ...cd,
-    orders: orders.filter((o) => o.status === cd.key && (!station || o.items.some((it) => stationsOf(it).includes(station)))).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
+    orders: orders.filter((o) => o.status === cd.key && (!station || o.items.some((it) => stationsOf(it).includes(station)))).sort((a, b) => toConfirm(b) - toConfirm(a) || new Date(a.createdAt) - new Date(b.createdAt)),
   }));
 
   return (
