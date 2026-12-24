@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Bill = require('../models/Bill');
 const Restaurant = require('../models/Restaurant');
+const { isMobile, tenDigits } = require('./mobile');
 
 const round = (n) => Math.round(n * 100) / 100;
 
@@ -14,7 +15,7 @@ function gstOf(payable) {
 // saved, or none of them. So a number is never lost or given twice, also when two devices settle
 // together or the server stops halfway (the database then repeats or undoes the whole step).
 // getOrders(session, billNo) marks or creates the orders and returns them; if it throws, nothing is saved.
-function saveBill({ restaurantId, user, table, discount, payMode, payments, paidAt = new Date(), guests, clientId, offlineNo, printedTotal }, getOrders) {
+function saveBill({ restaurantId, user, table, discount, payMode, payments, paidAt = new Date(), guests, guestPhone, clientId, offlineNo, printedTotal }, getOrders) {
   return mongoose.connection.transaction(async (session) => {
     // First step on purpose: bills of one restaurant wait for each other here.
     const seller = await Restaurant.findByIdAndUpdate(restaurantId, { $inc: { billSeq: 1 } }, { new: true, session });
@@ -30,7 +31,7 @@ function saveBill({ restaurantId, user, table, discount, payMode, payments, paid
         table: table._id,
         tableNumber: table.tableNumber,
         area: table.area || undefined,
-        guestPhone: orders.map((o) => o.guestPhone).find(Boolean),
+        guestPhone: phoneOf(guestPhone, orders),
         guests: guestsOf(guests),
         items: orders.flatMap((o) => o.items.map(({ menuItem, name, price, quantity }) => ({ menuItem, name, price, quantity }))),
         totalAmount,
@@ -83,6 +84,13 @@ const paidByText = ({ payMode, payments }) => (payments?.length ? payments.map((
 
 // Guests are optional, and a wrong number never stops a payment: it is just left out.
 const guestsOf = (n) => (Number.isInteger(n) && n >= 1 && n <= 500 ? n : undefined);
+
+// What the cashier typed ('' = no number), else the number checked with the OTP. Like guests, a wrong one never stops a payment.
+const phoneOf = (typed, orders) => {
+  if (typed === '') return undefined;
+  const phone = tenDigits(typed);
+  return isMobile(phone) ? phone : orders.map((o) => o.guestPhone).find(Boolean);
+};
 
 // When a bill made without internet was really made: at most 7 days back, never in the future.
 function madeAtOf(value, now = new Date()) {

@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const Restaurant = require('../models/Restaurant');
 const Settings = require('../models/Settings');
+const { isMobile, tenDigits } = require('../utils/mobile');
 const { resolveTableContext } = require('../utils/tenant');
 const { logAction } = require('../utils/activity');
 const { visitorIp } = require('../utils/visitorIp');
@@ -18,8 +19,6 @@ const SENDS = 5; // codes to one number in WINDOW
 const VISITOR_SENDS = 60; // from one internet address in WINDOW: guests share the Wi-Fi
 const TRIES = 5; // wrong tries per code
 
-const tenDigits = (v) => (typeof v === 'string' ? v.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '') : '');
-const isMobile = (p) => /^[6-9]\d{9}$/.test(p);
 // { phone, code } or null when the super admin has not filled in both.
 async function testLogin() {
   const { otpTestPhone: phone, otpTestCode: code } = await Settings.load();

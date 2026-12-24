@@ -42,6 +42,7 @@ app.use('/api/ingredients', ingredientRoutes);
 app.use('/api/tables', tableRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/bills', billRoutes);
+app.use('/api/customers', require('./routes/customerRoutes'));
 app.use('/api/payments', paymentRoutes);
 app.use('/api/super', superRoutes);
 app.use('/api/reports', reportRoutes);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { billList, newId, orderList, remember, seen, sendBill } from '../../utils/offlineOrders';
+import { CustomerPhone, isPhone } from '../../components/chef/CustomerPhone';
 import { Guests, guestCount } from '../../components/chef/Guests';
 import { SplitBill } from '../../components/chef/SplitBill';
 import { ServerNote } from '../../components/chef/ServerNote';
@@ -60,6 +61,7 @@ export function Payments() {
   const [skipped, setSkipped] = useState({}); // order ids NOT in this bill (split bill)
   const [disc, setDisc] = useState({}); // table id → { type: 'amount' | 'percent', value }
   const [guests, setGuests] = useState({}); // table id → how many people, as typed
+  const [phones, setPhones] = useState({}); // table id → the customer's number, as typed
   const [splitting, setSplitting] = useState(null); // table id whose split box is open
   const [bill, setBill] = useState(null); // last settled bill, shown for printing
   const [error, setError] = useState('');
@@ -74,7 +76,7 @@ export function Payments() {
       .then((list) => {
         setTabs(list);
         setOffline(false);
-        remember(rid, { tabs: Object.fromEntries(list.map((t) => [t.table._id, t])), tabsAt: Date.now() });
+        remember(rid, { tabs: Object.fromEntries(list.map(({ guestPhone, ...t }) => [t.table._id, t])), tabsAt: Date.now() });
       })
       .catch(() => {
         setOffline(true);
@@ -154,19 +156,37 @@ export function Payments() {
   const setD = (tab, patch) => setDisc((p) => ({ ...p, [tab.table._id]: { ...billFor(tab).d, ...patch } }));
   const skip = (id) => setSkipped((p) => ({ ...p, [id]: !p[id] })); // untick or tick an order of a split bill
 
+  const phoneOf = (tab) => phones[tab.table._id] ?? tab.guestPhone ?? '';
+  // Checked before paying: a bill can't be changed later.
+  function phoneWrong(tab) {
+    const wrong = phoneOf(tab) !== '' && !isPhone(phoneOf(tab));
+    if (wrong) setError(`Table ${tab.table.tableNumber}: the mobile number needs 10 digits. Correct it, or leave it empty.`);
+    return wrong;
+  }
+  const customer = (tab, b) => (
+    <CustomerPhone
+      value={phoneOf(tab)}
+      onChange={(v) => { setError(''); setPhones((p) => ({ ...p, [tab.table._id]: v })); }}
+      used={b.off > 0}
+      onReward={(amount) => setD(tab, { type: 'amount', value: String(Math.min(amount, b.total)) })}
+    />
+  );
+
   // Friends pay for their own dishes. Straight to the server, never saved for later: only it can tell that
   // another device did not take money for the same dish.
   async function payDishes(tab, { orders, payments, dishes }) {
     const id = tab.table._id;
     const { discount, total } = sumFor(tab, orders);
     if (discount && (discount.value > (discount.type === 'percent' ? 100 : total))) return setError('The discount is more than the bill.');
+    if (phoneWrong(tab)) return undefined;
     setCheckingOutId(id);
     setError('');
     try {
-      const { bill: paid } = await orderService.checkoutTable(id, { orderIds: dishes.map((d) => d.id), dishes, discount, payMode: 'mixed', payments, guests: guestCount(guests[id]), clientId: newId() }, { timeout: 30000 });
+      const { bill: paid } = await orderService.checkoutTable(id, { orderIds: dishes.map((d) => d.id), dishes, discount, payMode: 'mixed', payments, guests: guestCount(guests[id]), guestPhone: phones[id], clientId: newId() }, { timeout: 30000 });
       setBill(paid);
       if (discount?.type === 'amount') setDisc((p) => ({ ...p, [id]: undefined })); // ₹ off is given once, a % stays for the next friend
       setGuests((p) => ({ ...p, [id]: undefined })); // counted on the first bill only
+      setPhones((p) => ({ ...p, [id]: undefined }));
       setSplitting(null);
     } catch (err) {
       setError(err.response ? apiMessage(err, 'Could not save this bill.') : "Can't reach the server, so this may or may not be saved. Check which dishes are still open here before you try again.");
@@ -181,11 +201,12 @@ export function Payments() {
     const { orders, discount, total, off, payable } = billFor(tab);
     // Checked here too: without internet the server can't say no in time.
     if (discount && (discount.value > (discount.type === 'percent' ? 100 : total))) return setError('The discount is more than the bill.');
+    if (phoneWrong(tab)) return undefined;
     setCheckingOutId(tableMongoId);
     setError('');
     try {
-      const print = { restaurant: seen(rid).info || { name: user.restaurant.name }, tableNumber: tab.table.tableNumber, area: tab.table.area, items: orders.flatMap((o) => o.items), totalAmount: total, discount: off, payable, payMode, payments };
-      const { sent, refused, offline: paper } = await sendBill(rid, { table: tab.table, orders, payable, discount, payMode, payments, guests: guestCount(guests[tableMongoId]), print });
+      const print = { restaurant: seen(rid).info || { name: user.restaurant.name }, tableNumber: tab.table.tableNumber, area: tab.table.area, items: orders.flatMap((o) => o.items), totalAmount: total, discount: off, payable, payMode, payments, guestPhone: phoneOf(tab) || undefined };
+      const { sent, refused, offline: paper } = await sendBill(rid, { table: tab.table, orders, payable, discount, payMode, payments, guests: guestCount(guests[tableMongoId]), guestPhone: phones[tableMongoId], print });
       if (refused) {
         setError(refused);
         loadTabs();
@@ -195,6 +216,7 @@ export function Payments() {
       setSplitting(null);
       setDisc((p) => ({ ...p, [tableMongoId]: undefined }));
       setGuests((p) => ({ ...p, [tableMongoId]: undefined }));
+      setPhones((p) => ({ ...p, [tableMongoId]: undefined }));
       setSkipped({}); // orders left open start ticked again
       setMode((p) => ({ ...p, [tableMongoId]: undefined }));
       if (sent?.stillUnpaid) loadTabs();
@@ -315,6 +337,7 @@ export function Payments() {
                     </div>
                   )}
                   <Guests value={guests[id] || ''} onChange={(v) => setGuests((p) => ({ ...p, [id]: v }))} />
+                  {customer(tab, b)}
                   <div>
                     <div style={{ fontWeight: 600, marginBottom: 6 }}>How did the customer pay?</div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
@@ -414,6 +437,8 @@ export function Payments() {
 
                 <div style={{ marginBottom: 10, fontSize: 13, color: 'var(--muted, #6B7280)' }}>
                   <Guests value={guests[tab.table._id] || ''} onChange={(v) => setGuests((p) => ({ ...p, [tab.table._id]: v }))} />
+                  <div style={{ height: 8 }} />
+                  {customer(tab, b)}
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 16, color: 'var(--text, #111111)', padding: '10px 0', borderTop: '1px solid var(--border, #E5E7EB)', marginBottom: 12 }}>

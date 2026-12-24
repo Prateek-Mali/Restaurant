@@ -5,7 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { getElapsedColor, getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
 
 // The waiter may already have told the kitchen about an order taken without internet: say so.
-const takenOffline = (o) => o.offlineAt && `Taken ${new Date(o.offlineAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, no internet`;
+const takenOffline = (o) => o.offlineAt && `Taken ${new Date(o.offlineAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, no internet${o.kitchenTold ? '. The waiter already showed it to you' : ''}`;
 
 const ACTION_BY_STATUS = {
   placed: { label: 'Start preparing', bg: '#5FA8E0', next: 'preparing' },

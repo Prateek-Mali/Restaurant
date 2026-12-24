@@ -22,6 +22,7 @@ import { ManageMenu } from '../pages/admin/ManageMenu';
 import { ManageTables } from '../pages/admin/ManageTables';
 import { Bills } from '../pages/admin/Bills';
 import { CloseDay } from '../pages/admin/CloseDay';
+import { Customers } from '../pages/admin/Customers';
 import { Expenses } from '../pages/admin/Expenses';
 import { FloorPlan } from '../pages/admin/FloorPlan';
 import { ManageStaff } from '../pages/admin/ManageStaff';
@@ -151,6 +152,7 @@ export function AppRoutes() {
         <Route path="staff" element={<ManageStaff />} />
         <Route path="bills" element={<Bills />} />
         <Route path="close-day" element={<CloseDay />} />
+        <Route path="customers" element={<Customers />} />
         <Route path="expenses" element={<Expenses />} />
         <Route path="reports" element={<Reports />} />
         <Route path="activity" element={<Activity />} />
