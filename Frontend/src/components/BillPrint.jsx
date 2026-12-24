@@ -1,5 +1,5 @@
 import { formatCurrency } from '../utils/formatCurrency';
-import { halfTaxOf } from '../utils/whatsapp';
+import { halfTaxOf, paidByText } from '../utils/whatsapp';
 
 // The bill a cashier prints after settling: logo, bill number, items, discount, GST split.
 // mark: a word on top of a copy, like Duplicate. Printing the page prints only this.
@@ -42,7 +42,7 @@ export function BillPrint({ bill, mark }) {
         <div style={{ ...row, color: 'var(--muted, #5C5148)', fontSize: 12 }}><span>CGST 2.5%</span><span>{formatCurrency(halfTax)}</span></div>
         <div style={{ ...row, color: 'var(--muted, #5C5148)', fontSize: 12 }}><span>SGST 2.5%</span><span>{formatCurrency(halfTax)}</span></div>
         <div style={{ ...row, fontWeight: 800, fontSize: 15, marginTop: 4 }}><span>Total (incl. GST)</span><span>{formatCurrency(bill.payable)}</span></div>
-        {bill.payMode && <div style={{ ...row, fontSize: 12, color: 'var(--muted, #5C5148)' }}><span>Paid by</span><span>{bill.payMode.toUpperCase()}</span></div>}
+        {bill.payMode && <div style={{ ...row, fontSize: 12, color: 'var(--muted, #5C5148)' }}><span>Paid by</span><span style={{ textAlign: 'right', paddingLeft: 12 }}>{paidByText(bill)}</span></div>}
       </div>
       <div style={{ textAlign: 'center', marginTop: 10, fontSize: 12, color: 'var(--faint, #8C8073)' }}>Thank you, visit again!</div>
     </div>

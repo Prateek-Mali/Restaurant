@@ -33,7 +33,7 @@ function wanted({ no, from, to, table, mode, staff, show }) {
   return {
     ...((from || to) && { paidAt: daysRange(from, to) }),
     ...(table && { tableNumber: Number(table) }),
-    ...(mode && { payMode: mode === 'none' ? null : String(mode) }),
+    ...(mode && (mode === 'none' ? { payMode: null } : { $or: [{ payMode: String(mode) }, { 'payments.mode': String(mode) }] })), // a bill paid in parts shows under each
     ...(staff && { settledBy: new mongoose.Types.ObjectId(String(staff)) }),
     ...(show === 'paid' && { cancelled: null }),
     ...(show === 'cancelled' && { cancelled: { $ne: null } }),
@@ -44,12 +44,21 @@ const ZERO = { bills: 0, cancelled: 0, guests: 0, noGuests: 0, sales: 0, gst: 0,
 
 const rounded = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 100) / 100 : v]));
 
+// The part of a bill (or order) paid this way: all of it, or its parts when paid in more than one way.
+const paidBy = (mode, amount) => ({
+  $cond: [
+    { $eq: ['$payMode', 'mixed'] },
+    { $sum: { $map: { input: { $ifNull: ['$payments', []] }, as: 'p', in: { $cond: [{ $eq: ['$$p.mode', mode] }, '$$p.amount', 0] } } } },
+    { $cond: [{ $eq: ['$payMode', mode] }, amount, 0] },
+  ],
+});
+
 // Adds bills up, one row per _id. Cancelled bills are counted, never added.
 function addUp(_id) {
   const paid = { $eq: [{ $ifNull: ['$cancelled', null] }, null] };
   const sum = (value, when = paid) => ({ $sum: { $cond: [when, value, 0] } });
-  const by = (mode) => sum('$payable', { $and: [paid, { $eq: ['$payMode', mode] }] });
-  return { $group: { _id, bills: sum(1), cancelled: sum(1, { $not: [paid] }), guests: sum({ $ifNull: ['$guests', 0] }), noGuests: sum({ $cond: [{ $gt: ['$guests', 0] }, 0, 1] }), first: { $min: '$billNo' }, last: { $max: '$billNo' }, sales: sum('$payable'), gst: sum({ $add: ['$cgst', '$sgst'] }), discount: sum('$discount'), cash: by('cash'), upi: by('upi'), card: by('card'), other: sum('$payable', { $and: [paid, { $not: [{ $in: ['$payMode', ['cash', 'upi', 'card']] }] }] }) } }; // other: online, or not recorded on an old order
+  const by = (mode) => sum(paidBy(mode, '$payable'));
+  return { $group: { _id, bills: sum(1), cancelled: sum(1, { $not: [paid] }), guests: sum({ $ifNull: ['$guests', 0] }), noGuests: sum({ $cond: [{ $gt: ['$guests', 0] }, 0, 1] }), first: { $min: '$billNo' }, last: { $max: '$billNo' }, sales: sum('$payable'), gst: sum({ $add: ['$cgst', '$sgst'] }), discount: sum('$discount'), cash: by('cash'), upi: by('upi'), card: by('card'), other: sum('$payable', { $and: [paid, { $not: [{ $in: ['$payMode', ['cash', 'upi', 'card', 'mixed']] }] }] }) } }; // other: online, or not recorded on an old order
 }
 
 // Totals of all bills that match, not only the page on screen.
@@ -91,7 +100,7 @@ async function dayBook(req, res) {
   const paidOrders = (when, field) => [
     { $match: { ...its, status: 'paid', ...when } },
     { $set: { got: { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] } } },
-    { $group: { _id: dayOf(field), orders: { $sum: 1 }, sales: { $sum: '$got' }, cash: { $sum: { $cond: [{ $eq: ['$payMode', 'cash'] }, '$got', 0] } } } },
+    { $group: { _id: dayOf(field), orders: { $sum: 1 }, sales: { $sum: '$got' }, cash: { $sum: paidBy('cash', '$got') } } },
   ];
 
   // All read at one moment, so a bill being paid right now can't look like a mistake.
@@ -160,7 +169,7 @@ async function cancelBill(req, res) {
     const orders = await Order.updateMany(
       paid,
       after === 'again'
-        ? { $set: { status: 'served', billNo: null, discount: 0 }, $unset: { paidAt: 1, payMode: 1, settledBy: 1, settledByName: 1, billClientId: 1, offlineNo: 1 } }
+        ? { $set: { status: 'served', billNo: null, discount: 0 }, $unset: { paidAt: 1, payMode: 1, payments: 1, settledBy: 1, settledByName: 1, billClientId: 1, offlineNo: 1 } }
         : { status: 'cancelled' },
       { session }
     );

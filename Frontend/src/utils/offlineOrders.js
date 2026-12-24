@@ -10,7 +10,7 @@ const read = (key, fallback) => {
   }
 };
 const HOLD_MS = 60 * 60000; // older than this: ask first, the table may be long gone
-const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
+export const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
 
 // Two lists on this device, per restaurant: orders for the kitchen, and paid table bills.
 const listOf = (name) => {
@@ -62,14 +62,14 @@ async function sendNew(list, rid, x, post) {
 export const sendOrder = (rid, order) => sendNew(orderList, rid, { ...order, clientId: newId(), madeAt: new Date().toISOString() }, postOrder);
 
 const needsOrders = (rid, b) => orderList.all(rid).some((o) => b.body.clientIds.includes(o.clientId));
-// bill: { table, orders, payable, discount, payMode, print }. Not sent? It gets a paper number: { offlineNo }.
-export async function sendBill(rid, { table, orders, payable, discount, payMode, guests, print }) {
+// bill: { table, orders, payable, discount, payMode, payments, print }. Not sent? It gets a paper number: { offlineNo }.
+export async function sendBill(rid, { table, orders, payable, discount, payMode, payments, guests, print }) {
   const clientId = newId();
-  const body = { orderIds: orders.filter((o) => !o.waiting).map((o) => o._id), clientIds: orders.filter((o) => o.waiting).map((o) => o._id), discount, payMode, guests, clientId, printedTotal: payable };
+  const body = { orderIds: orders.filter((o) => !o.waiting).map((o) => o._id), clientIds: orders.filter((o) => o.waiting).map((o) => o._id), discount, payMode, payments, guests, clientId, printedTotal: payable };
   // Orders of this bill that are still on this device go up first, however old they are.
   body.clientIds.forEach((id) => orderList.patch(rid, id, { sendAnyway: true }));
   if (body.clientIds.length) await sendWaiting(rid);
-  const b = { clientId, table, body, payable, payMode, madeAt: new Date().toISOString() };
+  const b = { clientId, table, body, payable, payMode, payments, madeAt: new Date().toISOString() };
   let result = {};
   if (needsOrders(rid, b)) billList.add(rid, b);
   else result = await sendNew(billList, rid, b, postBill);

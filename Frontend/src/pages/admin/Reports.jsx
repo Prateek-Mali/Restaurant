@@ -7,7 +7,7 @@ import { StatCard } from '../../components/admin/StatCard';
 import { ReportCharts } from '../../components/admin/ReportCharts';
 import { Problem } from '../../components/Problem';
 import { saveFile } from '../../utils/saveFile';
-import { halfTaxOf } from '../../utils/whatsapp';
+import { halfTaxOf, paidByText } from '../../utils/whatsapp';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useExpenses } from '../../hooks/useExpenses';
 import { useIsNew } from '../../hooks/useLook';
@@ -55,6 +55,8 @@ export async function loadPlateCost() {
 export const plateCostOf = (line, plateCost) => (plateCost[line.menuItem] || 0) * (line.portion ?? 1) * line.quantity; // Half plate = half the recipe
 
 export const paidFor = (o) => o.totalAmount - (o.discount || 0); // what the customer really paid
+// How it was paid: [{ mode, amount }]. Parts of a mixed payment are for the whole bill, on its first order.
+const partsOf = (o) => (o.payMode === 'mixed' ? o.payments || [] : [{ mode: o.payMode, amount: paidFor(o) }]);
 export const net = (amount) => amount / 1.05; // menu prices include 5% GST
 export const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
@@ -74,7 +76,7 @@ export function summarize(list, plateCost = {}) {
     const amount = paidFor(o);
     const k = `${d}|${o.settledByName || (o.payMode === 'online' ? 'Online payment' : 'Not recorded')}`;
     const pay = (byPay[k] ||= { cash: 0, upi: 0, card: 0, online: 0, other: 0, total: 0 });
-    pay[MODES.includes(o.payMode) ? o.payMode : 'other'] += amount;
+    partsOf(o).forEach((p) => (pay[MODES.includes(p.mode) ? p.mode : 'other'] += p.amount));
     pay.total += amount;
     const bill = o.billNo || o._id;
     bills[bill] = (bills[bill] || 0) + amount;
@@ -188,7 +190,7 @@ export async function downloadExcel(list, from, to, expenses, unpaid) {
         money(o.totalAmount),
         money(o.discount || 0),
         o.status,
-        o.payMode || '',
+        paidByText(o),
         o.settledByName || '',
       ];
     }),

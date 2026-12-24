@@ -28,7 +28,8 @@ const billSchema = new mongoose.Schema(
     taxable: money, // payable = taxable + cgst + sgst
     cgst: money,
     sgst: money,
-    payMode: { type: String, required: isNew },
+    payMode: { type: String, required: isNew }, // 'mixed' when paid in more than one way
+    payments: { type: [{ _id: false, mode: String, amount: money }], default: undefined }, // only when paid in parts; adds up to payable
     settledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     settledByName: text,
     orders: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Order' }],

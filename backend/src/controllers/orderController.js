@@ -6,7 +6,7 @@ const { getIO, kitchenRoom } = require('../config/socket');
 const { resolveTableContext, locationProblem, metresBetween } = require('../utils/tenant');
 const mongoose = require('mongoose');
 const Bill = require('../models/Bill');
-const { saveBill, madeAtOf } = require('../utils/bills');
+const { PAY_MODES, readPayment, paidByText, saveBill, madeAtOf } = require('../utils/bills');
 const { useIngredients } = require('../utils/inventory');
 const { logAction } = require('../utils/activity');
 const { NEW_ORDER, ORDER_STATUS_UPDATED, PAYMENT_UPDATED } = require('../sockets/orderEvents');
@@ -14,7 +14,6 @@ const { fail } = require('../utils/fail');
 const { dateFilter } = require('../utils/dateFilter');
 
 const UNPAID_STATUSES = ['placed', 'preparing', 'ready', 'served'];
-const PAY_MODES = ['cash', 'upi', 'card'];
 const TOKEN_AREA = /takeaway|take away|parcel|counter|pickup/i; // tables whose orders get a pickup token
 
 // Next pickup token for today, atomic: today's count + 1, or 1 on a new day.
@@ -129,8 +128,8 @@ async function placeOrder(req, res) {
     return refuse(403, far.code, far.message, why);
   }
 
-  // Stops spam: a table can place at most 3 orders in 10 minutes.
-  const recentOrders = await Order.countDocuments({ table: table._id, createdAt: { $gte: new Date(Date.now() - 10 * 60 * 1000) } });
+  // Stops spam: a table can place at most 3 orders in 10 minutes. Paid ones don't count: a split bill makes more of them.
+  const recentOrders = await Order.countDocuments({ table: table._id, status: { $ne: 'paid' }, createdAt: { $gte: new Date(Date.now() - 10 * 60 * 1000) } });
   if (recentOrders >= 3 && !offlineAt) { // orders saved while offline arrive together
     return refuse(429, 'TOO_MANY_ORDERS', 'Too many orders from this table. Please wait a few minutes or ask a waiter.', 'more than 3 orders in 10 minutes');
   }
@@ -286,10 +285,24 @@ async function getOpenTabs(req, res) {
 }
 
 // Everything the cashier needs to print a saved bill.
-const printable = ({ seller, billNo, paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, payMode }) => ({ restaurant: seller, billNo, date: paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, payMode });
+const printable = ({ seller, billNo, paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, payMode, payments }) => ({ restaurant: seller, billNo, date: paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, payMode, payments });
 
 // For the log, when the paper bill printed without internet showed another total (a price changed meanwhile).
 const paperSaid = (printed, payable) => (Number.isFinite(printed) && Math.abs(printed - payable) >= 0.01 ? `, but the paper bill said ₹${printed}` : '');
+
+// Friends pay for their own dishes: takes some dishes out of an unpaid order, as an order of their own to be paid now.
+// take: how many of each line, in the order's own sequence. total: the order's total the cashier saw. It drops with
+// every dish paid, so if another device was faster it no longer fits, and no dish is charged twice.
+// Gives { order, part, left }: part null = the whole order. Or null when it does not fit.
+function splitOrder(order, { total, take }) {
+  if (order.totalAmount !== total || !Array.isArray(take) || take.length !== order.items.length) return null;
+  if (!order.items.every((l, i) => Number.isInteger(take[i]) && take[i] >= 0 && take[i] <= l.quantity) || !take.some(Boolean)) return null;
+  const { _id, items, stockUsed, status, cookingAt, readyAt, updatedAt, clientId, __v, ...same } = order.toObject(); // kitchen times stay on the first order, so its cooking counts once
+  const pick = (count) => items.map((l, i) => ({ ...l, quantity: count(l, i) })).filter((l) => l.quantity > 0);
+  const left = pick((l, i) => l.quantity - take[i]);
+  if (!left.length) return { order, part: null };
+  return { order, part: { ...same, _id: new mongoose.Types.ObjectId(), stockUsed: true, items: pick((l, i) => take[i]) }, left };
+}
 
 const TAKEN = new Error('An order on this bill changed on another device'); // stops a bill: nothing is saved
 
@@ -297,7 +310,7 @@ const TAKEN = new Error('An order on this bill changed on another device'); // s
 // table as paid in one go and frees the table for the next customer.
 async function checkoutTable(req, res) {
   // Bills carry the cashier device's own id, because they may be made without internet and sent later.
-  const { clientId: billId, clientIds = [], offlineNo, printedTotal, madeAt } = req.body || {};
+  const { clientId: billId, clientIds = [], offlineNo, printedTotal, madeAt, dishes } = req.body || {};
   const paperNo = typeof offlineNo === 'string' ? offlineNo.slice(0, 30) : undefined;
   if (billId !== undefined && (typeof billId !== 'string' || !/^[\w-]{8,64}$/.test(billId))) return fail(res, 400, 'Bad bill id');
 
@@ -335,7 +348,7 @@ async function checkoutTable(req, res) {
     delete filter._id;
     filter.$or = [{ _id: { $in: seen } }, { clientId: { $in: clientIds } }];
   }
-  const orders = await Order.find(filter).sort({ createdAt: 1 });
+  let orders = await Order.find(filter).sort({ createdAt: 1 });
   // All or nothing: the customer paid for exactly these orders. If another device already billed, moved
   // or cancelled one, a person must look, or the money and the bills would not match.
   if (billId !== undefined && orders.length !== seen.length + clientIds.length) {
@@ -347,23 +360,42 @@ async function checkoutTable(req, res) {
     return fail(res, 409, `An order on this bill was ${why} on another device. Check Payments again.`);
   }
   if (orders.length === 0) return fail(res, 400, 'This table has no unpaid orders');
+
+  // dishes: [{ id, total, take }], one for each order: only these dishes are paid now, the rest stays open.
+  let splits = [];
+  if (dishes !== undefined) {
+    if (billId === undefined || clientIds.length || !Array.isArray(dishes) || dishes.length !== orders.length) return fail(res, 400, 'Bad bill');
+    splits = orders.map((o) => splitOrder(o, dishes.find((d) => d?.id === String(o._id)) || {}));
+    if (splits.includes(null)) return fail(res, 409, 'This table changed on another device. Look at the open dishes and split again.');
+  }
+  const wholeIds = orders.map((o) => o._id); // for the stock: all of an order was cooked
+  splits = splits.filter((s) => s.part);
+  const partOf = new Map(splits.map((s) => [s.order, new Order(s.part)]));
+  orders = orders.map((o) => partOf.get(o) || o);
+  for (const part of partOf.values()) await part.validate(); // works out its total
   const totalAmount = sumOf(orders);
 
   const discount = parseDiscount(req.body?.discount, totalAmount);
   if (typeof discount === 'string') return fail(res, 400, discount);
-  const payMode = req.body?.payMode;
-  if (!PAY_MODES.includes(payMode)) return fail(res, 400, 'Pick how the customer paid: Cash, UPI or Card');
+  const how = readPayment(req.body || {}, totalAmount - discount, !!paperNo);
+  if (typeof how === 'string') return fail(res, 400, how);
+  const { payMode, payments } = how;
 
   const orderIds = orders.map((o) => o._id);
-  await useIngredients(orderIds); // orders settled straight from "placed" were still cooked
+  await useIngredients(wholeIds); // orders settled straight from "placed" were still cooked
   const paidAt = madeAtOf(madeAt);
   let bill;
   try {
-    bill = await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, paidAt, guests: req.body.guests, clientId: billId, offlineNo: paperNo, printedTotal }, async (session, billNo) => {
+    bill = await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, payments, paidAt, guests: req.body.guests, clientId: billId, offlineNo: paperNo, printedTotal }, async (session, billNo) => {
       const paid = { status: 'paid', paidAt, billNo, payMode, settledBy: req.user._id, settledByName: req.user.name, billClientId: billId, ...(paperNo ? { offlineNo: paperNo } : {}) };
       const still = { table: table._id, status: { $in: UNPAID_STATUSES } };
-      // The discount goes on the first order only.
-      const first = await Order.updateOne({ ...still, _id: orderIds[0] }, { ...paid, discount }, { session });
+      for (const { order, part, left } of splits) {
+        const rest = await Order.updateOne({ ...still, _id: order._id, totalAmount: order.totalAmount }, { items: left, totalAmount: left.reduce((sum, l) => sum + l.price * l.quantity, 0) }, { session });
+        if (!rest.modifiedCount) throw TAKEN;
+        await Order.create([{ ...part, status: 'served' }], { session });
+      }
+      // The discount and the parts of a mixed payment go on the first order only.
+      const first = await Order.updateOne({ ...still, _id: orderIds[0] }, { ...paid, discount, ...(payMode === 'mixed' && { payments }) }, { session });
       const rest = await Order.updateMany({ ...still, _id: { $in: orderIds.slice(1) } }, paid, { session });
       if (first.modifiedCount + rest.modifiedCount !== orderIds.length) throw TAKEN;
       return orders;
@@ -384,7 +416,7 @@ async function checkoutTable(req, res) {
     await table.save();
   }
 
-  await logAction(req, 'bill.paid', `Bill ${billNo}${paperNo ? ` (${paperNo})` : ''}, Table ${table.tableNumber}: ₹${totalAmount - discount} by ${payMode.toUpperCase()}${discount ? ` (discount ₹${discount} on ₹${totalAmount})` : ''}${paperSaid(printedTotal, totalAmount - discount)}`);
+  await logAction(req, 'bill.paid', `Bill ${billNo}${paperNo ? ` (${paperNo})` : ''}, Table ${table.tableNumber}: ₹${totalAmount - discount} by ${paidByText(how)}${splits.length ? ' for some dishes' : ''}${discount ? ` (discount ₹${discount} on ₹${totalAmount})` : ''}${paperSaid(printedTotal, totalAmount - discount)}`);
 
   tell(req.restaurantId, table.tableId, PAYMENT_UPDATED, { table, totalAmount, orderIds });
 
