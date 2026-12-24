@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';
 import { billList, isOld, orderList, sendWaiting } from '../../utils/offlineOrders';
-import { paidByText } from '../../utils/whatsapp';
+import { paidByText } from '../../utils/payment';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { StaffButton } from '../tmc/Staff';
 import { TmcIcon } from '../tmc/TmcIcon';

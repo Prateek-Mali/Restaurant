@@ -10,7 +10,7 @@ import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { D, bare } from '../../components/tmc/Customer';
 import { GREEN, IconBox, PURPLE, Panel, RED, Segments } from '../../components/tmc/Admin';
 import { WaveChart, ChartStyle, useChartStyle, WAVE } from '../../components/admin/WaveChart';
-import { PRESETS, daysAgo, day, isoRange, soldAt, sortOrders, totalOf, loadPlateCost, plateCostOf, paidFor, summarize, downloadExcel, net, pct, COST_WARNING } from './Reports';
+import { PRESETS, daysAgo, day, dayOfSale, isoRange, soldAt, sortOrders, totalOf, loadPlateCost, plateCostOf, paidFor, summarize, downloadExcel, net, pct, COST_WARNING } from './Reports';
 import { Problem } from '../../components/Problem';
 import { apiMessage } from '../../utils/apiMessage';
 
@@ -43,7 +43,7 @@ const ap = (h) => (h % 24 < 12 ? 'am' : 'pm');
 const hourShort = (h) => `${h12(h)} ${ap(h)}`;
 const hourName = (h) => `${h12(h)}${ap(h) !== ap(h + 1) ? ` ${ap(h)}` : ''} to ${h12(h + 1)} ${ap(h + 1)}`;
 
-const dateOf = (o) => day(soldAt(o));
+const dateOf = (o) => dayOfSale(o); // not "= dayOfSale": the two files import each other
 const hourOf = (o) => soldAt(o).getHours();
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const series = (n, fn) => Array.from({ length: n }, (_, i) => fn(i));

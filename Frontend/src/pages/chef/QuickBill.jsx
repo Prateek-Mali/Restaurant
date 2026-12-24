@@ -4,6 +4,7 @@ import orderService from '../../services/orderService';
 import menuService from '../../services/menuService';
 import tableService from '../../services/tableService';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { PAY_MODES } from '../../utils/payment';
 import { Guests, guestCount } from '../../components/chef/Guests';
 import { Problem } from '../../components/Problem';
 import { BillPrint } from '../../components/BillPrint';
@@ -333,7 +334,7 @@ export function QuickBill() {
             </div>
             <div style={{ marginBottom: 10, fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}><Guests value={guests} onChange={setGuests} /></div>
             <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-              {[['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']].map(([mode, label]) => (
+              {PAY_MODES.map(([mode, label]) => (
                 <div
                   key={mode}
                   onClick={() => setPayMode(mode)}

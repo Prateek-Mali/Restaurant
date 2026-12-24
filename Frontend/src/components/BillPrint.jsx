@@ -1,5 +1,6 @@
 import { formatCurrency } from '../utils/formatCurrency';
-import { halfTaxOf, paidByText } from '../utils/whatsapp';
+import { paidByText } from '../utils/payment';
+import { halfTaxOf } from '../utils/whatsapp';
 
 // The bill a cashier prints after settling: logo, bill number, items, discount, GST split.
 // mark: a word on top of a copy, like Duplicate. Printing the page prints only this.

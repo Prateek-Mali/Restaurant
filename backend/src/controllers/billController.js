@@ -8,6 +8,7 @@ const Table = require('../models/Table');
 const { getIO, kitchenRoom } = require('../config/socket');
 const { PAYMENT_UPDATED } = require('../sockets/orderEvents');
 const { logAction } = require('../utils/activity');
+const { zoneOf } = require('../utils/businessDay');
 const { sendBills } = require('../utils/billsCsv');
 const { fail } = require('../utils/fail');
 const { httpError } = require('../utils/tenant');
@@ -15,10 +16,10 @@ const { httpError } = require('../utils/tenant');
 const PAGE = 30;
 const isId = (v) => /^[a-f\d]{24}$/.test(v);
 
-// India days (YYYY-MM-DD, both included) → a database range.
-function daysRange(from, to) {
+// India days (YYYY-MM-DD, both included) → a database range. endsAt: Restaurant.dayEndsAt.
+function daysRange(from, to, endsAt) {
   const at = (day, time) => {
-    const d = new Date(`${day}T${time}+05:30`);
+    const d = new Date(`${day}T${time}${zoneOf(endsAt)}`);
     if (!/^\d{4}-\d\d-\d\d$/.test(day) || Number.isNaN(+d)) throw httpError(400, 'Wrong date. Please pick the dates again.');
     return d;
   };
@@ -26,12 +27,12 @@ function daysRange(from, to) {
 }
 
 // The filters of the Bills page → a database filter. Days are India dates, both included.
-function wanted({ no, from, to, table, mode, staff, show }) {
+function wanted({ no, from, to, table, mode, staff, show }, endsAt) {
   // A number finds that bill in any date: 12 or 0012, or the number on a paper bill (OFF-ABC-0001).
   if (no) return /^\d{1,9}$/.test(no) ? { billNo: Number(no) } : { offlineNo: String(no).trim().toUpperCase() };
   if (staff && !mongoose.isValidObjectId(staff)) throw httpError(400, 'Wrong staff');
   return {
-    ...((from || to) && { paidAt: daysRange(from, to) }),
+    ...((from || to) && { paidAt: daysRange(from, to, endsAt) }),
     ...(table && { tableNumber: Number(table) }),
     ...(mode && (mode === 'none' ? { payMode: null } : { $or: [{ payMode: String(mode) }, { 'payments.mode': String(mode) }] })), // a bill paid in parts shows under each
     ...(staff && { settledBy: new mongoose.Types.ObjectId(String(staff)) }),
@@ -40,7 +41,9 @@ function wanted({ no, from, to, table, mode, staff, show }) {
   };
 }
 
-const ZERO = { bills: 0, cancelled: 0, guests: 0, noGuests: 0, sales: 0, gst: 0, discount: 0, cash: 0, upi: 0, card: 0, other: 0 };
+const endsAtOf = async (restaurant) => (await Restaurant.findById(restaurant).select('dayEndsAt')).dayEndsAt;
+
+const ZERO = { bills: 0, cancelled: 0, cancelledAmount: 0, guests: 0, noGuests: 0, sales: 0, gst: 0, discount: 0, cash: 0, upi: 0, card: 0, other: 0 };
 
 const rounded = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 100) / 100 : v]));
 
@@ -58,7 +61,7 @@ function addUp(_id) {
   const paid = { $eq: [{ $ifNull: ['$cancelled', null] }, null] };
   const sum = (value, when = paid) => ({ $sum: { $cond: [when, value, 0] } });
   const by = (mode) => sum(paidBy(mode, '$payable'));
-  return { $group: { _id, bills: sum(1), cancelled: sum(1, { $not: [paid] }), guests: sum({ $ifNull: ['$guests', 0] }), noGuests: sum({ $cond: [{ $gt: ['$guests', 0] }, 0, 1] }), first: { $min: '$billNo' }, last: { $max: '$billNo' }, sales: sum('$payable'), gst: sum({ $add: ['$cgst', '$sgst'] }), discount: sum('$discount'), cash: by('cash'), upi: by('upi'), card: by('card'), other: sum('$payable', { $and: [paid, { $not: [{ $in: ['$payMode', ['cash', 'upi', 'card', 'mixed']] }] }] }) } }; // other: online, or not recorded on an old order
+  return { $group: { _id, bills: sum(1), cancelled: sum(1, { $not: [paid] }), cancelledAmount: sum('$payable', { $not: [paid] }), guests: sum({ $ifNull: ['$guests', 0] }), noGuests: sum({ $cond: [{ $gt: ['$guests', 0] }, 0, 1] }), first: { $min: '$billNo' }, last: { $max: '$billNo' }, sales: sum('$payable'), gst: sum({ $add: ['$cgst', '$sgst'] }), discount: sum('$discount'), cash: by('cash'), upi: by('upi'), card: by('card'), other: sum('$payable', { $and: [paid, { $not: [{ $in: ['$payMode', ['cash', 'upi', 'card', 'mixed']] }] }] }) } }; // other: online, or not recorded on an old order
 }
 
 // Totals of all bills that match, not only the page on screen.
@@ -70,7 +73,7 @@ async function totalsOf(match) {
 // GET /api/bills — admin. Newest first, 30 at a time; before = the last bill already shown: its number, or its id when it has none (old ones, at the end).
 // The first page also brings the totals.
 async function listBills(req, res) {
-  const match = { restaurant: req.restaurantId, ...wanted(req.query) };
+  const match = { restaurant: req.restaurantId, ...wanted(req.query, await endsAtOf(req.restaurantId)) };
   const before = String(req.query.before || '');
   const older = isId(before) ? { billNo: null, _id: { $lt: before } } : Number(before) > 0 && { $or: [{ billNo: { $lt: Number(before) } }, { billNo: null }] };
   const [bills, totals] = await Promise.all([
@@ -94,9 +97,10 @@ async function billFilters(req, res) {
 async function dayBook(req, res) {
   const { from, to } = req.query;
   if (!from || !to || from > to) return fail(res, 400, 'Pick the dates');
-  const range = daysRange(from, to);
+  const endsAt = await endsAtOf(req.restaurantId);
+  const range = daysRange(from, to, endsAt);
   const its = { restaurant: req.restaurantId };
-  const dayOf = (field) => ({ $dateToString: { format: '%Y-%m-%d', date: field, timezone: 'Asia/Kolkata' } });
+  const dayOf = (field) => ({ $dateToString: { format: '%Y-%m-%d', date: field, timezone: zoneOf(endsAt) } });
   const paidOrders = (when, field) => [
     { $match: { ...its, status: 'paid', ...when } },
     { $set: { got: { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] } } },
@@ -141,10 +145,10 @@ async function dayBook(req, res) {
 }
 
 // GET /api/bills/csv?from&to&rows=bills|dishes — admin: a file with one row per bill, or one row per dish.
-const downloadCsv = (req, res) => {
+const downloadCsv = async (req, res) => {
   const { from, to, rows } = req.query;
   if (!from || !to || from > to) return fail(res, 400, 'Pick the dates');
-  return sendBills(res, req.restaurantId, { range: daysRange(from, to), dishes: rows === 'dishes' });
+  return sendBills(res, req.restaurantId, { range: daysRange(from, to, await endsAtOf(req.restaurantId)), dishes: rows === 'dishes' });
 };
 
 // PATCH /api/bills/:billNo/cancel { reason, after } — admin. An old bill without a number: its id instead. The bill stays, with its number, marked cancelled.
@@ -182,4 +186,4 @@ async function cancelBill(req, res) {
   res.json({ success: true, bill });
 }
 
-module.exports = { dayBook, downloadCsv, listBills, billFilters, cancelBill };
+module.exports = { ZERO, addUp, daysRange, rounded, dayBook, downloadCsv, listBills, billFilters, cancelBill };

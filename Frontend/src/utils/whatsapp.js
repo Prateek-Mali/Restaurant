@@ -1,4 +1,5 @@
 import { formatCurrency } from './formatCurrency';
+import { paidByText } from './payment';
 
 // Free: a normal wa.me link that opens WhatsApp with the text ready to send, no API.
 // 10 digits are taken as an Indian number; +91, 0 and spaces in front are fine.
@@ -12,10 +13,6 @@ export const isMobile = (phone) => /^91[6-9]\d{9}$/.test(waNumber(phone)) || (/^
 
 // Menu prices include 5% GST; half is CGST, half SGST. Worked out on what the customer pays after discount.
 export const halfTaxOf = (payable) => Math.round(((payable - payable / 1.05) / 2) * 100) / 100;
-
-const MODE = { cash: 'Cash', upi: 'UPI', card: 'Card', online: 'Online' };
-// How a bill was paid, as text: "UPI", or "Cash ₹50 + UPI ₹50" when paid in parts.
-export const paidByText = ({ payMode, payments }) => (payments?.length ? payments.map((p) => `${MODE[p.mode]} ${formatCurrency(p.amount)}`).join(' + ') : payMode === 'mixed' ? 'In parts' : MODE[payMode] || payMode || '');
 
 // The printed bill (BillPrint) as a WhatsApp message.
 export function billText(bill) {

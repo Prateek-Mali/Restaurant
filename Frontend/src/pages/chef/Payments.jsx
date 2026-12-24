@@ -7,6 +7,7 @@ import { ServerNote } from '../../components/chef/ServerNote';
 import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { PAY_MODES } from '../../utils/payment';
 import { getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
 import { BillPrint } from '../../components/BillPrint';
 import { SendBill } from '../../components/SendBill';
@@ -17,7 +18,6 @@ import { D } from '../../components/tmc/Customer';
 import { StaffButton, TableBadge, MessageCard } from '../../components/tmc/Staff';
 import { apiMessage } from '../../utils/apiMessage';
 
-const MODES = [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']];
 const NO_DISCOUNT = { type: 'amount', value: '' };
 
 // The server's open bills, plus orders still waiting on this device, minus what this device already took payment for.
@@ -318,7 +318,7 @@ export function Payments() {
                   <div>
                     <div style={{ fontWeight: 600, marginBottom: 6 }}>How did the customer pay?</div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                      {MODES.map(([m, label]) => (
+                      {PAY_MODES.map(([m, label]) => (
                         <StaffButton key={m} kind={mode[id] === m ? 'main' : 'second'} icon={m} aria-pressed={mode[id] === m} onClick={() => setMode((p) => ({ ...p, [id]: m }))} style={{ padding: '0 6px' }}>{label}</StaffButton>
                       ))}
                     </div>
@@ -425,7 +425,7 @@ export function Payments() {
                   <div>
                     <div style={{ fontSize: 12.5, color: 'var(--muted, #6B7280)', marginBottom: 6 }}>How did the customer pay?</div>
                     <div style={{ display: 'flex', gap: 6 }}>
-                      {MODES.map(([mode, label]) => (
+                      {PAY_MODES.map(([mode, label]) => (
                         <div
                           key={mode}
                           onClick={() => !checkingOut && handleCheckout(tab, mode)}

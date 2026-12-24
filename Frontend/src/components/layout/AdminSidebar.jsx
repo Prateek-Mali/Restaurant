@@ -23,6 +23,7 @@ const ICONS = {
   stock: 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8',
   outlets: 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6',
   bills: 'M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21zM9 8h6M9 12h6',
+  'close-day': 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
   expenses: 'M7 4h11M7 9h11M7 4h3a5 5 0 0 1 0 10H7l8 7',
   reports: 'M3 3v18h18M8 17v-5M13 17V8M18 17v-9',
   activity: 'M22 12h-4l-3 9L9 3l-3 9H2',
@@ -43,6 +44,7 @@ const NAV_ITEMS = [
   { to: '/admin/floor', label: 'Live tables', icon: 'floor' },
   { to: '/admin/quick-bill', label: 'Quick bill', icon: 'quick-bill' },
   { to: '/admin/bills', label: 'Bills', icon: 'bills' },
+  { to: '/admin/close-day', label: 'Close day', icon: 'close-day' },
   { to: '/admin/menu', label: 'Menu', icon: 'menu' },
   { to: '/admin/tables', label: 'Tables & QR', icon: 'tables' },
   { to: '/admin/floor-plan', label: 'Floor plan', icon: 'plan' },
@@ -59,7 +61,7 @@ const NAV_ITEMS = [
 const OUTLETS = { to: '/admin/outlets', label: 'My outlets', icon: 'outlets' };
 
 // The design's icon for each menu row (New look).
-const NEW_ICON = { floor: 'table', tables: 'qr-code', plan: 'move', bookings: 'booking', staff: 'people', activity: 'time', expenses: 'money', bills: 'bill', outlets: 'restaurant', details: 'note', logout: 'sign-out' };
+const NEW_ICON = { floor: 'table', tables: 'qr-code', plan: 'move', bookings: 'booking', staff: 'people', activity: 'time', expenses: 'money', bills: 'bill', 'close-day': 'yes', outlets: 'restaurant', details: 'note', logout: 'sign-out' };
 
 const initials = (name = '') => { const w = name.split(/\s+/).filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join('') : w[0] || 'R').slice(0, 3).toUpperCase(); };
 

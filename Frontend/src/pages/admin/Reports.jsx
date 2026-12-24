@@ -7,7 +7,9 @@ import { StatCard } from '../../components/admin/StatCard';
 import { ReportCharts } from '../../components/admin/ReportCharts';
 import { Problem } from '../../components/Problem';
 import { saveFile } from '../../utils/saveFile';
-import { halfTaxOf, paidByText } from '../../utils/whatsapp';
+import { paidByText } from '../../utils/payment';
+import { halfTaxOf } from '../../utils/whatsapp';
+import { businessNow, dayEndMs } from '../../utils/businessDay';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useExpenses } from '../../hooks/useExpenses';
 import { useIsNew } from '../../hooks/useLook';
@@ -15,7 +17,7 @@ import { ReportsTmc } from './ReportsTmc';
 
 export const day = (d) => d.toLocaleDateString('en-CA'); // local YYYY-MM-DD (IST, not UTC)
 export const daysAgo = (n) => {
-  const d = new Date();
+  const d = businessNow();
   d.setDate(d.getDate() - n);
   return day(d);
 };
@@ -24,8 +26,8 @@ export const PRESETS = [
   ['Last 7 days', () => [daysAgo(6), daysAgo(0)]],
   ['Last 30 days', () => [daysAgo(29), daysAgo(0)]],
   // Calendar months, for GST filing.
-  ['This month', () => { const d = new Date(); return [day(new Date(d.getFullYear(), d.getMonth(), 1)), daysAgo(0)]; }],
-  ['Last month', () => { const d = new Date(); return [day(new Date(d.getFullYear(), d.getMonth() - 1, 1)), day(new Date(d.getFullYear(), d.getMonth(), 0))]; }],
+  ['This month', () => { const d = businessNow(); return [day(new Date(d.getFullYear(), d.getMonth(), 1)), daysAgo(0)]; }],
+  ['Last month', () => { const d = businessNow(); return [day(new Date(d.getFullYear(), d.getMonth() - 1, 1)), day(new Date(d.getFullYear(), d.getMonth(), 0))]; }],
 ];
 const MODES = ['cash', 'upi', 'card', 'online'];
 const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 16, padding: 20 };
@@ -36,13 +38,15 @@ const input = { padding: '8px 10px', border: '1px solid var(--border, #E5E7EB)',
 
 // A sale counts on the day the bill was paid, like on the Bills page. Not paid yet: the time of the order.
 export const soldAt = (o) => new Date(o.paidAt || o.createdAt);
+export const dayOfSale = (o) => day(new Date(soldAt(o) - dayEndMs()));
 const isPaid = (o) => o.status === 'paid';
 // The orders of a report: { paid, unpaid, cancelled }. Only paid ones are sales.
 export const sortOrders = (all) => ({ paid: all.filter(isPaid), unpaid: all.filter((o) => !isPaid(o) && o.status !== 'cancelled'), cancelled: all.filter((o) => o.status === 'cancelled') });
 export const totalOf = (list) => list.reduce((s, o) => s + paidFor(o), 0);
 
 // Both days in full, as the start and end times the server expects.
-export const isoRange = (from, to) => ({ startDate: new Date(`${from}T00:00:00`).toISOString(), endDate: new Date(`${to}T23:59:59.999`).toISOString() });
+const isoAt = (t) => new Date(new Date(t).getTime() + dayEndMs()).toISOString();
+export const isoRange = (from, to) => ({ startDate: isoAt(`${from}T00:00:00`), endDate: isoAt(`${to}T23:59:59.999`) });
 
 // Raw cost of 1 plate of each dish (menu item id → ₹), from its recipe and today's ingredient costs.
 // ponytail: uses today's costs for old orders too; save the cost on each order if prices swing a lot.
@@ -72,7 +76,7 @@ export function summarize(list, plateCost = {}) {
   const byPay = {}; // "day|who settled" → ₹ per payment type
   const bills = {}; // bill number (or the order, when it has none) → ₹
   list.forEach((o) => {
-    const d = day(soldAt(o));
+    const d = dayOfSale(o);
     const amount = paidFor(o);
     const k = `${d}|${o.settledByName || (o.payMode === 'online' ? 'Online payment' : 'Not recorded')}`;
     const pay = (byPay[k] ||= { cash: 0, upi: 0, card: 0, online: 0, other: 0, total: 0 });

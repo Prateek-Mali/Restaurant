@@ -1,12 +1,14 @@
 import { createContext, useEffect, useState } from 'react';
 import authService from '../services/authService';
 import { applyTheme } from '../utils/theme';
+import { setDayEnd } from '../utils/businessDay';
 
 export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  setDayEnd(user?.restaurant?.dayEndsAt); // before any screen below counts days
 
   // Another tab signed in, signed out or opened another outlet: reload, so this tab never
   // shows one restaurant while saving to another.
