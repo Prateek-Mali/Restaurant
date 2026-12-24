@@ -175,7 +175,7 @@ async function takeOrder(req, res) {
 
   // Mobile number check (only if the admin turned it on). Not logged: every first order comes here once.
   const guestPhone = isStaff ? undefined : provenPhone(restaurant, req.body.phoneToken) || undefined;
-  if (!isStaff && !guestPhone && needsPhone(restaurant)) return res.status(403).json({ success: false, code: 'PHONE_NEEDED', message: 'Please check your mobile number to order.' });
+  if (!isStaff && !guestPhone && (await needsPhone(restaurant))) return res.status(403).json({ success: false, code: 'PHONE_NEEDED', message: 'Please check your mobile number to order.' });
 
   // Stops fake orders: customers of a table can place at most 3 in 10 minutes. Staff have no limit, and theirs don't count.
   // Paid ones don't count: a split bill makes more of them.
