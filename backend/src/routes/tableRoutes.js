@@ -19,10 +19,14 @@ const {
 } = require('../controllers/tableController');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
 
+const { sendOtp, checkOtp, getPhoneCheck, setPhoneCheck } = require('../controllers/otpController');
+
 const router = express.Router();
 
 router.get('/resolve/:tableId', resolveTable);
 router.post('/resolve/:tableId/near', checkNear);
+router.post('/resolve/:tableId/otp', sendOtp);
+router.post('/resolve/:tableId/otp/check', checkOtp);
 router.post('/call/:tableId', callWaiter);
 // Waiters (and the cashier, for counter / takeaway orders) list tables to order on a customer's behalf. The chef: for Quick bill.
 router.get('/', protect, restrictTo('admin', 'waiter', 'cashier', 'chef'), getAllTables);
@@ -34,6 +38,8 @@ router.patch('/location', protect, restrictTo('admin'), setLocation);
 
 router.use(protect, restrictTo('admin'));
 
+router.get('/phone-check', getPhoneCheck);
+router.patch('/phone-check', setPhoneCheck);
 router.get('/floor-plan', getFloorPlan);
 router.put('/floor-plan', saveFloorPlan);
 router.post('/', createTable);

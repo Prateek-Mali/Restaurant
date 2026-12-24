@@ -7,6 +7,9 @@ const settingsSchema = new mongoose.Schema({
   supportEmail: { type: String, trim: true, lowercase: true, maxlength: 100, default: '' },
   trialDays: { type: Number, min: [0, 'Free trial can be 0 to 365 days'], max: [365, 'Free trial can be 0 to 365 days'], default: 14 }, // fills "Paid until" of a new restaurant
   remindDays: { type: Number, min: [0, 'Reminder can be 0 to 60 days before'], max: [60, 'Reminder can be 0 to 60 days before'], default: 7 }, // owner sees a notice this many days before the end
+  // Demo of the mobile number check without SMS: only this number works, always with this code. See controllers/otpController.js.
+  otpTestPhone: { type: String, trim: true, default: '', match: [/^([6-9]\d{9})?$/, 'Test number must be a 10-digit mobile number'] },
+  otpTestCode: { type: String, trim: true, default: '', match: [/^(\d{6})?$/, 'Test code must be 6 digits'] },
   plans: {
     type: [
       {

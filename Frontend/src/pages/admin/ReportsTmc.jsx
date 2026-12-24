@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { EarnedProfit } from '../../components/admin/EarnedProfit';
 import { useExpenses } from '../../hooks/useExpenses';
 import orderService from '../../services/orderService';
 import menuService from '../../services/menuService';
@@ -595,6 +596,24 @@ export function ReportsTmc() {
               </div>
             </div>
           </div>
+
+          {T.o > 0 && (
+            <div style={{ ...card, display: 'flex', flexDirection: 'column', gap: 12, padding: 20 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <TmcIcon name="reports" size={24} />
+                <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                  <span style={{ fontWeight: 700, fontSize: 22, lineHeight: 1.25 }}>Earned and profit together</span>
+                  <span style={{ color: MUT }}>{one ? 'Per hour' : 'Per day'}. Profit is before expenses. Tap to see the amounts.</span>
+                </div>
+              </div>
+              <EarnedProfit
+                labels={mainRows.map((r) => (one ? hourShort(r.key) : short(r.key)[1]))}
+                earned={mainRows.map((r) => r.s)}
+                profit={mainRows.map((r) => r.p)}
+                note={(i) => count(mainRows[i].o, 'order', 'orders')}
+              />
+            </div>
+          )}
 
           {!one && (
             <div style={{ ...card, display: 'flex', flexDirection: 'column', gap: 18, padding: 20 }}>

@@ -57,6 +57,8 @@ const orderSchema = new mongoose.Schema(
     // Who took the order: a staff name, or 'Customer (QR)'. Empty on orders older than this field.
     takenBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: undefined },
     takenByName: { type: String, default: undefined },
+    // The customer's checked mobile number (OTP). Never sent out with an order.
+    guestPhone: { type: String, default: undefined, select: false },
     // The kitchen said yes to a new order, before cooking. Not a status, so an accepted order is still 'placed' everywhere else.
     acceptedAt: { type: Date, default: undefined },
     // Customer orders: the phone's own secret id, and the code others at the table need (utils/tableGuard.js). Never sent out with an order.
@@ -68,7 +70,7 @@ const orderSchema = new mongoose.Schema(
     // When staff took this order, if it reached the server later (no internet). Shown to the kitchen.
     offlineAt: { type: Date, default: undefined },
   },
-  { timestamps: true, toJSON: { transform: (_, o) => { delete o.phone; delete o.tableCode; } } }
+  { timestamps: true, toJSON: { transform: (_, o) => { delete o.guestPhone; delete o.phone; delete o.tableCode; } } }
 );
 
 orderSchema.pre('validate', function calculateTotal(next) {

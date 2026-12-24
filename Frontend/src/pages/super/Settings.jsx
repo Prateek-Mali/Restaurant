@@ -68,6 +68,11 @@ export function Settings() {
         <Field label="Free trial (days)" type="number" min={0} max={365} value={form.trialDays} onChange={set('trialDays')} required hint="Fills the Paid until date when you add a restaurant. 0 = no trial." />
         <Field label="Remind the owner (days before the plan ends)" type="number" min={0} max={60} value={form.remindDays} onChange={set('remindDays')} required />
       </Card>
+      <Card style={{ marginBottom: 16 }}>
+        <h2 style={h2}>OTP test number</h2>
+        <Field label="Mobile number" type="tel" value={form.otpTestPhone || ''} onChange={set('otpTestPhone')} maxLength={10} pattern="[6-9][0-9]{9}" title="10-digit mobile number" />
+        <Field label="Test OTP (6 digits)" inputMode="numeric" autoComplete="off" value={form.otpTestCode || ''} onChange={set('otpTestCode')} maxLength={6} pattern="[0-9]{6}" title="6 digits" hint="To show the OTP without SMS. Then turn on the mobile number check in the restaurant's Tables & QR page. Until SMS is connected, only this number can order there. Empty = off." />
+      </Card>
       <ErrorText>{error}</ErrorText>
       <Btn kind="primary" type="submit" disabled={state === 'saving'} style={{ minHeight: 44 }}>{state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved ✓' : 'Save settings'}</Btn>
     </form>

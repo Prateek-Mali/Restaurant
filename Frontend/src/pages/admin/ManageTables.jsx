@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import tableService from '../../services/tableService';
 import { TableCard } from '../../components/admin/TableCard';
 import { QRCodeModal } from '../../components/admin/QRCodeModal';
+import { PhoneCheckSwitch } from '../../components/admin/QrOrderingSwitch';
 import { LocationSetting } from '../../components/admin/LocationSetting';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';
@@ -125,6 +126,7 @@ export function ManageTables() {
       {error && <div style={{ background: 'var(--accent-light, #FEF2F2)', color: 'var(--accent-dark, #991B1B)', borderRadius: 10, padding: '10px 14px', marginBottom: 16, fontSize: 'var(--fs-14, 14px)' }}>{error}</div>}
 
       <LocationSetting />
+      <PhoneCheckSwitch />
 
       {loading ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 'var(--fs-14, 14px)' }}>Loading tables…</div>

@@ -11,6 +11,7 @@ const { useIngredients } = require('../utils/inventory');
 const { logAction } = require('../utils/activity');
 const { NEW_ORDER, ORDER_STATUS_UPDATED, PAYMENT_UPDATED } = require('../sockets/orderEvents');
 const { fail } = require('../utils/fail');
+const { needsPhone, provenPhone } = require('./otpController');
 const { dateFilter } = require('../utils/dateFilter');
 const { oneByOne } = require('../utils/oneByOne');
 const { phoneOf, standing, codeProblem, newCode } = require('../utils/tableGuard');
@@ -191,6 +192,10 @@ async function takeOrder(req, res) {
     tableCode = me.code || (me.needCode ? req.body.code : phone && newCode());
   }
 
+  // Mobile number check (only if the admin turned it on). Not logged: every first order comes here once.
+  const guestPhone = isStaff ? undefined : provenPhone(restaurant, req.body.phoneToken) || undefined;
+  if (!isStaff && !guestPhone && (await needsPhone(restaurant))) return res.status(403).json({ success: false, code: 'PHONE_NEEDED', message: 'Please check your mobile number to order.' });
+
   // Stops fake orders: customers of a table can place at most 3 in 10 minutes. Staff have no limit, and theirs don't count.
   // Paid ones don't count: a split bill makes more of them.
   const recentOrders = isStaff ? 0 : await Order.countDocuments({ table: table._id, takenBy: null, status: { $ne: 'paid' }, createdAt: { $gte: new Date(Date.now() - 10 * 60 * 1000) } });
@@ -251,7 +256,7 @@ async function takeOrder(req, res) {
 
   let order;
   try {
-    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, phone, tableCode, clientId, offlineAt, acceptedAt: isStaff ? new Date() : undefined, takenBy: isStaff ? req.user._id : undefined, takenByName: isStaff ? req.user.name : 'Customer (QR)' });
+    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, guestPhone, phone, tableCode, clientId, offlineAt, acceptedAt: isStaff ? new Date() : undefined, takenBy: isStaff ? req.user._id : undefined, takenByName: isStaff ? req.user.name : 'Customer (QR)' });
   } catch (err) {
     if (err.code !== 11000) throw err; // the same order arrived twice at once: give back the stock, keep the first
     await giveBack(taken);

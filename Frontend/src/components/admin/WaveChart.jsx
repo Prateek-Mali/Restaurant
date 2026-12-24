@@ -3,11 +3,19 @@ import { useLayoutEffect, useRef, useState } from 'react';
 // Smooth layered area chart ("wave"): striped columns behind, soft waves, and a red dot with a
 // speech bubble for the day (or hour) you point at. Plain SVG, no library.
 // labels: ['1 Dec', ...]; series: [{ name, colour, values }]; format: n => text; note: i => extra line.
+// clear: see-through waves with strong outlines, for comparing series laid over each other.
+// grid: a ₹ scale on the left and thin lines instead of stripes, names on top.
 // With sel + onSel a tap picks a point and its bubble stays (series[0] carries the dot).
+// Top of a money scale: 4 even steps of 1, 2, 2.5 or 5 × a power of ten.
+export function niceTop(max) {
+  const p10 = 10 ** Math.floor(Math.log10(max / 4));
+  return 4 * [1, 2, 2.5, 5, 10].map((m) => m * p10).find((s) => s * 4 >= max);
+}
+export const shortMoney = (n) => (n >= 1e7 ? `₹${(n / 1e7).toFixed(1)}Cr` : n >= 1e5 ? `₹${(n / 1e5).toFixed(1)}L` : n >= 1e3 ? `₹${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}k` : `₹${Math.round(n)}`);
 export const WAVE = { main: '#5DB39A', dark: '#3F8F75', before: '#A9A496' };
 const BUBBLE = '#2C6E5A';
 
-export function WaveChart({ labels, series, format = String, height = 230, sel = null, onSel, note, legend = true, title = 'Wave chart' }) {
+export function WaveChart({ labels, series, format = String, height = 230, sel = null, onSel, note, legend = true, clear = false, grid = false, title = 'Wave chart' }) {
   const box = useRef(null);
   const [w, setW] = useState(280); // starts phone-narrow, so it never pushes the page wide before it is measured
   const [hover, setHover] = useState(null);
@@ -23,26 +31,28 @@ export function WaveChart({ labels, series, format = String, height = 230, sel =
   const pad = { t: onSel ? 34 + 23 * lines : 54, b: 30 }; // room on top for a bubble that stays
   const H = height;
   const base = H - pad.b;
-  const max = Math.max(1, ...series.flatMap((s) => s.values)) * 1.04;
-  const slot = w / Math.max(1, n);
-  const x = (i) => (i + 0.5) * slot; // middle of its own column, so labels and stripes line up
+  const top = Math.max(1, ...series.flatMap((s) => s.values));
+  const max = grid ? niceTop(top) : top * 1.04;
+  const left = grid ? 50 : 0; // room for the scale
+  const slot = (w - left) / Math.max(1, n);
+  const x = (i) => left + (i + 0.5) * slot; // middle of its own column, so labels and stripes line up
   const y = (v) => pad.t + (1 - Math.max(0, v) / max) * (base - pad.t);
   // Each step is a cubic with flat handles at the midpoint, so the wave never overshoots a value.
   const curve = (vals) =>
     vals.reduce((d, v, i) => {
-      if (i === 0) return `M0,${y(v)} L${x(0)},${y(v)}`;
+      if (i === 0) return `M${left},${y(v)} L${x(0)},${y(v)}`;
       const mx = (x(i - 1) + x(i)) / 2;
       return `${d} C${mx},${y(vals[i - 1])} ${mx},${y(v)} ${x(i)},${y(v)}`;
     }, '') + ` L${w},${y(vals[vals.length - 1])}`;
   // Biggest series at the back, so smaller ones stay visible in front.
   const layers = [...series].sort((a, b) => Math.max(...b.values) - Math.max(...a.values));
   const lead = onSel ? series[0] : layers[0];
-  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(w / 70))));
+  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor((w - left) / 70))));
   const bands = Array.from({ length: Math.ceil(n / every) }, (_, k) => k);
 
   const at = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
-    return Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * n)));
+    return Math.min(n - 1, Math.max(0, Math.floor((((e.clientX - r.left) * w) / r.width - left) / slot)));
   };
   function onKeyDown(e) {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -58,7 +68,20 @@ export function WaveChart({ labels, series, format = String, height = 230, sel =
   const tipW = Math.min(220, w);
   const tipLeft = Math.min(Math.max(hx - tipW / 2, 0), w - tipW);
 
+  const names = legend && series.length > 1 && (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, justifyContent: grid ? 'flex-end' : undefined, margin: grid ? '0 0 8px' : '8px 0 0', fontSize: 'var(--fs-13, 13px)', color: 'var(--text, #1F2937)' }}>
+      {series.map((s) => (
+        <span key={s.name} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ width: grid ? 12 : 10, height: grid ? 12 : 10, borderRadius: grid ? 6 : 3, background: s.colour }} />
+          {s.name}
+        </span>
+      ))}
+    </div>
+  );
+
   return (
+    <div>
+    {grid && names}
     <div ref={box} style={{ position: 'relative' }}>
       {n > 0 && (
         <svg
@@ -74,11 +97,19 @@ export function WaveChart({ labels, series, format = String, height = 230, sel =
           onClick={(e) => onSel?.(at(e))}
           style={{ display: 'block', touchAction: 'pan-y', borderRadius: 10, background: '#F4F4F4', cursor: onSel ? 'pointer' : 'default' }}
         >
-          {bands.map((k) => <rect key={k} x={k * every * slot} y={0} width={(every * slot) / 2} height={base} fill="#EAEAEC" />)}
-          {layers.map((s) => <path key={s.name} d={`${curve(s.values)} V${base} H0 Z`} fill={s.colour} fillOpacity="0.88" />)}
+          {grid && [0, 0.25, 0.5, 0.75, 1].map((f) => (
+            <g key={f}>
+              <line x1={left} x2={w} y1={y(f * max)} y2={y(f * max)} stroke="#D9D9DC" />
+              <text x={left - 8} y={y(f * max) + 4} textAnchor="end" fontSize="12" fill="#57534B">{shortMoney(f * max)}</text>
+            </g>
+          ))}
+          {bands.map((k) => grid ? <line key={k} x1={left + k * every * slot} x2={left + k * every * slot} y1={pad.t} y2={base} stroke="#D9D9DC" /> : <rect key={k} x={k * every * slot} y={0} width={(every * slot) / 2} height={base} fill="#EAEAEC" />)}
+          {layers.map((s) => <path key={s.name} d={`${curve(s.values)} V${base} H${left} Z`} fill={s.colour} fillOpacity={clear && series.length > 1 ? 0.22 : 0.88} />)}
           {/* the outlines again on top, so a wave hidden behind another can still be followed */}
-          {series.length > 1 && layers.map((s) => <path key={s.name} d={curve(s.values)} fill="none" stroke={s.colour} strokeWidth="2" />)}
-          {bands.map((k) => (
+          {series.length > 1 && layers.map((s) => <path key={s.name} d={curve(s.values)} fill="none" stroke={s.colour} strokeWidth={clear ? 2.5 : 2} />)}
+          {bands.map((k) => grid ? (
+            <text key={k} x={x(k * every)} y={H - 10} textAnchor={every > 1 ? (k ? 'middle' : 'start') : 'middle'} fontSize="12" fill="#57534B">{x(k * every) < w - 18 ? labels[k * every] : ''}</text>
+          ) : (
             <g key={k}>
               <rect x={k * every * slot} y={base} width={every * slot} height={pad.b} fill={k % 2 ? '#F4F4F4' : '#E4E4E4'} />
               <text x={k * every * slot + Math.min(8, slot / 4)} y={H - 10} fontSize="12.5" fill="#57534B">{labels[k * every]}</text>
@@ -105,16 +136,8 @@ export function WaveChart({ labels, series, format = String, height = 230, sel =
           <span style={{ position: 'absolute', left: Math.min(Math.max(hx - tipLeft - 7, 10), tipW - 24), bottom: -6, width: 14, height: 14, background: BUBBLE, transform: 'rotate(45deg)', zIndex: -1 }} />
         </div>
       )}
-      {legend && series.length > 1 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 8, fontSize: 'var(--fs-13, 13px)', color: 'var(--text, #1F2937)' }}>
-          {series.map((s) => (
-            <span key={s.name} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 10, height: 10, borderRadius: 3, background: s.colour }} />
-              {s.name}
-            </span>
-          ))}
-        </div>
-      )}
+    </div>
+    {!grid && names}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { CartLineItem } from '../../components/customer/CartLineItem';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getBestLocation } from '../../utils/location';
+import { PhoneCheck } from '../../components/customer/PhoneCheck';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';
 import { MainButton, SecondButton } from '../../components/tmc/Customer';
@@ -25,6 +26,7 @@ export function Cart() {
   const [editing, setEditing] = useState(null); // cart line whose size/add-ons are being changed
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
+  const [askPhone, setAskPhone] = useState(false); // this restaurant checks mobile numbers first
   const { user } = useAuth();
   const staff = Boolean(user?.restaurant); // a waiter ordering for a table
   const isNew = useIsNew();
@@ -45,6 +47,7 @@ export function Cart() {
         tableId,
         location,
         code: me.needCode && !staff ? code : undefined,
+        phoneToken: localStorage.getItem('phoneToken') || undefined,
         items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons, note: l.note, price: l.price })),
       });
       clearCart();
@@ -52,6 +55,7 @@ export function Cart() {
       localStorage.setItem(`order:${tableId}`, order._id);
       navigate(`/menu/${tableId}/status`);
     } catch (err) {
+      if (err.response?.data?.code === 'PHONE_NEEDED') return setAskPhone(true);
       if (err.response?.data?.code === 'PRICE_CHANGED') await menuService.getMenu(tableId).then((m) => reprice(withHappy(m))).catch(() => {}); // the total on screen becomes the real one
       reload(); // someone at the table may have ordered first: then ask for the code
       setError(apiMessage(err, 'Could not place order. Please try again.'));
@@ -135,6 +139,17 @@ export function Cart() {
             </div>}
           </div>
         </>
+      )}
+      {askPhone && (
+        <PhoneCheck
+          tableId={tableId}
+          onClose={() => setAskPhone(false)}
+          onDone={(token) => {
+            localStorage.setItem('phoneToken', token);
+            setAskPhone(false);
+            handlePlaceOrder();
+          }}
+        />
       )}
       {editing && (
         <OptionPicker
