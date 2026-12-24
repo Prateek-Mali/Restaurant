@@ -10,6 +10,8 @@ const PurchaseOrder = require('../models/PurchaseOrder');
 const StockLog = require('../models/StockLog');
 const CashCheck = require('../models/CashCheck');
 const DayClose = require('../models/DayClose');
+const UdhaarCustomer = require('../models/UdhaarCustomer');
+const UdhaarPayment = require('../models/UdhaarPayment');
 const Expense = require('../models/Expense');
 const Photo = require('../models/Photo');
 const Settings = require('../models/Settings');
@@ -215,7 +217,7 @@ async function deleteRestaurant(req, res) {
   await User.updateMany({ outlets: restaurant._id }, { $pull: { outlets: restaurant._id } });
 
   // Bill and ActivityLog are left out on purpose: they are kept for 8 years.
-  const everything = [Order, MenuItem, Table, User, ErrorLog, Ingredient, StockLog, CashCheck, DayClose, Expense, PurchaseOrder, Photo];
+  const everything = [Order, MenuItem, Table, User, ErrorLog, Ingredient, StockLog, CashCheck, DayClose, UdhaarCustomer, UdhaarPayment, Expense, PurchaseOrder, Photo];
   await Promise.all(everything.map((model) => model.deleteMany({ restaurant: restaurant._id })));
   await Restaurant.deleteOne({ _id: restaurant._id });
 

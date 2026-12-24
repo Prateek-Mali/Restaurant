@@ -172,6 +172,7 @@ const gap = (n) => (Math.abs(n) < 0.5 ? <span style={{ color: GREEN, fontWeight:
 // Opening + cash sales − paid out should be in the drawer at night. cashOn: day → ₹ cash from the bills.
 function CashCheck({ from, to, cashOn, unknownOn }) {
   const [checks, setChecks] = useState(null);
+  const [got, setGot] = useState({}); // day → udhaar paid back, its cash is in the drawer too
   const [form, setForm] = useState({});
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -180,11 +181,11 @@ function CashCheck({ from, to, cashOn, unknownOn }) {
     let on = true;
     setChecks(null);
     setMsg('');
-    reportService.getCash(from, to).then((l) => { if (on) { setChecks(l); fill(l.find((c) => c.day === to)); } }).catch(() => { if (on) { setChecks([]); fill(); setMsg('Could not load the cash checks. Please reload the page.'); } });
+    reportService.getCash(from, to).then(({ checks: l, received }) => { if (on) { setGot(received || {}); setChecks(l); fill(l.find((c) => c.day === to)); } }).catch(() => { if (on) { setChecks([]); fill(); setMsg('Could not load the cash checks. Please reload the page.'); } });
     return () => { on = false; };
   }, [from, to]);
   if (!checks) return null;
-  const should = (c) => Number(c.opening || 0) + (cashOn[c.day || to] || 0) - Number(c.paidOut || 0);
+  const should = (c) => Number(c.opening || 0) + (cashOn[c.day || to] || 0) + (got[c.day || to]?.cash || 0) - Number(c.paidOut || 0);
   const saved = checks.some((c) => c.day === to);
   async function save(e) {
     e.preventDefault();
@@ -219,7 +220,7 @@ function CashCheck({ from, to, cashOn, unknownOn }) {
           <input maxLength={200} placeholder="What was the cash paid out for?" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} style={textBox} />
         </label>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ flex: '1 1 260px' }}>Cash sales {rs(cashOn[to] || 0)}. Should be in the drawer: <b>{rs(should(form))}</b>{form.counted !== '' && <>. {gap(Number(form.counted) - should(form))}</>}</span>
+          <span style={{ flex: '1 1 260px' }}>Cash sales {rs(cashOn[to] || 0)}{got[to]?.cash > 0 && `, udhaar paid back ${rs(got[to].cash)}`}. Should be in the drawer: <b>{rs(should(form))}</b>{form.counted !== '' && <>. {gap(Number(form.counted) - should(form))}</>}</span>
           {msg && <span role="status" style={{ fontWeight: 600, color: msg === 'Saved' ? GREEN : RED }}>{msg}</span>}
           <button type="submit" disabled={busy} style={{ ...bare, minHeight: 48, padding: '0 20px', borderRadius: 12, fontWeight: 600, background: A, color: '#FFFFFF', opacity: busy ? 0.6 : 1 }}>{saved ? 'Save again' : 'Save cash check'}</button>
         </div>
@@ -431,11 +432,12 @@ export function ReportsTmc() {
   const pays = {};
   S.pays.forEach(([k, v]) => {
     const who = k.split('|')[1];
-    const r = (pays[who] ||= { cash: 0, upi: 0, card: 0, online: 0, other: 0, total: 0 });
+    const r = (pays[who] ||= { cash: 0, upi: 0, card: 0, online: 0, udhaar: 0, other: 0, total: 0 });
     Object.keys(r).forEach((f) => (r[f] += v[f]));
   });
   const payRows = Object.entries(pays).sort((a, b) => b[1].total - a[1].total);
   const online = payRows.some(([, v]) => v.online);
+  const onUdhaar = payRows.some(([, v]) => v.udhaar);
   const payTotal = (f) => payRows.reduce((t, [, v]) => t + v[f], 0);
   const top5 = [...S.dishes].sort((a, b) => b[1].profit - a[1].profit).slice(0, 5);
   const dishes = [...S.dishes].sort((a, b) => (sort === 'cost' ? pct(b[1].cost, net(b[1].amount)) - pct(a[1].cost, net(a[1].amount)) : b[1][sort] - a[1][sort]));
@@ -555,7 +557,7 @@ export function ReportsTmc() {
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                   {select('take-order', 'Dine in or takeaway', type, setType, [['all', 'All orders'], ['dine', 'Dine in'], ['take', 'Takeaway']])}
-                  {select('payments', 'How they paid', pay, setPay, [['all', 'All payments'], ['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card'], ['online', 'Online'], ['mixed', 'In parts (like cash + UPI)']])}
+                  {select('payments', 'How they paid', pay, setPay, [['all', 'All payments'], ['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card'], ['online', 'Online'], ['udhaar', 'Udhaar'], ['mixed', 'In parts (like cash + UPI)']])}
                   <ChartStyle value={chart} options={[['wave', 'Wave'], ['plain', 'Bars']]} onChange={setChart} />
                   <button type="button" aria-pressed={cmp} onClick={() => setCmp(!cmp)} style={{ ...tool, minHeight: 46, padding: '0 14px' }}>
                     <span style={{ width: 20, height: 20, borderRadius: 6, boxSizing: 'border-box', border: `2px solid ${INK}`, background: cmp ? INK : '#FFFFFF', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{cmp && <TmcIcon name="yes" size={14} stroke={3} />}</span>
@@ -792,9 +794,9 @@ export function ReportsTmc() {
             <Panel icon="cash" title="Cash, UPI and card by cashier" style={{ flex: '3 1 560px' }}>
               <Table
                 minWidth={560}
-                cols={[['Cashier', '34%'], ['Cash', '16%'], ['UPI', '16%'], ['Card', '16%'], ...(online ? [['Online', '16%']] : []), ['Total', '16%']]}
-                rows={payRows.map(([who, v]) => [who, rs(v.cash), rs(v.upi), rs(v.card), ...(online ? [rs(v.online)] : []), rs(v.total)])}
-                foot={['Total', rs(payTotal('cash')), rs(payTotal('upi')), rs(payTotal('card')), ...(online ? [rs(payTotal('online'))] : []), rs(payTotal('total'))]}
+                cols={[['Cashier', '34%'], ['Cash', '16%'], ['UPI', '16%'], ['Card', '16%'], ...(online ? [['Online', '16%']] : []), ...(onUdhaar ? [['Udhaar', '16%']] : []), ['Total', '16%']]}
+                rows={payRows.map(([who, v]) => [who, rs(v.cash), rs(v.upi), rs(v.card), ...(online ? [rs(v.online)] : []), ...(onUdhaar ? [rs(v.udhaar)] : []), rs(v.total)])}
+                foot={['Total', rs(payTotal('cash')), rs(payTotal('upi')), rs(payTotal('card')), ...(online ? [rs(payTotal('online'))] : []), ...(onUdhaar ? [rs(payTotal('udhaar'))] : []), rs(payTotal('total'))]}
               />
             </Panel>
             <Panel icon="money" title="GST for filing" style={{ flex: '2 1 300px' }}>

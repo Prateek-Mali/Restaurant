@@ -83,7 +83,7 @@ function BillList() {
     ['Bills', t.bills, t.cancelled > 0 && `${t.cancelled} cancelled, not added`],
     ['Guests', t.guests || 'Not recorded', t.guests > 0 && t.noGuests > 0 && `Not recorded on ${t.noGuests} ${t.noGuests === 1 ? 'bill' : 'bills'}`],
     ['Sales', formatCurrency(t.sales)], ['GST in sales', formatCurrency(t.gst)], ['Discount', formatCurrency(t.discount)],
-    ['Cash', formatCurrency(t.cash)], ['UPI', formatCurrency(t.upi)], ['Card', formatCurrency(t.card)],
+    ['Cash', formatCurrency(t.cash)], ['UPI', formatCurrency(t.upi)], ['Card', formatCurrency(t.card)], t.udhaar > 0 && ['Udhaar', formatCurrency(t.udhaar)],
     t.other > 0 && ['Other or not recorded', formatCurrency(t.other)],
   ].filter(Boolean);
 
@@ -138,7 +138,7 @@ function OneBill({ bill, onClose, onCancelled }) {
   const c = bill.cancelled;
   const paper = { ...bill, restaurant: bill.seller, date: bill.paidAt };
   const facts = [
-    ['First order', when(bill.orderedAt)], ['Paid', bill.fromOldOrders ? 'Time not recorded' : when(bill.paidAt)], ['Paid by', modeOf(bill)], ['Guests', bill.guests || 'Not recorded'], ['Settled by', bill.settledByName || 'Not recorded'],
+    ['First order', when(bill.orderedAt)], ['Paid', bill.fromOldOrders ? 'Time not recorded' : when(bill.paidAt)], ['Paid by', modeOf(bill)], bill.udhaar && ['Udhaar of', `${bill.udhaar.name}, ${formatCurrency(bill.udhaar.amount)}`], ['Guests', bill.guests || 'Not recorded'], ['Settled by', bill.settledByName || 'Not recorded'],
     bill.offlineNo && ['Number on paper bill', bill.offlineNo], bill.printedTotal !== undefined && ['Total on paper bill', formatCurrency(bill.printedTotal)],
     c && ['Cancelled', `${when(c.at)}, ${c.byName}`], c && ['After that', AFTER[c.after]], c && ['Reason', c.reason],
   ].filter(Boolean);
@@ -186,7 +186,7 @@ function CancelBill({ bill, onClose, onDone }) {
   return (
     <Modal title={`Cancel bill ${no(bill)}, ${formatCurrency(bill.payable)}?`} onClose={busy ? undefined : onClose}>
       <form onSubmit={submit}>
-        {choice('returned', 'Money returned', 'You gave the money back. The bill leaves your sales.')}
+        {choice('returned', 'Money returned', `You gave the money back. The bill leaves your sales${bill.udhaar ? `, and ${bill.udhaar.name} does not owe it any more` : ''}.`)}
         {choice('again', 'Bill again', `The bill was wrong. Its orders go back to Payments, ${tableOf(bill)}, and get a new bill number.`)}
         <Field label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="Wrong table" />
         <div style={{ ...quiet, marginBottom: 12 }}>This can't be undone. The bill stays in the list as Cancelled.</div>

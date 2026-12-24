@@ -5,6 +5,7 @@ import menuService from '../../services/menuService';
 import tableService from '../../services/tableService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { PAY_MODES } from '../../utils/payment';
+import { UdhaarPicker } from '../../components/chef/UdhaarPicker';
 import { Guests, guestCount } from '../../components/chef/Guests';
 import { Problem } from '../../components/Problem';
 import { BillPrint } from '../../components/BillPrint';
@@ -50,6 +51,7 @@ export function QuickBill() {
   const [picking, setPicking] = useState(null);
   const [disc, setDisc] = useState({ type: 'amount', value: '' });
   const [guests, setGuests] = useState('');
+  const [asking, setAsking] = useState(false); // udhaar: picking who pays later
   const [bill, setBill] = useState(null);
   const [error, setError] = useState('');
   const [noMenu, setNoMenu] = useState(false); // the last try to load the menu failed
@@ -145,8 +147,9 @@ export function QuickBill() {
   const value = Number(disc.value) || 0;
   const off = Math.min(total, Math.round((disc.type === 'percent' ? (total * Math.min(value, 100)) / 100 : value) * 100) / 100);
 
-  async function makeBill() {
+  async function makeBill(udhaarCustomer) {
     if (!lines.length || !table) return;
+    if (payMode === 'udhaar' && total > off && !udhaarCustomer) return setAsking(true);
     setError('');
     const entry = {
       clientId: newId(),
@@ -156,6 +159,7 @@ export function QuickBill() {
       madeAt: new Date().toISOString(),
       offlineNo: nextOfflineNo(),
       payMode,
+      udhaarCustomer,
       guests: guestCount(guests),
       printedTotal: total - off,
       lines: lines.map(({ name, price, quantity }) => ({ name, price, quantity })),
@@ -210,6 +214,8 @@ export function QuickBill() {
           }}
         />
       )}
+
+      {asking && <UdhaarPicker rid={user.restaurant.id} amount={total - off} onPick={(c) => { setAsking(false); makeBill(c._id); }} onClose={() => setAsking(false)} />}
 
       {bill && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
@@ -345,10 +351,10 @@ export function QuickBill() {
               ))}
             </div>
             <div
-              onClick={makeBill}
+              onClick={() => makeBill()}
               style={{ textAlign: 'center', padding: 13, borderRadius: 12, background: lines.length ? 'var(--text, #111111)' : 'var(--border-strong, #D1D5DB)', color: '#fff', fontWeight: 800, fontSize: 'var(--fs-14, 14px)', cursor: lines.length ? 'pointer' : 'default' }}
             >
-              Paid · Make bill
+              {payMode === 'udhaar' ? 'Udhaar' : 'Paid'} · Make bill
             </div>
             {error && <div style={{ marginTop: 10, fontSize: 'var(--fs-13, 13px)', color: 'var(--accent-dark, #B91C1C)', fontWeight: 600 }}>{error}</div>}
           </div>

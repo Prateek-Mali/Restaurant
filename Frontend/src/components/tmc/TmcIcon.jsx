@@ -19,6 +19,7 @@ export const ICONS = {
   'cash': "<path d=\"M3 6h18v12H3Z\"></path><circle cx=\"12\" cy=\"12\" r=\"3\"></circle><path d=\"M6 9v6M18 9v6\"></path>", // Cash
   'upi': "<path d=\"M7 2h10v20H7ZM10 19h4M10 10l2-3 2 3M12 7v6\"></path>", // UPI
   'card': "<path d=\"M3 5h18v14H3ZM3 10h18M6 15h4\"></path>", // Card
+  'udhaar': "<path d=\"M5 3h13v18H5ZM9 3v18M12 8h3M12 12h3\"></path>", // Udhaar book
   'discount': "<path d=\"m6 18 12-12\"></path><circle cx=\"7.500\" cy=\"7.500\" r=\"2.500\"></circle><circle cx=\"16.500\" cy=\"16.500\" r=\"2.500\"></circle>", // Discount
   'payments': "<path d=\"M4 7h15v13H4ZM4 7l11-4v4M19 12h-4a2 2 0 0 0 0 4h4\"></path>", // Payments
   'quick-bill': "<path d=\"M13 3 5 13h6l-1 8 9-11h-6Z\"></path>", // Quick bill
