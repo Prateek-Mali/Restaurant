@@ -8,6 +8,8 @@ import { useCopy } from '../../hooks/useCopy';
 import { saveFile } from '../../utils/saveFile';
 import { apiMessage } from '../../utils/apiMessage';
 import { ErrorList } from './Errors';
+import { ChartStyle } from '../../components/admin/WaveChart';
+import { EarnedProfit, moneyPerDay, wavesOf } from '../../components/admin/EarnedProfit';
 import { STAFF_ROLES, roleLabel } from '../../utils/roles';
 
 const DETAIL_FIELDS = ['name', 'city', 'ownerName', 'ownerPhone', 'ownerEmail', 'upiId', 'address', 'gstin', 'fssai', 'logoUrl'];
@@ -115,6 +117,8 @@ export function RestaurantDetail() {
         ))}
       </div>
 
+      <MoneyGraph id={id} />
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(380px, 100%), 1fr))', gap: 20, alignItems: 'start' }}>
         <Card>
           <div style={{ fontSize: 'var(--fs-14, 14px)', color: C.body, marginBottom: 18 }}>
@@ -197,6 +201,53 @@ export function RestaurantDetail() {
 
 const two = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 };
 const select = { width: '100%', padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${C.line}`, fontSize: 'var(--fs-14, 14px)', fontFamily: 'inherit' };
+
+// Earned and profit of this restaurant. ponytail: loads every restaurant's earnings and keeps one; ask the server for one when there are many.
+function MoneyGraph({ id }) {
+  const [span, setSpan] = useState('30');
+  const [got, setGot] = useState(null);
+  const [error, setError] = useState('');
+
+  function load() {
+    let old = false; // a slow answer for the other dates must not win
+    const from = new Date();
+    if (span === '30') from.setDate(from.getDate() - 29);
+    else from.setFullYear(from.getFullYear(), from.getMonth() - 11, 1);
+    const iso = (d) => d.toLocaleDateString('en-CA');
+    setGot(null);
+    setError('');
+    superService.getEarnings(iso(from), iso(new Date()))
+      .then((d) => !old && setGot({ days: d.days, r: d.restaurants.find((x) => x.id === id) }))
+      .catch((err) => !old && setError(apiMessage(err, 'Could not load the earnings. Check the internet and try again.')));
+    return () => { old = true; };
+  }
+  useEffect(load, [id, span]);
+
+  const r = got?.r;
+  const graph = r && moneyPerDay(got.days, [r]);
+  return (
+    <Card style={{ marginBottom: 20 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
+        <SectionTitle>Earnings and profit</SectionTitle>
+        <ChartStyle value={span} options={[['30', '30 days'], ['12', '12 months']]} onChange={setSpan} />
+      </div>
+      {error ? <Problem onRetry={load}>{error}</Problem> : !r ? <div style={{ color: C.muted, minHeight: 200 }}>Loading…</div> : (
+        <>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 28px', marginBottom: 12 }}>
+            {[['Earned', r.sales], ['Raw material', r.rawCost], ['Expenses', r.expenses], ['Profit', r.profit - r.expenses]].map(([label, v]) => (
+              <div key={label}>
+                <div style={{ fontSize: 'var(--fs-12, 12px)', color: C.muted, fontWeight: 600 }}>{label}</div>
+                <div style={{ fontWeight: 800, fontSize: 20, color: v < 0 ? C.accentInk : C.ink }}>{rupees(v)}</div>
+              </div>
+            ))}
+          </div>
+          {r.sales ? <EarnedProfit {...wavesOf(graph.days, graph.byMonth)} /> : <div style={{ color: C.muted }}>No paid orders in these dates.</div>}
+          <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: C.muted, marginTop: 8 }}>Profit above = earned without 5% GST, raw material and expenses. The graph shows profit before expenses.</div>
+        </>
+      )}
+    </Card>
+  );
+}
 
 // The owner paid: pick the plan, and the paid-until date moves on by its months.
 function Renew({ restaurant, onDone }) {

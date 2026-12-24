@@ -5,7 +5,8 @@ import { C, Card, PageTitle, rupees } from './ui';
 import { Problem } from '../../components/Problem';
 import { apiMessage } from '../../utils/apiMessage';
 import { ReportCharts } from '../../components/admin/ReportCharts';
-import { WaveChart, ChartStyle, useChartStyle } from '../../components/admin/WaveChart';
+import { moneyPerDay } from '../../components/admin/EarnedProfit';
+import { WaveChart, ChartStyle, useChartStyle, niceTop, shortMoney } from '../../components/admin/WaveChart';
 
 // Earnings of every restaurant: filters on top, the key numbers, one line per restaurant, then a table.
 // Line colours: fixed order, one per restaurant (by when it joined), so a colour never jumps.
@@ -20,7 +21,6 @@ const PRESETS = [
   ['Last month', () => { const d = new Date(); return [day(new Date(d.getFullYear(), d.getMonth() - 1, 1)), day(new Date(d.getFullYear(), d.getMonth(), 0))]; }],
   ['Last 12 months', () => { const d = new Date(); return [day(new Date(d.getFullYear() - 1, d.getMonth(), d.getDate() + 1)), ago(0)]; }],
 ];
-const short = (n) => (n >= 1e7 ? `₹${(n / 1e7).toFixed(1)}Cr` : n >= 1e5 ? `₹${(n / 1e5).toFixed(1)}L` : n >= 1e3 ? `₹${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}k` : `₹${Math.round(n)}`);
 const dayLabel = (d, withYear) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
 const input = { padding: '9px 10px', border: `1px solid ${C.line}`, borderRadius: 10, fontSize: 'var(--fs-14, 14px)', background: '#fff', fontFamily: 'inherit', color: C.ink };
 const chip = (on) => ({ ...input, display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, cursor: 'pointer', fontWeight: 600, background: on ? C.ink : '#fff', color: on ? '#fff' : C.ink, border: on ? `1px solid ${C.ink}` : input.border });
@@ -73,13 +73,7 @@ export function Earnings({ mine }) {
     lines.push({ id: 'other', name: `Other ${word}s (${rest.length})`, colour: OTHER, values: data.days.map((_, i) => rest.reduce((t, r) => t + r[i], 0)) });
   }
 
-  // Sales and food cost per day for the graphs; more than 31 days add up per month.
-  const byMonth = data?.days.length > 31;
-  const perDay = {};
-  data?.days.forEach((d, i) => {
-    const t = (perDay[byMonth ? `${d.slice(0, 7)}-01` : d] ??= { amount: 0, cost: 0 });
-    shown.forEach((r) => { t.amount += r.byDay[i]; t.cost += r.costByDay[i]; });
-  });
+  const graph = moneyPerDay(data?.days || [], shown);
 
   return (
     <div>
@@ -165,8 +159,7 @@ export function Earnings({ mine }) {
             rawCost={rawCost}
             expenses={expenses}
             profit={profit}
-            days={Object.entries(perDay)}
-            byMonth={byMonth}
+            {...graph}
             dishes={shown.length > 1 ? shown.map((r) => [r.name, { profit: net(r) }]) : []}
             best={[`Top ${word}s by profit`, 'What is left after GST, raw material and expenses']}
           />
@@ -257,9 +250,7 @@ function LineChart({ days, lines }) {
   const H = 280;
   const pad = { l: 52, r: 12, t: 10, b: 28 };
   const max = Math.max(1, ...lines.flatMap((l) => l.values));
-  // Top of the scale: 4 even steps of 1, 2, 2.5 or 5 × a power of ten.
-  const p10 = 10 ** Math.floor(Math.log10(max / 4));
-  const nice = 4 * [1, 2, 2.5, 5, 10].map((m) => m * p10).find((s) => s * 4 >= max);
+  const nice = niceTop(max);
   const x = (i) => pad.l + (days.length === 1 ? (w - pad.l - pad.r) / 2 : (i * (w - pad.l - pad.r)) / (days.length - 1));
   const y = (v) => pad.t + (1 - Math.max(0, v) / nice) * (H - pad.t - pad.b);
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * nice);
@@ -278,7 +269,7 @@ function LineChart({ days, lines }) {
         {ticks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} stroke={t ? '#e7e7e7' : '#c2c2c2'} />
-            <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11.5" fill="#6B7280">{short(t)}</text>
+            <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11.5" fill="#6B7280">{shortMoney(t)}</text>
           </g>
         ))}
         {days.map((d, i) => (i % every === 0 || i === days.length - 1) && (i === days.length - 1 || days.length - 1 - i >= every / 2) && (
