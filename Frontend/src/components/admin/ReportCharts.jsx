@@ -8,7 +8,8 @@ const sub = { fontSize: 'var(--fs-12-5, 12.5px)', color: 'var(--muted, #6B7280)'
 const COST = 'var(--amber, #B45309)';
 const GST = 'var(--blue, #2563EB)';
 const PROFIT = 'var(--green, #15803D)';
-const LOSS = 'var(--accent, #DC2626)';
+const SPENT = '#8B5CF6';
+const LOSS = 'var(--accent-dark, #B91C1C)';
 const share = (part, whole) => (whole > 0 ? Math.max(0, (part / whole) * 100) : 0);
 
 function Dot({ color, label, value }) {
@@ -22,11 +23,13 @@ function Dot({ color, label, value }) {
 }
 
 // days: [['YYYY-MM-DD', { amount, cost }]], dishes: [[name, { amount, profit }]]
-export function ReportCharts({ sales, gst, rawCost, profit, days, dishes }) {
+// Super admin's Earnings also gives: expenses (already taken off profit), byMonth (one day per month), best (what the last card lists).
+export function ReportCharts({ sales, gst, rawCost, profit, days, dishes, expenses = 0, byMonth, best: bestText = ['Top 5 dishes by profit', 'Profit = sales without GST − raw material'] }) {
   const [style, setStyle] = useChartStyle();
   if (!sales) return null;
   const parts = [
     { label: 'Raw material', value: rawCost, color: COST },
+    ...(expenses ? [{ label: 'Expenses (rent, salary…)', value: expenses, color: SPENT }] : []),
     { label: 'GST (goes to government)', value: gst, color: GST },
     { label: profit >= 0 ? 'Your profit' : 'Loss', value: Math.abs(profit), color: profit >= 0 ? PROFIT : LOSS },
   ];
@@ -55,13 +58,13 @@ export function ReportCharts({ sales, gst, rawCost, profit, days, dishes }) {
 
       <div style={card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-          <div style={title}>Sales and profit by day</div>
+          <div style={title}>Sales and profit by {byMonth ? 'month' : 'day'}</div>
           <ChartStyle value={style} options={[['wave', 'Wave'], ['plain', 'Bars']]} onChange={setStyle} />
         </div>
-        <div style={sub}>{style === 'wave' ? 'Light wave = sales · dark wave = profit · tap to see a day' : 'Full bar = sales · green part = profit'}</div>
+        <div style={sub}>{style === 'wave' ? 'Light wave = sales · dark wave = profit · tap to see the amounts' : 'Full bar = sales · green part = profit'}{expenses ? ' · profit here is before expenses' : ''}</div>
         {style === 'wave' ? (
           <WaveChart
-            labels={daily.map(([d]) => new Date(`${d}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' }))}
+            labels={daily.map(([d]) => new Date(`${d}T00:00:00`).toLocaleDateString([], byMonth ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' }))}
             series={[
               { name: 'Sales', colour: WAVE.main, values: daily.map(([, v]) => v.amount) },
               { name: 'Profit', colour: WAVE.dark, values: daily.map(([, v]) => v.amount / 1.05 - v.cost) },
@@ -82,16 +85,16 @@ export function ReportCharts({ sales, gst, rawCost, profit, days, dishes }) {
         <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
           {daily.map(([d]) => (
             <div key={d} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: 'var(--fs-11, 11px)', color: 'var(--muted, #6B7280)', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-              {daily.length <= 10 ? new Date(`${d}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' }) : Number(d.slice(8))}
+              {byMonth ? new Date(`${d}T00:00:00`).toLocaleDateString([], { month: daily.length > 6 ? 'narrow' : 'short' }) : daily.length <= 10 ? new Date(`${d}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' }) : Number(d.slice(8))}
             </div>
           ))}
         </div>
         </>)}
       </div>
 
-      <div style={card}>
-        <div style={title}>Top 5 dishes by profit</div>
-        <div style={sub}>Profit = sales without GST − raw material</div>
+      {best.length > 0 && <div style={card}>
+        <div style={title}>{bestText[0]}</div>
+        <div style={sub}>{bestText[1]}</div>
         <div style={{ display: 'grid', gap: 10 }}>
           {best.map(([name, v]) => (
             <div key={name}>
@@ -105,7 +108,7 @@ export function ReportCharts({ sales, gst, rawCost, profit, days, dishes }) {
             </div>
           ))}
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import superService from '../../services/superService';
 import { C, Card, PageTitle, rupees } from './ui';
 import { Problem } from '../../components/Problem';
 import { apiMessage } from '../../utils/apiMessage';
+import { ReportCharts } from '../../components/admin/ReportCharts';
 import { WaveChart, ChartStyle, useChartStyle } from '../../components/admin/WaveChart';
 
 // Earnings of every restaurant: filters on top, the key numbers, one line per restaurant, then a table.
@@ -49,7 +50,9 @@ export function Earnings({ mine }) {
   const sum = (k) => shown.reduce((t, r) => t + r[k], 0);
   const sales = sum('sales');
   const prev = sum('prevSales');
-  const profit = sum('profit');
+  const net = (r) => r.profit - r.expenses; // what is really left
+  const expenses = sum('expenses');
+  const profit = sum('profit') - expenses;
   const rawCost = sum('rawCost');
   const change = sales - prev;
   const pct = prev ? Math.round((change / prev) * 100) : null;
@@ -62,6 +65,14 @@ export function Earnings({ mine }) {
     const rest = shown.slice(8);
     lines.push({ id: 'other', name: `Other ${word}s (${rest.length})`, colour: OTHER, values: data.days.map((_, i) => rest.reduce((t, r) => t + r.byDay[i], 0)) });
   }
+
+  // Sales and food cost per day for the graphs; more than 31 days add up per month.
+  const byMonth = data?.days.length > 31;
+  const perDay = {};
+  data?.days.forEach((d, i) => {
+    const t = (perDay[byMonth ? `${d.slice(0, 7)}-01` : d] ??= { amount: 0, cost: 0 });
+    shown.forEach((r) => { t.amount += r.byDay[i]; t.cost += r.costByDay[i]; });
+  });
 
   return (
     <div>
@@ -99,7 +110,7 @@ export function Earnings({ mine }) {
               <div style={{ fontSize: 40, fontWeight: 800, color: C.ink, lineHeight: 1.1, margin: '6px 0' }}>{rupees(sales)}</div>
               <Change change={change} pct={pct} prevFrom={data.prevFrom} />
             </Card>
-            <Stat label="Profit after raw material" value={rupees(profit)} note={sales ? `Raw material ${rupees(rawCost)} · food cost ${Math.round((rawCost / (sales / 1.05)) * 100)}%` : 'No sales'} warn={profit < 0} />
+            <Stat label="Profit" value={rupees(profit)} note={sales || expenses ? `After raw material ${rupees(rawCost)} and expenses ${rupees(expenses)}` : 'No sales'} warn={profit < 0} />
             <Stat label="Orders" value={sum('orders').toLocaleString('en-IN')} note={sum('orders') ? `Average ${rupees(sales / sum('orders'))} per order` : 'No orders'} />
             <Stat label="Stock in hand now" value={rupees(sum('stockValue'))} note={`Bought ${rupees(sum('bought'))} · wasted ${rupees(sum('wasted'))} in this period`} />
           </div>
@@ -126,6 +137,18 @@ export function Earnings({ mine }) {
               <LineChart days={data.days} lines={lines} />
             )}
           </Card>
+
+          <ReportCharts
+            sales={sales}
+            gst={sales - sales / 1.05}
+            rawCost={rawCost}
+            expenses={expenses}
+            profit={profit}
+            days={Object.entries(perDay)}
+            byMonth={byMonth}
+            dishes={shown.length > 1 ? shown.map((r) => [r.name, { profit: net(r) }]) : []}
+            best={[`Top ${word}s by profit`, 'What is left after GST, raw material and expenses']}
+          />
 
           <Card style={{ padding: 0, overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--fs-14, 14px)', minWidth: 760 }}>
@@ -156,7 +179,7 @@ export function Earnings({ mine }) {
                       <td style={{ ...cell, color: ch < 0 ? C.accentInk : ch > 0 ? C.good : C.muted }}>
                         {ch === 0 ? '—' : `${ch > 0 ? '▲' : '▼'} ${rupees(Math.abs(ch))}${r.prevSales ? ` (${Math.round((Math.abs(ch) / r.prevSales) * 100)}%)` : ''}`}
                       </td>
-                      <td style={{ ...cell, color: r.profit < 0 ? C.accentInk : C.ink }}>{rupees(r.profit)}</td>
+                      <td style={{ ...cell, color: net(r) < 0 ? C.accentInk : C.ink }}>{rupees(net(r))}</td>
                       <td style={cell}>{r.orders}</td>
                       <td style={cell}>{rupees(r.stockValue)}</td>
                       <td style={cell}>{rupees(r.bought)}</td>
@@ -168,7 +191,7 @@ export function Earnings({ mine }) {
             </table>
           </Card>
           <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: C.muted, marginTop: 10 }}>
-            "Before" is the same number of days just before the dates you picked. Profit = earned without 5% GST minus raw material from each dish's recipe (rent and salaries not included). Stock in hand = today's stock × cost.
+            "Before" is the same number of days just before the dates you picked. Profit = earned without 5% GST, minus raw material from each dish's recipe, minus the expenses typed in by the restaurant. Stock in hand = today's stock × cost.
           </div>
         </>
       )}

@@ -287,8 +287,8 @@ async function deleteStaff(req, res) {
 
 // GET /api/super/earnings?from=YYYY-MM-DD&to=YYYY-MM-DD — money of every restaurant, India days.
 // Per restaurant: sales per day, orders, raw material cost (from recipes), profit, the same
-// number of days just before (to compare), stock value now, goods bought and waste in the range.
-// Sales = what customers paid (after discount, GST included); profit = sales without 5% GST − raw cost.
+// number of days just before (to compare), stock value now, goods bought, waste and expenses (rent, salary) in the range.
+// Sales = what customers paid (after discount, GST included); profit = sales without 5% GST − raw cost (expenses not taken off).
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const istDay = (d) => new Date(`${d}T00:00:00+05:30`);
 const getEarnings = (req, res) => sendEarnings(req, res); // not passed on directly: the router would send its `next` as ids
@@ -306,7 +306,7 @@ async function sendEarnings(req, res, ids) {
   const mine = ids ? { restaurant: { $in: ids } } : {};
   const sold = (range) => ({ ...mine, status: 'paid', ...soldIn(range) });
 
-  const [restaurants, perDay, prev, lines, ingredients, stockMoves] = await Promise.all([
+  const [restaurants, perDay, prev, lines, ingredients, stockMoves, spent] = await Promise.all([
     Restaurant.find(ids ? { _id: { $in: ids } } : {}).select('name status paidUntil').sort({ createdAt: 1 }),
     Order.aggregate([
       { $match: sold({ $gte: start, $lt: end }) },
@@ -317,15 +317,16 @@ async function sendEarnings(req, res, ids) {
       { $match: sold({ $gte: start, $lt: end }) },
       { $unwind: '$items' },
       // Each line's own dish, and the dishes inside it when it is a combo.
-      { $project: { restaurant: 1, n: '$items.quantity', used: { $concatArrays: [[{ menuItem: '$items.menuItem', portion: '$items.portion', qty: 1 }], { $ifNull: ['$items.parts', []] }] } } },
+      { $project: { restaurant: 1, d: { $dateToString: { format: '%Y-%m-%d', date: SOLD_AT, timezone: 'Asia/Kolkata' } }, n: '$items.quantity', used: { $concatArrays: [[{ menuItem: '$items.menuItem', portion: '$items.portion', qty: 1 }], { $ifNull: ['$items.parts', []] }] } } },
       { $unwind: '$used' },
-      { $group: { _id: { r: '$restaurant', m: '$used.menuItem' }, plates: { $sum: { $multiply: ['$n', '$used.qty', { $ifNull: ['$used.portion', 1] }] } } } },
+      { $group: { _id: { r: '$restaurant', m: '$used.menuItem', d: '$d' }, plates: { $sum: { $multiply: ['$n', '$used.qty', { $ifNull: ['$used.portion', 1] }] } } } },
     ]),
     Ingredient.find(mine).select('restaurant stock cost'),
     StockLog.aggregate([
       { $match: { ...mine, createdAt: { $gte: start, $lt: end }, type: { $in: ['received', 'waste'] } } },
       { $group: { _id: { r: '$restaurant', t: '$type' }, value: { $sum: { $multiply: ['$qty', '$cost'] } } } },
     ]),
+    Expense.aggregate([{ $match: { ...mine, day: { $gte: from, $lte: to } } }, { $group: { _id: '$restaurant', total: { $sum: '$amount' } } }]),
   ]);
 
   // Raw cost of one plate of each sold dish = its recipe × today's ingredient prices.
@@ -336,10 +337,17 @@ async function sendEarnings(req, res, ids) {
   const days = [];
   for (let t = start.getTime(); t < end.getTime(); t += 86400000) days.push(new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
   const row = {};
-  restaurants.forEach((r) => (row[r._id] = { id: r._id, name: r.name, status: r.status, closed: !!r.blockReason(), byDay: Object.fromEntries(days.map((d) => [d, 0])), sales: 0, orders: 0, rawCost: 0, prevSales: 0, stockValue: 0, bought: 0, wasted: 0 }));
+  restaurants.forEach((r) => (row[r._id] = { id: r._id, name: r.name, status: r.status, closed: !!r.blockReason(), byDay: Object.fromEntries(days.map((d) => [d, 0])), costByDay: {}, sales: 0, orders: 0, rawCost: 0, expenses: 0, prevSales: 0, stockValue: 0, bought: 0, wasted: 0 }));
   perDay.forEach((x) => { const r = row[x._id.r]; if (r) { r.byDay[x._id.d] = (r.byDay[x._id.d] || 0) + x.sales; r.sales += x.sales; r.orders += x.orders; } });
   prev.forEach((x) => row[x._id] && (row[x._id].prevSales = x.sales));
-  lines.forEach((x) => row[x._id.r] && (row[x._id.r].rawCost += (plate[String(x._id.m)] || 0) * x.plates));
+  lines.forEach((x) => {
+    const r = row[x._id.r];
+    if (!r) return;
+    const cost = (plate[String(x._id.m)] || 0) * x.plates;
+    r.rawCost += cost;
+    r.costByDay[x._id.d] = (r.costByDay[x._id.d] || 0) + cost;
+  });
+  spent.forEach((x) => row[x._id] && (row[x._id].expenses = x.total));
   ingredients.forEach((i) => row[i.restaurant] && (row[i.restaurant].stockValue += Math.max(i.stock || 0, 0) * (i.cost || 0)));
   stockMoves.forEach((x) => row[x._id.r] && (row[x._id.r][x._id.t === 'received' ? 'bought' : 'wasted'] += x.value));
 
@@ -347,6 +355,8 @@ async function sendEarnings(req, res, ids) {
   const list = Object.values(row).map((r) => ({
     ...r,
     byDay: days.map((d) => round(r.byDay[d] || 0)),
+    costByDay: days.map((d) => round(r.costByDay[d] || 0)),
+    expenses: round(r.expenses),
     sales: round(r.sales), rawCost: round(r.rawCost), profit: round(r.sales / 1.05 - r.rawCost),
     prevSales: round(r.prevSales), stockValue: round(r.stockValue), bought: round(r.bought), wasted: round(r.wasted),
   }));
