@@ -20,6 +20,7 @@ const billSchema = new mongoose.Schema(
     table: { type: mongoose.Schema.Types.ObjectId, ref: 'Table' },
     tableNumber: mongoose.Schema.Types.Mixed, // as it was on that day
     area: text,
+    guestPhone: text, // the mobile number checked with the OTP, if any. Only for staff and on the bill itself
     guests: { type: Number, default: undefined, min: 1, max: 500 }, // optional
     items: [{ _id: false, menuItem: mongoose.Schema.Types.ObjectId, name: { type: String, required: true }, price: money, quantity: { type: Number, required: true, min: 1 } }],
     totalAmount: money, // before the discount

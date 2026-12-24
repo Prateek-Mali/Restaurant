@@ -3,9 +3,9 @@ import { billText, isMobile, waUrl } from '../utils/whatsapp';
 
 const box = { font: 'inherit', fontSize: 16, minHeight: 44, boxSizing: 'border-box', borderRadius: 10 };
 
-// Under a finished bill: type the customer's number, WhatsApp opens with the bill written. The number is not saved.
+// Under a finished bill: type the customer's number (filled in if they checked it with the OTP), WhatsApp opens with the bill written. The number is not saved.
 export function SendBill({ bill }) {
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState(bill.guestPhone || '');
   const [wrong, setWrong] = useState(false);
   function send(e) {
     e.preventDefault();
