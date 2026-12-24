@@ -7,6 +7,7 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
 import { D, MainButton, Progress, SecondButton, WaitPicture } from '../../components/tmc/Customer';
 import { Problem } from '../../components/Problem';
+import { ShowCode } from '../../components/customer/TableCode';
 import { lowest, withHappy } from '../../utils/happyHour';
 import menuService from '../../services/menuService';
 
@@ -34,7 +35,7 @@ export function OrderStatus() {
   // page located the order via localStorage, which could disagree with the banner
   // (cleared storage, a second phone at the same table) and wrongly claim there was
   // no active order while the banner linked here.
-  const { orders, loading, failed, reload } = useActiveOrder(tableId);
+  const { orders, loading, failed, reload, me } = useActiveOrder(tableId);
 
   // Orders arrive newest-first, so the newest unpaid one is what's being cooked.
   const trackedId = localStorage.getItem(`order:${tableId}`);
@@ -94,6 +95,7 @@ export function OrderStatus() {
               {copy.sub} Placed {placedAtLabel}, {elapsedLabel}.
             </div>
             <div style={{ paddingTop: 18 }}><Progress stage={stageIndex} accepted={step === 'accepted'} /></div>
+            {me.code && <div style={{ paddingTop: 18 }}><ShowCode code={me.code} /></div>}
           </div>
           <div style={{ padding: '24px 18px 0' }}>
             <h2 style={h2}>Your order</h2>
@@ -156,6 +158,7 @@ export function OrderStatus() {
         </div>
 
         <OrderStatusTracker accepted={step === 'accepted'} stageIndex={stageIndex} placedAt={placedAtLabel} />
+        <ShowCode code={me.code} />
 
         <div style={{ ...card, padding: '16px 18px' }}>
           <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--text, #1F1A17)', marginBottom: 6 }}>Items in this order</div>
