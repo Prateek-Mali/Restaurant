@@ -285,7 +285,10 @@ async function getOrdersByTable(req, res) {
     .sort({ createdAt: -1 });
   // The number for their bill: only to the phone that gave it, never to others at the table.
   const guestPhone = phoneOf(req) && open.find((o) => o.phone === phoneOf(req) && o.guestPhone)?.guestPhone;
-  res.json({ success: true, orders, me: { ...me, guestPhone } });
+  // Their newest order was cancelled: say so, instead of letting it vanish. Gone once they order again.
+  const last = phoneOf(req) && (await Order.findOne({ table: table._id, phone: phoneOf(req) }).sort({ createdAt: -1 }).select('status updatedAt'));
+  const cancelled = (last?.status === 'cancelled' && Date.now() - last.updatedAt < 30 * 60000) || undefined;
+  res.json({ success: true, orders, me: { ...me, guestPhone, cancelled } });
 }
 
 // GET /api/orders/kitchen — chef/admin only. Active orders, oldest first.
@@ -297,14 +300,15 @@ async function getKitchenOrders(req, res) {
   res.json({ success: true, orders });
 }
 
-// PATCH /api/orders/:id/status — chef/admin only
+// PATCH /api/orders/:id/status — chef, admin; a waiter may confirm, cancel before that, and serve
 async function updateOrderStatus(req, res) {
   const { status } = req.body;
   if (![...UNPAID_STATUSES, 'accepted', 'cancelled'].includes(status)) return fail(res, 400, status === 'paid' ? 'Take the payment on the Payments screen, so it gets a bill number' : 'Invalid status value');
-  if (req.user.role === 'waiter' && status !== 'served') return fail(res, 403, 'Waiters can only mark orders as served');
+  const waiter = req.user.role === 'waiter';
+  if (waiter && !['accepted', 'cancelled', 'served'].includes(status)) return fail(res, 403, 'Waiters can only confirm, cancel or serve orders');
 
   const its = { _id: String(req.params.id), restaurant: req.restaurantId };
-  const now = await Order.findOne(its).select('status');
+  const now = await Order.findOne(its).select('status acceptedAt');
   if (!now) return fail(res, 404, 'Order not found');
   // Paid and cancelled are final: undoing them would hide cash from sales or bill a customer twice.
   if (['paid', 'cancelled'].includes(now.status)) return fail(res, 400, `This order is already ${now.status} and can't be changed`);
@@ -317,6 +321,9 @@ async function updateOrderStatus(req, res) {
   }
 
   const cancelling = status === 'cancelled';
+  // A waiter turns away a QR order nobody confirmed yet (an empty table). Later than that it may be cooking or already served.
+  const unconfirmed = waiter && cancelling ? { acceptedAt: null } : {};
+  if (waiter && cancelling && (now.status !== 'placed' || now.acceptedAt)) return fail(res, 403, 'This order is already confirmed. Ask the admin to cancel it.');
   const was = now.status;
   const $set = { status };
   const $unset = {};
@@ -325,7 +332,7 @@ async function updateOrderStatus(req, res) {
   if (status === 'preparing') $set.cookingAt = new Date();
   if (status === 'ready') $set.readyAt = new Date();
   // Only if nobody changed it meanwhile: a tap here must never undo a payment made at the same moment.
-  const order = await Order.findOneAndUpdate({ ...its, status: was }, { $set, $unset }, { new: true }).populate('table', 'tableNumber tableId');
+  const order = await Order.findOneAndUpdate({ ...its, ...unconfirmed, status: was }, { $set, $unset }, { new: true }).populate('table', 'tableNumber tableId');
   if (!order) return fail(res, 409, 'This order was just changed on another device. Please look at it again.');
   if (cancelling) await logAction(req, 'order.cancel', `Table ${order.table?.tableNumber}: ${itemsText(order.items)} (₹${order.totalAmount}), was ${was}`);
 
@@ -334,7 +341,10 @@ async function updateOrderStatus(req, res) {
   if (!['placed', 'cancelled'].includes(status)) await useIngredients([order._id]);
 
   // Cancelled: give the portions back to dishes that track stock.
-  if (cancelling) await giveBack(countDishes(order.items));
+  if (cancelling) {
+    await giveBack(countDishes(order.items));
+    if (order.table && !(await Order.exists({ table: order.table._id, status: { $in: UNPAID_STATUSES } }))) await Table.updateOne({ _id: order.table._id }, { status: 'available' });
+  }
 
   tell(req.restaurantId, order.table?.tableId, ORDER_STATUS_UPDATED, order);
 

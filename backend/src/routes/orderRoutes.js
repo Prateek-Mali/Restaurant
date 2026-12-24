@@ -19,7 +19,7 @@ router.post('/', optionalAuth, placeOrder);
 router.get('/table/:tableId', getOrdersByTable);
 
 // Chef/admin flow
-// Kitchen board: chefs cook, waiters watch it to serve (they may only mark served).
+// Kitchen board: chefs cook, waiters confirm QR orders and serve.
 router.get('/kitchen', protect, restrictTo('admin', 'chef', 'waiter', 'cashier'), getKitchenOrders); // cashier: token screen
 router.patch('/:id/status', protect, restrictTo('admin', 'chef', 'waiter'), updateOrderStatus);
 // Bills: cashier / reception settles them.
