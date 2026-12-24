@@ -30,6 +30,7 @@ const ICONS = {
   reports: 'M3 3v18h18M8 17v-5M13 17V8M18 17v-9',
   activity: 'M22 12h-4l-3 9L9 3l-3 9H2',
   details: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
+  printer: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z',
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
 };
 
@@ -57,6 +58,7 @@ const NAV_ITEMS = [
   { to: '/admin/expenses', label: 'Expenses', icon: 'expenses' },
   { to: '/admin/reports', label: 'Reports', icon: 'reports' },
   { to: '/admin/activity', label: 'Activity', icon: 'activity' },
+  { to: '/admin/printer', label: 'Printer', icon: 'printer' },
   { to: '/admin/details', label: 'My restaurant', icon: 'details' },
   { to: '/admin/account', label: 'My account', icon: 'account' },
 ];
@@ -65,7 +67,7 @@ const NAV_ITEMS = [
 const OUTLETS = { to: '/admin/outlets', label: 'My outlets', icon: 'outlets' };
 
 // The design's icon for each menu row (New look).
-const NEW_ICON = { floor: 'table', tables: 'qr-code', plan: 'move', bookings: 'booking', staff: 'people', customers: 'person', activity: 'time', expenses: 'money', bills: 'bill', 'close-day': 'yes', outlets: 'restaurant', details: 'note', account: 'password', logout: 'sign-out' };
+const NEW_ICON = { printer: 'print', floor: 'table', tables: 'qr-code', plan: 'move', bookings: 'booking', staff: 'people', customers: 'person', activity: 'time', expenses: 'money', bills: 'bill', 'close-day': 'yes', outlets: 'restaurant', details: 'note', account: 'password', logout: 'sign-out' };
 
 const initials = (name = '') => { const w = name.split(/\s+/).filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join('') : w[0] || 'R').slice(0, 3).toUpperCase(); };
 

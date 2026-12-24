@@ -10,7 +10,8 @@ import { useHappyMenu } from '../../hooks/useHappyMenu';
 import { OldPrice } from '../../components/OldPrice';
 import { dishName } from '../../utils/happyHour';
 import { Problem } from '../../components/Problem';
-import { BillPrint } from '../../components/BillPrint';
+import { BillPrint, PrinterLink } from '../../components/BillPrint';
+import { printBill } from '../../utils/printBill';
 import { SendBill } from '../../components/SendBill';
 import { useIsNew } from '../../hooks/useLook';
 import { QuickBillTmc } from './QuickBillTmc';
@@ -218,16 +219,17 @@ export function QuickBill() {
       {bill && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
           <div style={{ background: '#fff', borderRadius: 16, padding: 20, width: 340, maxHeight: '90vh', overflowY: 'auto' }}>
-            <BillPrint bill={bill} />
+            <BillPrint bill={bill} auto />
             <SendBill bill={bill} />
             <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-              <div onClick={() => window.print()} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: 'var(--text, #111111)', color: '#fff', fontWeight: 800, fontSize: 'var(--fs-13-5, 13.5px)', cursor: 'pointer' }}>
+              <div onClick={() => printBill()} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, background: 'var(--text, #111111)', color: '#fff', fontWeight: 800, fontSize: 'var(--fs-13-5, 13.5px)', cursor: 'pointer' }}>
                 Print bill
               </div>
               <div onClick={() => setBill(null)} style={{ flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', color: 'var(--muted, #6B7280)', fontWeight: 700, fontSize: 'var(--fs-13-5, 13.5px)', cursor: 'pointer' }}>
                 Done
               </div>
             </div>
+            <PrinterLink />
           </div>
         </div>
       )}

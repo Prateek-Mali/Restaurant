@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import billService from '../../services/billService';
 import { BillPrint } from '../../components/BillPrint';
+import { printBill } from '../../utils/printBill';
 import { Problem } from '../../components/Problem';
 import { SendBill } from '../../components/SendBill';
 import { apiMessage } from '../../utils/apiMessage';
@@ -151,7 +152,7 @@ function OneBill({ bill, onClose, onCancelled }) {
       <BillPrint bill={paper} mark={c ? 'CANCELLED' : 'DUPLICATE'} />
       {!c && <SendBill bill={paper} />}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
-        <Btn kind="dark" onClick={() => window.print()} style={{ minHeight: 44, flex: 1 }}>Print again</Btn>
+        <Btn kind="dark" onClick={() => printBill()} style={{ minHeight: 44, flex: 1 }}>Print again</Btn>
         {!c && <Btn kind="danger" onClick={() => setCancelling(true)} style={{ minHeight: 44 }}>Cancel bill</Btn>}
         <Btn onClick={onClose} style={{ minHeight: 44 }}>Close</Btn>
       </div>

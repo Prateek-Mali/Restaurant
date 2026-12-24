@@ -10,7 +10,8 @@ import orderService from '../../services/orderService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { PAY_MODES } from '../../utils/payment';
 import { getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
-import { BillPrint } from '../../components/BillPrint';
+import { BillPrint, PrinterLink } from '../../components/BillPrint';
+import { printBill } from '../../utils/printBill';
 import { SendBill } from '../../components/SendBill';
 import tableService from '../../services/tableService';
 import { useIsNew } from '../../hooks/useLook';
@@ -236,21 +237,22 @@ export function Payments() {
   const billModal = bill && (
     <div style={{ position: 'fixed', inset: 0, background: isNew ? 'rgba(27,26,23,0.55)' : 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
       <div style={{ background: '#fff', borderRadius: isNew ? 18 : 16, padding: 20, width: 340, maxHeight: '90vh', overflowY: 'auto' }}>
-        <BillPrint bill={bill} />
+        <BillPrint bill={bill} auto />
         <SendBill bill={bill} />
         <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
           {isNew ? (
             <>
-              <StaffButton icon="print" onClick={() => window.print()} style={{ flex: 1 }}>Print bill</StaffButton>
+              <StaffButton icon="print" onClick={() => printBill()} style={{ flex: 1 }}>Print bill</StaffButton>
               <StaffButton kind="second" onClick={() => setBill(null)} style={{ flex: 1 }}>Done</StaffButton>
             </>
           ) : (
             <>
-              <div onClick={() => window.print()} style={{ ...oldBtn, background: 'var(--text, #111111)', color: '#fff', fontWeight: 800 }}>Print bill</div>
+              <div onClick={() => printBill()} style={{ ...oldBtn, background: 'var(--text, #111111)', color: '#fff', fontWeight: 800 }}>Print bill</div>
               <div onClick={() => setBill(null)} style={{ ...oldBtn, border: '1px solid var(--border, #E5E7EB)', color: 'var(--muted, #6B7280)', fontWeight: 700 }}>Done</div>
             </>
           )}
         </div>
+        <PrinterLink />
       </div>
     </div>
   );
