@@ -22,9 +22,9 @@ router.get('/table/:tableId', getOrdersByTable);
 // Kitchen board: chefs cook, waiters confirm QR orders and serve.
 router.get('/kitchen', protect, restrictTo('admin', 'chef', 'waiter', 'cashier'), getKitchenOrders); // cashier: token screen
 router.patch('/:id/status', protect, restrictTo('admin', 'chef', 'waiter'), updateOrderStatus);
-// Bills: cashier / reception settles them.
+// Bills: the cashier settles them, or the waiter at the table (no discounts).
 router.get('/open-tabs', protect, restrictTo('admin', 'chef', 'cashier', 'waiter'), getOpenTabs); // waiter: floor view
-router.patch('/checkout/:tableId', protect, restrictTo('admin', 'chef', 'cashier'), checkoutTable);
+router.patch('/checkout/:tableId', protect, restrictTo('admin', 'chef', 'cashier', 'waiter'), checkoutTable);
 router.post('/offline-bills', protect, restrictTo('admin', 'chef', 'cashier'), uploadOfflineBills);
 router.patch('/move-table', protect, restrictTo('admin', 'chef', 'cashier', 'waiter'), moveTable);
 

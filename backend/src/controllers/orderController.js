@@ -402,7 +402,7 @@ function splitOrder(order, { total, take }) {
 
 const TAKEN = new Error('An order on this bill changed on another device'); // stops a bill: nothing is saved
 
-// PATCH /api/orders/checkout/:tableId — chef/admin only. Marks every unpaid order for a
+// PATCH /api/orders/checkout/:tableId — admin, chef, cashier; a waiter without discounts. Marks every unpaid order for a
 // table as paid in one go and frees the table for the next customer.
 async function checkoutTable(req, res) {
   // Bills carry the cashier device's own id, because they may be made without internet and sent later.
@@ -473,6 +473,7 @@ async function checkoutTable(req, res) {
 
   const discount = parseDiscount(req.body?.discount, totalAmount);
   if (typeof discount === 'string') return fail(res, 400, discount);
+  if (discount && req.user.role === 'waiter') return fail(res, 403, 'A waiter cannot give a discount. Ask the cashier or the admin.');
   const how = readPayment(req.body || {}, totalAmount - discount, !!paperNo);
   if (typeof how === 'string') return fail(res, 400, how);
   const { payMode, payments } = how;

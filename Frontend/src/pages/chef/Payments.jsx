@@ -53,6 +53,7 @@ export function Payments() {
   const socket = useSocket();
   const { user } = useAuth();
   const rid = user.restaurant.id;
+  const waiter = user.role === 'waiter'; // takes the money, but gives no discount and sees no mobile numbers (the server checks too)
   const [loaded, setTabs] = useState([]); // open bills as the server last gave them
   const [, redraw] = useState(0);
   const tabs = withThisDevice(loaded, rid);
@@ -164,7 +165,7 @@ export function Payments() {
     if (wrong) setError(`Table ${tab.table.tableNumber}: the mobile number needs 10 digits. Correct it, or leave it empty.`);
     return wrong;
   }
-  const customer = (tab, b) => (
+  const customer = (tab, b) => !waiter && (
     <CustomerPhone
       value={phoneOf(tab)}
       onChange={(v) => { setError(''); setPhones((p) => ({ ...p, [tab.table._id]: v })); }}
@@ -327,7 +328,7 @@ export function Payments() {
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <StaffButton kind="second" icon="move" onClick={() => handleMove(tab)} style={{ flex: 1, padding: '0 8px' }}>Move / merge</StaffButton>
-                    <StaffButton kind="second" icon="discount" aria-pressed={!!discOpen[id]} onClick={() => setDiscOpen((p) => ({ ...p, [id]: !p[id] }))} style={{ flex: 1, padding: '0 8px' }}>Discount</StaffButton>
+                    {!waiter && <StaffButton kind="second" icon="discount" aria-pressed={!!discOpen[id]} onClick={() => setDiscOpen((p) => ({ ...p, [id]: !p[id] }))} style={{ flex: 1, padding: '0 8px' }}>Discount</StaffButton>}
                   </div>
                   {discOpen[id] && (
                     <div style={{ display: 'flex', gap: 8 }}>
@@ -428,14 +429,14 @@ export function Payments() {
                   </div>
                 )}
 
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 10, fontSize: 13, color: 'var(--muted, #6B7280)' }}>
+                {!waiter && <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 10, fontSize: 13, color: 'var(--muted, #6B7280)' }}>
                   <span style={{ flex: 1 }}>Discount</span>
                   <input aria-label="Discount" type="number" min="0" step="any" value={b.d.value} placeholder="0" onChange={(e) => setD(tab, { value: e.target.value })} style={{ width: 70, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 13 }} />
                   <select aria-label="Discount in ₹ or %" value={b.d.type} onChange={(e) => setD(tab, { type: e.target.value })} style={{ padding: '6px 4px', borderRadius: 8, border: '1px solid var(--border, #E5E7EB)', fontSize: 13 }}>
                     <option value="amount">₹</option>
                     <option value="percent">%</option>
                   </select>
-                </div>
+                </div>}
 
                 <div style={{ marginBottom: 10, fontSize: 13, color: 'var(--muted, #6B7280)' }}>
                   <Guests value={guests[tab.table._id] || ''} onChange={(v) => setGuests((p) => ({ ...p, [tab.table._id]: v }))} />

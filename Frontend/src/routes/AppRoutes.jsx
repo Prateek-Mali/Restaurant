@@ -85,7 +85,7 @@ export function AppRoutes() {
         <Route
           path="payments"
           element={
-            <ProtectedRoute roles={['chef', 'admin', 'cashier']} redirectTo="/chef">
+            <ProtectedRoute roles={['chef', 'admin', 'cashier', 'waiter']} redirectTo="/chef">
               <Payments />
             </ProtectedRoute>
           }
