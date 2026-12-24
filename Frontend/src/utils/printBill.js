@@ -21,8 +21,7 @@ export function printHtml(html) {
 }
 
 // The .bill-print paper on the screen. All black: a thermal printer turns grey into faint dots.
-export function printBill() {
-  const paper = document.querySelector('.bill-print');
+export function printBill(paper = document.querySelector('.bill-print')) {
   if (!paper) return;
   printHtml(`<!doctype html><html><head><meta charset="utf-8"><style>
     @page { margin: 0; }
@@ -35,5 +34,9 @@ export function printBill() {
 // Kept on this computer only: the one at the counter prints, a phone does not.
 export const autoPrint = {
   on: () => localStorage.getItem('autoPrintBill') === '1',
-  set: (on) => (on ? localStorage.setItem('autoPrintBill', '1') : localStorage.removeItem('autoPrintBill')),
+  set: (on) => {
+    if (on) localStorage.setItem('autoPrintBill', '1');
+    else localStorage.removeItem('autoPrintBill');
+    window.dispatchEvent(new Event('autoPrint')); // CounterPrinter starts or stops listening
+  },
 };

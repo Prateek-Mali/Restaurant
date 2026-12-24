@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { PlanNotice } from '../admin/PlanNotice';
 import { OfflineOrders } from '../chef/OfflineOrders';
+import { CounterPrinter } from '../chef/CounterPrinter';
 import tableService from '../../services/tableService';
 import { applyTheme, themeName } from '../../utils/theme';
 import { ThemeSwitch } from './ThemeSwitch';
@@ -152,6 +153,7 @@ export function AdminLayout() {
         <div style={{ maxWidth: 1280, margin: '0 auto' }}>
           <PlanNotice />
           <OfflineOrders style={{ margin: '0 0 18px' }} />
+          <CounterPrinter />
           <Outlet />
         </div>
       </main>

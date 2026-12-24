@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useNarrow } from '../../hooks/useNarrow';
 import { WaiterCalls } from '../chef/WaiterCalls';
 import { OfflineOrders } from '../chef/OfflineOrders';
+import { CounterPrinter } from '../chef/CounterPrinter';
 
 const TABS = [
   { to: '/chef', label: 'Kitchen Display', short: 'Kitchen', icon: 'kitchen', end: true, roles: ['admin', 'chef', 'waiter'] },
@@ -61,6 +62,7 @@ export function ChefLayout() {
           </button>
         </div>
         <WaiterCalls />
+      <CounterPrinter />
         <OfflineOrders style={narrow ? { margin: '14px 14px 0' } : undefined} />
         <Outlet />
         {narrow && (
@@ -104,6 +106,7 @@ export function ChefLayout() {
       </div>
 
       <WaiterCalls />
+      <CounterPrinter />
       <OfflineOrders style={narrow ? { margin: '14px 14px 0' } : undefined} />
       <Outlet />
 

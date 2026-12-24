@@ -2,7 +2,7 @@ const Order = require('../models/Order');
 const Table = require('../models/Table');
 const Restaurant = require('../models/Restaurant');
 const MenuItem = require('../models/MenuItem');
-const { getIO, kitchenRoom } = require('../config/socket');
+const { getIO, kitchenRoom, printAtCounter } = require('../config/socket');
 const { resolveTableContext, locationOn, locationProblem, metresBetween } = require('../utils/tenant');
 const mongoose = require('mongoose');
 const Bill = require('../models/Bill');
@@ -320,6 +320,9 @@ async function updateOrderStatus(req, res) {
     return res.json({ success: true, order: order || (await Order.findOne(its).populate('table', TABLE_FIELDS)) });
   }
 
+  // The waiter looks at the table first: nothing is cooked for a QR order nobody confirmed.
+  if (['preparing', 'ready', 'served'].includes(status) && now.status === 'placed' && !now.acceptedAt) return fail(res, 400, 'Confirm this order first.');
+
   const cancelling = status === 'cancelled';
   // A waiter turns away a QR order nobody confirmed yet (an empty table). Later than that it may be cooking or already served.
   const unconfirmed = waiter && cancelling ? { acceptedAt: null } : {};
@@ -520,6 +523,23 @@ async function checkoutTable(req, res) {
   res.json({ success: true, table, paidOrderIds: orderIds, totalAmount, stillUnpaid, bill: printable(bill) });
 }
 
+// POST /api/orders/print-bill { billNo } — waiter: prints a bill they just settled on the counter's printer.
+// ponytail: which bills were printed is kept in memory; after a server restart a second copy is not marked DUPLICATE.
+const printed = new Set();
+async function printBill(req, res) {
+  const billNo = Number(req.body?.billNo);
+  const bill = Number.isInteger(billNo) && (await Bill.findOne({ restaurant: req.restaurantId, billNo, settledBy: req.user._id, cancelled: null, createdAt: { $gt: new Date(Date.now() - 60 * 60000) } }));
+  if (!bill) return fail(res, 404, 'You can print only a bill you took the payment for in the last hour. Ask at the counter.');
+  const id = String(bill._id);
+  const again = printed.has(id);
+  printed.add(id);
+  if (!(await printAtCounter(req.restaurantId, { bill: printable(bill), mark: again ? 'DUPLICATE' : undefined }))) {
+    if (!again) printed.delete(id);
+    return fail(res, 503, 'The counter printer is not connected. On the counter computer, open the website and turn on printing on the Printer page.');
+  }
+  res.json({ success: true });
+}
+
 // PATCH /api/orders/move-table — admin, cashier, waiter. Moves every unpaid order of one
 // table to another (customers changed tables, or two tables are joined into one bill).
 async function moveTable(req, res) {
@@ -642,4 +662,5 @@ module.exports = {
   getAllOrders,
   moveTable,
   uploadOfflineBills,
+  printBill,
 };

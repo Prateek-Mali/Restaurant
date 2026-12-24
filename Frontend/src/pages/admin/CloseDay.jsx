@@ -183,7 +183,7 @@ export function CloseDay() {
             )}
             <Card>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <Btn kind="dark" onClick={printBill} style={{ minHeight: 44, flex: 1 }}>Print</Btn>
+                <Btn kind="dark" onClick={() => printBill()} style={{ minHeight: 44, flex: 1 }}>Print</Btn>
                 <Btn onClick={() => window.open(waUrl('', message()), '_blank', 'noopener')} style={{ minHeight: 44, flex: 1 }}>WhatsApp</Btn>
                 {closed && <Btn kind="danger" onClick={() => setOpening('')} style={{ minHeight: 44, flex: 1 }}>Open again</Btn>}
               </div>

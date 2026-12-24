@@ -65,6 +65,8 @@ export function KitchenDashboard() {
   stationRef.current = station;
   const autoKotRef = useRef(autoKot);
   autoKotRef.current = autoKot;
+  const cooksRef = useRef(false);
+  cooksRef.current = user?.role !== 'waiter';
   const nameRef = useRef('');
   nameRef.current = user?.restaurant?.name || '';
   const pickStation = (name) => {
@@ -125,24 +127,35 @@ export function KitchenDashboard() {
       setOrders((prev) => (prev.some((o) => o._id === order._id) ? prev : [...prev, order]));
       markAsNew(order._id);
       playNewOrderChime();
+      if (order.acceptedAt) ticket(order);
+    }
+    // The ticket prints when the order is confirmed, so an empty table wastes no paper. Staff orders are confirmed already.
+    function ticket(order) {
       if (autoKotRef.current) printKot(order, nameRef.current, stationRef.current || undefined);
+    }
+    function handleUpdate(order) {
+      applyUpdate(order);
+      if (order.status !== 'placed' || !order.acceptedAt) return;
+      markAsNew(order._id);
+      if (cooksRef.current) playNewOrderChime();
+      ticket(order);
     }
 
     socket.on('new_order', handleNewOrder);
-    socket.on('order_status_updated', applyUpdate);
+    socket.on('order_status_updated', handleUpdate);
 
     return () => {
       socket.off('connect', joinKitchen);
       socket.off('new_order', handleNewOrder);
-      socket.off('order_status_updated', applyUpdate);
+      socket.off('order_status_updated', handleUpdate);
     };
   }, [socket]);
 
   const { run, problem } = useAction();
   const handleAdvance = (orderId, nextStatus) => run(async () => applyUpdate(await orderService.updateOrderStatus(orderId, nextStatus)), 'Could not change this order.', orderId);
 
-  // The waiter's own work comes first: orders to confirm. The kitchen keeps oldest first.
-  const toConfirm = (o) => (user?.role === 'waiter' && o.status === 'placed' && !o.acceptedAt ? 1 : 0);
+  // Own work first: orders to confirm for the waiter, confirmed ones for the kitchen. Then the oldest.
+  const toConfirm = (o) => (o.status === 'placed' && !o.acceptedAt ? (user?.role === 'waiter' ? 1 : -1) : 0);
   const columns = COLUMN_DEFS.map((cd) => ({
     ...cd,
     orders: orders.filter((o) => o.status === cd.key && (!station || o.items.some((it) => stationsOf(it).includes(station)))).sort((a, b) => toConfirm(b) - toConfirm(a) || new Date(a.createdAt) - new Date(b.createdAt)),
