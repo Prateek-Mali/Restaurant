@@ -23,8 +23,8 @@ async function buildDailySummary(restaurantId, now = new Date()) {
 
   const pay = {};
   paid.forEach((o) => {
-    const k = o.payMode || 'not recorded';
-    pay[k] = (pay[k] || 0) + amt(o);
+    const parts = o.payMode === 'mixed' ? o.payments || [] : [{ mode: o.payMode || 'not recorded', amount: amt(o) }];
+    parts.forEach((p) => (pay[p.mode] = (pay[p.mode] || 0) + p.amount));
   });
   const dishes = {};
   paid.forEach((o) => o.items.forEach((i) => (dishes[i.name] = (dishes[i.name] || 0) + i.quantity)));

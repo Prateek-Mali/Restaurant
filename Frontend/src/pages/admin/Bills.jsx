@@ -5,6 +5,7 @@ import { Problem } from '../../components/Problem';
 import { SendBill } from '../../components/SendBill';
 import { apiMessage } from '../../utils/apiMessage';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { paidByText } from '../../utils/whatsapp';
 import { Btn, C, Card, ErrorText, Field, Modal, PageTitle } from '../super/ui';
 import { DayBook } from './DayBook';
 import { daysAgo } from './Reports';
@@ -15,7 +16,7 @@ const DATES = { today: ['Today', 0, 0], yesterday: ['Yesterday', 1, 1], week: ['
 const SHOW = { '': 'All bills', paid: 'Only paid', cancelled: 'Only cancelled' };
 const no = (b) => (b.billNo ? String(b.billNo).padStart(4, '0') : 'without a number');
 const tableOf = (b) => (b.tableNumber === undefined ? 'Table not recorded' : `Table ${b.tableNumber}`);
-const modeOf = (b) => MODE[b.payMode] || b.payMode || 'Payment mode not recorded';
+const modeOf = (b) => paidByText(b) || 'Payment mode not recorded';
 const when = (d) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const quiet = { color: C.muted, fontSize: 'var(--fs-13, 13px)' };
 const input = { font: 'inherit', fontSize: 16, color: C.ink, minHeight: 44, width: '100%', boxSizing: 'border-box', padding: '0 10px', borderRadius: 10, border: `1.5px solid ${C.line}`, background: '#FFFFFF' };

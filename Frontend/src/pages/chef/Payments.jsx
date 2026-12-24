@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
-import { billList, orderList, remember, seen, sendBill } from '../../utils/offlineOrders';
+import { billList, newId, orderList, remember, seen, sendBill } from '../../utils/offlineOrders';
 import { Guests, guestCount } from '../../components/chef/Guests';
+import { SplitBill } from '../../components/chef/SplitBill';
 import { ServerNote } from '../../components/chef/ServerNote';
 import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
@@ -59,6 +60,7 @@ export function Payments() {
   const [skipped, setSkipped] = useState({}); // order ids NOT in this bill (split bill)
   const [disc, setDisc] = useState({}); // table id → { type: 'amount' | 'percent', value }
   const [guests, setGuests] = useState({}); // table id → how many people, as typed
+  const [splitting, setSplitting] = useState(null); // table id whose split box is open
   const [bill, setBill] = useState(null); // last settled bill, shown for printing
   const [error, setError] = useState('');
   const [offline, setOffline] = useState(false);
@@ -139,7 +141,9 @@ export function Payments() {
 
   // What this bill covers: the ticked orders, minus the discount.
   function billFor(tab) {
-    const orders = tab.orders.length > 1 ? tab.orders.filter((o) => !skipped[o._id]) : tab.orders;
+    return sumFor(tab, tab.orders.length > 1 ? tab.orders.filter((o) => !skipped[o._id]) : tab.orders);
+  }
+  function sumFor(tab, orders) {
     const total = orders.reduce((s, o) => s + o.totalAmount, 0);
     const d = disc[tab.table._id] || NO_DISCOUNT;
     const value = Number(d.value) || 0;
@@ -150,7 +154,29 @@ export function Payments() {
   const setD = (tab, patch) => setDisc((p) => ({ ...p, [tab.table._id]: { ...billFor(tab).d, ...patch } }));
   const skip = (id) => setSkipped((p) => ({ ...p, [id]: !p[id] })); // untick or tick an order of a split bill
 
-  async function handleCheckout(tab, payMode) {
+  // Friends pay for their own dishes. Straight to the server, never saved for later: only it can tell that
+  // another device did not take money for the same dish.
+  async function payDishes(tab, { orders, payments, dishes }) {
+    const id = tab.table._id;
+    const { discount, total } = sumFor(tab, orders);
+    if (discount && (discount.value > (discount.type === 'percent' ? 100 : total))) return setError('The discount is more than the bill.');
+    setCheckingOutId(id);
+    setError('');
+    try {
+      const { bill: paid } = await orderService.checkoutTable(id, { orderIds: dishes.map((d) => d.id), dishes, discount, payMode: 'mixed', payments, guests: guestCount(guests[id]), clientId: newId() }, { timeout: 30000 });
+      setBill(paid);
+      if (discount?.type === 'amount') setDisc((p) => ({ ...p, [id]: undefined })); // ₹ off is given once, a % stays for the next friend
+      setGuests((p) => ({ ...p, [id]: undefined })); // counted on the first bill only
+      setSplitting(null);
+    } catch (err) {
+      setError(err.response ? apiMessage(err, 'Could not save this bill.') : "Can't reach the server, so this may or may not be saved. Check which dishes are still open here before you try again.");
+    } finally {
+      setCheckingOutId(null);
+      loadTabs();
+    }
+  }
+
+  async function handleCheckout(tab, payMode, payments) {
     const tableMongoId = tab.table._id;
     const { orders, discount, total, off, payable } = billFor(tab);
     // Checked here too: without internet the server can't say no in time.
@@ -158,14 +184,15 @@ export function Payments() {
     setCheckingOutId(tableMongoId);
     setError('');
     try {
-      const print = { restaurant: seen(rid).info || { name: user.restaurant.name }, tableNumber: tab.table.tableNumber, area: tab.table.area, items: orders.flatMap((o) => o.items), totalAmount: total, discount: off, payable, payMode };
-      const { sent, refused, offline: paper } = await sendBill(rid, { table: tab.table, orders, payable, discount, payMode, guests: guestCount(guests[tableMongoId]), print });
+      const print = { restaurant: seen(rid).info || { name: user.restaurant.name }, tableNumber: tab.table.tableNumber, area: tab.table.area, items: orders.flatMap((o) => o.items), totalAmount: total, discount: off, payable, payMode, payments };
+      const { sent, refused, offline: paper } = await sendBill(rid, { table: tab.table, orders, payable, discount, payMode, payments, guests: guestCount(guests[tableMongoId]), print });
       if (refused) {
         setError(refused);
         loadTabs();
         return;
       }
       setBill(sent ? sent.bill : paper);
+      setSplitting(null);
       setDisc((p) => ({ ...p, [tableMongoId]: undefined }));
       setGuests((p) => ({ ...p, [tableMongoId]: undefined }));
       setSkipped({}); // orders left open start ticked again
@@ -205,6 +232,21 @@ export function Payments() {
       </div>
     </div>
   );
+
+  const splitTab = splitting && tabs.find((t) => t.table._id === splitting);
+  const splitModal = splitTab && (
+    <SplitBill
+      tab={splitTab}
+      orders={billFor(splitTab).orders}
+      billOf={(orders) => sumFor(splitTab, orders)}
+      needsInternet={offline || splitTab.orders.some((o) => o.waiting)}
+      busy={checkingOutId === splitting}
+      error={error}
+      onPay={(p) => (p.dishes ? payDishes(splitTab, p) : (p.payments.length > 1 ? handleCheckout(splitTab, 'mixed', p.payments) : handleCheckout(splitTab, p.payments[0].mode)))}
+      onClose={() => { setSplitting(null); setError(''); }}
+    />
+  );
+  const openSplit = (tab) => { setError(''); setSplitting(tab.table._id); };
 
   if (isNew) {
     const open = tabs.reduce((s, t) => s + t.orders.reduce((n, o) => n + o.totalAmount, 0), 0);
@@ -284,12 +326,14 @@ export function Payments() {
                   <StaffButton icon="yes" disabled={!mode[id] || busy || !b.orders.length} onClick={() => handleCheckout(tab, mode[id])} style={{ minHeight: 52, fontSize: 18, background: '#1E6B41' }}>
                     {busy ? 'Saving…' : 'Mark as paid'}
                   </StaffButton>
+                  <StaffButton kind="second" disabled={busy || !b.orders.length} onClick={() => openSplit(tab)}>Split bill</StaffButton>
                 </div>
               );
             })}
           </div>
         )}
         {error && <div style={{ marginTop: 14, color: '#A3341F', fontWeight: 600 }}>{error}</div>}
+        {splitModal}
         {billModal}
       </div>
     );
@@ -407,6 +451,7 @@ export function Payments() {
                     Mark as Paid
                   </div>
                 )}
+                <button type="button" disabled={checkingOut || !b.orders.length} onClick={() => openSplit(tab)} style={{ font: 'inherit', width: '100%', minHeight: 44, marginTop: 8, borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', background: '#fff', color: 'var(--text, #111111)', fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}>Split bill</button>
               </div>
             );
           })}
@@ -415,6 +460,7 @@ export function Payments() {
 
       {error && <div style={{ marginTop: 14, fontSize: 13, color: 'var(--accent-dark, #B91C1C)', fontWeight: 600 }}>{error}</div>}
 
+      {splitModal}
       {billModal}
     </div>
   );

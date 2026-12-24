@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';
 import { billList, isOld, orderList, sendWaiting } from '../../utils/offlineOrders';
+import { paidByText } from '../../utils/whatsapp';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { StaffButton } from '../tmc/Staff';
 import { TmcIcon } from '../tmc/TmcIcon';
@@ -97,7 +98,7 @@ export function OfflineOrders({ style }) {
       {bills.map((b) => (
         <div key={b.clientId} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, borderTop: '1px solid rgba(0,0,0,.15)', paddingTop: 10 }}>
           <span style={{ flex: '1 1 220px', minWidth: 0 }}>
-            <b>Table {b.table.tableNumber}</b>, {new Date(b.madeAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}: {formatCurrency(b.payable)} by {b.payMode === 'upi' ? 'UPI' : b.payMode}{b.offlineNo ? `, ${b.offlineNo}` : ''}
+            <b>Table {b.table.tableNumber}</b>, {new Date(b.madeAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}: {formatCurrency(b.payable)} by {paidByText(b)}{b.offlineNo ? `, ${b.offlineNo}` : ''}
             {(b.error || b.note) && <span style={{ display: 'block', fontWeight: 600, color: '#A3341F' }}>{b.error ? `Not uploaded: ${b.error}` : b.note}</span>}
           </span>
           {b.error && canBill && <StaffButton kind="second" onClick={() => retryBill(b)}>Try again</StaffButton>}
