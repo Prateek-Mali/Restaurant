@@ -1,8 +1,12 @@
 import api from './api';
+import reservationService from './reservationService';
+import { restaurantOf } from '../utils/outside';
 
 const getAllTables = () => api.get('/tables').then((r) => r.data.tables);
 const callWaiter = (tableId, reason) => api.post(`/tables/call/${tableId}`, { reason }).then((r) => r.data);
-const resolveTable = (tableId) => api.get(`/tables/resolve/${tableId}`).then((r) => r.data.table);
+// Ordering from outside: the restaurant's public details in place of a table.
+const outside = (id) => reservationService.publicInfo(id).then((i) => ({ restaurantName: i.name, theme: i.theme, qrOrdering: i.collect, phone: i.phone }));
+const resolveTable = (tableId) => (restaurantOf(tableId) ? outside(restaurantOf(tableId)) : api.get(`/tables/resolve/${tableId}`).then((r) => r.data.table));
 const createTable = (tableNumber, seats) => api.post('/tables', { tableNumber, seats }).then((r) => r.data.table);
 const regenerateQR = (id) => api.patch(`/tables/${id}/regenerate-qr`).then((r) => r.data.table);
 const setArea = (id, area) => api.patch(`/tables/${id}/area`, { area }).then((r) => r.data.table);

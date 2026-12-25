@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useIsNew } from '../hooks/useLook';
 import { ProtectedRoute } from '../components/layout/ProtectedRoute';
@@ -18,7 +18,8 @@ import { Collect } from '../pages/customer/Collect';
 import { CollectPage } from '../pages/chef/CollectPage';
 import { Booking } from '../pages/customer/Booking';
 import { Home as SiteHome } from '../pages/site/Home';
-import { FullMenu } from '../pages/site/FullMenu';
+import { Pickup } from '../pages/customer/Pickup';
+import { CartProvider } from '../context/CartContext';
 import { Orders } from '../pages/site/Orders';
 import { ResetPassword } from '../pages/chef/ResetPassword';
 import { Dashboard } from '../pages/admin/Dashboard';
@@ -56,6 +57,12 @@ function StaffToPad({ children }) {
   if (loading) return null;
   if (isNew && ['admin', 'waiter', 'cashier'].includes(user?.role)) return <Navigate to={`${user.role === 'admin' ? '/admin/floor' : '/chef/tables'}/${tableId}`} replace />;
   return children;
+}
+
+// Ordering from outside has its own cart: a table's cart must not end up in it.
+function Outside() {
+  const { restaurantId: id } = useParams();
+  return <CartProvider key={id} saveAs={`siteCart:${id}`}><Outlet /></CartProvider>;
 }
 
 // The main link opens TMC's website. Vercel sends "/" there itself (vercel.json): change the id in both.
@@ -196,7 +203,11 @@ export function AppRoutes() {
       <Route path="/menu/:tableId" element={<StaffToPad><Menu /></StaffToPad>} />
       <Route path="/book/:restaurantId" element={<BookTable />} />
       <Route path="/r/:restaurantId" element={<SiteHome />} />
-      <Route path="/r/:restaurantId/menu" element={<FullMenu />} />
+      <Route element={<Outside />}>
+        <Route path="/r/:restaurantId/menu" element={<Menu />} />
+        <Route path="/r/:restaurantId/cart" element={<Cart />} />
+        <Route path="/r/:restaurantId/pickup" element={<Pickup />} />
+      </Route>
       <Route path="/r/:restaurantId/orders" element={<Orders />} />
       <Route path="/booking/:code" element={<Booking />} />
       <Route path="/collect/:code" element={<Collect />} />

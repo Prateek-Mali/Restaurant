@@ -24,8 +24,7 @@ function Photo({ url, w, h, r }) {
 }
 
 // Dish cards: photo, name and price; a dark ring and a number once it is picked. Also used by OrderPad.
-// about: also the dish's description, for customers.
-export function DishGrid({ dishes, inBill, onDish, about }) {
+export function DishGrid({ dishes, inBill, onDish }) {
   return (
     <>
       {!dishes.length && <Empty>No dish with this name.</Empty>}
@@ -38,7 +37,6 @@ export function DishGrid({ dishes, inBill, onDish, about }) {
               {n && <span aria-label={`${n} in the bill`} style={{ position: 'absolute', right: 10, top: 10, minWidth: 30, height: 30, padding: '0 6px', boxSizing: 'border-box', borderRadius: 15, display: 'grid', placeItems: 'center', background: D.ink, color: '#FFFFFF', fontWeight: 700, fontSize: 16 }}>{n}</span>}
               <span style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minHeight: 44, fontWeight: 600, lineHeight: 1.2, textAlign: 'left' }}><VegMarkNew isVeg={m.isVeg} />{m.name}</span>
               <span style={{ fontWeight: 700 }}>{m.variants?.length ? `${formatCurrency(Math.min(...m.variants.map((v) => v.price)))} onwards` : formatCurrency(m.price)}<OldPrice item={m} /></span>
-              {about && m.description && <span style={{ ...small, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: 1.3 }}>{m.description}</span>}
             </button>
           );
         })}
