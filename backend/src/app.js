@@ -20,6 +20,7 @@ const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 app.set('trust proxy', 1); // the limits use utils/visitorIp.js
+app.set('query parser', 'simple'); // only plain text from the address: ?section[$ne]=x must never become a database command
 
 // Reflects whatever origin the request came from. Safe here since auth uses a
 // Bearer token in headers, not cookies — there's no session to leak cross-origin.
@@ -28,6 +29,9 @@ app.use((req, res, next) => {
   res.set('X-Content-Type-Options', 'nosniff'); // don't let the browser guess a type and run a reply as a script
   res.set('X-Frame-Options', 'SAMEORIGIN'); // can't be put in an <iframe> on another site (clickjacking)
   res.set('Referrer-Policy', 'strict-origin-when-cross-origin'); // never leak a table's secret link to another site
+  res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains'); // always https
+  res.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'"); // a reply is data, never a page
+  if (req.headers.authorization) res.set('Cache-Control', 'no-store'); // bills and phone numbers are not kept by a shared computer
   next();
 });
 app.use(cors({ origin: true }));

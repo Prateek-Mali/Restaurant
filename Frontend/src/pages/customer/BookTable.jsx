@@ -144,6 +144,7 @@ function BookForm({ restaurantId, info }) {
           <label>Your name<input className="tmc-own" autoComplete="name" maxLength={60} value={f.name} onChange={set('name')} /></label>
           <label>Phone number<input className="tmc-own" type="tel" autoComplete="tel" maxLength={16} value={f.phone} onChange={set('phone')} /></label>
         </div>
+        <p style={{ margin: 0, fontSize: 14 }}>Your name and number are used only for this booking. To see or remove them, ask the restaurant.</p>
         <label>Note (optional)<input className="tmc-own" maxLength={200} placeholder="Birthday, high chair" value={f.note} onChange={set('note')} /></label>
         {error && <div className="err" role="alert">{error}</div>}
         <button className="btn" aria-disabled={sending}>{sending ? 'Sending…' : noChoice ? 'Send request' : table ? `Request table ${table.tableNumber}` : 'Request booking'}</button>

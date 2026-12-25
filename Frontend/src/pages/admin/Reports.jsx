@@ -8,8 +8,8 @@ import { ReportCharts } from '../../components/admin/ReportCharts';
 import { Problem } from '../../components/Problem';
 import { saveFile } from '../../utils/saveFile';
 import { paidByText } from '../../utils/payment';
-import { halfTaxOf } from '../../utils/whatsapp';
 import { businessNow, dayEndMs } from '../../utils/businessDay';
+import { halfTaxOf, rateOf, withoutGst } from '../../utils/gst';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useExpenses } from '../../hooks/useExpenses';
 import { useIsNew } from '../../hooks/useLook';
@@ -63,7 +63,6 @@ export const plateCostOf = (line, plateCost) =>
 export const paidFor = (o) => o.totalAmount - (o.discount || 0); // what the customer really paid
 // How it was paid: [{ mode, amount }]. Parts of a mixed payment are for the whole bill, on its first order.
 const partsOf = (o) => (o.payMode === 'mixed' ? o.payments || [] : [{ mode: o.payMode, amount: paidFor(o) }]);
-export const net = (amount) => amount / 1.05; // menu prices include 5% GST
 export const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
 // Totals used by the Reports page and the Excel file. list: paid orders only.
@@ -85,8 +84,10 @@ export function summarize(list, plateCost = {}) {
     partsOf(o).forEach((p) => (pay[MODES.includes(p.mode) ? p.mode : 'other'] += p.amount));
     pay.total += amount;
     const bill = o.billNo || o._id;
-    bills[bill] = (bills[bill] || 0) + amount;
-    const onDay = (byDay[d] ||= { orders: 0, amount: 0, cost: 0 });
+    const rate = rateOf(o);
+    (bills[bill] ||= { amount: 0, rate }).amount += amount;
+    const onDay = (byDay[d] ||= { orders: 0, amount: 0, cost: 0, gst: 0 });
+    onDay.gst += amount - withoutGst(amount, rate);
     onDay.orders += 1;
     onDay.amount += amount;
     const atTable = (byTable[o.table?.tableNumber ?? '—'] ||= { orders: 0, amount: 0 });
@@ -96,16 +97,24 @@ export function summarize(list, plateCost = {}) {
       const c = plateCostOf(i, plateCost);
       rawCost += c;
       onDay.cost += c;
-      const dish = (byDish[i.name] ||= { qty: 0, amount: 0, cost: 0 });
+      const dish = (byDish[i.name] ||= { qty: 0, amount: 0, cost: 0, gst: 0 });
       dish.qty += i.quantity;
       dish.amount += i.price * i.quantity;
+      dish.gst += i.price * i.quantity - withoutGst(i.price * i.quantity, rate);
       dish.cost += c;
     });
   });
   // GST is rounded on each bill, as it is printed, and then added up.
-  const halfTax = Object.values(bills).reduce((s, amount) => s + halfTaxOf(amount), 0);
+  const rates = {}; // GST rate → { value, half }
+  Object.values(bills).forEach(({ amount, rate }) => {
+    const r = (rates[rate] ||= { value: 0, half: 0 });
+    r.value += amount;
+    r.half += halfTaxOf(amount, rate);
+  });
+  const halfTax = Object.values(rates).reduce((s, r) => s + r.half, 0);
+  const at = (rate) => (Object.keys(rates).length > 1 ? ` at ${rate}%` : '');
   const numbers = list.map((o) => o.billNo).filter(Boolean);
-  Object.values(byDish).forEach((v) => (v.profit = net(v.amount) - v.cost));
+  Object.values(byDish).forEach((v) => (v.profit = v.amount - v.gst - v.cost));
   const newest = (a, b) => b[0].localeCompare(a[0]);
   const biggest = (a, b) => b[1].amount - a[1].amount;
   return {
@@ -118,13 +127,13 @@ export function summarize(list, plateCost = {}) {
     dishes: Object.entries(byDish).sort(biggest),
     tables: Object.entries(byTable).sort(biggest),
     pays: Object.entries(byPay).sort(newest),
-    // GST for filing: paid bills only. Prices include 5% GST (CGST 2.5% + SGST 2.5%), SAC 996331.
+    // GST for filing: paid bills only, SAC 996331. lines: [[name, amount]], for each rate that was used.
     filing: {
       invoices: new Set(numbers).size,
       first: numbers.reduce((a, b) => Math.min(a, b), Infinity),
       last: numbers.reduce((a, b) => Math.max(a, b), 0),
       value: sales,
-      taxable: sales - halfTax * 2,
+      lines: Object.entries(rates).flatMap(([rate, r]) => (Number(rate) ? [[`Taxable value${at(rate)}`, r.value - r.half * 2], [`CGST ${rate / 2}%`, r.half], [`SGST ${rate / 2}%`, r.half]] : [['Sales without GST (0%)', r.value]])),
       halfTax,
     },
   };
@@ -148,7 +157,7 @@ export async function downloadExcel(list, from, to, expenses, unpaid) {
     ['SUMMARY'],
     ['Total sales (incl. GST, after discounts)', money(sales)],
     ['Discounts given', money(discounts)],
-    ['GST 5% inside sales (CGST 2.5% + SGST 2.5%)', money(gst)],
+    ['GST inside sales', money(gst)],
     ['Sales without GST', money(sales - gst)],
     ['Orders', list.length],
     ['Average order', money(list.length ? sales / list.length : 0)],
@@ -156,19 +165,16 @@ export async function downloadExcel(list, from, to, expenses, unpaid) {
     ['Raw material cost (from recipes)', money(rawCost)],
     ['Profit before expenses (sales without GST - raw cost)', money(profit)],
     ...(expenses.list ? [['Expenses', money(expenses.total)], ['Profit after expenses', money(profit - expenses.total)]] : [['Expenses', 'did not load']]),
-    ['Food cost %', pct(rawCost, net(sales))],
+    ['Food cost %', pct(rawCost, sales - gst)],
     [],
     ...(expenses.list?.length ? [['EXPENSES', 'What for', 'Amount', 'Note'], ...expenses.list.map((e) => [e.day, e.kind, money(e.amount), e.note]), []] : []),
     ['GST SUMMARY FOR FILING (paid bills)'],
     ['Period', `${from} to ${to}`],
     ['SAC code', '996331 (restaurant service)'],
-    ['GST rate', '5% (CGST 2.5% + SGST 2.5%)'],
     ['Bills (invoices)', filing.invoices],
     ['Bill numbers', filing.invoices ? `${filing.first} to ${filing.last}` : '-'],
     ['Total invoice value (incl. GST)', money(filing.value)],
-    ['Taxable value', money(filing.taxable)],
-    ['CGST 2.5%', money(filing.halfTax)],
-    ['SGST 2.5%', money(filing.halfTax)],
+    ...filing.lines.map(([name, amount]) => [name, money(amount)]),
     ['Total GST', money(filing.halfTax * 2)],
     [],
     ['PAYMENTS BY CASHIER', 'Cashier', 'Cash', 'UPI', 'Card', 'Online', 'Total'],
@@ -178,7 +184,7 @@ export async function downloadExcel(list, from, to, expenses, unpaid) {
     ...tables.map(([t, v]) => [`Table ${t}`, v.orders, money(v.amount)]),
     [],
     ['DISH-WISE', 'Qty sold', 'Amount', 'Raw cost', 'Profit', 'Food cost %'],
-    ...dishes.map(([name, v]) => [name, v.qty, money(v.amount), money(v.cost), money(v.profit), pct(v.cost, net(v.amount))]),
+    ...dishes.map(([name, v]) => [name, v.qty, money(v.amount), money(v.cost), money(v.profit), pct(v.cost, v.amount - v.gst)]),
     [],
     ['DAY BY DAY', 'Orders', 'Amount'],
     ...days.map(([d, v]) => [d, v.orders, money(v.amount)]),
@@ -251,7 +257,7 @@ function OldReports() {
       setMail('Could not send');
     }
   }
-  const rank = ([, v]) => (sortBy === 'cost' ? pct(v.cost, net(v.amount)) : v[sortBy]);
+  const rank = ([, v]) => (sortBy === 'cost' ? pct(v.cost, v.amount - v.gst) : v[sortBy]);
   const shownDishes = [...dishes].sort((a, b) => rank(b) - rank(a));
 
   const orderCount = (n) => `${n} order${n === 1 ? '' : 's'}`;
@@ -262,9 +268,9 @@ function OldReports() {
     { label: 'Average order', value: formatCurrency(list.length ? sales / list.length : 0) },
     { label: 'Discounts given', value: formatCurrency(discounts) },
     { label: 'Not paid yet (not in the sales)', value: formatCurrency(unpaid) },
-    { label: 'GST in sales (5%)', value: formatCurrency(gst) },
+    { label: 'GST in sales', value: formatCurrency(gst) },
     { label: 'Raw material cost', value: formatCurrency(rawCost) },
-    { label: `Profit before expenses (food cost ${pct(rawCost, net(sales))}%)`, value: formatCurrency(profit) },
+    { label: `Profit before expenses (food cost ${pct(rawCost, sales - gst)}%)`, value: formatCurrency(profit) },
     { label: 'Expenses', value: expenses.list ? formatCurrency(expenses.total) : '—' },
     { label: 'Profit after expenses', value: expenses.list ? formatCurrency(profit - expenses.total) : '—' },
   ];
@@ -345,7 +351,7 @@ function OldReports() {
               </div>
               {!dishes.length && none}
               {shownDishes.map(([name, v]) => {
-                const cp = pct(v.cost, net(v.amount));
+                const cp = pct(v.cost, v.amount - v.gst);
                 return (
                   <div key={name} style={{ ...row, flexWrap: 'wrap' }}>
                     <span style={{ flex: 1 }}>{name}</span>
@@ -393,9 +399,7 @@ function OldReports() {
               {[
                 ['Bills', filing.invoices ? `${filing.invoices} (No. ${filing.first} to ${filing.last})` : '0'],
                 ['Invoice value (incl. GST)', formatCurrency(filing.value)],
-                ['Taxable value', formatCurrency(filing.taxable)],
-                ['CGST 2.5%', formatCurrency(filing.halfTax)],
-                ['SGST 2.5%', formatCurrency(filing.halfTax)],
+                ...filing.lines.map(([name, amount]) => [name, formatCurrency(amount)]),
                 ['Total GST', formatCurrency(filing.halfTax * 2)],
               ].map(([k, v]) => (
                 <div key={k} style={row}>
@@ -403,7 +407,7 @@ function OldReports() {
                   <b>{v}</b>
                 </div>
               ))}
-              <div style={{ fontSize: 'var(--fs-12, 12px)', color: 'var(--muted, #6B7280)', marginTop: 8 }}>SAC 996331, 5% GST. Pick "Last month" and download the Excel for your CA.</div>
+              <div style={{ fontSize: 'var(--fs-12, 12px)', color: 'var(--muted, #6B7280)', marginTop: 8 }}>SAC 996331. Pick "Last month" and download the Excel for your CA.</div>
             </div>
 
             <div style={card}>

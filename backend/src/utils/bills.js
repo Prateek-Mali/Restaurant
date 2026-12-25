@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Bill = require('../models/Bill');
 const Restaurant = require('../models/Restaurant');
@@ -5,51 +6,76 @@ const { isMobile, tenDigits } = require('./mobile');
 
 const round = (n) => Math.round(n * 100) / 100;
 
-// Menu prices include 5% GST: half is CGST, half SGST, worked out on what the customer pays.
-function gstOf(payable) {
-  const half = round((payable - payable / 1.05) / 2);
-  return { taxable: round(payable - 2 * half), cgst: half, sgst: half };
+// The restaurant's GST rate now. Without a GST number it may not take GST, so its bills show none.
+const rateOf = (r) => (r.gstin ? r.gstPercent ?? 5 : 0);
+
+// Menu prices include GST: half is CGST, half SGST, worked out on what the customer pays.
+function gstOf(payable, percent) {
+  const half = round((payable - payable / (1 + percent / 100)) / 2);
+  return { gstPercent: percent, taxable: round(payable - 2 * half), cgst: half, sgst: half };
+}
+
+// The seal of a bill: a fingerprint of its money, dishes and seller, and of the seal before it. Changing or
+// removing one bill in the database breaks the chain from there on. Cancelling and the paper number come later, so they are left out.
+// ponytail: someone who can write to the database and knows this code could seal everything again. Printed records and downloads show the old numbers.
+const sealOf = (b, before = '') => crypto.createHash('sha256').update(JSON.stringify([
+  before, String(b.restaurant), b.billNo, +b.paidAt, b.tableNumber ?? null, b.items.map((i) => [i.name, i.price, i.quantity]),
+  b.totalAmount, b.discount, b.payable, b.gstPercent, b.taxable, b.cgst, b.sgst, b.payMode, (b.payments || []).map((p) => [p.mode, p.amount]),
+  b.settledByName ?? null, b.seller.name ?? null, b.seller.gstin ?? null,
+])).digest('hex');
+
+// Checks the seals of the bills from number `first` to `last`. Gives { sealed, broken: [bill numbers] }.
+async function checkSeals(restaurant, first, last, session) {
+  let before = (await Bill.findOne({ restaurant, billNo: { $lt: first }, seal: { $ne: null } }).sort({ billNo: -1 }).select('seal').session(session).lean())?.seal;
+  const found = { sealed: 0, broken: [] };
+  for await (const b of Bill.find({ restaurant, billNo: { $gte: first, $lte: last }, seal: { $ne: null } }).sort({ billNo: 1 }).session(session).lean().cursor()) {
+    found.sealed += 1;
+    if (b.seal !== sealOf(b, before)) found.broken.push(b.billNo);
+    before = b.seal;
+  }
+  return found;
 }
 
 // Saves a paid bill in ONE database transaction: the next bill number, the orders and the Bill are all
 // saved, or none of them. So a number is never lost or given twice, also when two devices settle
 // together or the server stops halfway (the database then repeats or undoes the whole step).
-// getOrders(session, billNo) marks or creates the orders and returns them; if it throws, nothing is saved.
+// getOrders(session, billNo, gstPercent) marks or creates the orders and returns them; if it throws, nothing is saved.
 function saveBill({ restaurantId, user, table, discount, payMode, payments, paidAt = new Date(), guests, guestPhone, clientId, offlineNo, printedTotal }, getOrders) {
   return mongoose.connection.transaction(async (session) => {
     // First step on purpose: bills of one restaurant wait for each other here.
-    const seller = await Restaurant.findByIdAndUpdate(restaurantId, { $inc: { billSeq: 1 } }, { new: true, session });
-    const orders = await getOrders(session, seller.billSeq);
+    const seller = await Restaurant.findByIdAndUpdate(restaurantId, { $inc: { billSeq: 1 } }, { returnDocument: 'after', session });
+    const percent = rateOf(seller);
+    const orders = await getOrders(session, seller.billSeq, percent);
     const totalAmount = round(orders.reduce((sum, o) => sum + o.totalAmount, 0));
     const payable = round(totalAmount - discount);
-    const [bill] = await Bill.create(
-      [{
-        restaurant: restaurantId,
-        billNo: seller.billSeq,
-        paidAt,
-        orderedAt: new Date(Math.min(paidAt, ...orders.map((o) => o.offlineAt || o.createdAt))),
-        table: table._id,
-        tableNumber: table.tableNumber,
-        area: table.area || undefined,
-        guestPhone: phoneOf(guestPhone, orders),
-        guests: guestsOf(guests),
-        items: orders.flatMap((o) => o.items.map(({ menuItem, name, price, quantity }) => ({ menuItem, name, price, quantity }))),
-        totalAmount,
-        discount,
-        payable,
-        ...gstOf(payable),
-        payMode,
-        payments,
-        settledBy: user._id,
-        settledByName: user.name,
-        orders: orders.map((o) => o._id),
-        clientId,
-        offlineNo: offlineNo || undefined,
-        printedTotal: Number.isFinite(printedTotal) && Math.abs(printedTotal - payable) >= 0.01 ? printedTotal : undefined,
-        seller: sellerOf(seller),
-      }],
-      { session }
-    );
+    const bill = new Bill({
+      restaurant: restaurantId,
+      billNo: seller.billSeq,
+      paidAt,
+      orderedAt: new Date(Math.min(paidAt, ...orders.map((o) => o.offlineAt || o.createdAt))),
+      table: table._id,
+      tableNumber: table.tableNumber,
+      area: table.area || undefined,
+      guestPhone: phoneOf(guestPhone, orders),
+      guests: guestsOf(guests),
+      items: orders.flatMap((o) => o.items.map(({ menuItem, name, price, quantity }) => ({ menuItem, name, price, quantity }))),
+      totalAmount,
+      discount,
+      payable,
+      ...gstOf(payable, percent),
+      payMode,
+      payments,
+      settledBy: user._id,
+      settledByName: user.name,
+      orders: orders.map((o) => o._id),
+      clientId,
+      offlineNo: offlineNo || undefined,
+      printedTotal: Number.isFinite(printedTotal) && Math.abs(printedTotal - payable) >= 0.01 ? printedTotal : undefined,
+      seller: sellerOf(seller),
+    });
+    bill.seal = sealOf(bill, seller.billSeal);
+    await bill.save({ session });
+    await Restaurant.updateOne({ _id: restaurantId }, { billSeal: bill.seal }, { session });
     return bill;
   });
 }
@@ -98,4 +124,4 @@ function madeAtOf(value, now = new Date()) {
   return t > now - 7 * 864e5 && t <= now ? t : now;
 }
 
-module.exports = { PAY_MODES, readPayment, paidByText, saveBill, madeAtOf, gstOf, round, sellerOf };
+module.exports = { PAY_MODES, readPayment, paidByText, saveBill, madeAtOf, rateOf, gstOf, checkSeals, round, sellerOf };

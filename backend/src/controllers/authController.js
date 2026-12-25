@@ -1,5 +1,6 @@
 const { logAction } = require('../utils/activity');
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { sendMail } = require('../utils/dailySummary');
 const User = require('../models/User');
@@ -21,6 +22,9 @@ function signToken(user) {
 // ponytail: kept in memory, so a server restart clears it; move to the database if that matters.
 const LOCK_MS = 15 * 60 * 1000;
 const loginFails = new Map(); // 'e:<email>' or 'ip:<address>' → times of wrong tries
+const NOBODY = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 10); // checked for an unknown email, so it takes as long as a real one
+const MOST_CHECKS = 10; // passwords checked at the same moment: each needs much computer time, and orders must go on
+let checking = 0;
 const recentFails = (key) => (loginFails.get(key) || []).filter((t) => Date.now() - t < LOCK_MS);
 
 async function login(req, res) {
@@ -35,13 +39,30 @@ async function login(req, res) {
     return res.status(429).json({ success: false, code: 'TOO_MANY_LOGINS', message: `Too many wrong passwords. Please wait ${mins} minute${mins === 1 ? '' : 's'} and try again, or use Forgot password.` });
   }
 
-  const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
-  if (!user || !(await user.comparePassword(password))) {
-    if (loginFails.size > 10000) loginFails.clear(); // keep memory small under a flood
-    keys.forEach(([k]) => loginFails.set(k, [...recentFails(k), Date.now()]));
+  if (checking >= MOST_CHECKS) return fail(res, 503, 'Many people are signing in right now. Please try again in a few seconds.');
+  // Counted before the password is checked, or many guesses sent at the same moment would all pass the limit.
+  const now = Date.now();
+  if (loginFails.size > 10000) for (const k of loginFails.keys()) if (!recentFails(k).length) loginFails.delete(k); // keep memory small under a flood
+  keys.forEach(([k]) => loginFails.set(k, [...recentFails(k), now]));
+
+  let user;
+  let right;
+  checking += 1;
+  try {
+    user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
+    right = await bcrypt.compare(password, user?.password || NOBODY);
+  } finally {
+    checking -= 1;
+  }
+  if (!user || !right) {
+    // Written once per lock, so the owner sees that someone is guessing.
+    if (user && recentFails(keys[0][0]).length === keys[0][1]) await logAction({ restaurantId: user.restaurant, user: { name: user.name, role: user.role } }, 'blocked.login', `Login of ${user.name} locked for 15 minutes after ${keys[0][1]} wrong passwords`);
     return fail(res, 401, 'Invalid email or password');
   }
   loginFails.delete(keys[0][0]); // right password: this email starts fresh
+  const others = recentFails(keys[1][0]);
+  others.splice(others.indexOf(now), 1);
+  loginFails.set(keys[1][0], others);
 
   let block = await accessBlock(user);
   // One closed outlet must not lock the owner out of the others: open the first that works.
@@ -83,8 +104,9 @@ async function forgotPassword(req, res) {
   resetAsks.set(visitorIp(req), [...mine, now]);
 
   const done = { success: true, message: 'If this email has an account, a reset link is on its way. Check your inbox and spam folder.' };
+  res.json(done); // before looking, so the time it takes says nothing either
   const user = await User.findOne({ email, active: true });
-  if (!user) return res.json(done);
+  if (!user || user.resetUntil > now + 25 * 60 * 1000) return; // one email in 5 minutes, or anyone could flood this inbox
 
   const token = crypto.randomBytes(32).toString('hex');
   await User.updateOne({ _id: user._id }, { resetHash: sha256(token), resetUntil: new Date(now + 30 * 60 * 1000) });
@@ -95,7 +117,6 @@ async function forgotPassword(req, res) {
     `<p>Hi ${esc(user.name)},</p><p>Someone asked to reset the password for this login. Click below to set a new one. The link works once, for 30 minutes.</p><p><a href="${link}" style="background:#DE5B33;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Set a new password</a></p><p>If it wasn't you, ignore this email. Your password stays the same.</p>`
   ).catch((e) => ({ sent: false, reason: e.message }));
   if (!sent.sent) console.error('Reset email failed:', sent.reason);
-  res.json(done);
 }
 
 // POST /api/auth/reset { token, password }
@@ -189,7 +210,12 @@ async function updateMe(req, res) {
   const { currentPassword, email, newPassword } = req.body || {};
   const user = await User.findById(req.user._id).select('+password');
 
+  // Five tries, then 15 minutes of waiting: someone at an unlocked screen must not guess on. Counted before the check, like at login.
+  const key = `me:${user._id}`;
+  if (recentFails(key).length >= 5) return fail(res, 429, 'Too many wrong passwords. Try again in 15 minutes.');
+  loginFails.set(key, [...recentFails(key), Date.now()]);
   if (typeof currentPassword !== 'string' || !(await user.comparePassword(currentPassword))) return fail(res, 401, 'Current password is wrong');
+  loginFails.delete(key);
   if (newPassword !== undefined && newPassword !== '') {
     if (typeof newPassword !== 'string' || newPassword.length < 8) return fail(res, 400, 'New password must be at least 8 characters');
     user.password = newPassword;

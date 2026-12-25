@@ -42,7 +42,7 @@ async function updateIngredient(req, res) {
   const before = await Ingredient.findOne({ _id: req.params.id, restaurant: req.restaurantId });
   if (!before) return fail(res, 404, 'Ingredient not found');
   const ingredient = await Ingredient.findOneAndUpdate({ _id: before._id, restaurant: req.restaurantId }, pick(req.body), {
-    new: true,
+    returnDocument: 'after',
     runValidators: true,
   });
   const change = ingredient.stock - before.stock;
@@ -58,7 +58,7 @@ async function updateIngredient(req, res) {
 async function receive(req, id, qty, cost, supplier) {
   const update = { $inc: { stock: qty } };
   if (cost > 0) update.$set = { cost };
-  const ingredient = await Ingredient.findOneAndUpdate({ _id: id, restaurant: req.restaurantId }, update, { new: true });
+  const ingredient = await Ingredient.findOneAndUpdate({ _id: id, restaurant: req.restaurantId }, update, { returnDocument: 'after' });
   if (!ingredient) return null;
   await log(req, ingredient, 'received', qty, supplier ? `From ${supplier}` : undefined, { supplier: supplier || ingredient.supplierName });
   await logAction(req, 'stock.received', `${ingredient.name}: ${qty} ${ingredient.unit} received`);
@@ -113,7 +113,7 @@ async function createPurchaseOrder(req, res) {
 
 // Only an open order can be closed. null = it was already received or cancelled.
 const closeOrder = (req, status) =>
-  PurchaseOrder.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId, status: 'open' }, { status, closedAt: new Date() }, { new: true });
+  PurchaseOrder.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId, status: 'open' }, { status, closedAt: new Date() }, { returnDocument: 'after' });
 
 // PATCH /api/ingredients/purchase-orders/:id/receive { items: [{ ingredient, qty, cost }] } — what really came (0 = did not come)
 async function receivePurchaseOrder(req, res) {
@@ -146,7 +146,7 @@ async function wasteStock(req, res) {
   const qty = Number(req.body.qty);
   if (!(qty > 0)) return fail(res, 400, 'Quantity must be more than 0');
   const note = typeof req.body.note === 'string' ? req.body.note.slice(0, 200) : undefined;
-  const ingredient = await Ingredient.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, { $inc: { stock: -qty } }, { new: true });
+  const ingredient = await Ingredient.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, { $inc: { stock: -qty } }, { returnDocument: 'after' });
   if (!ingredient) return fail(res, 404, 'Ingredient not found');
   await log(req, ingredient, 'waste', qty, note);
   await logAction(req, 'stock.waste', `${ingredient.name}: ${qty} ${ingredient.unit} thrown away${note ? ` (${note})` : ''}`);

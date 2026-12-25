@@ -180,6 +180,7 @@ export function QuickBill() {
       totalAmount: total,
       discount: off,
       payable: total - off,
+      gstPercent: info.gstPercent,
       payMode,
     });
     setLines([]);

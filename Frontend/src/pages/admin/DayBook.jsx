@@ -4,6 +4,7 @@ import { Problem } from '../../components/Problem';
 import { useAction } from '../../hooks/useAction';
 import { useNarrow } from '../../hooks/useNarrow';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { printRecord } from '../../utils/printRecord';
 import { saveFile } from '../../utils/saveFile';
 import { Btn, C, Card } from '../super/ui';
 import { PRESETS, daysAgo } from './Reports';
@@ -79,7 +80,9 @@ export function DayBook({ input }) {
         <input type="date" aria-label="To" value={to} onChange={(e) => pickDate(1, e.target.value)} style={input} />
         <Btn kind="dark" disabled={busy('file')} onClick={() => download('bills')} style={{ minHeight: 44 }}>{busy('file') ? 'Downloading…' : 'Download bills'}</Btn>
         <Btn disabled={busy('file')} onClick={() => download('dishes')} style={{ minHeight: 44 }}>Download dishes</Btn>
+        <Btn disabled={busy('record')} onClick={() => run(async () => printRecord(await billService.record(from, to)), 'Could not make the record.', 'record')} style={{ minHeight: 44 }}>{busy('record') ? 'Making…' : 'Print GST record'}</Btn>
       </div>
+      <div style={{ ...quiet, marginBottom: 14 }}>The GST record is made from your saved bills, for your CA or a tax officer. In the print window you can also save it as a PDF.</div>
 
       {failed && <Problem onRetry={load}>Could not load the day book. Check the internet and try again.</Problem>}
       {!data && !failed && <Card><span style={quiet}>Loading…</span></Card>}

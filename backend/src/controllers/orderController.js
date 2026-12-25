@@ -4,6 +4,7 @@ const Restaurant = require('../models/Restaurant');
 const MenuItem = require('../models/MenuItem');
 const { getIO, kitchenRoom, printAtCounter } = require('../config/socket');
 const { resolveTableContext, locationOn, locationProblem, metresBetween } = require('../utils/tenant');
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Bill = require('../models/Bill');
 const { PAY_MODES, readPayment, paidByText, saveBill, madeAtOf } = require('../utils/bills');
@@ -26,8 +27,8 @@ async function nextToken(restaurantId) {
   const today = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
   for (let i = 0; i < 3; i++) {
     const r =
-      (await Restaurant.findOneAndUpdate({ _id: restaurantId, tokenDay: today }, { $inc: { tokenSeq: 1 } }, { new: true })) ||
-      (await Restaurant.findOneAndUpdate({ _id: restaurantId, tokenDay: { $ne: today } }, { tokenDay: today, tokenSeq: 1 }, { new: true }));
+      (await Restaurant.findOneAndUpdate({ _id: restaurantId, tokenDay: today }, { $inc: { tokenSeq: 1 } }, { returnDocument: 'after' })) ||
+      (await Restaurant.findOneAndUpdate({ _id: restaurantId, tokenDay: { $ne: today } }, { tokenDay: today, tokenSeq: 1 }, { returnDocument: 'after' }));
     if (r) return r.tokenSeq;
   }
   return undefined;
@@ -174,6 +175,7 @@ async function takeStock(lines) {
 // POST /api/orders — public, called by the customer using their tableId
 // Customer orders of one table go one after another, or many sent at once would all pass the limit of 3.
 const placeOrder = (req, res) => (req.user ? takeOrder(req, res) : oneByOne(`order:${req.body?.tableId}`, () => takeOrder(req, res)));
+const lastRefused = new Map(); // table and reason → when it was last written in the log
 const MOST_PLATES = 100; // in one customer order; a bigger party orders again or asks a waiter
 async function takeOrder(req, res) {
   const { tableId, items } = req.body || {};
@@ -189,6 +191,17 @@ async function takeOrder(req, res) {
 
   // Staff phones give each order their own id, so one sent again after bad internet is saved once.
   const { clientId } = req.body;
+  // The cart's own id (sendId): sent again because the reply got lost on bad internet, it is still one order.
+  // Mixed with the sender's secret and the dishes, so nobody can guess it and a changed cart is a new order.
+  const sender = isStaff ? String(req.user._id) : phoneOf(req);
+  const { sendId } = req.body;
+  const orderKey = clientId === undefined && sender && typeof sendId === 'string' && /^[\w-]{16,64}$/.test(sendId)
+    ? crypto.createHash('sha256').update(JSON.stringify([sender, tableId, sendId, items])).digest('hex')
+    : clientId;
+  if (orderKey && orderKey !== clientId) {
+    const done = await Order.findOne({ restaurant: restaurant._id, clientId: orderKey }).populate('table', TABLE_FIELDS);
+    if (done) return res.json({ success: true, order: done });
+  }
   let offlineAt;
   if (clientId !== undefined) {
     // Expired login: say so, never save it as a customer's order.
@@ -201,9 +214,12 @@ async function takeOrder(req, res) {
   }
 
   // A refused customer order goes in the Activity log, so the owner can see why it was stopped.
-  // ponytail: one log line per refused try, no throttle; add one if someone floods it.
+  // One line a minute for each table and reason, or a flood of junk orders would fill the database.
   const refuse = async (status, code, message, why) => {
-    await logAction({ restaurantId: restaurant._id, user: { name: 'Customer', role: 'customer' } }, 'blocked.' + code.toLowerCase(), `Table ${table.tableNumber}: ${why}`);
+    const key = `${table._id}:${code}`;
+    const quiet = Date.now() - (lastRefused.get(key) || 0) < 60 * 1000;
+    if (!quiet) lastRefused.set(key, Date.now());
+    if (!quiet) await logAction({ restaurantId: restaurant._id, user: { name: 'Customer', role: 'customer' } }, 'blocked.' + code.toLowerCase(), `Table ${table.tableNumber}: ${why}`);
     return res.status(status).json({ success: false, code, message });
   };
 
@@ -265,11 +281,11 @@ async function takeOrder(req, res) {
 
   let order;
   try {
-    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, guestPhone, phone, tableCode, clientId, offlineAt, kitchenTold: (isStaff && req.body.kitchenTold === true) || undefined, acceptedAt: isStaff ? new Date() : undefined, takenBy: isStaff ? req.user._id : undefined, takenByName: isStaff ? req.user.name : 'Customer (QR)' });
+    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, guestPhone, phone, tableCode, clientId: orderKey, offlineAt, kitchenTold: (isStaff && req.body.kitchenTold === true) || undefined, acceptedAt: isStaff ? new Date() : undefined, takenBy: isStaff ? req.user._id : undefined, takenByName: isStaff ? req.user.name : 'Customer (QR)' });
   } catch (err) {
     if (err.code !== 11000) throw err; // the same order arrived twice at once: give back the stock, keep the first
     await giveBack(taken);
-    return res.json({ success: true, order: await Order.findOne({ restaurant: restaurant._id, clientId }).populate('table', TABLE_FIELDS) });
+    return res.json({ success: true, order: await Order.findOne({ restaurant: restaurant._id, clientId: orderKey }).populate('table', TABLE_FIELDS) });
   }
 
   table.status = 'occupied';
@@ -317,14 +333,14 @@ async function updateOrderStatus(req, res) {
   if (waiter && !['accepted', 'cancelled', 'served'].includes(status)) return fail(res, 403, 'Waiters can only confirm, cancel or serve orders');
 
   const its = { _id: String(req.params.id), restaurant: req.restaurantId };
-  const now = await Order.findOne(its).select('status acceptedAt');
+  const now = await Order.findOne(its).select('status acceptedAt stockUsed');
   if (!now) return fail(res, 404, 'Order not found');
   // Paid and cancelled are final: undoing them would hide cash from sales or bill a customer twice.
   if (['paid', 'cancelled'].includes(now.status)) return fail(res, 400, `This order is already ${now.status} and can't be changed`);
 
   // Accepted: only noted on the order. Tapped twice, or cooking already began: nothing changes.
   if (status === 'accepted') {
-    const order = await Order.findOneAndUpdate({ ...its, status: 'placed', acceptedAt: null }, { acceptedAt: new Date() }, { new: true }).populate('table', TABLE_FIELDS);
+    const order = await Order.findOneAndUpdate({ ...its, status: 'placed', acceptedAt: null }, { acceptedAt: new Date() }, { returnDocument: 'after' }).populate('table', TABLE_FIELDS);
     if (order) tell(req.restaurantId, order.table?.tableId, ORDER_STATUS_UPDATED, order);
     return res.json({ success: true, order: order || (await Order.findOne(its).populate('table', TABLE_FIELDS)) });
   }
@@ -336,6 +352,8 @@ async function updateOrderStatus(req, res) {
   // A waiter turns away a QR order nobody confirmed yet (an empty table). Later than that it may be cooking or already served.
   const unconfirmed = waiter && cancelling ? { acceptedAt: null } : {};
   if (waiter && cancelling && (now.status !== 'placed' || now.acceptedAt)) return fail(res, 403, 'This order is already confirmed. Ask the admin to cancel it.');
+  // Food that was cooked and then "cancelled" is how cash disappears, so only the admin may do it. stockUsed stays when an order is sent back.
+  if (cancelling && now.stockUsed && req.user.role !== 'admin') return fail(res, 403, 'The kitchen already cooked this order. Only the admin can cancel it.');
   const was = now.status;
   const $set = { status };
   const $unset = {};
@@ -344,7 +362,7 @@ async function updateOrderStatus(req, res) {
   if (status === 'preparing') $set.cookingAt = new Date();
   if (status === 'ready') $set.readyAt = new Date();
   // Only if nobody changed it meanwhile: a tap here must never undo a payment made at the same moment.
-  const order = await Order.findOneAndUpdate({ ...its, ...unconfirmed, status: was }, { $set, $unset }, { new: true }).populate('table', 'tableNumber tableId');
+  const order = await Order.findOneAndUpdate({ ...its, ...unconfirmed, status: was, ...(cancelling && !now.stockUsed && { stockUsed: { $ne: true } }) }, { $set, $unset }, { returnDocument: 'after' }).populate('table', 'tableNumber tableId');
   if (!order) return fail(res, 409, 'This order was just changed on another device. Please look at it again.');
   if (cancelling) await logAction(req, 'order.cancel', `Table ${order.table?.tableNumber}: ${itemsText(order.items)} (₹${order.totalAmount}), was ${was}`);
 
@@ -393,7 +411,7 @@ async function getOpenTabs(req, res) {
 }
 
 // Everything the cashier needs to print a saved bill.
-const printable = ({ seller, billNo, orderedAt, guestPhone, paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, payMode, payments }) => ({ restaurant: seller, billNo, orderedAt, guestPhone, date: paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, payMode, payments });
+const printable = ({ seller, billNo, orderedAt, guestPhone, paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, gstPercent, payMode, payments }) => ({ restaurant: seller, billNo, orderedAt, guestPhone, date: paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, gstPercent, payMode, payments });
 
 // For the log, when the paper bill printed without internet showed another total (a price changed meanwhile).
 const paperSaid = (printed, payable) => (Number.isFinite(printed) && Math.abs(printed - payable) >= 0.01 ? `, but the paper bill said ₹${printed}` : '');
@@ -495,18 +513,21 @@ async function checkoutTable(req, res) {
   const paidAt = madeAtOf(madeAt);
   let bill;
   try {
-    bill = await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, payments, paidAt, guests: req.body.guests, guestPhone: req.body.guestPhone, clientId: billId, offlineNo: paperNo, printedTotal }, async (session, billNo) => {
-      const paid = { status: 'paid', paidAt, billNo, payMode, settledBy: req.user._id, settledByName: req.user.name, billClientId: billId, ...(paperNo ? { offlineNo: paperNo } : {}) };
+    bill = await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, payments, paidAt, guests: req.body.guests, guestPhone: req.body.guestPhone, clientId: billId, offlineNo: paperNo, printedTotal }, async (session, billNo, gstPercent) => {
+      const paid = { status: 'paid', paidAt, billNo, gstPercent, payMode, settledBy: req.user._id, settledByName: req.user.name, billClientId: billId, ...(paperNo ? { offlineNo: paperNo } : {}) };
       const still = { table: table._id, status: { $in: UNPAID_STATUSES } };
       for (const { order, part, left } of splits) {
         const rest = await Order.updateOne({ ...still, _id: order._id, totalAmount: order.totalAmount }, { items: left, totalAmount: left.reduce((sum, l) => sum + l.price * l.quantity, 0) }, { session });
         if (!rest.modifiedCount) throw TAKEN;
         await Order.create([{ ...part, status: 'served' }], { session });
       }
-      // The discount and the parts of a mixed payment go on the first order only.
-      const first = await Order.updateOne({ ...still, _id: orderIds[0] }, { ...paid, discount, ...(payMode === 'mixed' && { payments }) }, { session });
-      const rest = await Order.updateMany({ ...still, _id: { $in: orderIds.slice(1) } }, paid, { session });
-      if (first.modifiedCount + rest.modifiedCount !== orderIds.length) throw TAKEN;
+      for (const [i, { _id, totalAmount: seenTotal }] of orders.entries()) {
+        // The discount and the parts of a mixed payment go on the first order only.
+        const set = i ? paid : { ...paid, discount, ...(payMode === 'mixed' && { payments }) };
+        // With its total: if a friend paid some of these dishes a moment ago, they must not be charged again here.
+        const done = await Order.updateOne({ ...still, _id, totalAmount: seenTotal }, set, { session });
+        if (!done.modifiedCount) throw TAKEN;
+      }
       return orders;
     });
   } catch (err) {
@@ -638,8 +659,8 @@ async function uploadOfflineBills(req, res) {
 
     let order;
     try {
-      await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, paidAt: createdAt, guests: b.guests, clientId, offlineNo, printedTotal: b.printedTotal }, async (session, billNo) => {
-        [order] = await Order.create([{ restaurant: req.restaurantId, table: table._id, items: lines, status: 'paid', paidAt: createdAt, billNo, discount, clientId, offlineNo, createdAt, payMode, settledBy: req.user._id, settledByName: req.user.name, takenBy: req.user._id, takenByName: req.user.name }], { session });
+      await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, paidAt: createdAt, guests: b.guests, clientId, offlineNo, printedTotal: b.printedTotal }, async (session, billNo, gstPercent) => {
+        [order] = await Order.create([{ restaurant: req.restaurantId, table: table._id, items: lines, status: 'paid', paidAt: createdAt, billNo, gstPercent, discount, clientId, offlineNo, createdAt, payMode, settledBy: req.user._id, settledByName: req.user.name, takenBy: req.user._id, takenByName: req.user.name }], { session });
         return [order];
       });
     } catch (err) {

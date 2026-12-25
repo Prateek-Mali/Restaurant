@@ -9,6 +9,7 @@ const { generateTableQR } = require('../utils/generateQR');
 const { resolveTableContext, locationOn, locationProblem } = require('../utils/tenant');
 const { getIO, kitchenRoom } = require('../config/socket');
 const { WAITER_CALL } = require('../sockets/orderEvents');
+const { rateOf } = require('../utils/bills');
 const { fail } = require('../utils/fail');
 const { W, H, PARTS, blocker, roomOf, placed } = require('../utils/floorPlan');
 
@@ -31,7 +32,7 @@ async function setLocation(req, res) {
     if (radius < 30 || radius > 1000) return fail(res, 400, 'Distance must be 30 to 1000 m');
     update = { geoLat: lat, geoLng: lng, geoRadius: Math.round(radius), geoOff: false };
   }
-  const r = await Restaurant.findByIdAndUpdate(req.restaurantId, update, { new: true });
+  const r = await Restaurant.findByIdAndUpdate(req.restaurantId, update, { returnDocument: 'after' });
   await logAction(req, 'qr.location', !locationOn(r) ? 'Location check turned OFF' : `Location check ON, ${r.geoRadius} m`);
   res.json({ success: true, on: locationOn(r), lat: r.geoLat, lng: r.geoLng, radius: r.geoRadius });
 }
@@ -92,6 +93,7 @@ async function resolveTable(req, res) {
       upiId: restaurant.upiId || null,
       address: restaurant.address || null,
       gstin: restaurant.gstin || null,
+      gstPercent: rateOf(restaurant),
       fssai: restaurant.fssai || null,
       logoUrl: restaurant.logoUrl || null,
       theme: restaurant.theme || 'new',
@@ -115,7 +117,7 @@ async function getQrOrdering(req, res) {
 
 // PATCH /api/tables/qr-ordering { on } — admin or waiter
 async function setQrOrdering(req, res) {
-  const restaurant = await Restaurant.findByIdAndUpdate(req.restaurantId, { qrOrdering: Boolean(req.body.on) }, { new: true });
+  const restaurant = await Restaurant.findByIdAndUpdate(req.restaurantId, { qrOrdering: Boolean(req.body.on) }, { returnDocument: 'after' });
   await logAction(req, 'qr.ordering', `QR ordering turned ${restaurant.qrOrdering ? 'ON' : 'OFF'}`);
   res.json({ success: true, qrOrdering: restaurant.qrOrdering });
 }
@@ -164,7 +166,7 @@ async function setArea(req, res) {
 async function setSeats(req, res) {
   const { seats } = req.body || {};
   if (!SEATS.includes(seats)) return fail(res, 400, 'Table type must be 2, 4 or 6 seats');
-  const table = await Table.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, { seats }, { new: true });
+  const table = await Table.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, { seats }, { returnDocument: 'after' });
   if (!table) return fail(res, 404, 'Table not found');
   await logAction(req, 'table.seats', `Table ${table.tableNumber}: ${seats} seats`);
   res.json({ success: true, table: await withFreshQR(table) });

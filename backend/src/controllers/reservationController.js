@@ -8,6 +8,7 @@ const MenuItem = require('../models/MenuItem');
 const ActivityLog = require('../models/ActivityLog');
 const { logAction } = require('../utils/activity');
 const { startOfIndianDay } = require('../utils/dailySummary');
+const { rateOf } = require('../utils/bills');
 const { fail } = require('../utils/fail');
 const { takesCollect } = require('../models/CollectOrder');
 const { openRestaurant } = require('../utils/tenant');
@@ -75,7 +76,7 @@ async function getOnline(req, res) {
   res.json({ success: true, on: r?.onlineBooking === true });
 }
 async function setOnline(req, res) {
-  const r = await Restaurant.findByIdAndUpdate(req.restaurantId, { onlineBooking: req.body?.on === true }, { new: true });
+  const r = await Restaurant.findByIdAndUpdate(req.restaurantId, { onlineBooking: req.body?.on === true }, { returnDocument: 'after' });
   await logAction(req, 'booking.online', `Online booking turned ${r.onlineBooking ? 'ON' : 'OFF'}`);
   res.json({ success: true, on: r.onlineBooking });
 }
@@ -86,7 +87,7 @@ async function publicInfo(req, res) {
   const r = await openRestaurant(req.params.restaurantId);
   if (!r) return fail(res, 404, 'Restaurant not found');
   const dishes = await MenuItem.find({ restaurant: r._id, isAvailable: true }).select('name price');
-  res.json({ success: true, name: r.name, address: r.address || '', phone: r.phone || '', openAt: r.openAt || '', closeAt: r.closeAt || '', gst: Boolean(r.gstin), theme: r.theme, qr: r.qrOrdering !== false, on: r.onlineBooking === true, collect: takesCollect(r), prices: Object.fromEntries(dishes.map((d) => [d.name, d.price])) });
+  res.json({ success: true, name: r.name, address: r.address || '', phone: r.phone || '', openAt: r.openAt || '', closeAt: r.closeAt || '', gst: rateOf(r) > 0, theme: r.theme, qr: r.qrOrdering !== false, on: r.onlineBooking === true, collect: takesCollect(r), prices: Object.fromEntries(dishes.map((d) => [d.name, d.price])) });
 }
 
 // Is the restaurant open at this moment? No hours saved = always.
@@ -203,6 +204,7 @@ async function publicMessage(req, res) {
   if (text.length > 1000) return fail(res, 400, 'Message is too long (1000 letters max)');
   const mine = lastHour(wrote, visitorIp(req));
   if (mine.length >= 3) return fail(res, 429, 'Too many messages. Please call the restaurant.');
+  if ((await ActivityLog.countDocuments({ restaurant: r._id, action: 'message.new', createdAt: { $gte: new Date(Date.now() - DAY) } })) >= 100) return fail(res, 429, 'Too many messages today. Please call the restaurant.');
   await ActivityLog.create({ restaurant: r._id, name: name.trim(), action: 'message.new', details: `${reach.trim()}: ${text.trim()}` });
   wrote.set(visitorIp(req), [...mine, Date.now()]);
   res.status(201).json({ success: true });
@@ -223,7 +225,7 @@ async function createReservation(req, res) {
 async function updateReservation(req, res) {
   const data = await clean(req.body || {}, req.restaurantId);
   if (typeof data === 'string') return fail(res, 400, data);
-  const r = await Reservation.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, data, { new: true, runValidators: true })
+  const r = await Reservation.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, data, { returnDocument: 'after', runValidators: true })
     .populate('table', 'tableNumber area')
     .catch(() => null);
   if (!r) return fail(res, 404, 'Booking not found');

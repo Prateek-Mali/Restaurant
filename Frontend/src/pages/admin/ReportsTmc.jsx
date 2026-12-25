@@ -11,7 +11,8 @@ import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { D, bare } from '../../components/tmc/Customer';
 import { GREEN, IconBox, PURPLE, Panel, RED, Segments } from '../../components/tmc/Admin';
 import { WaveChart, ChartStyle, useChartStyle, WAVE } from '../../components/admin/WaveChart';
-import { PRESETS, daysAgo, day, dayOfSale, isoRange, soldAt, sortOrders, totalOf, loadPlateCost, plateCostOf, paidFor, summarize, downloadExcel, net, pct, COST_WARNING } from './Reports';
+import { rateOf, withoutGst } from '../../utils/gst';
+import { PRESETS, daysAgo, day, dayOfSale, isoRange, soldAt, sortOrders, totalOf, loadPlateCost, plateCostOf, paidFor, summarize, downloadExcel, pct, COST_WARNING } from './Reports';
 import { Problem } from '../../components/Problem';
 import { apiMessage } from '../../utils/apiMessage';
 
@@ -401,7 +402,7 @@ export function ReportsTmc() {
   const S = summarize(inRange, plateCost);
   const keep = (o) => (type === 'all' || (type === 'take') === !!o.token) && (pay === 'all' || o.payMode === pay);
   const cost = (o) => o.items.reduce((s, i) => s + plateCostOf(i, plateCost), 0);
-  const add = (r, o) => { r.s += paidFor(o); r.p += net(paidFor(o)) - cost(o); r.o += 1; return r; };
+  const add = (r, o) => { r.s += paidFor(o); r.p += withoutGst(paidFor(o), rateOf(o)) - cost(o); r.o += 1; return r; };
   const zero = (key) => ({ key, s: 0, p: 0, o: 0 });
   const sum = (list) => list.filter(keep).reduce(add, zero('t'));
   // One row per key (a day or an hour), each with its orders added up.
@@ -439,7 +440,7 @@ export function ReportsTmc() {
   const online = payRows.some(([, v]) => v.online);
   const payTotal = (f) => payRows.reduce((t, [, v]) => t + v[f], 0);
   const top5 = [...S.dishes].sort((a, b) => b[1].profit - a[1].profit).slice(0, 5);
-  const dishes = [...S.dishes].sort((a, b) => (sort === 'cost' ? pct(b[1].cost, net(b[1].amount)) - pct(a[1].cost, net(a[1].amount)) : b[1][sort] - a[1][sort]));
+  const dishes = [...S.dishes].sort((a, b) => (sort === 'cost' ? pct(b[1].cost, b[1].amount - b[1].gst) - pct(a[1].cost, a[1].amount - a[1].gst) : b[1][sort] - a[1][sort]));
   const where = S.sales > 0 ? [['Profit before expenses', S.profit, A, '#FFFFFF', 'money'], ['Raw material', S.rawCost, BRASS, INK, 'stock'], ['GST', S.gst, 'var(--faint, #8C877B)', '#FFFFFF', 'reports']].map(([t, v, bg, c, ic]) => [t, Math.max(0, Math.round((v / S.sales) * 100)), bg, c, ic]) : [];
 
   // Busy hours: orders per weekday and hour over all the chosen dates.
@@ -713,7 +714,7 @@ export function ReportsTmc() {
                 v.qty,
                 rs(v.amount),
                 v.cost ? rs(v.cost) : '—',
-                v.cost ? `${pct(v.cost, net(v.amount))}%` : '—',
+                v.cost ? `${pct(v.cost, v.amount - v.gst)}%` : '—',
                 rs(v.profit),
               ])}
             />
@@ -726,7 +727,7 @@ export function ReportsTmc() {
                 minWidth={360}
                 maxHeight={470}
                 cols={[['Day', '34%'], ['Orders', '22%'], ['Sales', '22%'], ['Profit', '22%']]}
-                rows={S.days.map(([d, v]) => [short(d).join(' '), v.orders, rs(v.amount), rs(net(v.amount) - v.cost)])}
+                rows={S.days.map(([d, v]) => [short(d).join(' '), v.orders, rs(v.amount), rs(v.amount - v.gst - v.cost)])}
                 foot={['Total', inRange.length, rs(S.sales), rs(S.profit)]}
               />
             </Panel>
@@ -821,7 +822,7 @@ export function ReportsTmc() {
               <Table
                 minWidth={260}
                 cols={[['Part', '55%'], ['Amount', '45%']]}
-                rows={[['Taxable value', rp(S.filing.taxable)], ['CGST 2.5%', rp(S.filing.halfTax)], ['SGST 2.5%', rp(S.filing.halfTax)]]}
+                rows={S.filing.lines.map(([name, amount]) => [name, rp(amount)])}
                 foot={['Total', rp(S.filing.value)]}
               />
             </Panel>

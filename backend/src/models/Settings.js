@@ -28,7 +28,7 @@ const settingsSchema = new mongoose.Schema({
 });
 
 settingsSchema.statics.load = function load() {
-  return this.findByIdAndUpdate('platform', {}, { upsert: true, new: true, setDefaultsOnInsert: true });
+  return this.findByIdAndUpdate('platform', {}, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
 };
 
 module.exports = mongoose.model('Settings', settingsSchema);

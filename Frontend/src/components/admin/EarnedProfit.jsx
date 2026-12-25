@@ -20,15 +20,15 @@ export function moneyPerDay(days, rows) {
   const byMonth = days.length > 31;
   const t = {};
   days.forEach((d, i) => {
-    const x = (t[byMonth ? `${d.slice(0, 7)}-01` : d] ??= { amount: 0, cost: 0 });
-    rows.forEach((r) => { x.amount += r.byDay[i]; x.cost += r.costByDay[i]; });
+    const x = (t[byMonth ? `${d.slice(0, 7)}-01` : d] ??= { amount: 0, cost: 0, gst: 0 });
+    rows.forEach((r) => { x.amount += r.byDay[i]; x.cost += r.costByDay[i]; x.gst += r.gstByDay?.[i] || 0; });
   });
   return { days: Object.entries(t), byMonth };
 }
 
-// days: [['YYYY-MM-DD', { amount, cost }]] → what EarnedProfit draws.
+// days: [['YYYY-MM-DD', { amount, cost, gst }]] → what EarnedProfit draws.
 export const wavesOf = (days, byMonth) => ({
   labels: days.map(([d]) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', byMonth ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' })),
   earned: days.map(([, v]) => v.amount),
-  profit: days.map(([, v]) => v.amount / 1.05 - v.cost),
+  profit: days.map(([, v]) => v.amount - v.gst - v.cost),
 });

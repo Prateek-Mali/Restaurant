@@ -63,7 +63,7 @@ export function Earnings({ mine }) {
   const preset = PRESETS.find(([, f]) => { const [a, b] = f(); return a === from && b === to; })?.[0];
   const period = preset ? preset.toLowerCase() : `${dayLabel(from)} – ${dayLabel(to)}`;
 
-  const perDayOf = (r) => (show === 'profit' ? r.byDay.map((v, i) => v / 1.05 - r.costByDay[i]) : r.byDay);
+  const perDayOf = (r) => (show === 'profit' ? r.byDay.map((v, i) => v - (r.gstByDay?.[i] || 0) - r.costByDay[i]) : r.byDay);
   const total = show === 'profit' ? sum('profit') : sales;
   const what = show === 'profit' ? 'profit before expenses' : 'earned';
   // Lines: each restaurant in its own colour; past 8, the rest add up into "Other restaurants".
@@ -155,7 +155,7 @@ export function Earnings({ mine }) {
 
           <ReportCharts
             sales={sales}
-            gst={sales - sales / 1.05}
+            gst={sum('gst') || 0}
             rawCost={rawCost}
             expenses={expenses}
             profit={profit}
@@ -205,7 +205,7 @@ export function Earnings({ mine }) {
             </table>
           </Card>
           <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: C.muted, marginTop: 10 }}>
-            "Before" is the same number of days just before the dates you picked. Profit = earned without 5% GST, minus raw material from each dish's recipe, minus the expenses typed in by the restaurant. Stock in hand = today's stock × cost.
+            "Before" is the same number of days just before the dates you picked. Profit = earned without GST, minus raw material from each dish's recipe, minus the expenses typed in by the restaurant. Stock in hand = today's stock × cost.
           </div>
         </>
       )}

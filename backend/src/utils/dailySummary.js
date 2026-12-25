@@ -39,7 +39,7 @@ async function buildDailySummary(restaurantId, now = new Date()) {
     bills: new Set(paid.filter((o) => o.billNo).map((o) => o.billNo)).size,
     sales,
     discounts: paid.reduce((s, o) => s + (o.discount || 0), 0),
-    gst: sales - sales / 1.05,
+    gst: paid.reduce((s, o) => s + amt(o) - amt(o) / (1 + (o.gstPercent ?? 5) / 100), 0),
     unpaid: unpaid.reduce((s, o) => s + amt(o), 0),
     pay,
     cancelled: { count: cancelled.length, amount: cancelled.reduce((s, o) => s + o.totalAmount, 0) },
@@ -55,7 +55,7 @@ function summaryHtml(name, s) {
   const payRows = Object.entries(s.pay).map(([k, v]) => row(`  ${k.toUpperCase()}`, rupees(v))).join('');
   return `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">
 <h2 style="margin:0 0 4px">${esc(name)}: today's summary</h2><div style="color:#777;margin-bottom:12px">${esc(s.date)}</div>
-<table>${row('Sales (after discounts, incl. GST)', rupees(s.sales))}${row('Orders', s.orders)}${row('Bills', s.bills)}${row('Discounts given', rupees(s.discounts))}${row('GST inside sales (5%)', rupees(s.gst))}${row('Not paid yet', rupees(s.unpaid))}
+<table>${row('Sales (after discounts, incl. GST)', rupees(s.sales))}${row('Orders', s.orders)}${row('Bills', s.bills)}${row('Discounts given', rupees(s.discounts))}${row('GST inside sales', rupees(s.gst))}${row('Not paid yet', rupees(s.unpaid))}
 ${row('Paid by', '')}${payRows || row('  —', '')}
 ${row('Cancelled orders', `${s.cancelled.count} (${rupees(s.cancelled.amount)})`)}</table>
 <h3 style="margin:16px 0 4px">Top dishes</h3>${s.topDishes.map(([n, q]) => `${q} × ${esc(n)}`).join('<br>') || '—'}

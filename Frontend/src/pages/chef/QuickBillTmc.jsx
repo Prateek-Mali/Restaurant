@@ -2,6 +2,7 @@ import { OldPrice } from '../../components/OldPrice';
 import { Guests } from '../../components/chef/Guests';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { halfTaxOf, rateOf } from '../../utils/gst';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { PAY_MODES } from '../../utils/payment';
 import { useNarrow } from '../../hooks/useNarrow';
@@ -84,7 +85,8 @@ export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, o
   lines.forEach((l) => (inBill[l.menuItem] = (inBill[l.menuItem] || 0) + l.quantity));
   const photos = Object.fromEntries((cache?.menu || []).map((m) => [m._id, m.imageUrl]));
   const pay = total - off;
-  const gst = pay - pay / 1.05; // menu prices already include it, same as the printed bill
+  const rate = rateOf(cache?.info);
+  const gst = 2 * halfTaxOf(pay, rate); // menu prices already include it, same as the printed bill
   const bills = (n) => `${n} ${n === 1 ? 'bill' : 'bills'}`;
 
   return (
@@ -153,7 +155,7 @@ export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, o
                 )}
               </div>
               {off > 0 && <div style={{ ...row, color: GREEN, fontWeight: 600 }}><span>You take off</span><span>− {formatCurrency(off)}</span></div>}
-              <div style={row}><span>GST 5% (included)</span><span>{formatCurrency(Math.round(gst * 100) / 100)}</span></div>
+              {rate > 0 && <div style={row}><span>GST {rate}% (included)</span><span>{formatCurrency(gst)}</span></div>}
               <div style={{ ...row, fontWeight: 700 }}><span style={{ fontSize: 21 }}>Total</span><span style={{ fontSize: 28, fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(pay)}</span></div>
             </div>
 

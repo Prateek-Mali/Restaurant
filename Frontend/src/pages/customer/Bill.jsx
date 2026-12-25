@@ -4,6 +4,7 @@ import orderService from '../../services/orderService';
 import tableService from '../../services/tableService';
 import { useSocket } from '../../hooks/useSocket';
 import { CustomerHeader, initials } from '../../components/layout/CustomerHeader';
+import { rateOf, taxLines, taxNote } from '../../utils/gst';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { upiLink } from '../../utils/payment';
 import { useIsNew } from '../../hooks/useLook';
@@ -139,10 +140,8 @@ export function Bill() {
   );
   const tableNumber = orders[0].table?.tableNumber;
   // Menu prices include GST, so the total never changes; the bill only shows the split.
-  // ponytail: flat 5% (standard restaurant rate); add a per-restaurant rate if a client needs 18%.
-  // Round each tax half to paise, so taxable + CGST + SGST adds up to the total exactly.
-  const halfTax = Math.round(((grandTotal - grandTotal / 1.05) / 2) * 100) / 100;
-  const taxable = grandTotal - 2 * halfTax;
+  const taxes = !info.tableId ? [] : taxLines(grandTotal, rateOf(info));
+  const noTax = taxNote(info.gstin, rateOf(info));
 
   const payLink = upiId && upiLink({ upiId, name: restaurantName, amount: grandTotal, tableNumber });
   if (isNew) {
@@ -175,9 +174,8 @@ export function Bill() {
               {orders.flatMap((o) => o.items).map((it, i) => row(`${it.quantity} × ${it.name}`, formatCurrency(it.price * it.quantity), i))}
             </div>
             <div style={{ padding: '10px 0', color: mut }}>
-              {row('Taxable value (SAC 996331)', formatCurrency(taxable), 't')}
-              {row('CGST 2.5%', formatCurrency(halfTax), 'c')}
-              {row('SGST 2.5%', formatCurrency(halfTax), 's')}
+              {taxes.map(([name, amount]) => row(name, formatCurrency(amount), name))}
+              {noTax}
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <span style={{ fontWeight: 600, fontSize: 18 }}>Total</span>
@@ -253,7 +251,8 @@ export function Bill() {
 
           {/* Menu prices include GST, so the total never changes; the bill only shows the split. */}
           <div style={{ padding: '12px 0', borderBottom: '1px solid var(--border, #EDE6DC)', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14.5, color: 'var(--muted, #57534E)' }}>
-            {[['Taxable value (SAC 996331)', taxable], ['CGST (2.5%)', halfTax], ['SGST (2.5%)', halfTax]].map(([label, amount]) => (
+            {noTax}
+            {taxes.map(([label, amount]) => (
               <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>{label}</span><span>{formatCurrency(amount)}</span></div>
             ))}
           </div>
@@ -261,7 +260,7 @@ export function Bill() {
             <span style={{ fontSize: 20 }}>Total</span>
             <span style={{ fontSize: 24 }}>{formatCurrency(grandTotal)}</span>
           </div>
-          <div style={{ fontSize: 12.5, color: 'var(--muted, #6B6259)', marginTop: 4 }}>GST included in menu prices.</div>
+          {taxes.length > 0 && <div style={{ fontSize: 12.5, color: 'var(--muted, #6B6259)', marginTop: 4 }}>GST included in menu prices.</div>}
         </div>
 
         <button className="no-print" onClick={() => window.print()} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, margin: '14px auto 0', height: 44, padding: '0 16px', border: 0, background: 'transparent', fontSize: 15.5, color: 'var(--muted, #57534E)', cursor: 'pointer', fontFamily: 'inherit' }}>

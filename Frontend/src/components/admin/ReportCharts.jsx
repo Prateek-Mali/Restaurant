@@ -23,7 +23,7 @@ function Dot({ color, label, value }) {
   );
 }
 
-// days: [['YYYY-MM-DD', { amount, cost }]], dishes: [[name, { amount, profit }]]
+// days: [['YYYY-MM-DD', { amount, cost, gst }]], dishes: [[name, { amount, profit }]]
 // Super admin's Earnings also gives: expenses (already taken off profit), byMonth (one day per month), best (what the last card lists).
 export function ReportCharts({ sales, gst, rawCost, profit, days, dishes, expenses = 0, byMonth, best: bestText = ['Top 5 dishes by profit', 'Profit = sales without GST − raw material'] }) {
   const [style, setStyle] = useChartStyle();
@@ -68,7 +68,7 @@ export function ReportCharts({ sales, gst, rawCost, profit, days, dishes, expens
         ) : (<>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 150 }}>
           {daily.map(([d, v]) => {
-            const p = v.amount / 1.05 - v.cost;
+            const p = v.amount - v.gst - v.cost;
             return (
               <div key={d} title={`${d}: sales ${formatCurrency(v.amount)}, profit ${formatCurrency(p)}`} style={{ flex: 1, minWidth: 0, height: `${share(v.amount, top)}%`, minHeight: 2, background: 'var(--border-strong, #D1D5DB)', borderRadius: '5px 5px 0 0', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', overflow: 'hidden' }}>
                 <div style={{ height: `${share(p, v.amount)}%`, background: PROFIT }} />
