@@ -21,7 +21,7 @@ const { recheckStaff } = require('../config/socket');
 
 // Everything here is for the platform owner (role superadmin) only.
 
-const EDITABLE = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'status', 'paidUntil', 'upiId', 'address', 'gstin', 'gstPercent', 'fssai', 'logoUrl'];
+const EDITABLE = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'status', 'paidUntil', 'upiId', 'upiKind', 'address', 'gstin', 'gstPercent', 'fssai', 'logoUrl'];
 
 const SOLD = { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] }; // what the customer really paid
 const NET = { $divide: [SOLD, { $add: [1, { $divide: [{ $ifNull: ['$gstPercent', 5] }, 100] }] }] }; // without the GST inside it

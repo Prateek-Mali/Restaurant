@@ -7,8 +7,8 @@ const callWaiter = (tableId, reason) => api.post(`/tables/call/${tableId}`, { re
 // Ordering from outside: the restaurant's public details in place of a table.
 const outside = (id) => reservationService.publicInfo(id).then((i) => ({ restaurantName: i.name, theme: i.theme, qrOrdering: i.collect, phone: i.phone }));
 const resolveTable = (tableId) => (restaurantOf(tableId) ? outside(restaurantOf(tableId)) : api.get(`/tables/resolve/${tableId}`).then((r) => r.data.table));
-// The QR code to pay a table's bill by UPI.
-const getPayQr = (tableId, amount) => api.get(`/tables/resolve/${tableId}/pay-qr`, { params: { amount } }).then((r) => r.data.qr);
+// To pay a table's bill by UPI: { qr, link }. link only for a business UPI ID.
+const getPayQr = (tableId, amount) => api.get(`/tables/resolve/${tableId}/pay-qr`, { params: { amount } }).then((r) => r.data);
 const createTable = (tableNumber, seats) => api.post('/tables', { tableNumber, seats }).then((r) => r.data.table);
 const regenerateQR = (id) => api.patch(`/tables/${id}/regenerate-qr`).then((r) => r.data.table);
 const setArea = (id, area) => api.patch(`/tables/${id}/area`, { area }).then((r) => r.data.table);

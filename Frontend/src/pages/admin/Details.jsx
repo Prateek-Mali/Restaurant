@@ -5,9 +5,10 @@ import { PhotoPicker, isUploaded } from '../../components/admin/PhotoPicker';
 import { useAuth } from '../../hooks/useAuth';
 import { apiMessage } from '../../utils/apiMessage';
 import { GST_HINT, GST_RATES } from '../../utils/gst';
+import { UPI_KIND_HINT, UPI_KINDS } from '../../utils/payment';
 import { Btn, C, Card, Choice, ErrorText, Field, PageTitle, dateText } from '../super/ui';
 
-const FIELDS = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'address', 'gstin', 'gstPercent', 'fssai', 'upiId', 'logoUrl', 'phone', 'openAt', 'closeAt'];
+const FIELDS = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'address', 'gstin', 'gstPercent', 'fssai', 'upiId', 'upiKind', 'logoUrl', 'phone', 'openAt', 'closeAt'];
 const two = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', columnGap: 12 };
 
 // The owner's own restaurant details: what is printed on the bill, where UPI money goes, the logo.
@@ -73,6 +74,7 @@ export function Details() {
           <div style={two}>
             <Field label="City" value={form.city} onChange={set('city')} maxLength={60} />
             <Field label="UPI ID" value={form.upiId} onChange={set('upiId')} hint="Customers pay this, e.g. name@okaxis. Empty = pay at counter." />
+            <Choice label="UPI ID type" value={form.upiKind} onChange={set('upiKind')} options={UPI_KINDS} hint={UPI_KIND_HINT} />
             <Field label="GSTIN" value={form.gstin} onChange={set('gstin')} hint="Empty = no GST on the bill" />
             <Choice label="GST rate" value={form.gstPercent} onChange={set('gstPercent')} options={GST_RATES} hint={GST_HINT} />
             <Field label="FSSAI number" value={form.fssai} onChange={set('fssai')} hint="14 digits" />
