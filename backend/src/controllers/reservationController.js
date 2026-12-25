@@ -8,6 +8,7 @@ const MenuItem = require('../models/MenuItem');
 const ActivityLog = require('../models/ActivityLog');
 const { logAction } = require('../utils/activity');
 const { startOfIndianDay } = require('../utils/dailySummary');
+const { rateOf } = require('../utils/bills');
 const { fail } = require('../utils/fail');
 const { takesCollect } = require('../models/CollectOrder');
 const { openRestaurant } = require('../utils/tenant');
@@ -86,7 +87,7 @@ async function publicInfo(req, res) {
   const r = await openRestaurant(req.params.restaurantId);
   if (!r) return fail(res, 404, 'Restaurant not found');
   const dishes = await MenuItem.find({ restaurant: r._id, isAvailable: true }).select('name price');
-  res.json({ success: true, name: r.name, address: r.address || '', phone: r.phone || '', openAt: r.openAt || '', closeAt: r.closeAt || '', gst: Boolean(r.gstin), theme: r.theme, qr: r.qrOrdering !== false, on: r.onlineBooking === true, collect: takesCollect(r), prices: Object.fromEntries(dishes.map((d) => [d.name, d.price])) });
+  res.json({ success: true, name: r.name, address: r.address || '', phone: r.phone || '', openAt: r.openAt || '', closeAt: r.closeAt || '', gst: rateOf(r) > 0, theme: r.theme, qr: r.qrOrdering !== false, on: r.onlineBooking === true, collect: takesCollect(r), prices: Object.fromEntries(dishes.map((d) => [d.name, d.price])) });
 }
 
 // Is the restaurant open at this moment? No hours saved = always.

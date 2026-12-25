@@ -81,7 +81,7 @@ export function Cart() {
     }
   }
 
-  const under = outside ? 'This is the full amount to pay' : 'GST is added on the final bill';
+  const under = 'This is the full amount to pay';
   const next = outside ? 'Choose pickup time' : 'Place order';
 
   return (

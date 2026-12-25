@@ -4,7 +4,8 @@ import { useAuth } from '../hooks/useAuth';
 import { autoPrint, printBill } from '../utils/printBill';
 import { formatCurrency } from '../utils/formatCurrency';
 import { paidByText } from '../utils/payment';
-import { cameAt, halfTaxOf } from '../utils/whatsapp';
+import { billTitle, rateOf, taxLines, taxNote } from '../utils/gst';
+import { cameAt } from '../utils/whatsapp';
 
 // The bill a cashier prints after settling: logo, bill number, items, discount, GST split.
 // mark: a word on top of a copy, like Duplicate. auto: a bill just paid, it prints by itself if this computer is set to (Printer page).
@@ -16,7 +17,7 @@ export function BillPrint({ bill, mark, auto }) {
     return () => clearTimeout(t);
   }, [auto]);
   const r = bill.restaurant || {};
-  const halfTax = halfTaxOf(bill.payable);
+  const rate = rateOf(bill);
   const row = { display: 'flex', justifyContent: 'space-between', gap: 8, padding: '3px 0' };
   return (
     <div className="bill-print" style={{ fontFamily: "'Public Sans', system-ui, sans-serif", fontSize: 13, color: 'var(--text, #2B2420)', lineHeight: 1.45 }}>
@@ -28,8 +29,9 @@ export function BillPrint({ bill, mark, auto }) {
         {r.address && <div>{r.address}</div>}
         {r.gstin && <div>GSTIN: {r.gstin}</div>}
         {r.fssai && <div>FSSAI: {r.fssai}</div>}
+        {taxNote(r.gstin, rate) && <div>{taxNote(r.gstin, rate)}</div>}
         <div style={{ fontWeight: 700, marginTop: 4 }}>
-          {r.gstin ? 'Tax Invoice' : 'Bill'}{bill.billNo ? ` No. ${bill.billNo}` : ''}
+          {billTitle(r.gstin, rate)}{bill.billNo ? ` No. ${bill.billNo}` : ''}
         </div>
         <div>
           {bill.tableNumber === undefined ? '' : `Table ${bill.tableNumber}`}{bill.area ? ` · ${bill.area}` : ''}{bill.tableNumber === undefined ? '' : ' · '}{new Date(bill.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
@@ -50,10 +52,8 @@ export function BillPrint({ bill, mark, auto }) {
             <div style={row}><span>Discount</span><span>− {formatCurrency(bill.discount)}</span></div>
           </>
         )}
-        <div style={{ ...row, color: 'var(--muted, #5C5148)', fontSize: 12 }}><span>Taxable value (SAC 996331)</span><span>{formatCurrency(bill.payable - 2 * halfTax)}</span></div>
-        <div style={{ ...row, color: 'var(--muted, #5C5148)', fontSize: 12 }}><span>CGST 2.5%</span><span>{formatCurrency(halfTax)}</span></div>
-        <div style={{ ...row, color: 'var(--muted, #5C5148)', fontSize: 12 }}><span>SGST 2.5%</span><span>{formatCurrency(halfTax)}</span></div>
-        <div style={{ ...row, fontWeight: 800, fontSize: 15, marginTop: 4 }}><span>Total (incl. GST)</span><span>{formatCurrency(bill.payable)}</span></div>
+        {taxLines(bill.payable, rate).map(([name, amount]) => <div key={name} style={{ ...row, color: 'var(--muted, #5C5148)', fontSize: 12 }}><span>{name}</span><span>{formatCurrency(amount)}</span></div>)}
+        <div style={{ ...row, fontWeight: 800, fontSize: 15, marginTop: 4 }}><span>Total{rate ? ' (incl. GST)' : ''}</span><span>{formatCurrency(bill.payable)}</span></div>
         {bill.payMode && <div style={{ ...row, fontSize: 12, color: 'var(--muted, #5C5148)' }}><span>Paid by</span><span style={{ textAlign: 'right', paddingLeft: 12 }}>{paidByText(bill)}</span></div>}
       </div>
       <div style={{ textAlign: 'center', marginTop: 10, fontSize: 12, color: 'var(--faint, #8C8073)' }}>Thank you, visit again!</div>

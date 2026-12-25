@@ -4,9 +4,10 @@ import { Problem } from '../../components/Problem';
 import { PhotoPicker, isUploaded } from '../../components/admin/PhotoPicker';
 import { useAuth } from '../../hooks/useAuth';
 import { apiMessage } from '../../utils/apiMessage';
-import { Btn, C, Card, ErrorText, Field, PageTitle, dateText } from '../super/ui';
+import { GST_HINT, GST_RATES } from '../../utils/gst';
+import { Btn, C, Card, Choice, ErrorText, Field, PageTitle, dateText } from '../super/ui';
 
-const FIELDS = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'address', 'gstin', 'fssai', 'upiId', 'logoUrl', 'phone', 'openAt', 'closeAt'];
+const FIELDS = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'address', 'gstin', 'gstPercent', 'fssai', 'upiId', 'logoUrl', 'phone', 'openAt', 'closeAt'];
 const two = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', columnGap: 12 };
 
 // The owner's own restaurant details: what is printed on the bill, where UPI money goes, the logo.
@@ -38,6 +39,7 @@ export function Details() {
   async function save(e) {
     e.preventDefault();
     if (form.upiId.trim() !== data.upiId && !window.confirm(form.upiId.trim() ? `Customers will pay to ${form.upiId.trim()}. Is this UPI ID right?` : 'Remove the UPI ID? Customers will be told to pay at the counter.')) return;
+    if (form.gstPercent !== data.gstPercent && !window.confirm(`New bills will use ${form.gstPercent}% GST. Bills already made stay as they are. Is this right?`)) return;
     setState('saving');
     setError('');
     try {
@@ -72,6 +74,7 @@ export function Details() {
             <Field label="City" value={form.city} onChange={set('city')} maxLength={60} />
             <Field label="UPI ID" value={form.upiId} onChange={set('upiId')} hint="Customers pay this, e.g. name@okaxis. Empty = pay at counter." />
             <Field label="GSTIN" value={form.gstin} onChange={set('gstin')} hint="Empty = no GST on the bill" />
+            <Choice label="GST rate" value={form.gstPercent} onChange={set('gstPercent')} options={GST_RATES} hint={GST_HINT} />
             <Field label="FSSAI number" value={form.fssai} onChange={set('fssai')} hint="14 digits" />
             <Field label="Owner name" value={form.ownerName} onChange={set('ownerName')} maxLength={100} />
             <Field label="Owner phone" type="tel" value={form.ownerPhone} onChange={set('ownerPhone')} maxLength={20} />

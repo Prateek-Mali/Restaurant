@@ -7,6 +7,7 @@ import { SplitBill } from '../../components/chef/SplitBill';
 import { ServerNote } from '../../components/chef/ServerNote';
 import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
+import { halfTaxOf, rateOf } from '../../utils/gst';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { PAY_MODES } from '../../utils/payment';
 import { getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
@@ -58,6 +59,8 @@ export function Payments() {
   const [loaded, setTabs] = useState([]); // open bills as the server last gave them
   const [, redraw] = useState(0);
   const tabs = withThisDevice(loaded, rid);
+  const { info } = seen(rid);
+  const rate = info ? rateOf(info) : 0; // not known yet: no GST line
   const [loading, setLoading] = useState(true);
   const [confirmingTableId, setConfirmingTableId] = useState(null);
   const [checkingOutId, setCheckingOutId] = useState(null);
@@ -93,7 +96,11 @@ export function Payments() {
     tableService
       .getAllTables()
       .then((t) => t[0] && tableService.resolveTable(t[0].tableId))
-      .then((i) => i && remember(rid, { info: { name: i.restaurantName, address: i.address, gstin: i.gstin, fssai: i.fssai, logoUrl: i.logoUrl } }))
+      .then((i) => {
+        if (!i) return;
+        remember(rid, { info: { name: i.restaurantName, address: i.address, gstin: i.gstin, gstPercent: i.gstPercent, fssai: i.fssai, logoUrl: i.logoUrl } });
+        redraw((n) => n + 1); // the GST line
+      })
       .catch(() => {});
     // An order or bill of this device was saved or sent: show the change.
     const changed = () => {
@@ -208,7 +215,7 @@ export function Payments() {
     setCheckingOutId(tableMongoId);
     setError('');
     try {
-      const print = { restaurant: seen(rid).info || { name: user.restaurant.name }, tableNumber: tab.table.tableNumber, area: tab.table.area, items: orders.flatMap((o) => o.items), totalAmount: total, discount: off, payable, payMode, payments, guestPhone: phoneOf(tab) || undefined, orderedAt: new Date(Math.min(...orders.map((o) => new Date(o.offlineAt || o.createdAt)))) };
+      const print = { restaurant: seen(rid).info || { name: user.restaurant.name }, tableNumber: tab.table.tableNumber, area: tab.table.area, items: orders.flatMap((o) => o.items), totalAmount: total, discount: off, payable, gstPercent: rate, payMode, payments, guestPhone: phoneOf(tab) || undefined, orderedAt: new Date(Math.min(...orders.map((o) => new Date(o.offlineAt || o.createdAt)))) };
       const { sent, refused, offline: paper } = await sendBill(rid, { table: tab.table, orders, payable, discount, payMode, payments, guests: guestCount(guests[tableMongoId]), guestPhone: phones[tableMongoId], print });
       if (refused) {
         setError(refused);
@@ -302,7 +309,7 @@ export function Payments() {
               const id = tab.table._id;
               const b = billFor(tab);
               const busy = checkingOutId === id;
-              const gst = Math.round((b.payable - b.payable / 1.05) * 100) / 100;
+              const gst = 2 * halfTaxOf(b.payable, rate);
               return (
                 <div key={id} style={{ background: '#FFFFFF', border: `1px solid ${D.line}`, borderRadius: 18, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -333,7 +340,7 @@ export function Payments() {
                   <div style={{ borderTop: `1px solid ${D.line}`, paddingTop: 10, color: D.mut }}>
                     <div style={row}><span>Item total</span><span>{formatCurrency(b.total)}</span></div>
                     <div style={row}><span>Discount</span><span>{b.off ? `−${formatCurrency(b.off)}` : formatCurrency(0)}</span></div>
-                    <div style={row}><span>GST 5% (included)</span><span>{formatCurrency(gst)}</span></div>
+                    {rate > 0 && <div style={row}><span>GST {rate}% (included)</span><span>{formatCurrency(gst)}</span></div>}
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <StaffButton kind="second" icon="move" onClick={() => handleMove(tab)} style={{ flex: 1, padding: '0 8px' }}>Move / merge</StaffButton>

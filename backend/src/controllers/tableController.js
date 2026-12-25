@@ -9,6 +9,7 @@ const { generateTableQR } = require('../utils/generateQR');
 const { resolveTableContext, locationOn, locationProblem } = require('../utils/tenant');
 const { getIO, kitchenRoom } = require('../config/socket');
 const { WAITER_CALL } = require('../sockets/orderEvents');
+const { rateOf } = require('../utils/bills');
 const { fail } = require('../utils/fail');
 const { W, H, PARTS, blocker, roomOf, placed } = require('../utils/floorPlan');
 
@@ -92,6 +93,7 @@ async function resolveTable(req, res) {
       upiId: restaurant.upiId || null,
       address: restaurant.address || null,
       gstin: restaurant.gstin || null,
+      gstPercent: rateOf(restaurant),
       fssai: restaurant.fssai || null,
       logoUrl: restaurant.logoUrl || null,
       theme: restaurant.theme || 'new',

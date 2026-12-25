@@ -42,6 +42,7 @@ const orderSchema = new mongoose.Schema(
     // ₹ off the whole bill, saved on the bill's first order only, so summing it over
     // orders gives the right total. Sales = totalAmount − discount.
     discount: { type: Number, default: 0, min: 0 },
+    gstPercent: { type: Number, default: undefined }, // the rate on its bill; empty on older orders, which are all 5%
     // Quick bill and staff orders (work offline): the phone's own id, so an upload sent twice
     // is saved once, and the number printed on the paper bill while offline.
     clientId: { type: String, default: undefined },

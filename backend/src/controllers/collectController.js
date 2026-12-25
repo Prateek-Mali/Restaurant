@@ -160,8 +160,8 @@ async function confirm(req, res, now, changed) {
   const paidAt = new Date();
   let order;
   try {
-    await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount: 0, payMode: 'upi', paidAt, guestPhone: now.phone }, async (session, billNo) => {
-      const [paid] = await Order.create([{ restaurant: req.restaurantId, table: table._id, items: now.toObject().items, status: 'paid', paidAt, billNo, payMode: 'upi', settledBy: req.user._id, settledByName: req.user.name, takenByName: 'Customer (online)' }], { session });
+    await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount: 0, payMode: 'upi', paidAt, guestPhone: now.phone }, async (session, billNo, gstPercent) => {
+      const [paid] = await Order.create([{ restaurant: req.restaurantId, table: table._id, items: now.toObject().items, status: 'paid', paidAt, billNo, gstPercent, payMode: 'upi', settledBy: req.user._id, settledByName: req.user.name, takenByName: 'Customer (online)' }], { session });
       order = await CollectOrder.findOneAndUpdate({ _id: now._id, status: 'sent' }, { status: 'confirmed', billNo, order: paid._id }, { returnDocument: 'after', session });
       if (!order) throw CHANGED;
       return [paid];

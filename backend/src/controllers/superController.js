@@ -21,9 +21,10 @@ const { recheckStaff } = require('../config/socket');
 
 // Everything here is for the platform owner (role superadmin) only.
 
-const EDITABLE = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'status', 'paidUntil', 'upiId', 'address', 'gstin', 'fssai', 'logoUrl'];
+const EDITABLE = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'status', 'paidUntil', 'upiId', 'address', 'gstin', 'gstPercent', 'fssai', 'logoUrl'];
 
 const SOLD = { $subtract: ['$totalAmount', { $ifNull: ['$discount', 0] }] }; // what the customer really paid
+const NET = { $divide: [SOLD, { $add: [1, { $divide: [{ $ifNull: ['$gstPercent', 5] }, 100] }] }] }; // without the GST inside it
 const dayAgo = () => new Date(Date.now() - 24 * 60 * 60 * 1000);
 
 
@@ -288,7 +289,7 @@ async function deleteStaff(req, res) {
 // GET /api/super/earnings?from=YYYY-MM-DD&to=YYYY-MM-DD — money of every restaurant, India days.
 // Per restaurant: sales per day, orders, raw material cost (from recipes), profit, the same
 // number of days just before (to compare), stock value now, goods bought, waste and expenses (rent, salary) in the range.
-// Sales = what customers paid (after discount, GST included); profit = sales without 5% GST − raw cost (expenses not taken off).
+// Sales = what customers paid (after discount, GST included); profit = sales without GST − raw cost (expenses not taken off).
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const istDay = (d) => new Date(`${d}T00:00:00+05:30`);
 const getEarnings = (req, res) => sendEarnings(req, res); // not passed on directly: the router would send its `next` as ids
@@ -310,7 +311,7 @@ async function sendEarnings(req, res, ids) {
     Restaurant.find(ids ? { _id: { $in: ids } } : {}).select('name status paidUntil').sort({ createdAt: 1 }),
     Order.aggregate([
       { $match: sold({ $gte: start, $lt: end }) },
-      { $group: { _id: { r: '$restaurant', d: { $dateToString: { format: '%Y-%m-%d', date: SOLD_AT, timezone: 'Asia/Kolkata' } } }, sales: { $sum: SOLD }, orders: { $sum: 1 } } },
+      { $group: { _id: { r: '$restaurant', d: { $dateToString: { format: '%Y-%m-%d', date: SOLD_AT, timezone: 'Asia/Kolkata' } } }, sales: { $sum: SOLD }, net: { $sum: NET }, orders: { $sum: 1 } } },
     ]),
     Order.aggregate([{ $match: sold({ $gte: prevStart, $lt: start }) }, { $group: { _id: '$restaurant', sales: { $sum: SOLD } } }]),
     Order.aggregate([
@@ -337,8 +338,8 @@ async function sendEarnings(req, res, ids) {
   const days = [];
   for (let t = start.getTime(); t < end.getTime(); t += 86400000) days.push(new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
   const row = {};
-  restaurants.forEach((r) => (row[r._id] = { id: r._id, name: r.name, status: r.status, closed: !!r.blockReason(), byDay: Object.fromEntries(days.map((d) => [d, 0])), costByDay: {}, sales: 0, orders: 0, rawCost: 0, expenses: 0, prevSales: 0, stockValue: 0, bought: 0, wasted: 0 }));
-  perDay.forEach((x) => { const r = row[x._id.r]; if (r) { r.byDay[x._id.d] = (r.byDay[x._id.d] || 0) + x.sales; r.sales += x.sales; r.orders += x.orders; } });
+  restaurants.forEach((r) => (row[r._id] = { id: r._id, name: r.name, status: r.status, closed: !!r.blockReason(), byDay: Object.fromEntries(days.map((d) => [d, 0])), costByDay: {}, gstByDay: {}, sales: 0, gst: 0, orders: 0, rawCost: 0, expenses: 0, prevSales: 0, stockValue: 0, bought: 0, wasted: 0 }));
+  perDay.forEach((x) => { const r = row[x._id.r]; if (r) { r.byDay[x._id.d] = (r.byDay[x._id.d] || 0) + x.sales; r.gstByDay[x._id.d] = (r.gstByDay[x._id.d] || 0) + x.sales - x.net; r.sales += x.sales; r.gst += x.sales - x.net; r.orders += x.orders; } });
   prev.forEach((x) => row[x._id] && (row[x._id].prevSales = x.sales));
   lines.forEach((x) => {
     const r = row[x._id.r];
@@ -356,8 +357,10 @@ async function sendEarnings(req, res, ids) {
     ...r,
     byDay: days.map((d) => round(r.byDay[d] || 0)),
     costByDay: days.map((d) => round(r.costByDay[d] || 0)),
+    gstByDay: days.map((d) => round(r.gstByDay[d] || 0)),
+    gst: round(r.gst),
     expenses: round(r.expenses),
-    sales: round(r.sales), rawCost: round(r.rawCost), profit: round(r.sales / 1.05 - r.rawCost),
+    sales: round(r.sales), rawCost: round(r.rawCost), profit: round(r.sales - r.gst - r.rawCost),
     prevSales: round(r.prevSales), stockValue: round(r.stockValue), bought: round(r.bought), wasted: round(r.wasted),
   }));
   res.json({ success: true, from, to, days, prevFrom: prevStart.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }), restaurants: list });

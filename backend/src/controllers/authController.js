@@ -210,7 +210,12 @@ async function updateMe(req, res) {
   const { currentPassword, email, newPassword } = req.body || {};
   const user = await User.findById(req.user._id).select('+password');
 
+  // Five tries, then 15 minutes of waiting: someone at an unlocked screen must not guess on. Counted before the check, like at login.
+  const key = `me:${user._id}`;
+  if (recentFails(key).length >= 5) return fail(res, 429, 'Too many wrong passwords. Try again in 15 minutes.');
+  loginFails.set(key, [...recentFails(key), Date.now()]);
   if (typeof currentPassword !== 'string' || !(await user.comparePassword(currentPassword))) return fail(res, 401, 'Current password is wrong');
+  loginFails.delete(key);
   if (newPassword !== undefined && newPassword !== '') {
     if (typeof newPassword !== 'string' || newPassword.length < 8) return fail(res, 400, 'New password must be at least 8 characters');
     user.password = newPassword;

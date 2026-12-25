@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import superService from '../../services/superService';
-import { Btn, C, Card, ErrorText, Field, FormEnd, Modal, PageTitle, StatusBadge, dateInput, dateText, rupees } from './ui';
+import { Btn, C, Card, Choice, ErrorText, Field, FormEnd, Modal, PageTitle, StatusBadge, dateInput, dateText, rupees } from './ui';
 import { Problem } from '../../components/Problem';
 import { useAction } from '../../hooks/useAction';
 import { useCopy } from '../../hooks/useCopy';
+import { GST_HINT, GST_RATES, rateOf } from '../../utils/gst';
 import { saveFile } from '../../utils/saveFile';
 import { apiMessage } from '../../utils/apiMessage';
 import { ErrorList } from './Errors';
@@ -12,7 +13,7 @@ import { ChartStyle } from '../../components/admin/WaveChart';
 import { EarnedProfit, moneyPerDay, wavesOf } from '../../components/admin/EarnedProfit';
 import { STAFF_ROLES, roleLabel } from '../../utils/roles';
 
-const DETAIL_FIELDS = ['name', 'city', 'ownerName', 'ownerPhone', 'ownerEmail', 'upiId', 'address', 'gstin', 'fssai', 'logoUrl'];
+const DETAIL_FIELDS = ['name', 'city', 'ownerName', 'ownerPhone', 'ownerEmail', 'upiId', 'address', 'gstin', 'gstPercent', 'fssai', 'logoUrl'];
 
 export function RestaurantDetail() {
   const { id } = useParams();
@@ -31,7 +32,7 @@ export function RestaurantDetail() {
       .getRestaurant(id)
       .then((d) => {
         setData(d);
-        setForm({ ...Object.fromEntries(DETAIL_FIELDS.map((k) => [k, d.restaurant[k] || ''])), paidUntil: dateInput(d.restaurant.paidUntil) });
+        setForm({ ...Object.fromEntries(DETAIL_FIELDS.map((k) => [k, d.restaurant[k] || ''])), gstPercent: String(rateOf(d.restaurant)), paidUntil: dateInput(d.restaurant.paidUntil) });
       })
       .catch((err) => setLoadError(apiMessage(err, 'Could not load this restaurant. Check the internet and try again.')));
   }
@@ -143,6 +144,7 @@ export function RestaurantDetail() {
               <Field label="GSTIN" value={form.gstin} onChange={set('gstin')} hint="Empty = no GST on the bill" />
               <Field label="FSSAI number" value={form.fssai} onChange={set('fssai')} hint="14 digits" />
             </div>
+            <Choice label="GST rate" value={form.gstPercent} onChange={set('gstPercent')} options={GST_RATES} hint={GST_HINT} />
             <Field label="UPI ID" value={form.upiId} onChange={set('upiId')} hint="Customers pay this on the bill, e.g. name@okaxis. Empty = pay at counter." />
             <Field label="Logo link" value={form.logoUrl} onChange={set('logoUrl')} hint="https://… image, shown on top of the bill. Empty = no logo." />
             <ErrorText>{saveError}</ErrorText>
@@ -242,7 +244,7 @@ function MoneyGraph({ id }) {
             ))}
           </div>
           {r.sales ? <EarnedProfit {...wavesOf(graph.days, graph.byMonth)} /> : <div style={{ color: C.muted }}>No paid orders in these dates.</div>}
-          <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: C.muted, marginTop: 8 }}>Profit above = earned without 5% GST, raw material and expenses. The graph shows profit before expenses.</div>
+          <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', color: C.muted, marginTop: 8 }}>Profit above = earned without GST, raw material and expenses. The graph shows profit before expenses.</div>
         </>
       )}
     </Card>

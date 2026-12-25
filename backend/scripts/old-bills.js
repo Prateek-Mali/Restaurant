@@ -37,7 +37,7 @@ function billOf(restaurant, orders, tables) {
     totalAmount,
     discount,
     payable,
-    ...gstOf(payable),
+    ...gstOf(payable, 5), // the only rate there was
     payMode: o.payMode,
     settledBy: o.settledBy,
     settledByName: o.settledByName,

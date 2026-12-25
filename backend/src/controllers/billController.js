@@ -9,6 +9,7 @@ const Table = require('../models/Table');
 const { getIO, kitchenRoom } = require('../config/socket');
 const { PAYMENT_UPDATED } = require('../sockets/orderEvents');
 const { logAction } = require('../utils/activity');
+const { checkSeals } = require('../utils/bills');
 const { zoneOf } = require('../utils/businessDay');
 const { sendBills } = require('../utils/billsCsv');
 const { fail } = require('../utils/fail');
@@ -152,6 +153,34 @@ const downloadCsv = async (req, res) => {
   return sendBills(res, req.restaurantId, { range: daysRange(from, to, await endsAtOf(req.restaurantId)), dishes: rows === 'dishes' });
 };
 
+// GET /api/bills/record?from&to — admin: the sales and GST record for these days, to print for the accountant or a tax officer.
+// Only from saved bills, never typed. No customer names or numbers.
+const MOST_LINES = 1000; // more bills than this are not listed one by one; the downloaded file has them all
+async function salesRecord(req, res) {
+  const { from, to } = req.query;
+  if (!from || !to || from > to) return fail(res, 400, 'Pick the dates');
+  const its = { restaurant: req.restaurantId };
+  const inDays = { ...its, paidAt: daysRange(from, to, await endsAtOf(req.restaurantId)) };
+  const data = await mongoose.connection.transaction(async (session) => {
+    const r = await Restaurant.findById(req.restaurantId).select('name address gstin fssai').session(session).lean();
+    const [sums] = await Bill.aggregate([{ $match: inDays }, addUp(null)]).session(session);
+    const rates = await Bill.aggregate([
+      { $match: { ...inDays, cancelled: null } },
+      { $group: { _id: { $ifNull: ['$gstPercent', 5] }, bills: { $sum: 1 }, value: { $sum: '$payable' }, taxable: { $sum: '$taxable' }, cgst: { $sum: '$cgst' }, sgst: { $sum: '$sgst' } } },
+      { $sort: { _id: 1 } },
+    ]).session(session);
+    const { first, last } = sums || {};
+    const have = new Set(first ? await Bill.distinct('billNo', { ...its, billNo: { $gte: first, $lte: last } }).session(session) : []);
+    const missing = first ? Array.from({ length: last - first + 1 }, (_, i) => first + i).filter((n) => !have.has(n)) : [];
+    const seals = first ? await checkSeals(req.restaurantId, first, last, session) : { sealed: 0, broken: [] };
+    const listed = Bill.find(inDays).select('billNo paidAt payable gstPercent taxable cgst sgst payMode payments cancelled').sort({ billNo: 1, _id: 1 }).session(session).lean();
+    const cancelled = Bill.find({ ...inDays, cancelled: { $ne: null } }).select('billNo payable cancelled').sort({ billNo: 1 }).limit(MOST_LINES).session(session).lean();
+    return { restaurant: r, totals: rounded(sums || ZERO), rates: rates.map(rounded), missing, seals, bills: await listed.limit(MOST_LINES + 1), cancelled: await cancelled };
+  }, { readConcern: { level: 'snapshot' } });
+  if (data.bills.length > MOST_LINES) data.bills = null;
+  res.json({ success: true, from, to, by: req.user.name, ...data });
+}
+
 // PATCH /api/bills/:billNo/cancel { reason, after } — admin. An old bill without a number: its id instead. The bill stays, with its number, marked cancelled.
 // after 'returned': the money was given back, its orders are cancelled, so every sales total leaves them out.
 // after 'again': its orders are unpaid again, to be billed with a new number.
@@ -174,7 +203,7 @@ async function cancelBill(req, res) {
     const orders = await Order.updateMany(
       paid,
       after === 'again'
-        ? { $set: { status: 'served', billNo: null, discount: 0 }, $unset: { paidAt: 1, payMode: 1, payments: 1, settledBy: 1, settledByName: 1, billClientId: 1, offlineNo: 1 } }
+        ? { $set: { status: 'served', billNo: null, discount: 0 }, $unset: { paidAt: 1, gstPercent: 1, payMode: 1, payments: 1, settledBy: 1, settledByName: 1, billClientId: 1, offlineNo: 1 } }
         : { status: 'cancelled' },
       { session }
     );
@@ -189,4 +218,4 @@ async function cancelBill(req, res) {
   res.json({ success: true, bill });
 }
 
-module.exports = { ZERO, addUp, daysRange, rounded, dayBook, downloadCsv, listBills, billFilters, cancelBill };
+module.exports = { ZERO, addUp, daysRange, rounded, dayBook, salesRecord, downloadCsv, listBills, billFilters, cancelBill };

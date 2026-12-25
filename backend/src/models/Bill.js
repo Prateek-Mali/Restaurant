@@ -26,6 +26,7 @@ const billSchema = new mongoose.Schema(
     totalAmount: money, // before the discount
     discount: money,
     payable: money, // what the customer paid, GST included
+    gstPercent: { type: Number, default: undefined }, // the rate on that day; empty on older bills, which are all 5%
     taxable: money, // payable = taxable + cgst + sgst
     cgst: money,
     sgst: money,
@@ -37,6 +38,7 @@ const billSchema = new mongoose.Schema(
     clientId: text, // the cashier device's own id for this bill, so one sent twice is saved once
     offlineNo: text, // number on the paper bill printed without internet
     printedTotal: { type: Number, default: undefined }, // only when the paper bill showed another total
+    seal: text, // made from this bill and the seal of the bill before, so a change made in the database itself shows (utils/bills.js). Empty on older bills
     // Set once, by an admin (billController.cancelBill). The bill keeps its number and leaves the sales.
     cancelled: {
       type: new mongoose.Schema({ at: Date, by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, byName: String, reason: String, after: { type: String, enum: ['returned', 'again'] } }, { _id: false }),

@@ -1,5 +1,5 @@
 const express = require('express');
-const { dayBook, downloadCsv, listBills, billFilters, cancelBill } = require('../controllers/billController');
+const { dayBook, salesRecord, downloadCsv, listBills, billFilters, cancelBill } = require('../controllers/billController');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
 
 const router = express.Router();
@@ -9,6 +9,7 @@ router.use(protect, restrictTo('admin'));
 router.get('/', listBills);
 router.get('/filters', billFilters);
 router.get('/days', dayBook);
+router.get('/record', salesRecord);
 router.get('/csv', downloadCsv);
 router.patch('/:billNo/cancel', cancelBill);
 

@@ -88,6 +88,19 @@ export function Field({ label, hint, ...inputProps }) {
   );
 }
 
+// Like Field, with a list to pick from. options: [[value, name]].
+export function Choice({ label, hint, options, ...selectProps }) {
+  return (
+    <label style={{ display: 'block', marginBottom: 14 }}>
+      <div style={{ fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 600, color: C.body, marginBottom: 6 }}>{label}</div>
+      <select {...selectProps} style={{ width: '100%', boxSizing: 'border-box', minHeight: 44, padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${C.line}`, background: '#FFFFFF', fontSize: 'var(--fs-14, 14px)', color: C.ink, fontFamily: 'inherit' }}>
+        {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+      </select>
+      {hint && <div style={{ fontSize: 'var(--fs-11-5, 11.5px)', color: C.muted, marginTop: 4 }}>{hint}</div>}
+    </label>
+  );
+}
+
 // Active / Suspended / Expired, from the server's blockReason.
 export function StatusBadge({ blockReason }) {
   const look = {

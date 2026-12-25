@@ -333,7 +333,7 @@ async function updateOrderStatus(req, res) {
   if (waiter && !['accepted', 'cancelled', 'served'].includes(status)) return fail(res, 403, 'Waiters can only confirm, cancel or serve orders');
 
   const its = { _id: String(req.params.id), restaurant: req.restaurantId };
-  const now = await Order.findOne(its).select('status acceptedAt');
+  const now = await Order.findOne(its).select('status acceptedAt stockUsed');
   if (!now) return fail(res, 404, 'Order not found');
   // Paid and cancelled are final: undoing them would hide cash from sales or bill a customer twice.
   if (['paid', 'cancelled'].includes(now.status)) return fail(res, 400, `This order is already ${now.status} and can't be changed`);
@@ -352,6 +352,8 @@ async function updateOrderStatus(req, res) {
   // A waiter turns away a QR order nobody confirmed yet (an empty table). Later than that it may be cooking or already served.
   const unconfirmed = waiter && cancelling ? { acceptedAt: null } : {};
   if (waiter && cancelling && (now.status !== 'placed' || now.acceptedAt)) return fail(res, 403, 'This order is already confirmed. Ask the admin to cancel it.');
+  // Food that was cooked and then "cancelled" is how cash disappears, so only the admin may do it. stockUsed stays when an order is sent back.
+  if (cancelling && now.stockUsed && req.user.role !== 'admin') return fail(res, 403, 'The kitchen already cooked this order. Only the admin can cancel it.');
   const was = now.status;
   const $set = { status };
   const $unset = {};
@@ -360,7 +362,7 @@ async function updateOrderStatus(req, res) {
   if (status === 'preparing') $set.cookingAt = new Date();
   if (status === 'ready') $set.readyAt = new Date();
   // Only if nobody changed it meanwhile: a tap here must never undo a payment made at the same moment.
-  const order = await Order.findOneAndUpdate({ ...its, ...unconfirmed, status: was }, { $set, $unset }, { returnDocument: 'after' }).populate('table', 'tableNumber tableId');
+  const order = await Order.findOneAndUpdate({ ...its, ...unconfirmed, status: was, ...(cancelling && !now.stockUsed && { stockUsed: { $ne: true } }) }, { $set, $unset }, { returnDocument: 'after' }).populate('table', 'tableNumber tableId');
   if (!order) return fail(res, 409, 'This order was just changed on another device. Please look at it again.');
   if (cancelling) await logAction(req, 'order.cancel', `Table ${order.table?.tableNumber}: ${itemsText(order.items)} (₹${order.totalAmount}), was ${was}`);
 
@@ -409,7 +411,7 @@ async function getOpenTabs(req, res) {
 }
 
 // Everything the cashier needs to print a saved bill.
-const printable = ({ seller, billNo, orderedAt, guestPhone, paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, payMode, payments }) => ({ restaurant: seller, billNo, orderedAt, guestPhone, date: paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, payMode, payments });
+const printable = ({ seller, billNo, orderedAt, guestPhone, paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, gstPercent, payMode, payments }) => ({ restaurant: seller, billNo, orderedAt, guestPhone, date: paidAt, tableNumber, area, guests, items, totalAmount, discount, payable, gstPercent, payMode, payments });
 
 // For the log, when the paper bill printed without internet showed another total (a price changed meanwhile).
 const paperSaid = (printed, payable) => (Number.isFinite(printed) && Math.abs(printed - payable) >= 0.01 ? `, but the paper bill said ₹${printed}` : '');
@@ -511,8 +513,8 @@ async function checkoutTable(req, res) {
   const paidAt = madeAtOf(madeAt);
   let bill;
   try {
-    bill = await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, payments, paidAt, guests: req.body.guests, guestPhone: req.body.guestPhone, clientId: billId, offlineNo: paperNo, printedTotal }, async (session, billNo) => {
-      const paid = { status: 'paid', paidAt, billNo, payMode, settledBy: req.user._id, settledByName: req.user.name, billClientId: billId, ...(paperNo ? { offlineNo: paperNo } : {}) };
+    bill = await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, payments, paidAt, guests: req.body.guests, guestPhone: req.body.guestPhone, clientId: billId, offlineNo: paperNo, printedTotal }, async (session, billNo, gstPercent) => {
+      const paid = { status: 'paid', paidAt, billNo, gstPercent, payMode, settledBy: req.user._id, settledByName: req.user.name, billClientId: billId, ...(paperNo ? { offlineNo: paperNo } : {}) };
       const still = { table: table._id, status: { $in: UNPAID_STATUSES } };
       for (const { order, part, left } of splits) {
         const rest = await Order.updateOne({ ...still, _id: order._id, totalAmount: order.totalAmount }, { items: left, totalAmount: left.reduce((sum, l) => sum + l.price * l.quantity, 0) }, { session });
@@ -657,8 +659,8 @@ async function uploadOfflineBills(req, res) {
 
     let order;
     try {
-      await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, paidAt: createdAt, guests: b.guests, clientId, offlineNo, printedTotal: b.printedTotal }, async (session, billNo) => {
-        [order] = await Order.create([{ restaurant: req.restaurantId, table: table._id, items: lines, status: 'paid', paidAt: createdAt, billNo, discount, clientId, offlineNo, createdAt, payMode, settledBy: req.user._id, settledByName: req.user.name, takenBy: req.user._id, takenByName: req.user.name }], { session });
+      await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount, payMode, paidAt: createdAt, guests: b.guests, clientId, offlineNo, printedTotal: b.printedTotal }, async (session, billNo, gstPercent) => {
+        [order] = await Order.create([{ restaurant: req.restaurantId, table: table._id, items: lines, status: 'paid', paidAt: createdAt, billNo, gstPercent, discount, clientId, offlineNo, createdAt, payMode, settledBy: req.user._id, settledByName: req.user.name, takenBy: req.user._id, takenByName: req.user.name }], { session });
         return [order];
       });
     } catch (err) {
