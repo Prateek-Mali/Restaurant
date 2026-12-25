@@ -77,8 +77,9 @@ export function Collect() {
                       {pay ? (
                         <>
                           <p className="amount">{formatCurrency(o.totalAmount)}</p>
-                          <a className="btn" href={pay.link}>Pay with UPI</a>
-                          <p>Or scan this with another phone, or pay to the UPI ID.</p>
+                          <a className="btn on-phone" href={pay.link}>Pay with UPI</a>
+                          <p className="on-phone">Or scan this with another phone, or pay to the UPI ID.</p>
+                          <p className="on-laptop">Scan this QR code with GPay, PhonePe or Paytm on your phone. The amount is already filled in.</p>
                           <img className="upi" src={pay.qr} width="200" height="200" alt="QR code to pay by UPI" />
                           <div className="acts"><b>{pay.upiId}</b><button type="button" className="pill" onClick={copy}>{copied ? 'Copied' : 'Copy UPI ID'}</button></div>
                         </>
