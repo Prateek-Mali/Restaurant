@@ -24,6 +24,7 @@ const ICONS = {
   collect: 'M5 8h14l-1.2 12H6.2zM9 10V7a3 3 0 0 1 6 0v3',
   customers: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   staff: 'M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
+  attendance: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
   stock: 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8',
   outlets: 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6',
   bills: 'M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21zM9 8h6M9 12h6',
@@ -57,6 +58,7 @@ const NAV_ITEMS = [
   { to: '/sonnet/collect', label: 'Orders to collect', icon: 'collect' },
   { to: '/sonnet/customers', label: 'Customers', icon: 'customers' },
   { to: '/sonnet/staff', label: 'Staff', icon: 'staff' },
+  { to: '/sonnet/attendance', label: 'Attendance', icon: 'attendance' },
   { to: '/sonnet/ingredients', label: 'Stock', icon: 'stock' },
   { to: '/sonnet/expenses', label: 'Expenses', icon: 'expenses' },
   { to: '/sonnet/reports', label: 'Reports', icon: 'reports' },
@@ -70,7 +72,7 @@ const NAV_ITEMS = [
 const OUTLETS = { to: '/sonnet/outlets', label: 'My outlets', icon: 'outlets' };
 
 // The design's icon for each menu row (New look).
-const NEW_ICON = { printer: 'print', floor: 'table', tables: 'qr-code', plan: 'move', bookings: 'booking', collect: 'cart', staff: 'people', customers: 'person', activity: 'time', expenses: 'money', bills: 'bill', 'close-day': 'yes', outlets: 'restaurant', details: 'note', account: 'password', logout: 'sign-out' };
+const NEW_ICON = { printer: 'print', floor: 'table', tables: 'qr-code', plan: 'move', bookings: 'booking', collect: 'cart', staff: 'people', attendance: 'login', customers: 'person', activity: 'time', expenses: 'money', bills: 'bill', 'close-day': 'yes', outlets: 'restaurant', details: 'note', account: 'password', logout: 'sign-out' };
 
 const initials = (name = '') => { const w = name.split(/\s+/).filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join('') : w[0] || 'R').slice(0, 3).toUpperCase(); };
 

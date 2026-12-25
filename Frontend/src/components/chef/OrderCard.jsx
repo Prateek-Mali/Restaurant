@@ -73,7 +73,7 @@ function OldOrderCard({ order, now, isNew, onAdvance, station }) {
             </div>
           )}
           <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 26, color: '#FFFFFF' }}>
-            {order.token ? `Token ${order.token} · ` : ''}Table {order.table?.tableNumber ?? '—'}{order.table?.area ? ` · ${order.table.area}` : ''}
+            {order.token ? `Token ${order.token} · ` : order.orderNo ? `#${order.orderNo} · ` : ''}Table {order.table?.tableNumber ?? '—'}{order.table?.area ? ` · ${order.table.area}` : ''}
           </div>
         </div>
         <div
@@ -161,7 +161,7 @@ function NewOrderCard({ order, now, isNew, onAdvance, station }) {
       badge={<TableBadge token={order.token} status={order.status} label={order.token ? `#${order.token}` : `T${t}`} />}
       time={formatElapsedLabel(min)}
       late={min > 10}
-      where={[order.token ? 'Takeaway' : 'Dine in', order.table?.area, confirmText(order), takenOffline(order)].filter(Boolean).join(', ')}
+      where={[order.orderNo && `Order ${order.orderNo}`, order.token ? 'Takeaway' : 'Dine in', order.table?.area, confirmText(order), takenOffline(order)].filter(Boolean).join(', ')}
       onReprint={() => printKot(order, user?.restaurant?.name, station)}
       lines={order.items.filter((it) => !station || stationsOf(it).includes(station)).map((it) => ({ qty: it.quantity, ...splitName(it), ask: it.note }))}
       action={<>

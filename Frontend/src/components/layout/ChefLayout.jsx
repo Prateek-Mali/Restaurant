@@ -3,6 +3,7 @@ import { useIsNew } from '../../hooks/useLook';
 import { TmcIcon } from '../tmc/TmcIcon';
 import { useAuth } from '../../hooks/useAuth';
 import { useNarrow } from '../../hooks/useNarrow';
+import { WorkClock } from '../chef/WorkClock';
 import { WaiterCalls } from '../chef/WaiterCalls';
 import { OfflineOrders } from '../chef/OfflineOrders';
 import { CounterPrinter } from '../chef/CounterPrinter';
@@ -62,7 +63,8 @@ export function ChefLayout() {
             {!narrow && 'Sign out'}
           </button>
         </div>
-        <WaiterCalls />
+        <WorkClock />
+      <WaiterCalls />
         <CounterPrinter />
         <OfflineOrders style={narrow ? { margin: '14px 14px 0' } : undefined} />
         <Outlet />
@@ -106,6 +108,7 @@ export function ChefLayout() {
         </div>
       </div>
 
+      <WorkClock />
       <WaiterCalls />
       <CounterPrinter />
       <OfflineOrders style={narrow ? { margin: '14px 14px 0' } : undefined} />

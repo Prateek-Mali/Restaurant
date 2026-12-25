@@ -23,14 +23,15 @@ const { withInside, openCombo, comboText, dishesIn } = require('../utils/combo')
 const UNPAID_STATUSES = ['placed', 'preparing', 'ready', 'served'];
 const TOKEN_AREA = /takeaway|take away|parcel|counter|pickup/i; // tables whose orders get a pickup token
 
-// Next pickup token for today, atomic: today's count + 1, or 1 on a new day.
-async function nextToken(restaurantId) {
+// Today's next number, atomic: the count + 1, or 1 on a new day. kind: 'token' (takeaway) or 'orderNo' (tables).
+async function nextNumber(restaurantId, kind) {
+  const [day, seq] = [`${kind}Day`, `${kind}Seq`];
   const today = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
   for (let i = 0; i < 3; i++) {
     const r =
-      (await Restaurant.findOneAndUpdate({ _id: restaurantId, tokenDay: today }, { $inc: { tokenSeq: 1 } }, { returnDocument: 'after' })) ||
-      (await Restaurant.findOneAndUpdate({ _id: restaurantId, tokenDay: { $ne: today } }, { tokenDay: today, tokenSeq: 1 }, { returnDocument: 'after' }));
-    if (r) return r.tokenSeq;
+      (await Restaurant.findOneAndUpdate({ _id: restaurantId, [day]: today }, { $inc: { [seq]: 1 } }, { returnDocument: 'after' })) ||
+      (await Restaurant.findOneAndUpdate({ _id: restaurantId, [day]: { $ne: today } }, { [day]: today, [seq]: 1 }, { returnDocument: 'after' }));
+    if (r) return r[seq];
   }
   return undefined;
 }
@@ -273,7 +274,8 @@ async function takeOrder(req, res) {
   const { taken, problem: soldOut } = await takeStock(orderItems);
   if (soldOut) return fail(res, 400, soldOut);
 
-  const token = TOKEN_AREA.test(table.area || '') ? await nextToken(restaurant._id) : undefined;
+  const kind = TOKEN_AREA.test(table.area || '') ? 'token' : 'orderNo';
+  const number = { [kind]: await nextNumber(restaurant._id, kind) };
   // Keep the phone's distance on the order, so the admin can see where it was placed from.
   const loc = req.body.location;
   const hasSpot = locationOn(restaurant) && Number.isFinite(loc?.lat) && Number.isFinite(loc?.lng);
@@ -282,7 +284,7 @@ async function takeOrder(req, res) {
 
   let order;
   try {
-    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', token, distanceM, gpsAccuracyM, guestPhone, phone, tableCode, clientId: orderKey, offlineAt, kitchenTold: (isStaff && req.body.kitchenTold === true) || undefined, acceptedAt: isStaff ? new Date() : undefined, takenBy: isStaff ? req.user._id : undefined, takenByName: isStaff ? req.user.name : 'Customer (QR)' });
+    order = await Order.create({ restaurant: restaurant._id, table: table._id, items: orderItems, status: 'placed', ...number, distanceM, gpsAccuracyM, guestPhone, phone, tableCode, clientId: orderKey, offlineAt, kitchenTold: (isStaff && req.body.kitchenTold === true) || undefined, acceptedAt: isStaff ? new Date() : undefined, takenBy: isStaff ? req.user._id : undefined, takenByName: isStaff ? req.user.name : 'Customer (QR)' });
   } catch (err) {
     if (err.code !== 11000) throw err; // the same order arrived twice at once: give back the stock, keep the first
     await giveBack(taken);

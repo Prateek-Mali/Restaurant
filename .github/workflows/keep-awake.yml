@@ -1,12 +1,10 @@
-# Keeps the free Render server awake and warns when it is down.
-# Every 10 minutes GitHub opens /api/health. If it fails 3 times in a row
-# (about 3 minutes), this run fails and GitHub emails the repo owner.
-# ponytail: GitHub may start scheduled runs a few minutes late, and pauses them after
-# 60 days with no commits; add UptimeRobot (free) if you need stronger cover.
-name: Keep server awake
+# Warns when the server is down: if /api/health fails 3 times in a row (about 3 minutes),
+# this run fails and GitHub emails the repo owner.
+# It does not keep the server awake: GitHub starts such runs hours late. The server does that itself (backend/src/utils/keepAwake.js).
+name: Check the server
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '23 */6 * * *'
   workflow_dispatch:
 permissions: {}
 jobs:

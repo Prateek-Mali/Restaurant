@@ -44,6 +44,7 @@ export function LocationTmc({ loc, on, hasSpot, radius, setRadius, busy, msg, on
               <input aria-label="Distance allowed in metres" type="range" min={30} max={1000} step={10} value={radius} onChange={(e) => setRadius(e.target.value)} style={{ width: '100%', height: 32, margin: 0 }} />
               <span style={{ ...small, display: 'flex', justifyContent: 'space-between', fontWeight: 500 }}><span>30 m</span><span>1000 m</span></span>
             </label>
+            {radius > 300 && <span role="note" style={{ color: 'var(--accent-dark, #B91C1C)', fontWeight: 600, fontSize: 16 }}>Too far for a real check: people outside can order too. 100 to 200 m suits most restaurants.</span>}
             {on && <StaffButton icon="yes" disabled={busy || radius === loc.radius} onClick={onSave}>Save distance</StaffButton>}
             <StaffButton kind={on ? 'second' : 'main'} icon="my-spot" disabled={busy} onClick={onHere}>{busy ? 'Please wait…' : 'Use my current spot'}</StaffButton>
             {msg && <span role="status" style={small}>{msg}</span>}

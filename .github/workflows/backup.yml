@@ -1,0 +1,49 @@
+# Every night: one encrypted backup of the live database, kept 30 days (Actions → Daily backup → a run → Artifacts).
+# It works ONLY while this repository is private. In a public one it stops before touching the database.
+# Needs two repository secrets: MONGO_URI (the same as on Render) and BACKUP_PASSWORD (10 letters or more; without it no backup opens).
+# To open one: npm run restore -- <file>   (see backend/scripts/backup.js)
+name: Daily backup
+on:
+  schedule:
+    - cron: '47 21 * * *' # 3:17 at night in India
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Is the repository private, and are the secrets there?
+        id: ready
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_SECRETS: ${{ secrets.MONGO_URI != '' && secrets.BACKUP_PASSWORD != '' }}
+        run: |
+          PRIVATE=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private || echo unknown)
+          if [ "$PRIVATE" = true ] && [ "$HAS_SECRETS" = true ]; then echo "yes=true" >> "$GITHUB_OUTPUT"
+          else echo "::warning::No backup made. Private: $PRIVATE, secrets set: $HAS_SECRETS"; fi
+      - if: steps.ready.outputs.yes == 'true'
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.yes == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.ready.outputs.yes == 'true'
+        name: Get mongodump
+        run: |
+          curl -fsSL -o /tmp/tools.deb https://fastdl.mongodb.org/tools/db/mongodb-database-tools-ubuntu2404-x86_64-100.12.2.deb
+          sudo apt-get install -y /tmp/tools.deb
+      - if: steps.ready.outputs.yes == 'true'
+        name: Make the encrypted backup
+        working-directory: backend
+        env:
+          MONGO_URI: ${{ secrets.MONGO_URI }}
+          BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+        run: npm ci --omit=dev --ignore-scripts && npm run backup
+      - if: steps.ready.outputs.yes == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: restaurant-backup
+          path: backups/*.backup
+          retention-days: 30
+          if-no-files-found: error

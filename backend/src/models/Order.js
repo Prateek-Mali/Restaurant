@@ -39,6 +39,8 @@ const orderSchema = new mongoose.Schema(
     gpsAccuracyM: { type: Number, default: undefined },
     // Pickup token for orders on a takeaway / counter table (shown on the token screen).
     token: { type: Number, default: undefined },
+    // Today's number of an order at a table: 1, 2, 3… Takeaway orders have their token instead.
+    orderNo: { type: Number, default: undefined },
     // ₹ off the whole bill, saved on the bill's first order only, so summing it over
     // orders gives the right total. Sales = totalAmount − discount.
     discount: { type: Number, default: 0, min: 0 },
