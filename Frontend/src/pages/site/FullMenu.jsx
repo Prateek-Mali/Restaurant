@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 import { CollectForm } from '../../components/site/CollectForm';
 import { DishCard } from '../../components/site/DishCard';
+import { OrdersLink } from '../../components/site/OrdersLink';
 import { SitePage } from '../../components/site/SitePage';
 import { Wait } from '../../components/site/Wait';
 import { CartProvider } from '../../context/CartContext';
@@ -71,6 +72,7 @@ function Menu() {
             )}
           </div>
           {info.collect && dishes.length > 0 && <p className="lead collect">Order here, pay by UPI, and collect it at the time you choose.</p>}
+          <p className="collect"><OrdersLink id={id} className="pill" /></p>
           {list.length > 0 ? (
             <ul className="cards grid2" key={section + veg}>
               {list.map((d) => <DishCard key={d._id} d={d} order={order(d)} />)}

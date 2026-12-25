@@ -8,17 +8,7 @@ import { useCopy } from '../../hooks/useCopy';
 import { wrongLink } from '../../utils/apiMessage';
 import { clock, niceDay } from '../../utils/bookingTime';
 import { formatCurrency } from '../../utils/formatCurrency';
-
-const TITLE = {
-  unpaid: ['Pay to place your order', ''],
-  sent: ['Checking your payment', 'The restaurant will check it and call you to confirm. Please answer the call.'],
-  confirmed: ['Order confirmed', 'Your payment is received. We start cooking in time for you.'],
-  cooking: ['Your food is being made', ''],
-  ready: ['Your order is ready', 'Come and collect it at the counter.'],
-  collected: ['Collected', 'Enjoy your meal.'],
-  cancelled: ['Order cancelled', ''],
-};
-const DONE = ['collected', 'cancelled'];
+import { DONE, rememberOrder, STEP } from '../../utils/myOrders';
 
 // The customer's private page (/collect/<secret code>) of an order to collect: pay by UPI, then see how it stands.
 export function Collect() {
@@ -37,6 +27,9 @@ export function Collect() {
   }
   useEffect(load, [code]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const restaurantId = data?.restaurant?.id;
+  useEffect(() => { if (restaurantId) rememberOrder(restaurantId, code); }, [restaurantId, code]);
+
   const status = data?.order?.status;
   useEffect(() => {
     if (!status || DONE.includes(status)) return undefined;
@@ -52,7 +45,7 @@ export function Collect() {
   }
 
   const { restaurant: r, order: o, pay } = data || {};
-  const [title, line] = TITLE[status] || [];
+  const [title, line] = STEP[status] || [];
   const call = r?.phone && <a href={`tel:${r.phone}`}>{r.phone}</a>;
 
   return (
@@ -61,6 +54,7 @@ export function Collect() {
       <section className="page band">
         <div className="wrap">
           <h1>Your order</h1>
+          {r && <p className="lead"><Link className="pill" to={`/r/${r.id}/orders`}>All your orders</Link></p>}
           {!data ? <p className="lead">Loading…</p>
             : data.failed ? <Problem onRetry={load} style={{ marginTop: 32 }}>Could not open your order. Check the internet and try again.</Problem>
             : data.missing ? <p className="lead">This order link is not valid. If you paid, please call the restaurant.</p>
@@ -105,7 +99,7 @@ export function Collect() {
                   </ul>
                   {o.note && <p>Note: {o.note}</p>}
                   <p>{o.name}, {o.phone}{o.billNo ? `. Bill ${o.billNo}` : ''}</p>
-                  {!DONE.includes(status) && <><p>Keep this page's link. It opens your order again.</p><button type="button" className="btn line" onClick={saveLink}>{saved ? 'Link copied' : 'Copy link'}</button></>}
+                  {!DONE.includes(status) && <><p>Keep this page's link. It opens your order again, also on another phone.</p><button type="button" className="btn line" onClick={saveLink}>{saved ? 'Link copied' : 'Copy link'}</button></>}
                 </div>
               </div>
             )}

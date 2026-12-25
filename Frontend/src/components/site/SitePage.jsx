@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link, NavLink } from 'react-router-dom';
+import { OrdersLink } from './OrdersLink';
 import '../../styles/site.css';
 
 // Every page of the public website: the bar on top, the page, the footer. id = the restaurant's; without it there are no links.
@@ -22,6 +23,7 @@ export function SitePage({ id, name = '', children }) {
               <NavLink className="nav" end to={`/r/${id}`}>Home</NavLink>
               <NavLink className="nav" to={`/r/${id}/menu`}>Menu</NavLink>
               <NavLink className="nav" to={`/book/${id}`}>Visit</NavLink>
+              <OrdersLink id={id} className="nav orders" />
               <Link className="btn" to={`/book/${id}`}>Book a table</Link>
             </>
           )}

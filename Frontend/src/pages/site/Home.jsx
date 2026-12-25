@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { DishCard } from '../../components/site/DishCard';
+import { OrdersLink } from '../../components/site/OrdersLink';
 import { SitePage } from '../../components/site/SitePage';
 import { Wait } from '../../components/site/Wait';
 import { useSite } from '../../hooks/useSite';
@@ -27,7 +28,7 @@ export function Home() {
         <div className="wrap">
           <h1>{tandoor ? 'Hot tandoor.' : 'Good food.'}<br />Full table.</h1>
           <p>{tandoor ? `Tandoor, biryani and curries at ${info.name}.` : `Eat with us at ${info.name}.`}</p>
-          <div className="acts">{info.collect && <Link className="btn" to={`/r/${id}/menu`}>Order and collect</Link>}<Link className={info.collect ? 'btn pale' : 'btn'} to={`/book/${id}`}>Book a table</Link>{!info.collect && <Link className="btn pale" to={`/r/${id}/menu`}>See the menu</Link>}</div>
+          <div className="acts">{info.collect && <Link className="btn" to={`/r/${id}/menu`}>Order and collect</Link>}<Link className={info.collect ? 'btn pale' : 'btn'} to={`/book/${id}`}>Book a table</Link><OrdersLink id={id} className="btn pale" />{!info.collect && <Link className="btn pale" to={`/r/${id}/menu`}>See the menu</Link>}</div>
         </div>
       </section>
 
