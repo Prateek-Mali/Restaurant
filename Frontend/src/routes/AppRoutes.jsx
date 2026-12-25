@@ -19,6 +19,7 @@ import { CollectPage } from '../pages/chef/CollectPage';
 import { Booking } from '../pages/customer/Booking';
 import { Home as SiteHome } from '../pages/site/Home';
 import { FullMenu } from '../pages/site/FullMenu';
+import { Orders } from '../pages/site/Orders';
 import { ResetPassword } from '../pages/chef/ResetPassword';
 import { Dashboard } from '../pages/admin/Dashboard';
 import { ManageMenu } from '../pages/admin/ManageMenu';
@@ -196,6 +197,7 @@ export function AppRoutes() {
       <Route path="/book/:restaurantId" element={<BookTable />} />
       <Route path="/r/:restaurantId" element={<SiteHome />} />
       <Route path="/r/:restaurantId/menu" element={<FullMenu />} />
+      <Route path="/r/:restaurantId/orders" element={<Orders />} />
       <Route path="/booking/:code" element={<Booking />} />
       <Route path="/collect/:code" element={<Collect />} />
       <Route path="/menu/:tableId/cart" element={<StaffToPad><Cart /></StaffToPad>} />
