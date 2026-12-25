@@ -152,6 +152,13 @@
   .sheet label.tick input { width: 24px; min-height: 24px; height: 24px; padding: 0; flex: none; accent-color: var(--wine); }
   .amount { font: 400 52px/1 'Rozha One', Georgia, serif; color: var(--wine); }
   .upi { border: 2px solid #D9BFA8; border-radius: 12px; }
+  /* a laptop has no UPI app: its button would do nothing, so the QR code comes first and bigger */
+  .on-laptop { display: none; }
+  @media (hover: hover) and (pointer: fine) {
+    .on-phone { display: none; }
+    .on-laptop { display: block; }
+    .upi { width: 260px; height: 260px; }
+  }
   .order .acts { align-items: center; }
   .after { display: grid; gap: 14px; border-top: 1px solid #EAD9C8; padding-top: 22px; }
 
