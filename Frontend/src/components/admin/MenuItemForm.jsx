@@ -131,6 +131,10 @@ export function MenuItemForm({ mode, id, menu, form, ingredients, onChange, onUp
         <div style={{ fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: 'var(--text, #1F2937)' }}>Available on menu</div>
         <OnOff on={form.isAvailable} onClick={() => put('isAvailable')(!form.isAvailable)} aria-label="Available on menu" />
       </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 2 }}>
+        <div style={{ fontSize: 'var(--fs-13, 13px)', fontWeight: 600, color: 'var(--text, #1F2937)' }}>Show first in its category</div>
+        <OnOff on={form.top} onClick={() => put('top')(!form.top)} aria-label="Show first in its category" />
+      </div>
     </Drawer>
   );
 }

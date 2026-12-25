@@ -157,6 +157,11 @@ export function DishTmc({ mode, id, menu, form, ingredients, onChange, onCancel,
               <b style={{ fontWeight: 600, flex: 1 }}>Available on the menu</b>
               <Switch on={form.isAvailable} label="Available" onClick={() => put('isAvailable')(!form.isAvailable)} />
             </div>
+            <div style={{ ...line, borderTop: `1px solid ${D.line}`, paddingTop: 10 }}>
+              <TmcIcon name="menu" size={22} />
+              <b style={{ fontWeight: 600, flex: 1 }}>Show at the top of the menu</b>
+              <Switch on={form.top} label="Show at the top of the menu" onClick={() => put('top')(!form.top)} />
+            </div>
           </Panel>
         </div>
       </div>

@@ -12,7 +12,8 @@ const h2 = { margin: 0, fontFamily: 'var(--font-head, inherit)', fontWeight: 700
 // Photo cards first, then the dishes without a photo as rows. An odd number of photos starts
 // with a full-width one, so the two columns always end level.
 function Dishes({ items, hasPhoto, cardProps }) {
-  const photos = items.filter(hasPhoto).sort((a, b) => (a.popular || 99) - (b.popular || 99));
+  const rank = (i) => (i.top ? 0 : i.popular || 99);
+  const photos = items.filter(hasPhoto).sort((a, b) => rank(a) - rank(b));
   return (
     <div style={grid}>
       {[...photos, ...items.filter((i) => !hasPhoto(i))].map((item, i) => (
@@ -94,8 +95,10 @@ export function MenuList({ taxonomy, items, searching, vegOnly, selection, onSel
 
   // Only dishes with a photo, and one of each name.
   const popular = items.filter((i) => i.popular && hasPhoto(i)).sort((a, b) => a.popular - b.popular).filter((i, n, all) => all.findIndex((x) => x.name === i.name) === n);
+  const top = items.filter((i) => i.top); // chosen by the admin
   return (
     <>
+      {top.length > 0 && <section style={{ padding: '14px 18px 16px' }}><Dishes items={top} {...{ hasPhoto, cardProps }} /></section>}
       {popular.length >= 3 && (
         <section style={{ paddingTop: 14 }}>
           <div style={{ padding: '0 18px' }}><Head title="Popular here" /></div>
