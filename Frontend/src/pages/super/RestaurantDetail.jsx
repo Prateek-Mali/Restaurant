@@ -91,7 +91,7 @@ export function RestaurantDetail() {
   return (
     <div>
       {problem}
-      <div onClick={() => navigate('/super')} style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, cursor: 'pointer', marginBottom: 10, fontWeight: 600 }}>
+      <div onClick={() => navigate('/oracle')} style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, cursor: 'pointer', marginBottom: 10, fontWeight: 600 }}>
         ← All restaurants
       </div>
       <PageTitle
@@ -196,7 +196,7 @@ export function RestaurantDetail() {
       {modal === 'staff' && <AddLogin restaurantId={id} onClose={close} onDone={saved} />}
       {modal?.edit && <EditLogin restaurantId={id} user={modal.edit} onClose={close} onSaved={saved} />}
       {modal?.password && <ResetPassword restaurantId={id} user={modal.password} onClose={close} />}
-      {modal === 'delete' && <DeleteRestaurant restaurant={restaurant} onClose={close} onDeleted={() => navigate('/super')} />}
+      {modal === 'delete' && <DeleteRestaurant restaurant={restaurant} onClose={close} onDeleted={() => navigate('/oracle')} />}
     </div>
   );
 }
@@ -284,7 +284,7 @@ function Renew({ restaurant, onDone }) {
 
 // The link to hand the owner: opens the staff login with their email filled in.
 function ShareLogin({ restaurant, admin }) {
-  const link = `${window.location.origin}/chef/login${admin ? `?email=${encodeURIComponent(admin.email)}` : ''}`;
+  const link = `${window.location.origin}/login${admin ? `?email=${encodeURIComponent(admin.email)}` : ''}`;
   const message = `Your ${restaurant.name} panel: ${link}${admin ? `\nLogin email: ${admin.email}` : ''}`;
   const phone = (restaurant.ownerPhone || '').replace(/\D/g, '');
 

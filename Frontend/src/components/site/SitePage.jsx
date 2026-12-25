@@ -30,7 +30,7 @@ export function SitePage({ id, name = '', children }) {
         </nav>
       </div></header>
       <main>{children}</main>
-      <footer><div className="wrap"><p>{name}</p><a href="/chef/login">Staff login</a></div></footer>
+      <footer><div className="wrap"><p>{name}</p><a href="/login">Staff login</a></div></footer>
     </div>
   );
 }

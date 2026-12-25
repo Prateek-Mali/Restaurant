@@ -54,7 +54,7 @@ export function Restaurants() {
           <Stat label="Restaurants" value={`${health.activeRestaurants} active / ${health.restaurants}`} />
           <Stat label="Orders today" value={health.ordersToday} />
           <Stat label="Revenue today" value={rupees(todayRevenue)} />
-          <Stat label="Errors (24 h)" value={health.errors24h} alert={health.errors24h > 0} onClick={() => navigate('/super/errors')} />
+          <Stat label="Errors (24 h)" value={health.errors24h} alert={health.errors24h > 0} onClick={() => navigate('/oracle/errors')} />
           <Stat
             label="Server"
             value={health.database === 'connected' ? 'Healthy' : `DB ${health.database}`}
@@ -85,7 +85,7 @@ export function Restaurants() {
               {restaurants.map((r) => (
                 <tr key={r._id} style={{ borderTop: `1px solid ${C.line}`, color: C.ink }}>
                   <td style={cell}>
-                    <div onClick={() => navigate(`/super/restaurants/${r._id}`)} style={{ fontWeight: 700, cursor: 'pointer' }}>{r.name}</div>
+                    <div onClick={() => navigate(`/oracle/restaurants/${r._id}`)} style={{ fontWeight: 700, cursor: 'pointer' }}>{r.name}</div>
                     <div style={{ fontSize: 'var(--fs-12, 12px)', color: C.muted }}>{[r.city, r.ownerName, r.ownerPhone].filter(Boolean).join(' · ') || '—'}</div>
                   </td>
                   <td style={cell}><StatusBadge blockReason={r.blockReason} /></td>
@@ -96,7 +96,7 @@ export function Restaurants() {
                   <td style={cell}>{timeAgo(r.stats.lastOrderAt)}</td>
                   <td style={{ ...cell, color: r.stats.errors24h ? C.accentInk : C.muted, fontWeight: r.stats.errors24h ? 700 : 400 }}>{r.stats.errors24h}</td>
                   <td style={{ ...cell, whiteSpace: 'nowrap', textAlign: 'right' }}>
-                    <Btn onClick={() => navigate(`/super/restaurants/${r._id}`)} style={{ marginRight: 6 }}>Manage</Btn>
+                    <Btn onClick={() => navigate(`/oracle/restaurants/${r._id}`)} style={{ marginRight: 6 }}>Manage</Btn>
                     <Btn kind={r.status === 'suspended' ? 'dark' : 'danger'} disabled={busy(r._id)} onClick={() => toggleSuspend(r)}>
                       {r.status === 'suspended' ? 'Resume' : 'Suspend'}
                     </Btn>
@@ -114,7 +114,7 @@ export function Restaurants() {
           onClose={() => setAdding(false)}
           onCreated={(r) => {
             setAdding(false);
-            navigate(`/super/restaurants/${r._id}`);
+            navigate(`/oracle/restaurants/${r._id}`);
           }}
         />
       )}

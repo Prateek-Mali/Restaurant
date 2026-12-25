@@ -10,6 +10,7 @@ const Bill = require('../models/Bill');
 const { PAY_MODES, readPayment, paidByText, saveBill, madeAtOf } = require('../utils/bills');
 const { useIngredients } = require('../utils/inventory');
 const { logAction } = require('../utils/activity');
+const { pinOk } = require('../utils/payPin');
 const { NEW_ORDER, ORDER_STATUS_UPDATED, PAYMENT_UPDATED } = require('../sockets/orderEvents');
 const { fail } = require('../utils/fail');
 const { needsPhone, provenPhone } = require('./otpController');
@@ -354,6 +355,7 @@ async function updateOrderStatus(req, res) {
   if (waiter && cancelling && (now.status !== 'placed' || now.acceptedAt)) return fail(res, 403, 'This order is already confirmed. Ask the admin to cancel it.');
   // Food that was cooked and then "cancelled" is how cash disappears, so only the admin may do it. stockUsed stays when an order is sent back.
   if (cancelling && now.stockUsed && req.user.role !== 'admin') return fail(res, 403, 'The kitchen already cooked this order. Only the admin can cancel it.');
+  if (cancelling && now.stockUsed && !(await pinOk(req, res))) return undefined;
   const was = now.status;
   const $set = { status };
   const $unset = {};

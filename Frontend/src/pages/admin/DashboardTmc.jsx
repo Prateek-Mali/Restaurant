@@ -17,7 +17,7 @@ export function DashboardTmc({ thisWeek, thisMonth, onExcel, cards, hourBars, pe
     <div style={page}>
       <PageHead title="Dashboard" sub={`${new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}. This week ${formatCurrency(thisWeek)}, this month ${formatCurrency(thisMonth)}`}>
         <StaffButton kind="second" icon="download" onClick={onExcel}>Download Excel (30 days)</StaffButton>
-        <Link to="/admin/reports" style={{ ...asButton, background: D.a, color: '#FFFFFF' }}><TmcIcon name="reports" size={19} stroke={2.1} />Open reports</Link>
+        <Link to="/sonnet/reports" style={{ ...asButton, background: D.a, color: '#FFFFFF' }}><TmcIcon name="reports" size={19} stroke={2.1} />Open reports</Link>
       </PageHead>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 14 }}>
@@ -47,7 +47,7 @@ export function DashboardTmc({ thisWeek, thisMonth, onExcel, cards, hourBars, pe
       </div>
 
       <div style={row}>
-        <Panel title="Low stock" icon="problem" style={{ flex: '2 1 340px' }} right={<Link to="/admin/ingredients" style={{ ...asButton, background: 'var(--accent-light, #EFECE5)', color: D.ink }}><TmcIcon name="stock" size={19} />Manage stock</Link>}>
+        <Panel title="Low stock" icon="problem" style={{ flex: '2 1 340px' }} right={<Link to="/sonnet/ingredients" style={{ ...asButton, background: 'var(--accent-light, #EFECE5)', color: D.ink }}><TmcIcon name="stock" size={19} />Manage stock</Link>}>
           {!lowStock.length && <Empty>Everything is stocked.</Empty>}
           {lowStock.slice(0, 6).map((i) => (
             <div key={i._id} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

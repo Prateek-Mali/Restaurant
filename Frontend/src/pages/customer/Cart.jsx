@@ -68,7 +68,7 @@ export function Cart() {
       if (sessionStorage.getItem('otpDemo')) localStorage.removeItem('phoneToken'); // demo without SMS: ask again next time
       sessionStorage.removeItem(`sendId:${tableId}`);
       clearCart();
-      if (staff) return navigate('/chef/tables'); // sent to the kitchen; back to the floor
+      if (staff) return navigate('/haiku/tables'); // sent to the kitchen; back to the floor
       localStorage.setItem(`order:${tableId}`, order._id);
       navigate(`/menu/${tableId}/status`);
     } catch (err) {

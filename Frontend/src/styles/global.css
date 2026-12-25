@@ -55,3 +55,6 @@ input {
 
 /* The restaurant's name or logo on top of a page: a plain link, so a tap opens the home page and loads it fresh. */
 .home-link { color: inherit; text-decoration: none; }
+
+/* The payment PIN box (utils/askBox.js): nearly black behind it, because the screen there may already say "paid" before it is. */
+dialog::backdrop { background: rgba(27, 26, 23, 0.96); }

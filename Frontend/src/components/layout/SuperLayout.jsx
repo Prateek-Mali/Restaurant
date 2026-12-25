@@ -9,11 +9,11 @@ import { BarLogo } from '../tmc/Staff';
 import { TmcIcon } from '../tmc/TmcIcon';
 
 const NAV_ITEMS = [
-  { to: '/super', label: 'Restaurants', end: true, icon: 'restaurant' },
-  { to: '/super/earnings', label: 'Earnings', icon: 'money' },
-  { to: '/super/errors', label: 'Errors', icon: 'problem' },
-  { to: '/super/settings', label: 'Plans & settings', icon: 'payments' },
-  { to: '/super/account', label: 'My account', icon: 'person' },
+  { to: '/oracle', label: 'Restaurants', end: true, icon: 'restaurant' },
+  { to: '/oracle/earnings', label: 'Earnings', icon: 'money' },
+  { to: '/oracle/errors', label: 'Errors', icon: 'problem' },
+  { to: '/oracle/settings', label: 'Plans & settings', icon: 'payments' },
+  { to: '/oracle/account', label: 'My account', icon: 'person' },
 ];
 
 // Shell for the platform owner's panel. Deliberately dark so it is never

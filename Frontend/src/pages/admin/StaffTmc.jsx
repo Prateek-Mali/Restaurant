@@ -14,7 +14,7 @@ const ROLE = {
 const short = (role) => (role === 'cashier' ? 'Cashier' : roleLabel(role));
 
 // Staff screen of the 2nd design. ManageStaff.jsx holds the data and the saving.
-export function StaffTmc({ staff, loading, busy, selfId, form, setForm, onSave, saving, error, onToggle, onRemove }) {
+export function StaffTmc({ staff, loading, busy, selfId, form, setForm, onSave, saving, error, onToggle, onPin, onRemove }) {
   const nameBox = useRef(null);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -24,7 +24,7 @@ export function StaffTmc({ staff, loading, busy, selfId, form, setForm, onSave, 
         <StaffButton icon="add" onClick={() => nameBox.current?.focus()}>Add staff member</StaffButton>
       </PageHead>
 
-      <Table min={800} cols={[['Name', '26%'], ['Email', '28%'], ['Role', '18%'], ['Active', '18%'], ['', '10%']]}>
+      <Table min={800} cols={[['Name', '23%'], ['Email', '24%'], ['Role', '15%'], ['Active', '15%'], ['Payment PIN', '16%'], ['', '7%']]}>
         {staff.map((p) => (
           <tr key={p._id}>
             <td style={td}>
@@ -38,6 +38,7 @@ export function StaffTmc({ staff, loading, busy, selfId, form, setForm, onSave, 
                 <span style={{ fontWeight: 600, color: p.active ? GREEN : D.mut }}>{p.active ? 'Active' : 'Inactive'}</span>
               </span>
             </td>
+            <td style={td}><StaffButton kind="second" icon="password" disabled={busy(p._id)} aria-label={`Payment PIN of ${p.name}`} onClick={() => onPin(p)}>{p.hasPin ? 'Change' : 'Set PIN'}</StaffButton></td>
             <td style={td}>
               {p._id !== selfId && (
                 <IconButton icon="delete" color={RED} label={`Remove ${p.name}`} disabled={busy(p._id)} style={{ marginLeft: 'auto' }} onClick={() => window.confirm(`Remove ${p.name}? They can't sign in any more.`) && onRemove(p._id)} />

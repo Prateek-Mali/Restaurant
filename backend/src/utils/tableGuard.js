@@ -3,6 +3,7 @@
 // - The first phone to order gets a 4-digit table code. Another phone can see the order, but needs the code to add to it.
 // ponytail: someone who clears their browser is a new phone; the location check and the order limit still hold for them.
 const crypto = require('crypto');
+const Bill = require('../models/Bill');
 const Order = require('../models/Order');
 
 const WAIT = 10 * 60 * 1000;
@@ -12,12 +13,15 @@ const wrong = new Map(); // table id → times of wrong codes, in memory
 const phoneOf = (req) => (/^[\w-]{16,64}$/.test(req.get('x-phone') || '') ? req.get('x-phone') : undefined);
 
 // open: the table's unpaid orders, with phone and tableCode. anyone: a takeaway counter, where every guest has their own order.
-// Returns { code } for a phone on the bill, { needCode: true } for another one, { waitUntil } after paying.
+// Returns { code } for a phone on the bill, { needCode: true } for another one, { waitUntil, paid } after paying: paid is their receipt.
 async function standing({ restaurantId, phone, open, anyone }) {
   const mine = phone && open.find((o) => o.phone === phone);
   if (mine) return { code: anyone ? undefined : mine.tableCode };
-  const paid = phone && (await Order.findOne({ restaurant: restaurantId, phone, status: 'paid', paidAt: { $gt: new Date(Date.now() - WAIT) } }).sort({ paidAt: -1 }).select('paidAt'));
-  if (paid) return { waitUntil: new Date(paid.paidAt.getTime() + WAIT) };
+  const paid = phone && (await Order.findOne({ restaurant: restaurantId, phone, status: 'paid', paidAt: { $gt: new Date(Date.now() - WAIT) } }).sort({ paidAt: -1 }).select('paidAt billNo'));
+  if (paid) {
+    const bill = await Bill.findOne({ restaurant: restaurantId, billNo: paid.billNo, cancelled: null }).select('billNo payable paidAt -_id');
+    return { waitUntil: new Date(paid.paidAt.getTime() + WAIT), paid: bill || undefined };
+  }
   return { needCode: !anyone && open.some((o) => o.tableCode) };
 }
 

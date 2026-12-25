@@ -65,7 +65,7 @@ export function ResetPassword() {
           </button>
         )}
         <div style={{ textAlign: 'center', marginTop: 16 }}>
-          <Link to="/chef/login" style={{ color: 'var(--accent, #DC2626)', fontWeight: 700, fontSize: 'var(--fs-13-5, 13.5px)' }}>Back to sign in</Link>
+          <Link to="/login" style={{ color: 'var(--accent, #DC2626)', fontWeight: 700, fontSize: 'var(--fs-13-5, 13.5px)' }}>Back to sign in</Link>
         </div>
       </form>
     </div>

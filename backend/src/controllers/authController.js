@@ -1,4 +1,5 @@
 const { logAction } = require('../utils/activity');
+const { pinOk, pinProblem, hashPin } = require('../utils/payPin');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -172,6 +173,8 @@ async function registerStaff(req, res) {
   const existing = await User.findOne({ email: email.toLowerCase() });
   if (existing) return fail(res, 409, 'A user with this email already exists');
 
+  // A new login has no PIN, so making one at someone's open screen must not be the way around it.
+  if (!isBootstrap && !(await pinOk(req, res))) return undefined;
   const user = await User.create({
     name,
     email: email.toLowerCase(),
@@ -235,9 +238,29 @@ async function updateMe(req, res) {
   if (what.includes('password')) recheckStaff(user._id).catch((err) => console.error(err)); // after the reply, so this screen has its new token first
 }
 
+// PATCH /api/auth/staff/:id/pin { pin, password } — admin-only: sets a payment PIN, or removes it when empty.
+// Asks for the admin's own password, or an open admin screen would be enough to change it.
+async function setStaffPin(req, res) {
+  const { pin, password } = req.body || {};
+  const me = await User.findById(req.user._id).select('+password');
+  const key = `me:${me._id}`; // the same five tries as updateMe
+  if (recentFails(key).length >= 5) return fail(res, 429, 'Too many wrong passwords. Try again in 15 minutes.');
+  loginFails.set(key, [...recentFails(key), Date.now()]);
+  if (typeof password !== 'string' || !(await me.comparePassword(password))) return fail(res, 401, 'Your password is wrong');
+  loginFails.delete(key);
+  const problem = pin === '' ? null : pinProblem(pin);
+  if (problem) return fail(res, 400, problem);
+  const change = pin ? { $set: { payPin: await hashPin(pin) } } : { $unset: { payPin: 1 } };
+  const user = await User.findOneAndUpdate({ _id: String(req.params.id), restaurant: req.restaurantId }, change, { returnDocument: 'after' });
+  if (!user) return fail(res, 404, 'Staff member not found');
+  await logAction(req, 'staff.pin', `Payment PIN of ${user.name} ${pin ? 'set' : 'removed'}`);
+  res.json({ success: true, hasPin: Boolean(pin) });
+}
+
 // GET /api/auth/staff — admin-only
 async function getAllStaff(req, res) {
-  const staff = await User.find({ restaurant: req.restaurantId }).sort({ createdAt: 1 });
+  const all = await User.find({ restaurant: req.restaurantId }).select('+payPin').sort({ createdAt: 1 }).lean();
+  const staff = all.map(({ payPin, ...u }) => ({ ...u, hasPin: Boolean(payPin) }));
   res.json({ success: true, staff });
 }
 
@@ -270,4 +293,4 @@ async function deleteStaff(req, res) {
   res.json({ success: true, message: 'Staff member removed' });
 }
 
-module.exports = { openOutlet, forgotPassword, resetPassword, login, registerStaff, getMe, updateMe, getAllStaff, toggleStaffActive, deleteStaff };
+module.exports = { openOutlet, forgotPassword, resetPassword, login, registerStaff, getMe, updateMe, getAllStaff, setStaffPin, toggleStaffActive, deleteStaff };

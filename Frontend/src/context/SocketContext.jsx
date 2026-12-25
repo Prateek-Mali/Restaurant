@@ -20,7 +20,7 @@ export function SocketProvider({ children }) {
       if (!refused || window.location.pathname.startsWith('/menu')) return instance.connect();
       localStorage.removeItem('token');
       sessionStorage.setItem('loginNotice', 'You were signed out because this login was changed. Please sign in again.');
-      window.location.assign('/chef/login');
+      window.location.assign('/login');
     });
 
     return () => {

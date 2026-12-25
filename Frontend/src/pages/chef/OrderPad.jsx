@@ -23,8 +23,8 @@ export function OrderPad() {
   const { user } = useAuth();
   const rid = user.restaurant.id;
   const navigate = useNavigate();
-  const inAdmin = useLocation().pathname.startsWith('/admin');
-  const floor = inAdmin ? '/admin/floor' : '/chef/tables';
+  const inAdmin = useLocation().pathname.startsWith('/sonnet');
+  const floor = inAdmin ? '/sonnet/floor' : '/haiku/tables';
   const narrow = useNarrow();
   const stacked = useNarrow(inAdmin ? 1120 : 870); // no room for the order beside the dishes
   const { lineList, totalQuantity, subtotal, addItem, reprice, incItem, decItem, setNote, clearCart } = useCart();
