@@ -7,7 +7,7 @@ import { CustomerHeader, initials } from '../../components/layout/CustomerHeader
 import { rateOf, taxLines, taxNote } from '../../utils/gst';
 import { receiptText } from '../../utils/receipt';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { upiLink } from '../../utils/payment';
+import { PayByUpi } from '../../components/customer/PayByUpi';
 import { useIsNew } from '../../hooks/useLook';
 import { UNPAID_STATUSES } from '../../hooks/useActiveOrder';
 import { Problem } from '../../components/Problem';
@@ -153,7 +153,15 @@ export function Bill() {
   const taxes = !info.tableId ? [] : taxLines(grandTotal, rateOf(info));
   const noTax = taxNote(info.gstin, rateOf(info));
 
-  const payLink = upiId && upiLink({ upiId, name: restaurantName, amount: grandTotal, tableNumber });
+  // No button that opens the UPI app: apps refuse that for a personal UPI ID (see backend/src/utils/upi.js).
+  const showPay = () => document.getElementById('pay')?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  const payBox = upiId && (
+    <section id="pay" className="no-print" style={{ padding: '22px 4px 8px' }}>
+      <h2 style={{ margin: '0 0 12px', fontSize: 22, fontWeight: 700, color: 'var(--text, #1B1A17)' }}>Pay {formatCurrency(grandTotal)} by UPI</h2>
+      <PayByUpi tableId={tableId} upiId={upiId} amount={grandTotal} />
+      <p style={{ margin: '14px 0 0', fontSize: 16, fontWeight: 600, color: 'var(--text, #1B1A17)' }}>After paying, show the payment to the staff. They confirm your bill.</p>
+    </section>
+  );
   if (isNew) {
     const mut = 'var(--muted, #57534B)';
     const rule = '1px solid #DDD9D0';
@@ -192,14 +200,11 @@ export function Bill() {
               <strong style={{ fontSize: 28, lineHeight: 1.2 }}>{formatCurrency(grandTotal)}</strong>
             </div>
           </div>
-          {upiId && <p style={{ margin: '14px 4px 0', color: mut }}>After paying, show the screen to the staff.</p>}
+          {payBox}
         </div>
         <div className="no-print" style={{ flexShrink: 0, padding: '12px 18px 16px', borderTop: '1px solid var(--border, #E9E6DF)', display: 'flex', flexDirection: 'column', gap: 6 }}>
           {upiId ? (
-            <>
-              <MainButton price={grandTotal} onClick={() => (window.location.href = payLink)}>Pay with UPI</MainButton>
-              <span style={{ textAlign: 'center', color: mut, fontSize: 16 }}>Opens GPay, PhonePe or Paytm</span>
-            </>
+            <MainButton price={grandTotal} onClick={showPay}>Pay by UPI</MainButton>
           ) : (
             <p style={{ margin: 0, padding: '10px 0', textAlign: 'center', fontWeight: 600, fontSize: 18 }}>Please pay {formatCurrency(grandTotal)} at the counter</p>
           )}
@@ -277,25 +282,14 @@ export function Bill() {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted, #57534E)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z" /></svg>
           Print bill
         </button>
+        {payBox}
       </div>
 
       <div className="no-print" style={{ flexShrink: 0, padding: '14px 20px 28px', boxSizing: 'border-box', background: 'var(--bg, #FFFBF5)', borderTop: '1px solid var(--border, #EDE6DC)' }}>
         {upiId ? (
-          // Free UPI deep link: opens GPay / PhonePe / Paytm with the amount filled in.
-          // ponytail: no auto-confirm — the cashier marks it paid after seeing the money arrive.
-          <>
-            <a
-              href={payLink}
-              style={{ display: 'block', textDecoration: 'none', background: 'var(--accent, #DC2626)', color: '#fff', textAlign: 'center', padding: 16, borderRadius: 12, fontWeight: 600, fontSize: 17 }}
-            >
-              Pay {formatCurrency(grandTotal)} with UPI
-            </a>
-            <div style={{ marginTop: 8, fontSize: 13, color: 'var(--muted, #6B6259)', textAlign: 'center', lineHeight: 1.5 }}>
-              Opens GPay, PhonePe or Paytm. UPI ID: <b>{upiId}</b>
-              <br />
-              After paying, show it to the staff. They will confirm your bill.
-            </div>
-          </>
+          <button type="button" onClick={showPay} style={{ display: 'block', width: '100%', border: 0, cursor: 'pointer', fontFamily: 'inherit', background: 'var(--accent, #DC2626)', color: '#fff', padding: 16, borderRadius: 12, fontWeight: 600, fontSize: 17 }}>
+            Pay {formatCurrency(grandTotal)} by UPI
+          </button>
         ) : (
           <div style={{ textAlign: 'center', padding: '10px 0', fontWeight: 600, fontSize: 17, color: 'var(--text, #1F1A17)' }}>Please pay {formatCurrency(grandTotal)} at the counter</div>
         )}

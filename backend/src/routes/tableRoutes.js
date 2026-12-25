@@ -3,7 +3,7 @@ const {
   getQrOrdering,
   setQrOrdering,
   setTheme,
-  checkNear,
+  checkNear, payQr,
   createTable,
   getAllTables,
   resolveTable,
@@ -24,6 +24,7 @@ const { sendOtp, checkOtp, getPhoneCheck, setPhoneCheck } = require('../controll
 const router = express.Router();
 
 router.get('/resolve/:tableId', resolveTable);
+router.get('/resolve/:tableId/pay-qr', payQr);
 router.post('/resolve/:tableId/near', checkNear);
 router.post('/resolve/:tableId/otp', sendOtp);
 router.post('/resolve/:tableId/otp/check', checkOtp);
