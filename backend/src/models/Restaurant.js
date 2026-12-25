@@ -49,8 +49,10 @@ const restaurantSchema = new mongoose.Schema(
     // GST inside the menu prices, in percent; used only with a GSTIN (rateOf in utils/bills.js). 0 = composition scheme: no GST on the bill. Not set = 5.
     gstPercent: { type: Number, default: undefined, enum: { values: [0, 5, 18, null], message: 'GST can be 0, 5 or 18 percent' } },
     fssai: { type: String, trim: true, default: null, match: [/^\d{14}$/, 'FSSAI number must be 14 digits'] },
-    // Restaurant's UPI ID (e.g. tmc@okaxis). Shows a "Pay with UPI" button on the bill.
+    // Restaurant's UPI ID (e.g. tmc@okaxis). Shows a UPI QR code on the bill.
     upiId: { type: String, trim: true, default: null, match: [/^[\w.-]{2,}@[a-zA-Z]{2,}$/, 'UPI ID looks wrong (example: name@okaxis)'] },
+    // 'business' = the ID is from a business account, so customers also get a button that opens their UPI app. Not set = personal (see utils/upi.js).
+    upiKind: { type: String, default: undefined, enum: { values: ['business', null], message: 'UPI ID type can be personal or business' } },
     // Link to the restaurant's logo image, shown on top of the bill.
     logoUrl: { type: String, trim: true, default: null, match: [/^(https?:\/\/\S+|\/api\/photos\/[0-9a-f]{24})$/, 'Logo must be a web link (https://…)'] },
     // Menu categories of this restaurant's own, and new names for the built-in ones (same section + key).

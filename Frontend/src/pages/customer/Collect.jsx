@@ -84,7 +84,7 @@ export function Collect() {
                   {pay ? (
                     <>
                       <div style={{ ...row, alignItems: 'baseline' }}><h2 style={h2}>Pay by UPI</h2><strong className="amount" style={{ fontSize: 30 }}>{formatCurrency(o.totalAmount)}</strong></div>
-                      <PayByUpi upiId={pay.upiId} amount={o.totalAmount} qr={pay.qr} />
+                      <PayByUpi upiId={pay.upiId} amount={o.totalAmount} qr={pay.qr} link={pay.link} />
                     </>
                   ) : <p style={{ ...p, color: 'var(--accent-dark, #B91C1C)', fontWeight: 600 }}>It is too late to pay for this order. Please order again with a later time.</p>}
                   <form onSubmit={send} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12, borderTop: `1px solid ${D.line}`, paddingTop: 16 }}>

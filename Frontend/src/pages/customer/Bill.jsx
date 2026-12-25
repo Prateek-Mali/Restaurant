@@ -153,8 +153,13 @@ export function Bill() {
   const taxes = !info.tableId ? [] : taxLines(grandTotal, rateOf(info));
   const noTax = taxNote(info.gstin, rateOf(info));
 
-  // No button that opens the UPI app: apps refuse that for a personal UPI ID (see backend/src/utils/upi.js).
-  const showPay = () => document.getElementById('pay')?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  // Business UPI ID on a phone: one tap opens the UPI app. The QR code comes into view too, for when that does not work.
+  function showPay() {
+    const box = document.getElementById('pay');
+    box?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const app = box?.querySelector('a[href^="upi:"]');
+    if (app?.offsetParent) app.click(); // hidden on a laptop: it has no UPI app
+  }
   const payBox = upiId && (
     <section id="pay" className="no-print" style={{ padding: '22px 4px 8px' }}>
       <h2 style={{ margin: '0 0 12px', fontSize: 22, fontWeight: 700, color: 'var(--text, #1B1A17)' }}>Pay {formatCurrency(grandTotal)} by UPI</h2>

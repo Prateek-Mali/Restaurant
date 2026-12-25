@@ -102,13 +102,13 @@ async function resolveTable(req, res) {
   });
 }
 
-// GET /api/tables/resolve/:tableId/pay-qr?amount=250 — public. The QR code on the customer's bill, for the total shown there.
+// GET /api/tables/resolve/:tableId/pay-qr?amount=250 — public. The QR code (and link) on the customer's bill, for the total shown there.
 async function payQr(req, res) {
   const { table, restaurant } = await resolveTableContext(req.params.tableId);
   const amount = Number(req.query.amount);
   if (!restaurant.upiId) return fail(res, 404, 'No UPI ID. Please pay at the counter.');
   if (!(amount > 0 && amount <= 1000000)) return fail(res, 400, 'Bad amount');
-  res.json({ success: true, qr: (await upiPay(restaurant, amount, `Table ${table.tableNumber} bill`)).qr });
+  res.json({ success: true, ...(await upiPay(restaurant, amount, `Table ${table.tableNumber} bill`)) });
 }
 
 // POST /api/tables/resolve/:tableId/near { lat, lng, accuracy } — public. Lets the menu warn

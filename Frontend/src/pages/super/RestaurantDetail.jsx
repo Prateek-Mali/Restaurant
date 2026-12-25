@@ -6,6 +6,7 @@ import { Problem } from '../../components/Problem';
 import { useAction } from '../../hooks/useAction';
 import { useCopy } from '../../hooks/useCopy';
 import { GST_HINT, GST_RATES, rateOf } from '../../utils/gst';
+import { UPI_KIND_HINT, UPI_KINDS } from '../../utils/payment';
 import { saveFile } from '../../utils/saveFile';
 import { apiMessage } from '../../utils/apiMessage';
 import { ErrorList } from './Errors';
@@ -13,7 +14,7 @@ import { ChartStyle } from '../../components/admin/WaveChart';
 import { EarnedProfit, moneyPerDay, wavesOf } from '../../components/admin/EarnedProfit';
 import { STAFF_ROLES, roleLabel } from '../../utils/roles';
 
-const DETAIL_FIELDS = ['name', 'city', 'ownerName', 'ownerPhone', 'ownerEmail', 'upiId', 'address', 'gstin', 'gstPercent', 'fssai', 'logoUrl'];
+const DETAIL_FIELDS = ['name', 'city', 'ownerName', 'ownerPhone', 'ownerEmail', 'upiId', 'upiKind', 'address', 'gstin', 'gstPercent', 'fssai', 'logoUrl'];
 
 export function RestaurantDetail() {
   const { id } = useParams();
@@ -146,6 +147,7 @@ export function RestaurantDetail() {
             </div>
             <Choice label="GST rate" value={form.gstPercent} onChange={set('gstPercent')} options={GST_RATES} hint={GST_HINT} />
             <Field label="UPI ID" value={form.upiId} onChange={set('upiId')} hint="Customers pay this on the bill, e.g. name@okaxis. Empty = pay at counter." />
+            <Choice label="UPI ID type" value={form.upiKind} onChange={set('upiKind')} options={UPI_KINDS} hint={UPI_KIND_HINT} />
             <Field label="Logo link" value={form.logoUrl} onChange={set('logoUrl')} hint="https://… image, shown on top of the bill. Empty = no logo." />
             <ErrorText>{saveError}</ErrorText>
             <Btn kind="dark" type="submit" disabled={saveState === 'saving'}>
