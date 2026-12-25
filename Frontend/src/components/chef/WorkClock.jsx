@@ -10,7 +10,7 @@ const whereNow = () => Promise.race([getBestLocation({ goodEnough: 100, maxWait:
 
 // Start work / End work, on every staff screen. The admin sees the hours in Attendance.
 export function WorkClock() {
-  const [shift, setShift] = useState(undefined); // undefined = not known yet, null = not working
+  const [shift, setShift] = useState(undefined); // undefined = not known yet or turned off by the admin, null = not working
   const [sure, setSure] = useState(false);
   const { run, busy, problem } = useAction();
 

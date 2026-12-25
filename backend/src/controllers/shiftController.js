@@ -21,10 +21,13 @@ async function awayOf(req) {
 }
 
 // GET /api/shifts/me, POST /api/shifts/start and /stop { location? } — any staff login, only for itself. The time is the server's.
+// No shift in the answer at all = the admin has attendance off, so the screen shows no bar.
+const isOn = async (req) => (await Restaurant.findById(req.restaurantId).select('attendance'))?.attendance === true;
 async function getMine(req, res) {
-  res.json({ success: true, shift: mine(await openOf(req)) });
+  res.json({ success: true, shift: (await isOn(req)) ? mine(await openOf(req)) : undefined });
 }
 const start = (req, res) => oneByOne(`shift:${req.user._id}`, async () => { // a double tap starts one shift
+  if (!(await isOn(req))) return fail(res, 403, 'Attendance is turned off. Refresh the page.');
   const s = (await openOf(req)) || (await Shift.create({ restaurant: req.restaurantId, user: req.user._id, name: req.user.name, inAt: new Date(), inAway: await awayOf(req) }));
   res.json({ success: true, shift: mine(s) });
 });
@@ -37,6 +40,18 @@ const stop = (req, res) => oneByOne(`shift:${req.user._id}`, async () => {
   }
   res.json({ success: true, shift: null });
 });
+
+// GET / PATCH /api/shifts/on { on } — admin: the switch. Turning it off ends the work that is still running.
+async function getOn(req, res) {
+  res.json({ success: true, on: await isOn(req) });
+}
+async function setOn(req, res) {
+  const on = req.body?.on === true;
+  await Restaurant.updateOne({ _id: req.restaurantId }, { attendance: on });
+  if (!on) await Shift.updateMany({ restaurant: req.restaurantId, outAt: null, inAt: { $gt: new Date(Date.now() - LONGEST) } }, { outAt: new Date(), fixedBy: req.user.name });
+  await logAction(req, 'staff.attendance', `Attendance turned ${on ? 'ON' : 'OFF'}`);
+  res.json({ success: true, on });
+}
 
 // GET /api/shifts?month=2026-12 — admin. A shift belongs to the day it started (India time).
 async function list(req, res) {
@@ -89,4 +104,4 @@ async function remove(req, res) {
   res.json({ success: true });
 }
 
-module.exports = { getMine, start, stop, list, add, update, remove };
+module.exports = { getOn, setOn, getMine, start, stop, list, add, update, remove };

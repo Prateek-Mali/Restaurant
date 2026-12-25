@@ -6,6 +6,8 @@ const jwt = require('jsonwebtoken');
 const { sendMail } = require('../utils/dailySummary');
 const User = require('../models/User');
 const Restaurant = require('../models/Restaurant');
+const CollectOrder = require('../models/CollectOrder');
+const { takesCollect } = CollectOrder;
 const { accessBlock } = require('../middleware/authMiddleware');
 const { fail } = require('../utils/fail');
 const { visitorIp } = require('../utils/visitorIp');
@@ -140,8 +142,10 @@ async function resetPassword(req, res) {
 async function publicUser(user) {
   let restaurant = null;
   if (user.restaurant) {
-    const r = await Restaurant.findById(user.restaurant).select('name theme dayEndsAt');
-    if (r) restaurant = { id: r._id, name: r.name, theme: r.theme || 'new', dayEndsAt: r.dayEndsAt || 0 };
+    const r = await Restaurant.findById(user.restaurant).select('name theme dayEndsAt collectOrders upiId');
+    // collect: show the Collect page to staff. Also when it was turned off while a customer's order is still open.
+    const collect = r && (takesCollect(r) || Boolean(await CollectOrder.exists({ restaurant: r._id, status: { $in: ['sent', 'confirmed', 'cooking', 'ready'] } })));
+    if (r) restaurant = { id: r._id, name: r.name, theme: r.theme || 'new', dayEndsAt: r.dayEndsAt || 0, collect };
   }
   const outlets = user.role === 'admin' && user.outlets?.length > 1 ? user.outlets.map(String) : undefined;
   return { id: user._id, name: user.name, email: user.email, role: user.role, restaurant, outlets };

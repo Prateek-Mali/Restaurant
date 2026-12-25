@@ -22,7 +22,7 @@ export function ChefLayout() {
   const { user, logout } = useAuth();
   const narrow = useNarrow();
   const isNew = useIsNew();
-  const tabs = TABS.filter((tab) => tab.roles.includes(user?.role));
+  const tabs = TABS.filter((tab) => tab.roles.includes(user?.role) && (tab.icon !== 'cart' || user.restaurant?.collect !== false)); // Collect: only when the admin has it on
 
   const tabLinks = tabs.map((tab) => (
     <NavLink
