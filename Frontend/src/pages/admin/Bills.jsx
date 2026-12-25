@@ -15,7 +15,7 @@ const AFTER = { returned: 'Money returned', again: 'Billed again' };
 const DATES = { today: ['Today', 0, 0], yesterday: ['Yesterday', 1, 1], week: ['Last 7 days', 6, 0], month: ['Last 30 days', 29, 0], all: ['All dates'], pick: ['Pick dates'] };
 const SHOW = { '': 'All bills', paid: 'Only paid', cancelled: 'Only cancelled' };
 const no = (b) => (b.billNo ? String(b.billNo).padStart(4, '0') : 'without a number');
-const tableOf = (b) => (b.tableNumber === undefined ? 'Table not recorded' : `Table ${b.tableNumber}`);
+const tableOf = (b) => (b.tableNumber === undefined ? b.area || 'Table not recorded' : `Table ${b.tableNumber}`);
 const modeOf = (b) => paidByText(b) || 'Payment mode not recorded';
 const when = (d) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const quiet = { color: C.muted, fontSize: 'var(--fs-13, 13px)' };

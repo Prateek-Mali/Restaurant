@@ -11,6 +11,8 @@ import { formatCurrency } from './formatCurrency';
 // 4. No app tells us that the money came. Staff check it and mark the bill paid (pages/chef/Payments.jsx).
 //    The server checks and saves it in backend/src/utils/bills.js (readPayment, saveBill).
 //
+// Order and collect (the public menu page) makes its own link and QR on the server: backend/src/controllers/collectController.js.
+//
 // If something is wrong:
 // - No "Pay with UPI" button: the UPI ID is empty in "My restaurant".
 // - Money goes to the wrong person: the UPI ID in "My restaurant" is wrong.

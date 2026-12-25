@@ -3,6 +3,7 @@ import { ServerNote } from '../../components/chef/ServerNote';
 import { useAction } from '../../hooks/useAction';
 import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
+import { CollectOrders } from '../../components/chef/CollectOrders';
 import { StatusColumn } from '../../components/chef/StatusColumn';
 import { playNewOrderChime } from '../../utils/playNotificationSound';
 import { printKot, stationsOf } from '../../utils/printKot';
@@ -226,6 +227,7 @@ export function KitchenDashboard() {
         </div>
         )}
 
+        <CollectOrders kitchen ticket={autoKot ? { name: user?.restaurant?.name || '', station: station || undefined } : undefined} />
         {loading ? (
           <div style={{ color: k.dim, fontSize: 14 }}>Loading orders…</div>
         ) : (

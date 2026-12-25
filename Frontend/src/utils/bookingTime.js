@@ -15,4 +15,12 @@ export const isOpen = ({ openAt, closeAt }, hour) => {
   return from < to ? hour >= from && hour < to : hour >= from || hour < to;
 };
 const said = (t) => clock(`2026-01-01T${t}:00+05:30`);
+
+// Every quarter of an hour from 30 minutes to 12 hours from now, while the restaurant is open. The server checks the same.
+const QUARTER = 15 * 60 * 1000;
+const hourAt = (t) => ((t / 3600000 + 5.5) % 24); // India time
+export const collectTimes = (info) => {
+  const first = Math.ceil((Date.now() + 2 * QUARTER) / QUARTER) * QUARTER;
+  return Array.from({ length: 46 }, (_, i) => first + i * QUARTER).filter((t) => isOpen(info, hourAt(t)));
+};
 export const hoursText = ({ openAt, closeAt }) => (!openAt || !closeAt ? '' : openAt === closeAt ? 'open every day, day and night' : `open every day, ${said(openAt)} to ${said(closeAt)}`);

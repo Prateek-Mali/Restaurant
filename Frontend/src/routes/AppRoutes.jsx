@@ -14,6 +14,8 @@ import { Printer } from '../pages/chef/Printer';
 import { Bookings } from '../pages/chef/Bookings';
 import { TokenScreen } from '../pages/chef/TokenScreen';
 import { BookTable } from '../pages/customer/BookTable';
+import { Collect } from '../pages/customer/Collect';
+import { CollectPage } from '../pages/chef/CollectPage';
 import { Booking } from '../pages/customer/Booking';
 import { Home as SiteHome } from '../pages/site/Home';
 import { FullMenu } from '../pages/site/FullMenu';
@@ -106,6 +108,7 @@ export function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        <Route path="collect" element={<CollectPage />} />
         <Route
           path="bookings"
           element={
@@ -161,6 +164,7 @@ export function AppRoutes() {
         <Route path="staff" element={<ManageStaff />} />
         <Route path="bills" element={<Bills />} />
         <Route path="close-day" element={<CloseDay />} />
+        <Route path="collect" element={<CollectPage />} />
         <Route path="customers" element={<Customers />} />
         <Route path="printer" element={<Printer />} />
         <Route path="expenses" element={<Expenses />} />
@@ -193,6 +197,7 @@ export function AppRoutes() {
       <Route path="/r/:restaurantId" element={<SiteHome />} />
       <Route path="/r/:restaurantId/menu" element={<FullMenu />} />
       <Route path="/booking/:code" element={<Booking />} />
+      <Route path="/collect/:code" element={<Collect />} />
       <Route path="/menu/:tableId/cart" element={<StaffToPad><Cart /></StaffToPad>} />
       <Route path="/menu/:tableId/status" element={<OrderStatus />} />
       <Route path="/menu/:tableId/bill" element={<Bill />} />

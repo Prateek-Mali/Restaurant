@@ -9,6 +9,7 @@ const ActivityLog = require('../models/ActivityLog');
 const { logAction } = require('../utils/activity');
 const { startOfIndianDay } = require('../utils/dailySummary');
 const { fail } = require('../utils/fail');
+const { takesCollect } = require('../models/CollectOrder');
 const { openRestaurant } = require('../utils/tenant');
 const { oneByOne } = require('../utils/oneByOne');
 const { visitorIp } = require('../utils/visitorIp');
@@ -85,7 +86,7 @@ async function publicInfo(req, res) {
   const r = await openRestaurant(req.params.restaurantId);
   if (!r) return fail(res, 404, 'Restaurant not found');
   const dishes = await MenuItem.find({ restaurant: r._id, isAvailable: true }).select('name price');
-  res.json({ success: true, name: r.name, address: r.address || '', phone: r.phone || '', openAt: r.openAt || '', closeAt: r.closeAt || '', gst: Boolean(r.gstin), qr: r.qrOrdering !== false, on: r.onlineBooking === true, prices: Object.fromEntries(dishes.map((d) => [d.name, d.price])) });
+  res.json({ success: true, name: r.name, address: r.address || '', phone: r.phone || '', openAt: r.openAt || '', closeAt: r.closeAt || '', gst: Boolean(r.gstin), qr: r.qrOrdering !== false, on: r.onlineBooking === true, collect: takesCollect(r), prices: Object.fromEntries(dishes.map((d) => [d.name, d.price])) });
 }
 
 // Is the restaurant open at this moment? No hours saved = always.
@@ -230,4 +231,4 @@ async function updateReservation(req, res) {
   res.json({ success: true, reservation: r });
 }
 
-module.exports = { getReservations, createReservation, updateReservation, getOnline, setOnline, publicInfo, publicTables, publicRequest, publicCancel, publicBooking, publicBookingCancel, publicMessage };
+module.exports = { getReservations, createReservation, updateReservation, getOnline, setOnline, publicInfo, publicTables, publicRequest, publicCancel, publicBooking, publicBookingCancel, publicMessage, inHours, time12 };

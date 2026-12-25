@@ -12,6 +12,7 @@ const TABS = [
   { to: '/chef/payments', label: 'Payments', short: 'Payments', icon: 'payments', end: false, roles: ['admin', 'chef', 'cashier', 'waiter'] },
   { to: '/chef/quick-bill', label: 'Quick bill', short: 'Quick bill', icon: 'quick-bill', end: false, roles: ['admin', 'chef', 'cashier'] },
   { to: '/chef/tables', label: 'Take order', short: 'Tables', icon: 'take-order', end: false, roles: ['admin', 'waiter', 'cashier'] },
+  { to: '/chef/collect', label: 'Collect', short: 'Collect', icon: 'cart', end: false, roles: ['admin', 'chef', 'waiter', 'cashier'] },
   { to: '/chef/bookings', label: 'Bookings', short: 'Bookings', icon: 'booking', end: false, roles: ['admin', 'waiter', 'cashier'] },
   { to: '/tokens', label: 'Token screen', short: 'Tokens', icon: 'token-screen', end: false, roles: ['admin', 'chef', 'cashier'] },
 ];
@@ -62,7 +63,7 @@ export function ChefLayout() {
           </button>
         </div>
         <WaiterCalls />
-      <CounterPrinter />
+        <CounterPrinter />
         <OfflineOrders style={narrow ? { margin: '14px 14px 0' } : undefined} />
         <Outlet />
         {narrow && (

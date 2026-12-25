@@ -29,8 +29,11 @@ export function WaiterCalls() {
     const onOrder = (o) => !o.acceptedAt && onCall({ id: o._id, at: new Date(), icon: 'take-order', title: `Table ${o.table?.tableNumber ?? ''}: new QR order`, reason: 'Check the table, then confirm it in Kitchen' }, window.location.pathname === '/chef');
     const onChanged = (o) => setCalls((list) => list.filter((c) => c.id !== o._id));
     const onBooking = (b) => onCall({ id: b.id, at: new Date(), title: 'New booking request', reason: `${b.name} · ${b.people} people · ${new Date(b.at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` });
+    // The customer says it is paid: someone checks the money and calls. Confirmed or cancelled anywhere, the alert goes.
+    const onCollect = (o) => (o.status === 'sent' ? onCall({ id: o._id, at: new Date(), icon: 'cart', title: 'New order to collect', reason: `${o.name}, ₹${o.totalAmount}. Check the payment, call, then confirm it in Collect` }) : onChanged(o));
     join();
     socket.on('connect', join);
+    socket.on('collect_order', onCollect);
     socket.on('waiter_call', onCall);
     socket.on('booking_request', onBooking);
     if (waiter) socket.on('new_order', onOrder);
@@ -41,6 +44,7 @@ export function WaiterCalls() {
     }, 30000);
     return () => {
       socket.off('connect', join);
+      socket.off('collect_order', onCollect);
       socket.off('waiter_call', onCall);
       socket.off('booking_request', onBooking);
       socket.off('new_order', onOrder);

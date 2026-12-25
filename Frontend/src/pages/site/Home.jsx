@@ -27,14 +27,14 @@ export function Home() {
         <div className="wrap">
           <h1>{tandoor ? 'Hot tandoor.' : 'Good food.'}<br />Full table.</h1>
           <p>{tandoor ? `Tandoor, biryani and curries at ${info.name}.` : `Eat with us at ${info.name}.`}</p>
-          <div className="acts"><Link className="btn" to={`/book/${id}`}>Book a table</Link><Link className="btn pale" to={`/r/${id}/menu`}>See the menu</Link></div>
+          <div className="acts">{info.collect && <Link className="btn" to={`/r/${id}/menu`}>Order and collect</Link>}<Link className={info.collect ? 'btn pale' : 'btn'} to={`/book/${id}`}>Book a table</Link>{!info.collect && <Link className="btn pale" to={`/r/${id}/menu`}>See the menu</Link>}</div>
         </div>
       </section>
 
       {dishes.length > 0 && (
         <section className="band">
           <div className="wrap">
-            <div className="head"><h2>Start with these</h2><Link className="btn line" to={`/r/${id}/menu`}>See the full menu</Link></div>
+            <div className="head"><h2>Start with these</h2><Link className="btn line" to={`/r/${id}/menu`}>{info.collect ? 'Full menu, order here' : 'See the full menu'}</Link></div>
             <ul className="cards row" tabIndex={0} aria-label="Dishes, scroll sideways">{firstFive(dishes).map((d) => <DishCard key={d._id} d={d} />)}</ul>
           </div>
         </section>

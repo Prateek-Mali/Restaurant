@@ -130,6 +130,31 @@
   .sheet input:focus, .sheet label select:focus, .sheet label textarea:focus { border-color: var(--wine) !important; }
   .sheet label textarea { min-height: 130px; resize: vertical; }
 
+  /* order and collect */
+  .collect { margin: 0 0 32px; }
+  .pill.add { margin-top: 12px; min-width: 96px; }
+  .steps { display: inline-flex; align-items: center; margin-top: 12px; border: 2px solid var(--wine); border-radius: 99px; color: var(--wine); font-weight: 700; background: #fff; }
+  .steps button { width: 46px; height: 44px; padding: 0; border: 0; background: none; font-size: 24px; line-height: 1; }
+  .steps span { min-width: 22px; text-align: center; }
+  .cartbar { position: sticky; bottom: 0; z-index: 9; display: flex; align-items: center; justify-content: center; gap: 12px 28px; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); background: #fff; color: var(--wine); font-size: 20px; box-shadow: 0 -3px 0 rgba(91, 14, 30, .22); }
+  .booking.order { grid-template-rows: none; align-items: start; }
+  .order a:not(.btn) { color: inherit; font-weight: 700; }
+  .order h2 { font-size: clamp(32px, 4vw, 44px); }
+  .order .btn { justify-self: start; text-align: center; }
+  .lines { list-style: none; margin: 0; padding: 0; display: grid; }
+  .lines li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid #EAD9C8; }
+  .lines li > span:first-child { flex: 1; overflow-wrap: anywhere; }
+  .lines .steps { margin: 0; flex: none; }
+  .lines b { white-space: nowrap; }
+  .lines .sum { border: 0; font-size: 22px; font-weight: 700; color: var(--wine); }
+  .terms { margin: 10px 0 0; padding-left: 22px; display: grid; gap: 6px; }
+  .sheet label.tick { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+  .sheet label.tick input { width: 24px; min-height: 24px; height: 24px; padding: 0; flex: none; accent-color: var(--wine); }
+  .amount { font: 400 52px/1 'Rozha One', Georgia, serif; color: var(--wine); }
+  .upi { border: 2px solid #D9BFA8; border-radius: 12px; }
+  .order .acts { align-items: center; }
+  .after { display: grid; gap: 14px; border-top: 1px solid #EAD9C8; padding-top: 22px; }
+
   .petals { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 20; }
   .petals i { position: absolute; top: -24px; border-radius: 80% 10% 80% 10%; opacity: 0; animation: petal-fall 3s ease-in; }
   .planner { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 44px; align-items: start; }
