@@ -43,3 +43,12 @@ input {
     opacity: 0.35;
   }
 }
+
+/* Paying for a pickup order (pages/customer/Collect.jsx). A laptop has no UPI app: its button would do nothing, so the QR code comes first and bigger. */
+.upi { border: 2px solid var(--border-strong, #D6CCBF); border-radius: 12px; }
+.on-laptop { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .on-phone { display: none !important; }
+  .on-laptop { display: block; }
+  .upi { width: 260px; height: 260px; }
+}

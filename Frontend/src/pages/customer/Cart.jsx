@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import orderService from '../../services/orderService';
 import menuService from '../../services/menuService';
 import { withHappy } from '../../utils/happyHour';
@@ -18,9 +18,10 @@ import { useIsNew } from '../../hooks/useLook';
 import { MainButton, SecondButton } from '../../components/tmc/Customer';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { apiMessage } from '../../utils/apiMessage';
+import { usePlace } from '../../utils/outside';
 
 export function Cart() {
-  const { tableId } = useParams();
+  const { id: tableId, outside, menu, pickup } = usePlace();
   const navigate = useNavigate();
   const { lineList, subtotal, addItem, reprice, incItem, decItem, setNote, removeItem, clearCart } = useCart();
   const [editing, setEditing] = useState(null); // cart line whose size/add-ons are being changed
@@ -28,12 +29,13 @@ export function Cart() {
   const [error, setError] = useState('');
   const [askPhone, setAskPhone] = useState(false); // this restaurant checks mobile numbers first
   const { user } = useAuth();
-  const staff = Boolean(user?.restaurant); // a waiter ordering for a table
+  const staff = !outside && Boolean(user?.restaurant); // a waiter ordering for a table
   const isNew = useIsNew();
-  const { me, reload } = useActiveOrder(tableId);
+  const { me, reload } = useActiveOrder(outside ? undefined : tableId);
   const [code, setCode] = useState('');
 
   async function handlePlaceOrder() {
+    if (outside) return navigate(pickup); // name, pickup time, then UPI
     setPlacing(true);
     setError('');
     let noLocation;
@@ -66,17 +68,20 @@ export function Cart() {
     }
   }
 
+  const under = outside ? 'This is the full amount to pay' : 'GST is added on the final bill';
+  const next = outside ? 'Choose pickup time' : 'Place order';
+
   return (
     <div style={{ [isNew ? 'height' : 'minHeight']: isNew ? '100dvh' : '100vh', display: 'flex', flexDirection: 'column', background: isNew ? '#FFFFFF' : 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
-      <CustomerHeader title="Your cart" onBack={() => navigate(`/menu/${tableId}`)} />
+      <CustomerHeader title="Your cart" onBack={() => navigate(menu)} />
 
       {lineList.length === 0 ? (
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '0 40px', textAlign: 'center' }}>
           <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--faint, #A8A29E)" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 7h14l-1 13H6L5 7zM9 7V6a3 3 0 0 1 6 0v1M9 11a3 3 0 0 0 6 0" /></svg>
           <div style={{ fontWeight: 600, fontSize: 18, color: 'var(--text, #1F1A17)' }}>Your cart is empty</div>
           <div style={{ fontSize: 14, color: 'var(--muted, #6B6259)' }}>Add a few dishes from the menu to get started.</div>
-          {isNew ? <SecondButton onClick={() => navigate(`/menu/${tableId}`)} style={{ marginTop: 6, maxWidth: 260 }}>Back to menu</SecondButton> : <button
-            onClick={() => navigate(`/menu/${tableId}`)}
+          {isNew ? <SecondButton onClick={() => navigate(menu)} style={{ marginTop: 6, maxWidth: 260 }}>Back to menu</SecondButton> : <button
+            onClick={() => navigate(menu)}
             style={{ marginTop: 6, height: 48, padding: '0 22px', background: '#FFFFFF', color: 'var(--text, #1F1A17)', border: '1px solid var(--border-strong, #D6CCBF)', borderRadius: 12, fontWeight: 500, fontSize: 15.5, cursor: 'pointer', fontFamily: 'inherit' }}
           >
             Browse menu
@@ -90,7 +95,7 @@ export function Cart() {
             ))}
 
             {isNew ? (
-              <button type="button" onClick={() => navigate(`/menu/${tableId}`)} style={{ font: 'inherit', fontWeight: 600, border: 0, background: 'transparent', color: 'var(--text, #1B1A17)', minHeight: 52, padding: 0, display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer' }}>
+              <button type="button" onClick={() => navigate(menu)} style={{ font: 'inherit', fontWeight: 600, border: 0, background: 'transparent', color: 'var(--text, #1B1A17)', minHeight: 52, padding: 0, display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer' }}>
                 <TmcIcon name="add" size={19} stroke={2} />
                 Add more dishes
               </button>
@@ -103,7 +108,7 @@ export function Cart() {
                 <span>Item total</span>
                 <span>{formatCurrency(subtotal)}</span>
               </div>
-              <div style={{ fontSize: 12.5, color: 'var(--muted, #6B6259)' }}>GST is added on the final bill.</div>
+              <div style={{ fontSize: 12.5, color: 'var(--muted, #6B6259)' }}>{under}.</div>
             </div>}
 
             {me.needCode && !staff && <AskCode value={code} onChange={setCode} />}
@@ -116,12 +121,12 @@ export function Cart() {
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12, color: 'var(--text, #1B1A17)' }}>
                 <div>
                   <div style={{ fontWeight: 600, fontSize: 18 }}>Item total</div>
-                  <div style={{ color: 'var(--muted, #57534B)', fontSize: 16 }}>GST is added on the final bill</div>
+                  <div style={{ color: 'var(--muted, #57534B)', fontSize: 16 }}>{under}</div>
                 </div>
                 <strong style={{ fontSize: 22 }}>{formatCurrency(subtotal)}</strong>
               </div>
               <MainButton disabled={placing} onClick={handlePlaceOrder}>
-                {placing ? (staff ? 'Sending…' : 'Checking location & placing order…') : staff ? 'Send to kitchen' : 'Place order'}
+                {placing ? (staff ? 'Sending…' : 'Checking location & placing order…') : staff ? 'Send to kitchen' : next}
               </MainButton>
               </>
             ) : <div
@@ -137,7 +142,7 @@ export function Cart() {
                 cursor: placing ? 'default' : 'pointer',
               }}
             >
-              {placing ? (staff ? 'Sending…' : 'Checking location & placing order…') : `${staff ? 'Send to kitchen' : 'Place order'} · ${formatCurrency(subtotal)}`}
+              {placing ? (staff ? 'Sending…' : 'Checking location & placing order…') : `${staff ? 'Send to kitchen' : next} · ${formatCurrency(subtotal)}`}
             </div>}
           </div>
         </>

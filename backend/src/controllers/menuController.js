@@ -195,8 +195,16 @@ async function getPublicMenu(req, res) {
     imageUrl: i.imageUrl || '',
     section: i.section,
     popular: popular.get(String(i._id)) || null,
+    // For the same menu screen as at the tables (Frontend/src/utils/outside.js).
+    group: i.group,
+    subgroup: i.subgroup,
+    nameHi: i.nameHi,
+    descriptionHi: i.descriptionHi,
+    comboText: combos.has(i) ? comboText(combos.get(i).parts) : undefined,
+    oldPrice: combos.get(i)?.separately > i.price ? combos.get(i).separately : undefined,
+    isAvailable: true,
   }));
-  res.json({ success: true, sections, dishes });
+  res.json({ success: true, sections, dishes, taxonomy: taxonomyFor(restaurant) });
 }
 
 // GET /api/menu/all — admin-only. Includes unavailable items for menu management.

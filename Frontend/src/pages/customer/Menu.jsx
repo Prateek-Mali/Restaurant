@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import menuService from '../../services/menuService';
 import tableService from '../../services/tableService';
 import { useCart } from '../../hooks/useCart';
@@ -11,6 +11,8 @@ import { CategoryTabs } from '../../components/customer/CategoryTabs';
 import { MenuItemCard, VegMark } from '../../components/customer/MenuItemCard';
 import { CartSummaryBar } from '../../components/customer/CartSummaryBar';
 import { ActiveOrderBanner } from '../../components/customer/ActiveOrderBanner';
+import { OutsideBar } from '../../components/customer/OutsideBar';
+import { usePlace } from '../../utils/outside';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 import { lineKey } from '../../context/CartContext';
 import { applyTheme } from '../../utils/theme';
@@ -23,13 +25,15 @@ import { HappyBanner } from '../../components/customer/HappyBanner';
 import { Problem } from '../../components/Problem';
 import { apiMessage, wrongLink } from '../../utils/apiMessage';
 
+// The customer's menu: at a table, or from outside to pick the food up (usePlace).
 export function Menu() {
-  const { tableId } = useParams();
+  const { id: tableId, outside, cart } = usePlace();
   const navigate = useNavigate();
   const { lineList, totalQuantity, subtotal, addItem, reprice, incItem, decItem, clearCart } = useCart();
-  const { hasActiveOrder, latestStatus, total, me } = useActiveOrder(tableId);
+  const { hasActiveOrder, latestStatus, total, me } = useActiveOrder(outside ? undefined : tableId);
   const { taxonomy, loading: taxonomyLoading, failed: taxonomyFailed, reload: reloadTaxonomy } = useMenuTaxonomy(tableId);
-  const { user } = useAuth();
+  const { user: signedIn } = useAuth();
+  const user = outside ? null : signedIn; // staff looking at their own website are visitors there
   const isNew = useIsNew();
   const [browsing, setBrowsing] = useState(false); // New look: Browse sheet open
   const [badPhotos, setBadPhotos] = useState(() => new Set()); // dishes whose photo link is dead
@@ -78,7 +82,7 @@ export function Menu() {
       .catch((err) => {
         if (!wrongLink(err)) return setFailed(true);
         setError(
-          err.response?.data?.code === 'RESTAURANT_UNAVAILABLE'
+          outside ? 'This restaurant page is not available.' : err.response?.data?.code === 'RESTAURANT_UNAVAILABLE'
             ? 'Online ordering is not available at this restaurant right now. Please ask staff to take your order.'
             : 'This table QR code is not valid. Please ask staff for help.'
         );
@@ -132,7 +136,7 @@ export function Menu() {
     };
     return (
       <div style={{ minHeight: '100vh', background: 'var(--bg, #FFFBF5)', padding: 24, boxSizing: 'border-box' }}>
-        <Problem onRetry={retry}>Could not load the menu. Check the internet and try again, or ask a waiter.</Problem>
+        <Problem onRetry={retry}>Could not load the menu. Check the internet and try again{outside ? '' : ', or ask a waiter'}.</Problem>
       </div>
     );
   }
@@ -183,7 +187,8 @@ export function Menu() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: isNew ? '#FFFFFF' : 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
-      <CustomerHeader tableNumber={table.tableNumber} restaurantName={table.restaurantName} right={isNew && !user?.restaurant ? <CallWaiterButton onClick={() => setCalling(true)} /> : null} />
+      <CustomerHeader tableNumber={table.tableNumber} restaurantName={table.restaurantName} right={isNew && !user?.restaurant && !outside ? <CallWaiterButton onClick={() => setCalling(true)} /> : null} />
+      {outside && <OutsideBar phone={table.phone} />}
       {hasActiveOrder && !user?.restaurant && <ActiveOrderBanner tableId={tableId} status={latestStatus} total={total} />}
 
       {where && (
@@ -214,7 +219,7 @@ export function Menu() {
 
       {paused && !user?.restaurant && (
         <div style={{ margin: '8px 20px 0', padding: '12px 14px', borderRadius: 12, background: 'var(--accent-light, #FEF2F2)', color: 'var(--accent-dark, #B91C1C)', fontSize: 13, fontWeight: 600 }}>
-          {off
+          {off && outside ? 'Online orders are off right now. You can still see the menu. To order, please visit or call the restaurant.' : off
             ? "Ordering from the phone is turned off right now. You can still see the menu, but you can't order. Please ask a waiter to take your order."
             : `Your bill is paid, thank you! This phone can order again after ${new Date(justPaid).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Want something now? Please ask a waiter.`}
         </div>
@@ -306,7 +311,7 @@ export function Menu() {
       )}
 
       {totalQuantity > 0 && (
-        <CartSummaryBar totalQuantity={totalQuantity} subtotal={subtotal} onClick={() => navigate(`/menu/${tableId}/cart`)} onBrowse={isNew && !q ? () => setBrowsing(true) : undefined} />
+        <CartSummaryBar totalQuantity={totalQuantity} subtotal={subtotal} onClick={() => navigate(cart)} onBrowse={isNew && !q ? () => setBrowsing(true) : undefined} />
       )}
 
       {isNew && !q && totalQuantity === 0 && (
@@ -337,7 +342,7 @@ export function Menu() {
       )}
 
       {/* Call waiter: rings on the staff screens. */}
-      {!user?.restaurant && !isNew && <button
+      {!user?.restaurant && !isNew && !outside && <button
         onClick={() => setCalling(true)}
         aria-label="Call waiter"
         style={{ position: 'fixed', right: 16, bottom: totalQuantity > 0 ? 92 : 20, zIndex: 40, border: 0, borderRadius: 999, height: 48, display: 'flex', alignItems: 'center', gap: 8, padding: '0 18px', background: 'var(--text, #1F1A17)', color: '#fff', fontWeight: 500, fontSize: 15, boxShadow: '0 6px 18px rgba(0,0,0,0.2)', cursor: 'pointer', fontFamily: 'inherit' }}
