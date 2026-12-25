@@ -121,6 +121,7 @@ export function LocationSetting({ children }) {
           <input aria-label="Distance allowed in metres" type="range" min={30} max={1000} step={10} value={r} onChange={(e) => setRadius(e.target.value)} style={{ flex: 1, accentColor: 'var(--accent, #DC2626)' }} />
           <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 'var(--fs-15, 15px)', color: 'var(--text, #1F2937)', minWidth: 64, textAlign: 'right' }}>{r} m</div>
         </div>
+        {r > 300 && <span role="note" style={{ color: 'var(--accent-dark, #B91C1C)', fontWeight: 600, display: 'block', marginBottom: 14, fontSize: 'var(--fs-14, 14px)' }}>Too far for a real check: people outside can order too. 100 to 200 m suits most restaurants.</span>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button disabled={busy} onClick={useHere} style={{ ...btn, background: 'var(--text, #1F2937)', color: '#fff', border: 0 }}>
             {busy ? 'Getting location…' : hasSpot ? 'Update to my current spot' : 'Use my current spot'}

@@ -26,7 +26,7 @@ export function WaiterCalls() {
       if (quiet !== true) playNewOrderChime();
     };
     // A QR order nobody confirmed yet: the waiter looks at the table first. The kitchen screen rings by itself.
-    const onOrder = (o) => !o.acceptedAt && onCall({ id: o._id, at: new Date(), icon: 'take-order', title: `Table ${o.table?.tableNumber ?? ''}: new QR order`, reason: 'Check the table, then confirm it in Kitchen' }, window.location.pathname === '/haiku');
+    const onOrder = (o) => !o.acceptedAt && onCall({ id: o._id, at: new Date(), icon: 'take-order', title: `Table ${o.table?.tableNumber ?? ''}: new QR order${o.orderNo ? ` ${o.orderNo}` : ''}`, reason: 'Check the table, then confirm it in Kitchen' }, window.location.pathname === '/haiku');
     const onChanged = (o) => setCalls((list) => list.filter((c) => c.id !== o._id));
     const onBooking = (b) => onCall({ id: b.id, at: new Date(), title: 'New booking request', reason: `${b.name} · ${b.people} people · ${new Date(b.at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` });
     // The customer says it is paid: someone checks the money and calls. Confirmed or cancelled anywhere, the alert goes.

@@ -65,6 +65,9 @@ const restaurantSchema = new mongoose.Schema(
     // Pickup tokens: 1, 2, 3… starting again each day (India date).
     tokenDay: { type: String, default: '' },
     tokenSeq: { type: Number, default: 0 },
+    // Order numbers for the kitchen, the same way.
+    orderNoDay: { type: String, default: undefined },
+    orderNoSeq: { type: Number, default: undefined },
   },
   { timestamps: true }
 );

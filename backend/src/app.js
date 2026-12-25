@@ -57,6 +57,8 @@ app.use('/api/super', superRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/reservations', reservationRoutes);
 app.use('/api/collect', require('./routes/collectRoutes'));
+app.use('/api/shifts', require('./routes/shiftRoutes'));
+app.use('/api/waiting', require('./routes/waitingRoutes'));
 app.use('/api/photos', photoRoutes);
 app.use('/api/restaurant', restaurantRoutes);
 

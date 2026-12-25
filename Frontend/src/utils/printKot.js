@@ -24,7 +24,7 @@ export function printKot(order, restaurantName = '', station) {
   </style></head><body>
     <h1>KOT${station ? ` · ${esc(station)}` : ''}${restaurantName ? ` · ${esc(restaurantName)}` : ''}</h1>
     <div class="row"><span>${order.collectAt ? `COLLECT ${new Date(order.collectAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${esc(order.name)}` : `Table ${esc(order.table?.tableNumber ?? '-')}${order.table?.area ? ` · ${esc(order.table.area)}` : ''}`}</span><span>${time}</span></div>
-    ${order.token ? `<div style="font-size:22px;font-weight:bold;text-align:center">TOKEN ${esc(order.token)}</div>` : ''}
+    ${order.token ? `<div style="font-size:22px;font-weight:bold;text-align:center">TOKEN ${esc(order.token)}</div>` : order.orderNo ? `<div style="font-size:22px;font-weight:bold;text-align:center">ORDER ${esc(order.orderNo)}</div>` : ''}
     <div>#${esc(order._id.slice(-6).toUpperCase())}</div>
     ${order.offlineAt ? `<div style="font-weight:bold">Taken ${new Date(order.offlineAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, no internet${order.kitchenTold ? '. ALREADY GIVEN BY HAND' : ''}</div>` : ''}
     <hr /><table>${items}</table><hr />${order.collectAt && order.note ? `<b>** ${esc(order.note)} **</b>` : ''}

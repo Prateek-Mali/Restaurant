@@ -33,6 +33,8 @@ import { Expenses } from '../pages/admin/Expenses';
 import { FloorPlan } from '../pages/admin/FloorPlan';
 import { ManageStaff } from '../pages/admin/ManageStaff';
 import { Reports } from '../pages/admin/Reports';
+import { Attendance } from '../pages/admin/Attendance';
+import { WaitingList } from '../components/chef/WaitingList';
 import { Activity } from '../pages/admin/Activity';
 import { Outlets } from '../pages/admin/Outlets';
 import { Details } from '../pages/admin/Details';
@@ -133,6 +135,7 @@ export function AppRoutes() {
           path="bookings"
           element={
             <ProtectedRoute roles={['admin', 'waiter', 'cashier']} redirectTo="/haiku">
+              <WaitingList />
               <Bookings />
             </ProtectedRoute>
           }
@@ -177,11 +180,12 @@ export function AppRoutes() {
         <Route path="menu" element={<ManageMenu />} />
         <Route path="tables" element={<ManageTables />} />
         <Route path="floor-plan" element={<FloorPlan />} />
-        <Route path="bookings" element={<Bookings />} />
+        <Route path="bookings" element={<><WaitingList /><Bookings /></>} />
         <Route path="floor" element={<TakeOrder />} />
         <Route path="floor/:tableId" element={<OrderPad />} />
         <Route path="quick-bill" element={<QuickBill />} />
         <Route path="staff" element={<ManageStaff />} />
+        <Route path="attendance" element={<Attendance />} />
         <Route path="bills" element={<Bills />} />
         <Route path="close-day" element={<CloseDay />} />
         <Route path="collect" element={<CollectPage />} />
