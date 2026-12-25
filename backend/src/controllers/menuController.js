@@ -10,7 +10,7 @@ const { TIME, ruleFor } = require('../utils/happyHour');
 const { withInside, openCombo, comboText, setCombo } = require('../utils/combo');
 
 // Sorting by the category path keeps a section's items together in a sensible order.
-const SORT = { section: 1, group: 1, subgroup: 1, name: 1 };
+const SORT = { top: -1, section: 1, group: 1, subgroup: 1, name: 1 };
 
 // Adds the human-readable trail ("Main Menu · Veg · Rajasthani") so clients don't
 // each have to re-derive it from the taxonomy.
@@ -195,6 +195,7 @@ async function getPublicMenu(req, res) {
     imageUrl: i.imageUrl || '',
     section: i.section,
     popular: popular.get(String(i._id)) || null,
+    top: i.top,
     // For the same menu screen as at the tables (Frontend/src/utils/outside.js).
     group: i.group,
     subgroup: i.subgroup,
@@ -220,7 +221,7 @@ function cleanRecipe(recipe) {
 }
 
 // What the admin form may set (the recipe is cleaned separately).
-const FIELDS = ['name', 'description', 'price', 'section', 'group', 'subgroup', 'imageUrl', 'isAvailable', 'isVeg', 'nameHi', 'descriptionHi', 'stock', 'variants', 'addons', 'areaPrices', 'station'];
+const FIELDS = ['name', 'description', 'price', 'section', 'group', 'subgroup', 'imageUrl', 'isAvailable', 'top', 'isVeg', 'nameHi', 'descriptionHi', 'stock', 'variants', 'addons', 'areaPrices', 'station'];
 
 // POST /api/menu — admin-only
 async function createMenuItem(req, res) {

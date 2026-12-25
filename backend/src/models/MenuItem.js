@@ -20,6 +20,8 @@ const menuItemSchema = new mongoose.Schema({
   // true = veg, false = non-veg, unset = not marked yet.
   isVeg: { type: Boolean },
   isAvailable: { type: Boolean, default: true },
+  // The admin wants it first on the menu. true or not there at all: a saved false would sort before the dishes without it.
+  top: { type: Boolean, set: (v) => (v === true ? true : undefined) },
   // Portions left. null = not tracked (no limit). Orders lower it; at 0 the dish goes sold out.
   stock: { type: Number, min: 0, default: null },
   // Raw material for ONE plate, e.g. [{ ingredient: paneer, qty: 100 }] in the ingredient's unit.
