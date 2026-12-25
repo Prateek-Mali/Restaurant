@@ -17,6 +17,7 @@ function initSocket(server) {
   const { userFromToken, accessBlock } = require('../middleware/authMiddleware');
 
   io = new Server(server, {
+    maxHttpBufferSize: 1e4, // the screens only send a table id or a login
     cors: {
       // Reflects whatever origin connects, same policy as the REST API in app.js —
       // a mismatched hardcoded origin here would silently block the handshake
@@ -26,7 +27,10 @@ function initSocket(server) {
   });
 
   io.on('connection', (socket) => {
+    // One table at a time, or one visitor could fill the memory with thousands of rooms.
     socket.on('join_table', (tableId) => {
+      if (typeof tableId !== 'string' || tableId.length > 64) return;
+      for (const room of socket.rooms) if (room.startsWith('table:')) socket.leave(room);
       socket.join(`table:${tableId}`);
     });
 

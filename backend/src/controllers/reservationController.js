@@ -203,6 +203,7 @@ async function publicMessage(req, res) {
   if (text.length > 1000) return fail(res, 400, 'Message is too long (1000 letters max)');
   const mine = lastHour(wrote, visitorIp(req));
   if (mine.length >= 3) return fail(res, 429, 'Too many messages. Please call the restaurant.');
+  if ((await ActivityLog.countDocuments({ restaurant: r._id, action: 'message.new', createdAt: { $gte: new Date(Date.now() - DAY) } })) >= 100) return fail(res, 429, 'Too many messages today. Please call the restaurant.');
   await ActivityLog.create({ restaurant: r._id, name: name.trim(), action: 'message.new', details: `${reach.trim()}: ${text.trim()}` });
   wrote.set(visitorIp(req), [...mine, Date.now()]);
   res.status(201).json({ success: true });

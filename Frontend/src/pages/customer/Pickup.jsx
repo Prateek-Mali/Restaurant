@@ -92,6 +92,7 @@ export function Pickup() {
           )}
           <label style={label}>Your name<input className="tmc-own" autoComplete="name" maxLength={60} value={f.name} onChange={set('name')} style={field} /></label>
           <label style={label}>Mobile number<input className="tmc-own" type="tel" autoComplete="tel" maxLength={16} value={f.phone} onChange={set('phone')} style={field} /></label>
+          <div style={{ color: 'var(--muted, #57534B)', fontSize: 14 }}>Your name and number are used only for this order, your bill and visit rewards at this restaurant. To see or remove them, ask the restaurant.</div>
           <label style={label}>Note (optional)<input className="tmc-own" maxLength={200} placeholder="I may be 10 minutes late" value={f.note} onChange={set('note')} style={field} /></label>
         </div>
         <div style={card}>

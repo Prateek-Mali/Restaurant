@@ -2,7 +2,7 @@
   "buildCommand": "cd Frontend && npm install && npm run build",
   "outputDirectory": "Frontend/dist",
   "headers": [
-    { "source": "/(.*)", "headers": [{ "key": "X-Frame-Options", "value": "SAMEORIGIN" }, { "key": "X-Content-Type-Options", "value": "nosniff" }] }
+    { "source": "/(.*)", "headers": [{ "key": "X-Frame-Options", "value": "SAMEORIGIN" }, { "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }, { "key": "Permissions-Policy", "value": "geolocation=(self), camera=(), microphone=(), payment=()" }, { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https://restaurant-t2vj.onrender.com wss://restaurant-t2vj.onrender.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" }] }
   ],
   "redirects": [{ "source": "/", "destination": "/r/6b28cbad8bca37e7a3de5642", "permanent": false }],
   "rewrites": [

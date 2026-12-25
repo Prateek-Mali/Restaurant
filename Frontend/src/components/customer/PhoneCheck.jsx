@@ -57,6 +57,7 @@ export function PhoneCheck({ tableId, onDone, onClose }) {
         ) : (
           <input key="phone" id="otp-phone" autoFocus type="tel" inputMode="tel" autoComplete="tel-national" placeholder="10 digits" value={phone} onChange={(e) => setPhone(e.target.value.slice(0, 16))} style={box} />
         )}
+        {!sent && <div style={{ color: 'var(--muted, #57534B)', fontSize: 14 }}>Used only for this order, your bill and visit rewards at this restaurant. To see or remove it, ask the restaurant.</div>}
         {error && <div role="alert" style={{ color: 'var(--accent-dark, #B91C1C)', fontWeight: 500 }}>{error}</div>}
         <MainButton type="submit" disabled={busy || !ready}>{busy ? 'Please wait…' : sent ? 'Check and place order' : 'Send code'}</MainButton>
         {sent && (

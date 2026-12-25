@@ -20,6 +20,17 @@ import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { apiMessage } from '../../utils/apiMessage';
 import { usePlace } from '../../utils/outside';
 
+// This cart's own id, kept until the order is in. If the reply is lost on bad internet, the next tap sends
+// the same id and the server does not make a second order. After 5 minutes it is taken as a new round.
+function sendId(tableId) {
+  const key = `sendId:${tableId}`;
+  const [id, at] = (sessionStorage.getItem(key) || '').split('|');
+  if (id && Date.now() - at < 5 * 60000) return id;
+  const fresh = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  sessionStorage.setItem(key, `${fresh}|${Date.now()}`);
+  return fresh;
+}
+
 export function Cart() {
   const { id: tableId, outside, menu, pickup } = usePlace();
   const navigate = useNavigate();
@@ -48,12 +59,14 @@ export function Cart() {
       }
       const order = await orderService.placeOrder({
         tableId,
+        sendId: sendId(tableId),
         location,
         code: me.needCode && !staff ? code : undefined,
         phoneToken: localStorage.getItem('phoneToken') || undefined,
         items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons, note: l.note, price: l.price })),
       });
       if (sessionStorage.getItem('otpDemo')) localStorage.removeItem('phoneToken'); // demo without SMS: ask again next time
+      sessionStorage.removeItem(`sendId:${tableId}`);
       clearCart();
       if (staff) return navigate('/chef/tables'); // sent to the kitchen; back to the floor
       localStorage.setItem(`order:${tableId}`, order._id);

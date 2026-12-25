@@ -49,7 +49,10 @@ async function place(req, res) {
 
   const mine = (recent.get(visitorIp(req)) || []).filter((t) => Date.now() - t < HOUR);
   if (mine.length >= 5) return fail(res, 429, 'Too many orders from here. Please call the restaurant.');
-  if ((await CollectOrder.countDocuments({ restaurant: r._id, status: { $in: ['unpaid', 'sent'] }, createdAt: { $gte: new Date(Date.now() - 24 * HOUR) } })) >= 200) return fail(res, 429, 'Too many orders waiting. Please call the restaurant.');
+  if ((await CollectOrder.countDocuments({ restaurant: r._id, status: 'sent', createdAt: { $gte: new Date(Date.now() - 24 * HOUR) } })) >= 200) return fail(res, 429, 'Too many orders waiting. Please call the restaurant.');
+
+  // Unpaid ones never reach the staff, so they must not close the pickup orders for people who do pay. This only protects the database.
+  if ((await CollectOrder.countDocuments({ restaurant: r._id, status: 'unpaid', createdAt: { $gte: new Date(Date.now() - HOUR) } })) >= 1000) return fail(res, 429, 'Too many orders right now. Please call the restaurant.');
 
   const cart = await priceCart(r, items, { at: Date.now(), strict: true });
   if (cart.message) return res.status(cart.status).json({ success: false, code: cart.code, message: cart.message });

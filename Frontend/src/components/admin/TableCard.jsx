@@ -8,9 +8,13 @@ export function printQr(table, restaurantName = '') {
 <body style="font-family:Inter,system-ui,sans-serif;text-align:center;margin:24px;color:var(--text, #1F2937)">
 <div style="font-size:18px;font-weight:600">${restaurantName.replace(/</g, '&lt;')}</div>
 <div style="font-size:34px;font-weight:700;margin:6px 0 10px">Table ${table.tableNumber}</div>
-<img src="${table.qrCodeUrl}" style="width:260px;height:260px" onload="setTimeout(()=>{print();close()},200)">
+<img src="${table.qrCodeUrl}" style="width:260px;height:260px">
 <div style="font-size:16px;margin-top:8px">Scan to see the menu and order</div></body>`);
   w.document.close();
+  const print = () => setTimeout(() => { w.print(); w.close(); }, 200);
+  const img = w.document.querySelector('img');
+  if (img.complete) print();
+  else img.onload = print;
 }
 
 const iconBtn = { width: 40, height: 40, flexShrink: 0, display: 'grid', placeItems: 'center', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, background: '#FFFFFF', cursor: 'pointer' };
