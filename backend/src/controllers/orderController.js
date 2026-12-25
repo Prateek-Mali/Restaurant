@@ -128,6 +128,49 @@ async function giveBack(count) {
   }
 }
 
+// Prices the dishes a customer picked. Gives { lines }, or { status, code, message } when one can't be ordered.
+// strict: refuse when a dish costs more than the screen showed.
+async function priceCart(restaurant, items, { area, at, strict }) {
+  const no = (message, status = 400, code) => ({ status, code, message });
+  // Only this restaurant's dishes: an id from another restaurant's menu is treated
+  // as nonexistent, so nobody can order across restaurants.
+  const menuItems = await MenuItem.find({ _id: { $in: items.map((i) => i?.menuItem) }, restaurant: restaurant._id });
+  const dishes = await withInside(menuItems, restaurant._id);
+  const lines = [];
+  for (const requested of items) {
+    const menuItem = dishes.get(requested?.menuItem); // an empty line gets the same reply as an unknown dish
+    if (!menuItem || !menuItem.isAvailable) return no(menuItem ? `${menuItem.name} is sold out right now` : 'A dish in your cart is no longer on the menu');
+    const line = linePriced(menuItem, requested, { area, dishes, restaurant, at }, requested.price);
+    if (typeof line === 'string') return no(line);
+    const gone = line.parts && openCombo(menuItem, dishes).soldOut;
+    if (gone) return no(`${menuItem.name} is not available: ${gone} is sold out`);
+    if (strict && more(line.price, requested.price)) return no(`${menuItem.name} costs ₹${line.price} now. Please check the total and order again.`, 409, 'PRICE_CHANGED');
+    if (typeof requested.note === 'string') line.note = requested.note.replace(/\s+/g, ' ').trim().slice(0, 100) || undefined;
+    lines.push(line);
+  }
+  return { lines };
+}
+
+// Stock: takes each dish's portions atomically, so two phones can't both get the last one.
+// Gives { taken } (for giveBack), or { problem } and nothing is taken.
+async function takeStock(lines) {
+  const wanted = countDishes(lines);
+  const counted = await MenuItem.find({ _id: { $in: [...wanted.keys()] }, stock: { $ne: null } }).select('name');
+  const taken = [];
+  for (const { _id, name } of counted) {
+    const qty = wanted.get(String(_id));
+    const ok = await MenuItem.updateOne({ _id, stock: { $gte: qty } }, { $inc: { stock: -qty } });
+    if (!ok.modifiedCount) {
+      await Promise.all(taken.map(([tid, tqty]) => MenuItem.updateOne({ _id: tid }, { $inc: { stock: tqty } })));
+      const left = (await MenuItem.findById(_id).select('stock'))?.stock ?? 0;
+      return { problem: left ? `Only ${left} ${name} left` : `${name} is sold out` };
+    }
+    taken.push([_id, qty]);
+  }
+  if (taken.length) await MenuItem.updateMany({ _id: { $in: taken.map(([id]) => id) }, stock: 0 }, { isAvailable: false });
+  return { taken };
+}
+
 // POST /api/orders — public, called by the customer using their tableId
 // Customer orders of one table go one after another, or many sent at once would all pass the limit of 3.
 const placeOrder = (req, res) => (req.user ? takeOrder(req, res) : oneByOne(`order:${req.body?.tableId}`, () => takeOrder(req, res)));
@@ -203,49 +246,15 @@ async function takeOrder(req, res) {
     return refuse(429, 'TOO_MANY_ORDERS', 'Too many orders from this table. Please wait a few minutes or ask a waiter.', 'more than 3 orders in 10 minutes');
   }
 
-  // Only this restaurant's dishes: an id from another restaurant's menu is treated
-  // as nonexistent, so nobody can order across restaurants.
-  const menuItems = await MenuItem.find({ _id: { $in: items.map((i) => i?.menuItem) }, restaurant: restaurant._id });
-  const menuItemMap = await withInside(menuItems, restaurant._id);
-  const now = { area: table.area, dishes: menuItemMap, restaurant, at: (offlineAt || new Date()).getTime() };
-
-  const orderItems = [];
-  for (const requested of items) {
-    const menuItem = menuItemMap.get(requested?.menuItem); // an empty line gets the same reply as an unknown dish
-    if (!menuItem || !menuItem.isAvailable) {
-      return fail(res, 400, menuItem ? `${menuItem.name} is sold out right now` : 'A dish in your cart is no longer on the menu');
-    }
-    const line = linePriced(menuItem, requested, now, requested.price);
-    if (typeof line === 'string') return fail(res, 400, line);
-    const gone = line.parts && openCombo(menuItem, menuItemMap).soldOut;
-    if (gone) return fail(res, 400, `${menuItem.name} is not available: ${gone} is sold out`);
-    // Never charge more than the screen showed. An order taken without internet is already with the guest: it goes through.
-    if (clientId === undefined && more(line.price, requested.price)) {
-      return res.status(409).json({ success: false, code: 'PRICE_CHANGED', message: `${menuItem.name} costs ₹${line.price} now. Please check the total and order again.` });
-    }
-    if (typeof requested.note === 'string') line.note = requested.note.replace(/\s+/g, ' ').trim().slice(0, 100) || undefined;
-    orderItems.push(line);
-  }
+  // Never charge more than the screen showed. An order taken without internet is already with the guest: it goes through.
+  const cart = await priceCart(restaurant, items, { area: table.area, at: (offlineAt || new Date()).getTime(), strict: clientId === undefined });
+  if (cart.message) return res.status(cart.status).json({ success: false, code: cart.code, message: cart.message });
+  const orderItems = cart.lines;
 
   if (!isStaff && orderItems.reduce((sum, l) => sum + l.quantity, 0) > MOST_PLATES) return fail(res, 400, `One order can have up to ${MOST_PLATES} plates. Please ask a waiter for a bigger order.`);
 
-  // Stock: take each dish's portions atomically, so two phones can't both get the last one.
-  const wanted = countDishes(orderItems);
-  const taken = [];
-  for (const [id, qty] of wanted) {
-    const m = menuItemMap.get(id);
-    if (m.stock == null) continue;
-    const ok = await MenuItem.updateOne({ _id: id, stock: { $gte: qty } }, { $inc: { stock: -qty } });
-    if (!ok.modifiedCount) {
-      await Promise.all(taken.map(([tid, tqty]) => MenuItem.updateOne({ _id: tid }, { $inc: { stock: tqty } })));
-      const left = (await MenuItem.findById(id).select('stock'))?.stock ?? 0;
-      return fail(res, 400, left ? `Only ${left} ${m.name} left` : `${m.name} is sold out`);
-    }
-    taken.push([id, qty]);
-  }
-  if (taken.length) {
-    await MenuItem.updateMany({ _id: { $in: taken.map(([id]) => id) }, stock: 0 }, { isAvailable: false });
-  }
+  const { taken, problem: soldOut } = await takeStock(orderItems);
+  if (soldOut) return fail(res, 400, soldOut);
 
   const token = TOKEN_AREA.test(table.area || '') ? await nextToken(restaurant._id) : undefined;
   // Keep the phone's distance on the order, so the admin can see where it was placed from.
@@ -663,4 +672,8 @@ module.exports = {
   moveTable,
   uploadOfflineBills,
   printBill,
+  priceCart,
+  takeStock,
+  giveBack,
+  MOST_PLATES,
 };

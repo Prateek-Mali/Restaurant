@@ -15,8 +15,8 @@ export const isMobile = (phone) => /^91[6-9]\d{9}$/.test(waNumber(phone)) || (/^
 export const halfTaxOf = (payable) => Math.round(((payable - payable / 1.05) / 2) * 100) / 100;
 
 // When the guest came: the time of the first order.
-export function cameAt({ orderedAt, date }) {
-  if (!orderedAt) return '';
+export function cameAt({ orderedAt, date, area }) {
+  if (!orderedAt || area === 'Order to collect') return ''; // ordered on the website
   const sameDay = new Date(orderedAt).toDateString() === new Date(date).toDateString();
   return new Date(orderedAt).toLocaleString([], sameDay ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' });
 }

@@ -20,6 +20,8 @@ const restaurantSchema = new mongoose.Schema(
     askOtp: { type: Boolean, default: undefined },
     // Colour set for all screens of this restaurant; the admin can switch back any time.
     theme: { type: String, enum: ['new', 'classic', 'chilli'], default: 'new' },
+    // Admin turns on order-and-collect on the public menu page. Needs a UPI ID. See controllers/collectController.js.
+    collectOrders: { type: Boolean, default: undefined },
     // Admin turns on the public "Book a table" page (/book/<restaurant id>).
     onlineBooking: { type: Boolean, default: false },
     // Location check: customer QR orders are taken only within geoRadius metres of this spot.

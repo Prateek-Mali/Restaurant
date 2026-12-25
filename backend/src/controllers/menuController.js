@@ -187,6 +187,10 @@ async function getPublicMenu(req, res) {
     // A dish with sizes costs what its size costs: show the lowest, as "from".
     price: i.variants.length ? Math.min(...i.variants.map((v) => v.price)) : i.price,
     from: i.variants.length > 0,
+    // To order from here (order and collect): sizes, add-ons and the happy hour rule.
+    variants: i.variants.map(({ name, price }) => ({ name, price })),
+    addons: (i.addons || []).map(({ name, price }) => ({ name, price })),
+    happy: ruleFor(restaurant, i) || undefined,
     isVeg: i.isVeg ?? null, // null = not marked; never guess
     imageUrl: i.imageUrl || '',
     section: i.section,

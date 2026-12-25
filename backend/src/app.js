@@ -47,6 +47,7 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/super', superRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/reservations', reservationRoutes);
+app.use('/api/collect', require('./routes/collectRoutes'));
 app.use('/api/photos', photoRoutes);
 app.use('/api/restaurant', restaurantRoutes);
 

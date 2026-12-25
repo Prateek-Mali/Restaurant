@@ -14,8 +14,18 @@ function Veg({ veg }) {
 // Wikimedia photos come in any size: ask for one that fits the card, not the original.
 const sized = (url) => (url.includes('Special:FilePath') && !url.includes('?') ? `${url}?width=500` : url);
 
+// Less, how many, more.
+export const Steps = ({ name, n, onLess, onMore }) => (
+  <div className="steps">
+    <button type="button" aria-label={`One less ${name}`} onClick={onLess}>−</button>
+    <span aria-live="polite">{n}</span>
+    <button type="button" aria-label={`One more ${name}`} onClick={onMore}>+</button>
+  </div>
+);
+
+// order: { n, onLess, onMore } when the dish can be ordered here.
 // No photo (or a broken one): the cloth pattern behind it shows.
-export const DishCard = ({ d }) => (
+export const DishCard = ({ d, order }) => (
   <li>
     <div className="shot cloth">
       {d.imageUrl && <img src={sized(d.imageUrl)} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
@@ -23,5 +33,6 @@ export const DishCard = ({ d }) => (
     </div>
     <div className="name">{d.name}<b>{d.from && <small>from </small>}{formatCurrency(d.price)}</b></div>
     {d.description && <p>{d.description}</p>}
+    {order && (order.n ? <Steps name={d.name} {...order} /> : <button type="button" className="pill add" aria-label={`Add ${d.name}`} onClick={order.onMore}>Add</button>)}
   </li>
 );

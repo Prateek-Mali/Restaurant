@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Bill = require('../models/Bill');
+const CollectOrder = require('../models/CollectOrder');
 const CashCheck = require('../models/CashCheck');
 const Expense = require('../models/Expense');
 const Order = require('../models/Order');
@@ -181,6 +182,8 @@ async function cancelBill(req, res) {
     return done;
   });
 
+  // An order to collect goes with its bill: the kitchen stops, and the customer's page says so.
+  await CollectOrder.updateOne({ restaurant: req.restaurantId, order: { $in: bill.orders }, status: { $ne: 'collected' } }, { status: 'cancelled', cancelReason: reason });
   await logAction(req, 'bill.cancel', `Bill ${bill.billNo || 'without a number'}, Table ${bill.tableNumber ?? 'not recorded'}: ₹${bill.payable} cancelled, ${after === 'again' ? 'to bill again' : 'money returned'}. Reason: ${reason}`);
   getIO().to(kitchenRoom(req.restaurantId)).emit(PAYMENT_UPDATED, { cancelled: true });
   res.json({ success: true, bill });
