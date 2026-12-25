@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Problem } from '../../components/Problem';
 import { SitePage } from '../../components/site/SitePage';
 import collectService from '../../services/collectService';
+import reservationService from '../../services/reservationService';
 import { clock, niceDay } from '../../utils/bookingTime';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { DONE, forgetOrders, myOrders, STEP } from '../../utils/myOrders';
@@ -12,6 +13,8 @@ export function Orders() {
   const { restaurantId: id } = useParams();
   const [orders, setOrders] = useState(null); // [{ code, restaurant, order, pay }]
   const [failed, setFailed] = useState(false);
+  const [name, setName] = useState('');
+  useEffect(() => { reservationService.publicInfo(id).then((i) => setName(i.name)).catch(() => {}); }, [id]);
 
   async function load() {
     const all = await Promise.all(myOrders(id).map((code) => collectService.getMine(code)
@@ -55,7 +58,7 @@ export function Orders() {
   );
 
   return (
-    <SitePage id={id} name={orders?.[0]?.restaurant.name}>
+    <SitePage id={id} name={name || orders?.[0]?.restaurant.name}>
       <section className="page band">
         <div className="wrap">
           <h1>Your orders</h1>

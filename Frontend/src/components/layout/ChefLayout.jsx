@@ -49,13 +49,13 @@ export function ChefLayout() {
     return (
       <div style={{ minHeight: '100vh', width: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FAF9F6)', color: 'var(--text, #1B1A17)', fontSize: 17, paddingBottom: narrow ? 58 : 0, boxSizing: 'border-box' }}>
         <div style={{ background: 'var(--side-bg, #1B1A17)', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', color: '#FFFFFF', padding: narrow ? '10px 16px' : '12px 24px', position: 'sticky', top: 0, zIndex: 30 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: narrow ? 1 : '0 1 auto' }}>
+          <a className="home-link" title="Home" href="/chef" style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: narrow ? 1 : '0 1 auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxSizing: 'border-box', fontWeight: 700, width: 40, height: 40, border: '1.5px solid var(--brass, #F2A625)', borderRadius: 10, color: 'var(--brass, #F2A625)', fontSize: 17 }}>{two}</div>
             <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
               <span style={{ fontWeight: 700, letterSpacing: '-.01em', fontSize: 19, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.restaurant?.name || 'Restaurant'}</span>
               <span style={{ fontSize: 16, color: 'var(--side-muted, #C9C4B8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[user?.name, role].filter(Boolean).join(', ')}</span>
             </div>
-          </div>
+          </a>
           {!narrow && <nav style={{ display: 'flex', gap: 6, flexWrap: 'wrap', flex: '1 1 300px', minWidth: 0 }}>{tabLinks}</nav>}
           <button onClick={logout} aria-label="Sign out" style={{ border: 0, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 8, borderRadius: 12, minHeight: 44, padding: '0 12px', cursor: 'pointer' }}>
             <TmcIcon name="sign-out" size={20} />
@@ -92,10 +92,10 @@ export function ChefLayout() {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 24, minWidth: 0 }}>
-          <div style={{ fontWeight: 800, fontSize: narrow ? 16 : 17, color: 'var(--text, #111111)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <a className="home-link" title="Home" href="/chef" style={{ lineHeight: '44px', fontWeight: 800, fontSize: narrow ? 16 : 17, color: 'var(--text, #111111)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {user?.restaurant?.name || 'Kitchen'}
             {!narrow && <span style={{ fontWeight: 600, color: 'var(--muted, #6B7280)', fontSize: 13, marginLeft: 6 }}>Staff Tools</span>}
-          </div>
+          </a>
           {!narrow && <div style={{ display: 'flex', gap: 6, background: 'var(--soft, #F3F4F6)', padding: 4, borderRadius: 999, overflowX: 'auto' }}>{tabLinks}</div>}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: narrow ? 12 : 16, flexShrink: 0 }}>

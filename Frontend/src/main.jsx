@@ -19,7 +19,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <BrowserRouter>
         <AuthProvider>
           <SocketProvider>
-            <CartProvider>
+            <CartProvider saveAs="cart">
               <AppRoutes />
             </CartProvider>
           </SocketProvider>
