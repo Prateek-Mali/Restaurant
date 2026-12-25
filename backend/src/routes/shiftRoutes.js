@@ -1,5 +1,5 @@
 const express = require('express');
-const { getMine, start, stop, list, add, update, remove } = require('../controllers/shiftController');
+const { getOn, setOn, getMine, start, stop, list, add, update, remove } = require('../controllers/shiftController');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
 
 const router = express.Router();
@@ -9,6 +9,8 @@ router.post('/start', start);
 router.post('/stop', stop);
 
 router.use(restrictTo('admin'));
+router.get('/on', getOn);
+router.patch('/on', setOn);
 router.get('/', list);
 router.post('/', add);
 router.patch('/:id', update);

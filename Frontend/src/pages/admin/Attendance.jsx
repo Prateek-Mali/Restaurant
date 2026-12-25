@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import shiftService from '../../services/shiftService';
 import { Problem } from '../../components/Problem';
+import { Switch } from '../../components/tmc/Staff';
+import { useSwitch } from '../../hooks/useSwitch';
 import { useAction } from '../../hooks/useAction';
 import { clock, dayIn } from '../../utils/bookingTime';
 import { roleLabel } from '../../utils/roles';
@@ -31,6 +33,7 @@ export function Attendance() {
   const [wrong, setWrong] = useState('');
   const [sure, setSure] = useState('');
   const { run, busy, problem } = useAction();
+  const power = useSwitch(shiftService.getOn, shiftService.setOn, 'attendance');
 
   function load() {
     setFailed(false);
@@ -40,7 +43,7 @@ export function Attendance() {
     setData(null);
     setForm(null);
     load();
-  }, [month]);
+  }, [month, power.on]);
 
   const shifts = data?.shifts || [];
   // Everyone with a login, and people who worked but whose login was removed.
@@ -100,8 +103,16 @@ export function Attendance() {
 
   return (
     <div className="attendance" style={{ maxWidth: 860, color: C.ink, fontSize: 16 }}>
-      <PageTitle title="Attendance" subtitle="Staff press Start work and End work on their own screen. Every correction you make is saved in Activity." />
+      <PageTitle title="Attendance" subtitle="See when your staff started and ended work. Every correction you make is saved in Activity." />
       {problem}
+      {power.problem}
+      {power.on !== null && (
+        <Card style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 20px', marginBottom: 16 }}>
+          <span style={{ flex: 1 }}><strong>Attendance is {power.on ? 'on' : 'off'}</strong><span style={{ ...quiet, display: 'block' }}>{power.on ? 'Staff see Start work and End work on their screen. Turning it off ends the work that is running now.' : 'Staff see nothing about it. Turn it on if you want them to press Start work and End work.'}</span></span>
+          <Switch on={power.on} label="Attendance" disabled={power.busy} onClick={power.flip} />
+        </Card>
+      )}
+      {(power.on || shifts.length > 0) && <>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
         <input type="month" aria-label="Month" value={month} max={dayIn(0).slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} style={input} />
         <Btn style={tap} disabled={!data} onClick={() => { setWrong(''); setForm({ user: '', inAt: '', outAt: '' }); }}>Add a work time</Btn>
@@ -152,6 +163,7 @@ export function Attendance() {
           </Card>
         </>
       )}
+      </>}
     </div>
   );
 }
