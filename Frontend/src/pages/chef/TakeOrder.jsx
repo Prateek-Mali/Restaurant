@@ -17,7 +17,7 @@ import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { PageHead } from '../../components/tmc/Admin';
 
 // Floor view: every table grouped by area and coloured by what is happening there.
-// Tap a table to order for it; 👁 shows its orders; ₹ opens Payments to bill it.
+// Tap a table to order for it; 👁 shows its orders; ₹ opens its bill.
 // ponytail: "bill printed" isn't tracked, so there is no separate Printed colour.
 const STATES = {
   free: { label: 'Free', bg: '#FFFFFF', border: '1.5px dashed var(--border-strong, #D1D5DB)', text: 'var(--muted, #6B7280)' },
@@ -69,6 +69,7 @@ export function TakeOrder() {
   const [offline, setOffline] = useState(false);
   const [noBookings, setNoBookings] = useState(false);
   const openOrder = (t) => navigate(isNew ? `${inAdmin ? '/sonnet/floor' : '/haiku/tables'}/${t.tableId}` : `/menu/${t.tableId}`);
+  const openBill = (t) => navigate(`${inAdmin ? '/sonnet/floor' : '/haiku/tables'}/${t.tableId}?bill=1`);
   const close = () => {
     setView(null);
     setDetails(false);
@@ -272,7 +273,7 @@ export function TakeOrder() {
           </span>
           <StaffButton kind="onblack" icon="take-order" onClick={() => setDetails(true)}>{viewTab ? 'See orders' : 'See booking'}</StaffButton>
           <StaffButton kind="second" icon="add" onClick={() => openOrder(view)}>{viewTab ? 'Add items' : 'Take order'}</StaffButton>
-          {canBill && viewTab && <StaffButton kind="second" icon="money" onClick={() => navigate('/haiku/payments')}>Bill this table</StaffButton>}
+          {canBill && viewTab && <StaffButton kind="second" icon="money" onClick={() => openBill(view)}>Bill this table</StaffButton>}
           <button type="button" aria-label="Close" onClick={() => setView(null)} style={{ width: 44, height: 44, border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', display: 'grid', placeItems: 'center' }}><TmcIcon name="close" size={20} /></button>
         </div>
       )}
@@ -327,7 +328,7 @@ export function TakeOrder() {
                 Close
               </button>
               {canBill && viewTab && (
-                <button onClick={() => navigate('/haiku/payments')} style={plainBtn}>
+                <button onClick={() => openBill(view)} style={plainBtn}>
                   ₹ Bill
                 </button>
               )}

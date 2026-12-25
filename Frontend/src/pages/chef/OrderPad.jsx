@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import menuService from '../../services/menuService';
 import tableService from '../../services/tableService';
 import { useAuth } from '../../hooks/useAuth';
@@ -13,10 +13,12 @@ import { DishNote } from '../../components/customer/DishNote';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 import { D } from '../../components/tmc/Customer';
 import { StaffButton } from '../../components/tmc/Staff';
-import { Empty, ErrorLine, IconBox, IconInput, PageHead, Panel, col, page, plainInput, small } from '../../components/tmc/Admin';
+import { Empty, ErrorLine, IconBox, IconInput, PageHead, Panel, Segments, col, page, plainInput, small } from '../../components/tmc/Admin';
+import { Payments } from './Payments';
 import { BillLine, DishGrid, SeeBar, row, tableName } from './QuickBillTmc';
 
-// Take an order for one table: the Quick bill screen, but it goes to the kitchen and is paid later.
+// One table: take its order (the Quick bill screen, but it goes to the kitchen), or switch to its bill and take the payment.
+// The side is in the address (?bill=1), so a refresh and the Bill button of the tables screen open the right one.
 // Opened from the tables screen. Classic uses the customer menu instead.
 export function OrderPad() {
   const { tableId } = useParams();
@@ -33,6 +35,9 @@ export function OrderPad() {
   const menu = useHappyMenu(loaded);
   useEffect(() => { if (menu) reprice(menu); }, [menu]); // eslint-disable-line react-hooks/exhaustive-deps
   const [search, setSearch] = useState('');
+  const [params, setParams] = useSearchParams();
+  const billing = params.has('bill');
+  const [due, setDue] = useState(0);
   const [picking, setPicking] = useState(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -102,11 +107,24 @@ export function OrderPad() {
 
   return (
     <div style={{ ...page, padding: inAdmin ? `0 0 ${stacked ? 60 : 0}px` : narrow ? '18px 14px 140px' : `24px 24px ${stacked ? 90 : 32}px`, boxSizing: 'border-box' }}>
-      <PageHead title="Take order" sub="Tap dishes to add them">
+      <PageHead title={billing ? `${table ? tableName(table) : 'Table'} bill` : 'Take order'} sub={billing ? 'Take the payment here' : 'Tap dishes to add them'}>
         <StaffButton kind="second" icon="back" onClick={() => navigate(floor)}>Tables</StaffButton>
       </PageHead>
+      <div role="group" aria-label="Order or bill" style={{ maxWidth: 520 }}>
+        <Segments value={billing ? 'bill' : 'order'} onChange={(side) => setParams(side === 'bill' ? { bill: '1' } : {}, { replace: true })} options={[['order', 'Order', 'take-order'], ['bill', due > 0 ? `Bill ${formatCurrency(due)}` : 'Bill', 'bill']]} />
+      </div>
 
-      {!menu || !table ? (
+      {/* Always there, so the switch can show the amount. */}
+      <div style={{ display: billing ? 'block' : 'none' }}>
+        {totalQuantity > 0 && (
+          <Problem style={{ maxWidth: 520, boxSizing: 'border-box' }}>
+            {totalQuantity} {totalQuantity === 1 ? 'dish is' : 'dishes are'} not sent to the kitchen yet, so not on this bill. Open Order to send {totalQuantity === 1 ? 'it' : 'them'}.
+          </Problem>
+        )}
+        <Payments only={tableId} onDue={setDue} onPaid={() => navigate(floor)} />
+      </div>
+
+      {billing ? null : !menu || !table ? (
         <Panel>{error ? <Problem onRetry={() => setTries(tries + 1)} style={{ margin: 0 }}>{error}</Problem> : <Empty>{menu ? 'This table is not in your restaurant. To order here as a customer, sign out first.' : 'Loading the menu…'}</Empty>}</Panel>
       ) : (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'flex-start' }}>
@@ -148,7 +166,7 @@ export function OrderPad() {
         </div>
       )}
 
-      {menu && table && stacked && totalQuantity > 0 && <SeeBar count={totalQuantity} amount={subtotal} label="See order" target="pad-order" above={narrow && !inAdmin} />}
+      {!billing && menu && table && stacked && totalQuantity > 0 && <SeeBar count={totalQuantity} amount={subtotal} label="See order" target="pad-order" above={narrow && !inAdmin} />}
       {picking && (
         <OptionPicker
           item={picking}

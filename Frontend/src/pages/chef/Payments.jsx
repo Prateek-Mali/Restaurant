@@ -51,14 +51,18 @@ function linesOf(orders) {
   return lines;
 }
 
-export function Payments() {
+// only: a table's id. Then it is the Bill side of that table's screen (OrderPad): just its bill, no page heading.
+// onDue gets what that table still has to pay, onPaid is called after its last bill.
+export function Payments({ only, onDue, onPaid }) {
   const socket = useSocket();
   const { user } = useAuth();
   const rid = user.restaurant.id;
   const waiter = user.role === 'waiter'; // takes the money, but gives no discount and sees no mobile numbers (the server checks too)
   const [loaded, setTabs] = useState([]); // open bills as the server last gave them
   const [, redraw] = useState(0);
-  const tabs = withThisDevice(loaded, rid);
+  const tabs = withThisDevice(loaded, rid).filter((t) => !only || t.table.tableId === only);
+  const due = tabs.reduce((s, t) => s + t.orders.reduce((n, o) => n + o.totalAmount, 0), 0);
+  useEffect(() => { onDue?.(due); }, [due]); // eslint-disable-line react-hooks/exhaustive-deps
   const { info } = seen(rid);
   const rate = info ? rateOf(info) : 0; // not known yet: no GST line
   const [loading, setLoading] = useState(true);
@@ -249,6 +253,10 @@ export function Payments() {
   const print = () => (atCounter ? counter.run(async () => { await orderService.printAtCounter(bill.billNo); setPrintedNo(bill.billNo); }, 'Could not print at the counter.') : printBill());
   const printText = counter.busy() ? 'Printing…' : 'Print bill';
   const oldBtn = { flex: 1, textAlign: 'center', padding: 12, borderRadius: 10, fontSize: 13.5, cursor: 'pointer' };
+  const closeBill = () => {
+    setBill(null);
+    if (only && !tabs.length) onPaid();
+  };
   const billModal = bill && (
     <div style={{ position: 'fixed', inset: 0, background: isNew ? 'rgba(27,26,23,0.55)' : 'rgba(43,36,32,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
       <div style={{ background: '#fff', borderRadius: isNew ? 18 : 16, padding: 20, width: 340, maxHeight: '90vh', overflowY: 'auto' }}>
@@ -258,12 +266,12 @@ export function Payments() {
           {isNew ? (
             <>
               <StaffButton icon="print" onClick={print} style={{ flex: 1 }}>{printText}</StaffButton>
-              <StaffButton kind="second" onClick={() => setBill(null)} style={{ flex: 1 }}>Done</StaffButton>
+              <StaffButton kind="second" onClick={closeBill} style={{ flex: 1 }}>Done</StaffButton>
             </>
           ) : (
             <>
               <div onClick={print} style={{ ...oldBtn, background: 'var(--text, #111111)', color: '#fff', fontWeight: 800 }}>{printText}</div>
-              <div onClick={() => setBill(null)} style={{ ...oldBtn, border: '1px solid var(--border, #E5E7EB)', color: 'var(--muted, #6B7280)', fontWeight: 700 }}>Done</div>
+              <div onClick={closeBill} style={{ ...oldBtn, border: '1px solid var(--border, #E5E7EB)', color: 'var(--muted, #6B7280)', fontWeight: 700 }}>Done</div>
             </>
           )}
         </div>
@@ -290,19 +298,18 @@ export function Payments() {
   const openSplit = (tab) => { setError(''); setSplitting(tab.table._id); };
 
   if (isNew) {
-    const open = tabs.reduce((s, t) => s + t.orders.reduce((n, o) => n + o.totalAmount, 0), 0);
     const row = { display: 'flex', justifyContent: 'space-between', gap: 10 };
     return (
-      <div style={{ padding: '20px clamp(14px, 4vw, 24px) 28px', boxSizing: 'border-box', color: D.ink }}>
+      <div style={{ padding: only ? 0 : '20px clamp(14px, 4vw, 24px) 28px', maxWidth: only ? 520 : undefined, boxSizing: 'border-box', color: D.ink }}>
         <ServerNote show={offline}>{note}</ServerNote>
-        <h1 style={{ margin: 0, fontWeight: 700, letterSpacing: '-.01em', fontSize: 30 }}>Payments</h1>
-        <div style={{ color: D.mut, marginBottom: 18 }}>
-          {tabs.length ? `${tabs.length} ${tabs.length === 1 ? 'table' : 'tables'} still to pay, ${formatCurrency(open)} open` : 'Every table is paid'}
-        </div>
+        {!only && <h1 style={{ margin: 0, fontWeight: 700, letterSpacing: '-.01em', fontSize: 30 }}>Payments</h1>}
+        {!only && <div style={{ color: D.mut, marginBottom: 18 }}>
+          {tabs.length ? `${tabs.length} ${tabs.length === 1 ? 'table' : 'tables'} still to pay, ${formatCurrency(due)} open` : 'Every table is paid'}
+        </div>}
         {loading ? (
           <div style={{ color: D.mut }}>Loading open bills…</div>
         ) : tabs.length === 0 ? (
-          <MessageCard icon="payments" title="No open bills" text="When a table orders, its bill shows here." />
+          <MessageCard icon="payments" title={only ? 'Nothing to pay' : 'No open bills'} text={only ? 'This table has no open order. Take one on the Order side.' : 'When a table orders, its bill shows here.'} />
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))', gap: 16, alignItems: 'start' }}>
             {tabs.map((tab) => {
@@ -382,20 +389,20 @@ export function Payments() {
   }
 
   return (
-    <div style={{ background: 'var(--bg, #F7F7F7)', minHeight: 'calc(100vh - 60px)', padding: '28px 32px 40px', boxSizing: 'border-box' }}>
-      <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 26, color: 'var(--text, #111111)', marginBottom: 4 }}>
+    <div style={only ? { maxWidth: 520 } : { background: 'var(--bg, #F7F7F7)', minHeight: 'calc(100vh - 60px)', padding: '28px 32px 40px', boxSizing: 'border-box' }}>
+      {!only && <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 26, color: 'var(--text, #111111)', marginBottom: 4 }}>
         Payments
-      </div>
+      </div>}
       <ServerNote show={offline}>{note}</ServerNote>
-      <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginBottom: 22 }}>
+      {!only && <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginBottom: 22 }}>
         Tables with an open bill — confirm here once a customer has paid (cash or otherwise)
-      </div>
+      </div>}
 
       {loading ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>Loading open tabs…</div>
       ) : tabs.length === 0 ? (
         <div style={{ border: '1.5px dashed var(--border, #E5E7EB)', borderRadius: 14, padding: 32, textAlign: 'center', color: 'var(--muted, #6B7280)', fontSize: 13 }}>
-          No open bills right now — every table is settled up.
+          {only ? 'Nothing to pay. This table has no open order.' : 'No open bills right now — every table is settled up.'}
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
