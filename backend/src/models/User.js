@@ -22,6 +22,7 @@ const userSchema = new mongoose.Schema({
   // Only the super admin can set it. Which one is open now is in the login token (userFromToken).
   outlets: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Restaurant' }],
   active: { type: Boolean, default: true },
+  payPin: { type: String, select: false }, // hash of the payment PIN (utils/payPin.js). Empty = none is asked
   // Forgot password: hash of the emailed one-time link, and when it stops working.
   resetHash: { type: String, select: false },
   resetUntil: { type: Date },

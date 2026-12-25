@@ -6,6 +6,7 @@ const {
   getMe,
   updateMe,
   getAllStaff,
+  setStaffPin,
   toggleStaffActive,
   deleteStaff,
   forgotPassword,
@@ -27,6 +28,7 @@ router.patch('/me', protect, updateMe);
 router.post('/register', optionalAuth, registerStaff);
 router.get('/staff', protect, restrictTo('admin'), getAllStaff);
 router.patch('/staff/:id/toggle-active', protect, restrictTo('admin'), toggleStaffActive);
+router.patch('/staff/:id/pin', protect, restrictTo('admin'), setStaffPin);
 router.delete('/staff/:id', protect, restrictTo('admin'), deleteStaff);
 
 module.exports = router;

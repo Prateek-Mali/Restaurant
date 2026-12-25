@@ -58,7 +58,7 @@ export function AuthProvider({ children }) {
     localStorage.setItem('token', token);
     localStorage.setItem('user', JSON.stringify(next));
     localStorage.removeItem('kdsStation'); // the other outlet may not have this kitchen station
-    window.location.assign('/admin');
+    window.location.assign('/sonnet');
   }
 
   function logout() {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
+import { pinRefused } from '../../services/api';
 import orderService from '../../services/orderService';
 import menuService from '../../services/menuService';
 import tableService from '../../services/tableService';
@@ -100,8 +101,12 @@ export function QuickBill() {
       const failed = Object.fromEntries(results.filter((r) => r.error).map((r) => [r.clientId, r.error]));
       setQueueSaved((q) => q.filter((b) => !saved[b.clientId]).map((b) => (failed[b.clientId] ? { ...b, error: failed[b.clientId] } : b)));
       return saved;
-    } catch {
-      return {}; // no internet or server asleep: try again later
+    } catch (err) {
+      const refused = pinRefused(err);
+      if (!refused) return {}; // no internet or server asleep: try again later
+      const ids = new Set(waiting.map((b) => b.clientId));
+      setQueueSaved((q) => q.map((b) => (ids.has(b.clientId) ? { ...b, error: refused } : b)));
+      return { refused };
     } finally {
       syncing.current = false;
     }
@@ -169,6 +174,10 @@ export function QuickBill() {
     };
     setQueueSaved((q) => [...q, entry]); // saved on the phone first, so it is never lost
     const saved = await sync();
+    if (saved.refused) {
+      setQueueSaved((q) => q.filter((b) => b.clientId !== entry.clientId)); // no PIN, no bill: the dishes stay on the screen
+      return setError(saved.refused);
+    }
     const info = cache.info || {};
     setBill({
       restaurant: { name: info.restaurantName, address: info.address, gstin: info.gstin, fssai: info.fssai, logoUrl: info.logoUrl },
@@ -200,6 +209,10 @@ export function QuickBill() {
     refreshMenu(tableId);
   }
   const tapDish = (m) => (m.variants?.length || m.addons?.length ? setPicking(m) : addLine(m));
+  function retryFailed(id) {
+    setQueueSaved((q) => q.map((b) => (b.clientId === id ? { ...b, error: undefined } : b)));
+    sync();
+  }
   const removeFailed = (id) => setQueueSaved((qq) => qq.filter((x) => x.clientId !== id));
   const box = { background: '#fff', border: '1px solid var(--soft, #F3F4F6)', borderRadius: 16, padding: 16 };
 
@@ -240,7 +253,7 @@ export function QuickBill() {
   if (isNew)
     return (
       <>
-        <QuickBillTmc {...{ cache, table, dishes, lines, search, setSearch, changeQty, disc, setDisc, total, off, payMode, setPayMode, guests, setGuests, online, waiting, menuNote, failed, error }} onTable={pickTable} onDish={tapDish} onRemove={removeFailed} onPaid={makeBill} />
+        <QuickBillTmc {...{ cache, table, dishes, lines, search, setSearch, changeQty, disc, setDisc, total, off, payMode, setPayMode, guests, setGuests, online, waiting, menuNote, failed, error }} onTable={pickTable} onDish={tapDish} onRetry={retryFailed} onRemove={removeFailed} onPaid={makeBill} />
         {popups}
       </>
     );
@@ -265,6 +278,9 @@ export function QuickBill() {
             <div key={b.clientId} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 8 }}>
               <span>
                 {b.offlineNo} · {b.lines.map((l) => `${l.quantity}× ${l.name}`).join(', ')} — <i>{b.error}</i>
+              </span>
+              <span onClick={() => retryFailed(b.clientId)} style={{ fontWeight: 700, cursor: 'pointer' }}>
+                Try again
               </span>
               <span onClick={() => removeFailed(b.clientId)} style={{ color: 'var(--accent-dark, #B91C1C)', fontWeight: 700, cursor: 'pointer' }}>
                 Remove

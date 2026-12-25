@@ -181,7 +181,7 @@ export function Earnings({ mine }) {
                     <tr key={r.id}>
                       <td style={{ ...cell, textAlign: 'left' }}>
                         <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: colour[r.id], marginRight: 8 }} />
-                        {mine ? <b style={{ fontWeight: 600 }}>{r.name}</b> : <Link to={`/super/restaurants/${r.id}`} style={{ color: C.ink, fontWeight: 600, textDecoration: 'none' }}>{r.name}</Link>}
+                        {mine ? <b style={{ fontWeight: 600 }}>{r.name}</b> : <Link to={`/oracle/restaurants/${r.id}`} style={{ color: C.ink, fontWeight: 600, textDecoration: 'none' }}>{r.name}</Link>}
                         {!mine && r.status === 'suspended' && <span style={{ fontSize: 'var(--fs-12, 12px)', color: C.muted }}> · suspended</span>}
                         {mine && (r.id === mine.current || r.closed ? (
                           <span style={{ color: C.muted }}> · {r.closed ? 'closed, contact support' : 'open now'}</span>

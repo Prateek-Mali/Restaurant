@@ -10,4 +10,4 @@ export const STAFF_ROLES = [
 export const roleLabel = (role) => STAFF_ROLES.find((r) => r.value === role)?.label || role;
 
 // Where each role lands after signing in.
-export const homeFor = (role) => ({ superadmin: '/super', admin: '/admin', cashier: '/chef/payments' })[role] || '/chef';
+export const homeFor = (role) => ({ superadmin: '/oracle', admin: '/sonnet', cashier: '/haiku/payments' })[role] || '/haiku';

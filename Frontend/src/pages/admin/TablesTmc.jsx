@@ -11,7 +11,7 @@ export function TablesTmc({ tables, loading, error, restaurantName, number, setN
   return (
     <div style={page}>
       <PageHead title="Tables & QR" sub={loading ? 'Loading tables…' : `${tables.length} tables, ${tables.filter((t) => t.status === 'occupied').length} in use`}>
-        <StaffButton kind="second" icon="table" onClick={() => navigate('/admin/floor-plan')}>Floor plan</StaffButton>
+        <StaffButton kind="second" icon="table" onClick={() => navigate('/sonnet/floor-plan')}>Floor plan</StaffButton>
       </PageHead>
       <ErrorLine>{error}</ErrorLine>
 

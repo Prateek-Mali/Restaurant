@@ -661,7 +661,7 @@ export function ReportsTmc() {
             ))}
           </div>
 
-          <Panel icon="money" title="Profit after expenses" right={<Link to="/admin/expenses" style={{ ...tool, color: INK, textDecoration: 'none' }}><TmcIcon name="add" size={19} />Add expense</Link>}>
+          <Panel icon="money" title="Profit after expenses" right={<Link to="/sonnet/expenses" style={{ ...tool, color: INK, textDecoration: 'none' }}><TmcIcon name="add" size={19} />Add expense</Link>}>
             {expenses.failed ? <Problem onRetry={expenses.reload} style={{ marginBottom: 0 }}>Could not load the expenses. Check the internet and try again.</Problem> : !expenses.list ? <None>Loading…</None> : (
               <>
                 <Table

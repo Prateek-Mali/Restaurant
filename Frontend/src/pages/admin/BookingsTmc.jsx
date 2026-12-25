@@ -58,7 +58,7 @@ function OnlineCard({ restaurantId }) {
 // Bookings screen of the 2nd design: one row per table (or per day in the week view), hours across.
 // Bookings.jsx holds the data and the saving.
 export function BookingsTmc({ problem, saving, failed, noTables, restaurantId, view, setView, day, setDay, addDays, columns, lanes, minutesOf, START, END, LENGTH, isToday, now, list, requests, tables, selected, onSelect, onAddAt, onNew, onSave, error, children }) {
-  const inAdmin = useLocation().pathname.startsWith('/admin');
+  const inAdmin = useLocation().pathname.startsWith('/sonnet');
   const phone = useNarrow(); // the timetable does not fit a phone: a list by time instead
   const scroller = useRef(null);
   const card = useRef(null);

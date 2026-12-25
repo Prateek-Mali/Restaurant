@@ -1,3 +1,4 @@
+import { receiptText } from '../../utils/receipt';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import menuService from '../../services/menuService';
@@ -210,7 +211,7 @@ export function Menu() {
 
       {/* Staff (waiter) taking an order: one slim bar back to the tables; customer extras are hidden. */}
       {user?.restaurant && (
-        <button onClick={() => navigate('/chef/tables')} style={{ display: 'flex', alignItems: 'center', gap: 8, width: 'calc(100% - 36px)', margin: '8px 18px 0', padding: '10px 14px', border: 0, borderRadius: 12, background: 'var(--text, #1F1A17)', color: '#fff', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
+        <button onClick={() => navigate('/haiku/tables')} style={{ display: 'flex', alignItems: 'center', gap: 8, width: 'calc(100% - 36px)', margin: '8px 18px 0', padding: '10px 14px', border: 0, borderRadius: 12, background: 'var(--text, #1F1A17)', color: '#fff', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
           <span aria-hidden="true">←</span>
           <span style={{ flex: 1 }}>Tables</span>
           <span style={{ fontWeight: 500, opacity: 0.8 }}>Ordering for Table {table.tableNumber}</span>
@@ -221,7 +222,7 @@ export function Menu() {
         <div style={{ margin: '8px 20px 0', padding: '12px 14px', borderRadius: 12, background: 'var(--accent-light, #FEF2F2)', color: 'var(--accent-dark, #B91C1C)', fontSize: 13, fontWeight: 600 }}>
           {off && outside ? 'Online orders are off right now. You can still see the menu. To order, please visit or call the restaurant.' : off
             ? "Ordering from the phone is turned off right now. You can still see the menu, but you can't order. Please ask a waiter to take your order."
-            : `Your bill is paid, thank you! This phone can order again after ${new Date(justPaid).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Want something now? Please ask a waiter.`}
+            : `Your bill is paid, thank you!${me.paid ? ` ${receiptText(me.paid)}.` : ''} This phone can order again after ${new Date(justPaid).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Want something now? Please ask a waiter.`}
         </div>
       )}
 

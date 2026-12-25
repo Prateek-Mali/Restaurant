@@ -79,7 +79,7 @@ export function Drawer({ title, width, error, saving, saveLabel, onCancel, onSav
 const link = { fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' };
 
 // Last column of a table: one normal action, and a red one that asks first. No danger = only the normal action.
-export function RowActions({ action, onAction, danger, confirming, onAsk, onCancel, onDanger }) {
+export function RowActions({ action, onAction, second, onSecond, danger, confirming, onAsk, onCancel, onDanger }) {
   if (confirming)
     return (
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -90,6 +90,7 @@ export function RowActions({ action, onAction, danger, confirming, onAsk, onCanc
   return (
     <div style={{ display: 'flex', gap: 14 }}>
       <div onClick={onAction} style={{ ...link, color: 'var(--text, #1F2937)' }}>{action}</div>
+      {second && <div onClick={onSecond} style={{ ...link, color: 'var(--text, #1F2937)' }}>{second}</div>}
       {danger && <div onClick={onAsk} style={{ ...link, color: 'var(--faint, #9CA3AF)' }}>{danger}</div>}
     </div>
   );

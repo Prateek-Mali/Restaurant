@@ -8,12 +8,12 @@ import { OfflineOrders } from '../chef/OfflineOrders';
 import { CounterPrinter } from '../chef/CounterPrinter';
 
 const TABS = [
-  { to: '/chef', label: 'Kitchen Display', short: 'Kitchen', icon: 'kitchen', end: true, roles: ['admin', 'chef', 'waiter'] },
-  { to: '/chef/payments', label: 'Payments', short: 'Payments', icon: 'payments', end: false, roles: ['admin', 'chef', 'cashier', 'waiter'] },
-  { to: '/chef/quick-bill', label: 'Quick bill', short: 'Quick bill', icon: 'quick-bill', end: false, roles: ['admin', 'chef', 'cashier'] },
-  { to: '/chef/tables', label: 'Take order', short: 'Tables', icon: 'take-order', end: false, roles: ['admin', 'waiter', 'cashier'] },
-  { to: '/chef/collect', label: 'Collect', short: 'Collect', icon: 'cart', end: false, roles: ['admin', 'chef', 'waiter', 'cashier'] },
-  { to: '/chef/bookings', label: 'Bookings', short: 'Bookings', icon: 'booking', end: false, roles: ['admin', 'waiter', 'cashier'] },
+  { to: '/haiku', label: 'Kitchen Display', short: 'Kitchen', icon: 'kitchen', end: true, roles: ['admin', 'chef', 'waiter'] },
+  { to: '/haiku/payments', label: 'Payments', short: 'Payments', icon: 'payments', end: false, roles: ['admin', 'chef', 'cashier', 'waiter'] },
+  { to: '/haiku/quick-bill', label: 'Quick bill', short: 'Quick bill', icon: 'quick-bill', end: false, roles: ['admin', 'chef', 'cashier'] },
+  { to: '/haiku/tables', label: 'Take order', short: 'Tables', icon: 'take-order', end: false, roles: ['admin', 'waiter', 'cashier'] },
+  { to: '/haiku/collect', label: 'Collect', short: 'Collect', icon: 'cart', end: false, roles: ['admin', 'chef', 'waiter', 'cashier'] },
+  { to: '/haiku/bookings', label: 'Bookings', short: 'Bookings', icon: 'booking', end: false, roles: ['admin', 'waiter', 'cashier'] },
   { to: '/tokens', label: 'Token screen', short: 'Tokens', icon: 'token-screen', end: false, roles: ['admin', 'chef', 'cashier'] },
 ];
 
@@ -49,7 +49,7 @@ export function ChefLayout() {
     return (
       <div style={{ minHeight: '100vh', width: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg, #FAF9F6)', color: 'var(--text, #1B1A17)', fontSize: 17, paddingBottom: narrow ? 58 : 0, boxSizing: 'border-box' }}>
         <div style={{ background: 'var(--side-bg, #1B1A17)', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', color: '#FFFFFF', padding: narrow ? '10px 16px' : '12px 24px', position: 'sticky', top: 0, zIndex: 30 }}>
-          <a className="home-link" title="Home" href="/chef" style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: narrow ? 1 : '0 1 auto' }}>
+          <a className="home-link" title="Home" href="/haiku" style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: narrow ? 1 : '0 1 auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxSizing: 'border-box', fontWeight: 700, width: 40, height: 40, border: '1.5px solid var(--brass, #F2A625)', borderRadius: 10, color: 'var(--brass, #F2A625)', fontSize: 17 }}>{two}</div>
             <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
               <span style={{ fontWeight: 700, letterSpacing: '-.01em', fontSize: 19, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.restaurant?.name || 'Restaurant'}</span>
@@ -92,7 +92,7 @@ export function ChefLayout() {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 24, minWidth: 0 }}>
-          <a className="home-link" title="Home" href="/chef" style={{ lineHeight: '44px', fontWeight: 800, fontSize: narrow ? 16 : 17, color: 'var(--text, #111111)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <a className="home-link" title="Home" href="/haiku" style={{ lineHeight: '44px', fontWeight: 800, fontSize: narrow ? 16 : 17, color: 'var(--text, #111111)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {user?.restaurant?.name || 'Kitchen'}
             {!narrow && <span style={{ fontWeight: 600, color: 'var(--muted, #6B7280)', fontSize: 13, marginLeft: 6 }}>Staff Tools</span>}
           </a>

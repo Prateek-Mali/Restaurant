@@ -155,7 +155,7 @@ export function Dashboard() {
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button onClick={excel30} style={outlineBtn}>Download Excel (30 days)</button>
-          <Link to="/admin/reports" style={outlineBtn}>Open reports</Link>
+          <Link to="/sonnet/reports" style={outlineBtn}>Open reports</Link>
         </div>
       </div>
 
@@ -210,7 +210,7 @@ export function Dashboard() {
         <div style={card}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
             <div style={cardTitle}>Low stock alerts</div>
-            <Link to="/admin/ingredients" style={{ color: 'var(--accent, #DC2626)', fontWeight: 600, fontSize: 'var(--fs-14, 14px)', textDecoration: 'none' }}>Manage stock</Link>
+            <Link to="/sonnet/ingredients" style={{ color: 'var(--accent, #DC2626)', fontWeight: 600, fontSize: 'var(--fs-14, 14px)', textDecoration: 'none' }}>Manage stock</Link>
           </div>
           {lowStock.length === 0 ? (
             <div style={none}>Everything is stocked.</div>

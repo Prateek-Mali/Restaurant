@@ -1,5 +1,6 @@
-import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { homeFor } from '../utils/roles';
 import { useIsNew } from '../hooks/useLook';
 import { ProtectedRoute } from '../components/layout/ProtectedRoute';
 import { AdminLayout } from '../components/layout/AdminSidebar';
@@ -55,7 +56,7 @@ function StaffToPad({ children }) {
   const { user, loading } = useAuth();
   const isNew = useIsNew();
   if (loading) return null;
-  if (isNew && ['admin', 'waiter', 'cashier'].includes(user?.role)) return <Navigate to={`${user.role === 'admin' ? '/admin/floor' : '/chef/tables'}/${tableId}`} replace />;
+  if (isNew && ['admin', 'waiter', 'cashier'].includes(user?.role)) return <Navigate to={`${user.role === 'admin' ? '/sonnet/floor' : '/haiku/tables'}/${tableId}`} replace />;
   return children;
 }
 
@@ -68,18 +69,29 @@ function Outside() {
 // The main link opens TMC's website. Vercel sends "/" there itself (vercel.json): change the id in both.
 const Website = () => <Navigate to="/r/6b28cbad8bca37e7a3de5642" replace />;
 
+// Any address that does not exist, the old ones (/admin, /chef, /super) too: the same answer for all, so trying
+// addresses tells a stranger nothing. Signed-in staff land on their own first page.
+function Elsewhere() {
+  const { user, loading } = useAuth();
+  const { search } = useLocation(); // ?email= of a shared login link
+  if (loading) return null;
+  return <Navigate to={user ? homeFor(user.role) : `/login${search}`} replace />;
+}
+
+// The staff addresses have plain names on purpose: /oracle = super admin, /sonnet = admin, /haiku = kitchen and staff.
+// Only the names are hidden. What protects them is the login and the role check on the server.
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Website />} />
 
-      <Route path="/chef/login" element={<ChefLogin />} />
+      <Route path="/login" element={<ChefLogin />} />
       <Route path="/forgot-password" element={<ResetPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route
-        path="/chef"
+        path="/haiku"
         element={
-          <ProtectedRoute roles={['chef', 'admin', 'waiter', 'cashier']} redirectTo="/chef/login">
+          <ProtectedRoute roles={['chef', 'admin', 'waiter', 'cashier']} redirectTo="/login">
             <ChefLayout />
           </ProtectedRoute>
         }
@@ -87,7 +99,7 @@ export function AppRoutes() {
         <Route
           index
           element={
-            <ProtectedRoute roles={['chef', 'admin', 'waiter']} redirectTo="/chef/payments">
+            <ProtectedRoute roles={['chef', 'admin', 'waiter']} redirectTo="/haiku/payments">
               <KitchenDashboard />
             </ProtectedRoute>
           }
@@ -95,7 +107,7 @@ export function AppRoutes() {
         <Route
           path="payments"
           element={
-            <ProtectedRoute roles={['chef', 'admin', 'cashier', 'waiter']} redirectTo="/chef">
+            <ProtectedRoute roles={['chef', 'admin', 'cashier', 'waiter']} redirectTo="/haiku">
               <Payments />
             </ProtectedRoute>
           }
@@ -103,7 +115,7 @@ export function AppRoutes() {
         <Route
           path="quick-bill"
           element={
-            <ProtectedRoute roles={['chef', 'admin', 'cashier']} redirectTo="/chef">
+            <ProtectedRoute roles={['chef', 'admin', 'cashier']} redirectTo="/haiku">
               <QuickBill />
             </ProtectedRoute>
           }
@@ -111,7 +123,7 @@ export function AppRoutes() {
         <Route
           path="printer"
           element={
-            <ProtectedRoute roles={['chef', 'admin', 'cashier']} redirectTo="/chef">
+            <ProtectedRoute roles={['chef', 'admin', 'cashier']} redirectTo="/haiku">
               <Printer />
             </ProtectedRoute>
           }
@@ -120,7 +132,7 @@ export function AppRoutes() {
         <Route
           path="bookings"
           element={
-            <ProtectedRoute roles={['admin', 'waiter', 'cashier']} redirectTo="/chef">
+            <ProtectedRoute roles={['admin', 'waiter', 'cashier']} redirectTo="/haiku">
               <Bookings />
             </ProtectedRoute>
           }
@@ -128,7 +140,7 @@ export function AppRoutes() {
         <Route
           path="tables"
           element={
-            <ProtectedRoute roles={['admin', 'waiter', 'cashier']} redirectTo="/chef">
+            <ProtectedRoute roles={['admin', 'waiter', 'cashier']} redirectTo="/haiku">
               <TakeOrder />
             </ProtectedRoute>
           }
@@ -136,7 +148,7 @@ export function AppRoutes() {
         <Route
           path="tables/:tableId"
           element={
-            <ProtectedRoute roles={['admin', 'waiter', 'cashier']} redirectTo="/chef">
+            <ProtectedRoute roles={['admin', 'waiter', 'cashier']} redirectTo="/haiku">
               <OrderPad />
             </ProtectedRoute>
           }
@@ -147,16 +159,16 @@ export function AppRoutes() {
       <Route
         path="/tokens"
         element={
-          <ProtectedRoute roles={['admin', 'chef', 'cashier']} redirectTo="/chef/login">
+          <ProtectedRoute roles={['admin', 'chef', 'cashier']} redirectTo="/login">
             <TokenScreen />
           </ProtectedRoute>
         }
       />
 
       <Route
-        path="/admin"
+        path="/sonnet"
         element={
-          <ProtectedRoute roles={['admin']} redirectTo="/chef/login">
+          <ProtectedRoute roles={['admin']} redirectTo="/login">
             <AdminLayout />
           </ProtectedRoute>
         }
@@ -185,9 +197,9 @@ export function AppRoutes() {
       </Route>
 
       <Route
-        path="/super"
+        path="/oracle"
         element={
-          <ProtectedRoute roles={['superadmin']} redirectTo="/chef/login">
+          <ProtectedRoute roles={['superadmin']} redirectTo="/login">
             <SuperLayout />
           </ProtectedRoute>
         }
@@ -215,7 +227,7 @@ export function AppRoutes() {
       <Route path="/menu/:tableId/status" element={<OrderStatus />} />
       <Route path="/menu/:tableId/bill" element={<Bill />} />
 
-      <Route path="*" element={<Navigate to="/chef/login" replace />} />
+      <Route path="*" element={<Elsewhere />} />
     </Routes>
   );
 }

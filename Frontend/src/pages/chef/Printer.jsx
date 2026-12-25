@@ -16,7 +16,7 @@ export function Printer() {
   const [auto, setAuto] = useState(autoPrint.on);
   const [copied, setCopied] = useState('');
   // Its own profile folder: Chrome ignores --kiosk-printing when it is already open with the usual one.
-  const shortcut = `"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --kiosk-printing --user-data-dir="C:\\TMC-Counter" ${window.location.origin}/chef/login`;
+  const shortcut = `"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --kiosk-printing --user-data-dir="C:\\TMC-Counter" ${window.location.origin}/login`;
   const test = {
     restaurant: seen(user.restaurant.id).info || { name: user.restaurant.name },
     billNo: 'TEST',
@@ -31,7 +31,7 @@ export function Printer() {
     setAuto(on);
   };
   return (
-    <div style={{ maxWidth: 720, margin: '0 auto', padding: pathname.startsWith('/chef') ? 16 : 0, color: C.ink }}>
+    <div style={{ maxWidth: 720, margin: '0 auto', padding: pathname.startsWith('/haiku') ? 16 : 0, color: C.ink }}>
       <PageTitle title="Printer" subtitle="Connect the bill printer on this computer. Every computer has its own setting." />
       <Card style={{ marginBottom: 14 }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44, fontWeight: 700, cursor: 'pointer' }}>

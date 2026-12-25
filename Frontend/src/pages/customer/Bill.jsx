@@ -5,6 +5,7 @@ import tableService from '../../services/tableService';
 import { useSocket } from '../../hooks/useSocket';
 import { CustomerHeader, initials } from '../../components/layout/CustomerHeader';
 import { rateOf, taxLines, taxNote } from '../../utils/gst';
+import { receiptText } from '../../utils/receipt';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { upiLink } from '../../utils/payment';
 import { useIsNew } from '../../hooks/useLook';
@@ -22,6 +23,7 @@ export function Bill() {
   const [phone, setPhone] = useState(''); // this phone's own checked number
   const [loading, setLoading] = useState(true);
   const [justPaid, setJustPaid] = useState(false);
+  const [receipt, setReceipt] = useState(null); // { billNo, payable, paidAt } from the server, for 10 minutes
   const [restaurantName, setRestaurantName] = useState('');
   const [upiId, setUpiId] = useState(null);
   const [info, setInfo] = useState({}); // address, gstin, fssai for the printed bill
@@ -49,12 +51,13 @@ export function Bill() {
     try {
       const { orders: all, me } = await orderService.getTableOrders(tableId);
       setPhone(me?.guestPhone || '');
+      setReceipt(me?.paid || null);
       const open = all.filter((o) => UNPAID_STATUSES.has(o.status));
       setOrders(open);
       setFailed('');
       missedPayment.current = false;
       // A split bill settles only some orders: show "paid" only when nothing is left.
-      if (paid && !open.length) {
+      if ((paid || me?.paid) && !open.length) {
         localStorage.removeItem(`order:${tableId}`);
         setJustPaid(true);
       }
@@ -108,6 +111,13 @@ export function Bill() {
           <br />
           See you again soon{restaurantName ? ` at ${restaurantName}` : ''}.
         </div>
+        {receipt && (
+          <div style={{ padding: '14px 20px', borderRadius: 12, border: '1px solid var(--border, #EDE6DC)', background: '#fff', color: 'var(--text, #1F1A17)', fontSize: 14, lineHeight: 1.6 }}>
+            <strong style={{ fontSize: 17 }}>{receiptText(receipt)}</strong>
+            <br />
+            Paid at {new Date(receipt.paidAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Staff can check this number in Bills.
+          </div>
+        )}
         <div
           onClick={() => {
             localStorage.removeItem(`order:${tableId}`);

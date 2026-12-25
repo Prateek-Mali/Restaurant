@@ -32,12 +32,12 @@ export const isOld = (o) => !o.sendAnyway && Date.now() - new Date(o.madeAt) > H
 
 const busy = new Set();
 // Returns { sent: reply }, {} (stays on the device, tried again), or { refused: message }.
-async function sendOne(list, rid, x, post) {
+async function sendOne(list, rid, x, post, config) {
   if (busy.has(x.clientId) || !navigator.onLine) return {};
   busy.add(x.clientId);
   try {
     // A slow server may still save it after 12 s; the next try then just gets the same reply back.
-    const sent = await post(x, { timeout: 12000 });
+    const sent = await post(x, { timeout: 12000, ...config });
     list.remove(rid, x.clientId);
     return { sent };
   } catch (err) {
@@ -85,10 +85,17 @@ export async function sendWaiting(rid) {
     const result = await sendOne(orderList, rid, o, postOrder);
     if (result.refused && !result.again) orderList.patch(rid, o.clientId, { error: result.refused });
   }
-  for (const b of billList.all(rid)) {
-    if (b.error || needsOrders(rid, b)) continue;
-    const result = await sendOne(billList, rid, b, postBill);
-    if (result.refused) billList.patch(rid, b.clientId, { error: result.refused });
+  if (busy.has('bills')) return; // still asking for the PIN
+  busy.add('bills');
+  let pin; // typed once for all waiting bills
+  try {
+    for (const b of billList.all(rid)) {
+      if (b.error || needsOrders(rid, b)) continue;
+      const result = await sendOne(billList, rid, b, postBill, { headers: pin && { 'X-Pay-Pin': pin }, onPin: (p) => { pin = p; } });
+      if (result.refused) billList.patch(rid, b.clientId, { error: result.refused });
+    }
+  } finally {
+    busy.delete('bills');
   }
 }
 

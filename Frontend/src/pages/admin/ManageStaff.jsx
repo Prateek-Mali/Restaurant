@@ -9,6 +9,7 @@ import { StaffTmc } from './StaffTmc';
 import { Problem } from '../../components/Problem';
 import { useAction } from '../../hooks/useAction';
 import { apiMessage } from '../../utils/apiMessage';
+import { askBox } from '../../utils/askBox';
 
 const badge = { fontSize: 'var(--fs-11-5, 11.5px)', fontWeight: 600, padding: '3px 8px', borderRadius: 999, display: 'inline-block', width: 'fit-content' };
 const EMPTY_FORM = { name: '', email: '', role: 'chef', password: '' };
@@ -68,6 +69,14 @@ export function ManageStaff() {
       setStaff((prev) => prev.map((p) => (p._id === id ? { ...p, active: updated.active } : p)));
     }, 'Could not change this login.', id);
 
+  const handlePin = (p) =>
+    run(async () => {
+      const typed = await askBox({ title: `Payment PIN for ${p.name}`, text: `Asked every time ${p.name} confirms money. Without one, anyone holding their unlocked phone can mark a bill as paid.${p.hasPin ? ' Leave the PIN empty to remove it.' : ''}`, ok: 'Save', fields: [{ label: 'New PIN (4 to 6 digits)', digits: p.hasPin ? 'optional' : true }, { label: 'Your own password' }] });
+      if (!typed) return;
+      const hasPin = await authService.setStaffPin(p._id, ...typed);
+      setStaff((prev) => prev.map((x) => (x._id === p._id ? { ...x, hasPin } : x)));
+    }, 'Could not save the PIN.', p._id);
+
   const handleRemove = (id) =>
     run(async () => {
       await authService.deleteStaff(id);
@@ -81,7 +90,7 @@ export function ManageStaff() {
     return (
       <>
         {problem}
-        <StaffTmc staff={staff} loading={loading} busy={busy} selfId={currentUser?.id} form={form} setForm={setForm} onSave={handleSave} saving={saving} error={error} onToggle={handleToggleActive} onRemove={handleRemove} />
+        <StaffTmc staff={staff} loading={loading} busy={busy} selfId={currentUser?.id} form={form} setForm={setForm} onSave={handleSave} saving={saving} error={error} onToggle={handleToggleActive} onPin={handlePin} onRemove={handleRemove} />
       </>
     );
 
@@ -111,6 +120,8 @@ export function ManageStaff() {
               <RowActions
                 action={p.active ? 'Deactivate' : 'Activate'}
                 onAction={() => handleToggleActive(p._id)}
+                second={p.hasPin ? 'Change PIN' : 'Set PIN'}
+                onSecond={() => handlePin(p)}
                 danger={p._id !== currentUser?.id && 'Remove'}
                 confirming={confirmRemoveId === p._id}
                 onAsk={() => setConfirmRemoveId(p._id)}

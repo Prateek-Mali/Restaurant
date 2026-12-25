@@ -55,7 +55,7 @@ const plainBtn = { height: 34, borderRadius: 10, border: '1px solid var(--border
 export function TakeOrder() {
   const isNew = useIsNew();
   const navigate = useNavigate();
-  const inAdmin = useLocation().pathname.startsWith('/admin');
+  const inAdmin = useLocation().pathname.startsWith('/sonnet');
   const { user } = useAuth();
   const socket = useSocket();
   const rid = user?.restaurant?.id;
@@ -68,7 +68,7 @@ export function TakeOrder() {
   const [, tick] = useState(0);
   const [offline, setOffline] = useState(false);
   const [noBookings, setNoBookings] = useState(false);
-  const openOrder = (t) => navigate(isNew ? `${inAdmin ? '/admin/floor' : '/chef/tables'}/${t.tableId}` : `/menu/${t.tableId}`);
+  const openOrder = (t) => navigate(isNew ? `${inAdmin ? '/sonnet/floor' : '/haiku/tables'}/${t.tableId}` : `/menu/${t.tableId}`);
   const close = () => {
     setView(null);
     setDetails(false);
@@ -159,8 +159,8 @@ export function TakeOrder() {
       {isNew ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginBottom: 18, fontSize: 17 }}>
           <PageHead title={inAdmin ? 'Live tables' : 'Tables'} sub="Tap a table to take an order">
-            {user?.role === 'admin' && <StaffButton kind="second" icon="edit" onClick={() => navigate('/admin/tables')}>Table types</StaffButton>}
-            <StaffButton icon="booking" onClick={() => navigate(inAdmin ? '/admin/bookings' : '/chef/bookings')}>Table booking</StaffButton>
+            {user?.role === 'admin' && <StaffButton kind="second" icon="edit" onClick={() => navigate('/sonnet/tables')}>Table types</StaffButton>}
+            <StaffButton icon="booking" onClick={() => navigate(inAdmin ? '/sonnet/bookings' : '/haiku/bookings')}>Table booking</StaffButton>
           </PageHead>
           <div style={{ display: 'flex', gap: '10px 18px', flexWrap: 'wrap' }}>
             {Object.entries(SWATCH).map(([k, [bg, ink, icon]]) => (
@@ -178,7 +178,7 @@ export function TakeOrder() {
           <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 22 }}>Tables</div>
           <div style={{ fontSize: 13, color: 'var(--muted, #6B7280)', marginTop: 2 }}>Tap a table to take an order.</div>
         </div>
-        <button onClick={() => navigate('/chef/bookings')} style={{ border: 0, borderRadius: 10, padding: '10px 14px', background: 'var(--accent, #DC2626)', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+        <button onClick={() => navigate('/haiku/bookings')} style={{ border: 0, borderRadius: 10, padding: '10px 14px', background: 'var(--accent, #DC2626)', color: '#fff', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
           + Table booking
         </button>
       </div>
@@ -272,7 +272,7 @@ export function TakeOrder() {
           </span>
           <StaffButton kind="onblack" icon="take-order" onClick={() => setDetails(true)}>{viewTab ? 'See orders' : 'See booking'}</StaffButton>
           <StaffButton kind="second" icon="add" onClick={() => openOrder(view)}>{viewTab ? 'Add items' : 'Take order'}</StaffButton>
-          {canBill && viewTab && <StaffButton kind="second" icon="money" onClick={() => navigate('/chef/payments')}>Bill this table</StaffButton>}
+          {canBill && viewTab && <StaffButton kind="second" icon="money" onClick={() => navigate('/haiku/payments')}>Bill this table</StaffButton>}
           <button type="button" aria-label="Close" onClick={() => setView(null)} style={{ width: 44, height: 44, border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', display: 'grid', placeItems: 'center' }}><TmcIcon name="close" size={20} /></button>
         </div>
       )}
@@ -327,7 +327,7 @@ export function TakeOrder() {
                 Close
               </button>
               {canBill && viewTab && (
-                <button onClick={() => navigate('/chef/payments')} style={plainBtn}>
+                <button onClick={() => navigate('/haiku/payments')} style={plainBtn}>
                   ₹ Bill
                 </button>
               )}

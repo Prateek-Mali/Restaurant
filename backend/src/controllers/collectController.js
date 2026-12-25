@@ -8,6 +8,7 @@ const { getIO, kitchenRoom } = require('../config/socket');
 const { priceCart, takeStock, giveBack, MOST_PLATES } = require('./orderController');
 const { PAYMENT_UPDATED } = require('../sockets/orderEvents');
 const { logAction } = require('../utils/activity');
+const { pinOk } = require('../utils/payPin');
 const { saveBill } = require('../utils/bills');
 const { fail } = require('../utils/fail');
 const { useIngredients } = require('../utils/inventory');
@@ -153,6 +154,7 @@ async function update(req, res) {
 // The money is there: gives the bill its number, puts the order in the sales, and the kitchen may cook.
 async function confirm(req, res, now, changed) {
   if (now.status !== 'sent') return changed();
+  if (!(await pinOk(req, res))) return undefined;
   const { taken, problem } = await takeStock(now.items);
   if (problem) return fail(res, 400, `${problem}. Call the customer, return the money and cancel this order.`);
 

@@ -45,29 +45,29 @@ export function Icon({ name, size = 18 }) {
 }
 
 const NAV_ITEMS = [
-  { to: '/admin', label: 'Dashboard', icon: 'dashboard', end: true },
-  { to: '/admin/floor', label: 'Live tables', icon: 'floor' },
-  { to: '/admin/quick-bill', label: 'Quick bill', icon: 'quick-bill' },
-  { to: '/admin/bills', label: 'Bills', icon: 'bills' },
-  { to: '/admin/close-day', label: 'Close day', icon: 'close-day' },
-  { to: '/admin/menu', label: 'Menu', icon: 'menu' },
-  { to: '/admin/tables', label: 'Tables & QR', icon: 'tables' },
-  { to: '/admin/floor-plan', label: 'Floor plan', icon: 'plan' },
-  { to: '/admin/bookings', label: 'Bookings', icon: 'bookings' },
-  { to: '/admin/collect', label: 'Orders to collect', icon: 'collect' },
-  { to: '/admin/customers', label: 'Customers', icon: 'customers' },
-  { to: '/admin/staff', label: 'Staff', icon: 'staff' },
-  { to: '/admin/ingredients', label: 'Stock', icon: 'stock' },
-  { to: '/admin/expenses', label: 'Expenses', icon: 'expenses' },
-  { to: '/admin/reports', label: 'Reports', icon: 'reports' },
-  { to: '/admin/activity', label: 'Activity', icon: 'activity' },
-  { to: '/admin/printer', label: 'Printer', icon: 'printer' },
-  { to: '/admin/details', label: 'My restaurant', icon: 'details' },
-  { to: '/admin/account', label: 'My account', icon: 'account' },
+  { to: '/sonnet', label: 'Dashboard', icon: 'dashboard', end: true },
+  { to: '/sonnet/floor', label: 'Live tables', icon: 'floor' },
+  { to: '/sonnet/quick-bill', label: 'Quick bill', icon: 'quick-bill' },
+  { to: '/sonnet/bills', label: 'Bills', icon: 'bills' },
+  { to: '/sonnet/close-day', label: 'Close day', icon: 'close-day' },
+  { to: '/sonnet/menu', label: 'Menu', icon: 'menu' },
+  { to: '/sonnet/tables', label: 'Tables & QR', icon: 'tables' },
+  { to: '/sonnet/floor-plan', label: 'Floor plan', icon: 'plan' },
+  { to: '/sonnet/bookings', label: 'Bookings', icon: 'bookings' },
+  { to: '/sonnet/collect', label: 'Orders to collect', icon: 'collect' },
+  { to: '/sonnet/customers', label: 'Customers', icon: 'customers' },
+  { to: '/sonnet/staff', label: 'Staff', icon: 'staff' },
+  { to: '/sonnet/ingredients', label: 'Stock', icon: 'stock' },
+  { to: '/sonnet/expenses', label: 'Expenses', icon: 'expenses' },
+  { to: '/sonnet/reports', label: 'Reports', icon: 'reports' },
+  { to: '/sonnet/activity', label: 'Activity', icon: 'activity' },
+  { to: '/sonnet/printer', label: 'Printer', icon: 'printer' },
+  { to: '/sonnet/details', label: 'My restaurant', icon: 'details' },
+  { to: '/sonnet/account', label: 'My account', icon: 'account' },
 ];
 
 // Only for an owner with more than one restaurant.
-const OUTLETS = { to: '/admin/outlets', label: 'My outlets', icon: 'outlets' };
+const OUTLETS = { to: '/sonnet/outlets', label: 'My outlets', icon: 'outlets' };
 
 // The design's icon for each menu row (New look).
 const NEW_ICON = { printer: 'print', floor: 'table', tables: 'qr-code', plan: 'move', bookings: 'booking', collect: 'cart', staff: 'people', customers: 'person', activity: 'time', expenses: 'money', bills: 'bill', 'close-day': 'yes', outlets: 'restaurant', details: 'note', account: 'password', logout: 'sign-out' };
@@ -102,11 +102,11 @@ export function AdminLayout() {
         <button type="button" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
-        <a className="home-link" title="Home" href="/admin">{name}</a>
+        <a className="home-link" title="Home" href="/sonnet">{name}</a>
       </div>
       {menuOpen && <div className="admin-backdrop" onClick={() => setMenuOpen(false)} />}
       <aside className={`admin-side${menuOpen ? ' open' : ''}`} style={{ width: isNew ? 236 : 268, flexShrink: 0, background: 'var(--side-bg, #FFFFFF)', color: 'var(--side-text, inherit)', borderRight: '1px solid var(--side-line, var(--border, #E5E7EB))', boxSizing: 'border-box', position: 'sticky', top: 0, height: '100vh', display: 'flex', flexDirection: 'column' }}>
-        <a className="home-link" title="Home" href="/admin" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 18px', borderBottom: '1px solid var(--side-line, var(--border, #EEEEEE))' }}>
+        <a className="home-link" title="Home" href="/sonnet" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 18px', borderBottom: '1px solid var(--side-line, var(--border, #EEEEEE))' }}>
           {isNew ? <BarLogo name={name} /> : <div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--side-on-bg, var(--accent, #DC2626))', color: 'var(--side-on-text, #fff)', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{initials(name)}</div>}
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: isNew ? 700 : 600, fontFamily: isNew ? 'var(--font-head, serif)' : 'inherit', fontSize: isNew ? 17 : 15.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>

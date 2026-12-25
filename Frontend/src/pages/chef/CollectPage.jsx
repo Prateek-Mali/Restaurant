@@ -17,7 +17,7 @@ function OnlineCard({ restaurantId }) {
       {problem}
       <div style={{ flex: '1 1 240px' }}>
         <strong>Order and collect: {on ? 'on' : 'off'}</strong>
-        <div style={{ color: D.mut }}>{on ? 'Customers can order from your website menu and pay to your UPI ID.' : 'Turn on to take orders from your website menu.'} <Link to="/admin/details" style={{ color: 'inherit' }}>UPI ID, phone and opening hours</Link></div>
+        <div style={{ color: D.mut }}>{on ? 'Customers can order from your website menu and pay to your UPI ID.' : 'Turn on to take orders from your website menu.'} <Link to="/sonnet/details" style={{ color: 'inherit' }}>UPI ID, phone and opening hours</Link></div>
       </div>
       {on && <StaffButton kind="second" onClick={copy}>{copied ? 'Copied' : 'Copy menu link'}</StaffButton>}
       <Switch on={on} label="Order and collect" disabled={busy} onClick={flip} />
@@ -28,7 +28,7 @@ function OnlineCard({ restaurantId }) {
 // Orders from the website menu: check the payment, call, confirm, cook, hand over.
 export function CollectPage() {
   const { user } = useAuth();
-  const inAdmin = useLocation().pathname.startsWith('/admin');
+  const inAdmin = useLocation().pathname.startsWith('/sonnet');
   return (
     <div style={{ padding: inAdmin ? 0 : '20px 16px 32px', display: 'flex', flexDirection: 'column', gap: 16, color: D.ink, fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontSize: 16, lineHeight: 1.45 }}>
       <h1 style={{ margin: 0, fontSize: 30, lineHeight: 1.15 }}>Orders to collect</h1>

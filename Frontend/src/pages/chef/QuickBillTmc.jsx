@@ -74,9 +74,9 @@ export function SeeBar({ count, amount, label, target, above }) {
 }
 
 // Quick bill screen of the 2nd design. QuickBill.jsx holds the data, the saving and the upload.
-export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, onTable, onDish, changeQty, disc, setDisc, total, off, payMode, setPayMode, guests, setGuests, online, waiting, menuNote, failed, onRemove, onPaid, error }) {
+export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, onTable, onDish, changeQty, disc, setDisc, total, off, payMode, setPayMode, guests, setGuests, online, waiting, menuNote, failed, onRetry, onRemove, onPaid, error }) {
   const narrow = useNarrow();
-  const inAdmin = useLocation().pathname.startsWith('/admin'); // the admin frame has its own margins and no bottom menu
+  const inAdmin = useLocation().pathname.startsWith('/sonnet'); // the admin frame has its own margins and no bottom menu
   const stacked = useNarrow(inAdmin ? 1120 : 870); // no room for the bill beside the dishes
   const [discOpen, setDiscOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
@@ -101,6 +101,7 @@ export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, o
           {failed.map((b) => (
             <div key={b.clientId} style={row}>
               <span style={{ minWidth: 0 }}><b>{b.offlineNo}</b> {b.lines.map((l) => `${l.quantity}× ${l.name}`).join(', ')}<span style={{ display: 'block', color: RED }}>{b.error}</span></span>
+              <StaffButton kind="second" onClick={() => onRetry(b.clientId)}>Try again</StaffButton>
               <StaffButton kind="sayno" onClick={() => onRemove(b.clientId)}>Remove</StaffButton>
             </div>
           ))}

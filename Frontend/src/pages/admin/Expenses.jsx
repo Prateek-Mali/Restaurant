@@ -132,7 +132,7 @@ export function Expenses() {
           </>
         )}
         <div style={{ borderTop: `1px solid ${C.line}`, paddingTop: 14, marginTop: 4 }}>
-          <Link to="/admin/reports" style={{ color: C.ink, fontWeight: 600 }}>See profit after expenses in Reports</Link>
+          <Link to="/sonnet/reports" style={{ color: C.ink, fontWeight: 600 }}>See profit after expenses in Reports</Link>
         </div>
       </Card>
     </div>
