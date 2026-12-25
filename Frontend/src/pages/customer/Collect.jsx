@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import collectService from '../../services/collectService';
+import { PayByUpi } from '../../components/customer/PayByUpi';
 import { CustomerHeader } from '../../components/layout/CustomerHeader';
 import { D, MainButton, Progress, SecondButton, WaitPicture } from '../../components/tmc/Customer';
 import { useIsNew } from '../../hooks/useLook';
@@ -24,7 +25,6 @@ export function Collect() {
   const [utr, setUtr] = useState('');
   const [error, setError] = useState('');
   const { run, busy, problem } = useAction();
-  const [copied, copy] = useCopy(data?.pay?.upiId);
   const [saved, saveLink] = useCopy(window.location.href);
 
   const get = () => collectService.getMine(code);
@@ -84,11 +84,7 @@ export function Collect() {
                   {pay ? (
                     <>
                       <div style={{ ...row, alignItems: 'baseline' }}><h2 style={h2}>Pay by UPI</h2><strong className="amount" style={{ fontSize: 30 }}>{formatCurrency(o.totalAmount)}</strong></div>
-                      <a className="on-phone" href={pay.link} style={{ display: 'grid', placeItems: 'center', minHeight: 56, borderRadius: 16, background: D.a, color: '#FFFFFF', fontSize: 18, fontWeight: 600, textDecoration: 'none' }}>Pay with UPI</a>
-                      <p className="on-phone" style={mut}>Or scan this with another phone, or pay to the UPI ID.</p>
-                      <p className="on-laptop" style={mut}>Scan this QR code with GPay, PhonePe or Paytm on your phone. The amount is already filled in.</p>
-                      <img className="upi" src={pay.qr} width="200" height="200" alt="QR code to pay by UPI" />
-                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}><b style={{ overflowWrap: 'anywhere' }}>{pay.upiId}</b><SecondButton onClick={copy} style={{ width: 'auto', minHeight: 44, padding: '0 16px' }}>{copied ? 'Copied' : 'Copy UPI ID'}</SecondButton></div>
+                      <PayByUpi upiId={pay.upiId} amount={o.totalAmount} qr={pay.qr} />
                     </>
                   ) : <p style={{ ...p, color: 'var(--accent-dark, #B91C1C)', fontWeight: 600 }}>It is too late to pay for this order. Please order again with a later time.</p>}
                   <form onSubmit={send} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12, borderTop: `1px solid ${D.line}`, paddingTop: 16 }}>

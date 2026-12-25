@@ -5,23 +5,17 @@ import { formatCurrency } from './formatCurrency';
 // How UPI works in this app (free, no payment company in between):
 // 1. The admin saves the restaurant's UPI ID in "My restaurant" (pages/admin/Details.jsx).
 //    The server checks its shape in backend/src/models/Restaurant.js (upiId).
-// 2. The customer's bill (pages/customer/Bill.jsx) gets the UPI ID from the server
-//    (backend/src/controllers/tableController.js) and shows "Pay with UPI", made by upiLink below.
-// 3. The phone opens GPay, PhonePe or Paytm with the amount filled in. The money goes straight to the restaurant.
+// 2. The customer's bill (pages/customer/Bill.jsx) and the pickup page (Collect.jsx) show a QR code with the amount
+//    filled in and the UPI ID to copy (components/customer/PayByUpi.jsx). The server makes the QR: backend/src/utils/upi.js.
+// 3. The customer scans it, or picks it from the gallery, in GPay, PhonePe or Paytm. The money goes straight to the restaurant.
 // 4. No app tells us that the money came. Staff check it and mark the bill paid (pages/chef/Payments.jsx).
 //    The server checks and saves it in backend/src/utils/bills.js (readPayment, saveBill).
 //
-// Order and collect (the public menu page) makes its own link and QR on the server: backend/src/controllers/collectController.js.
-//
 // If something is wrong:
-// - No "Pay with UPI" button: the UPI ID is empty in "My restaurant".
+// - No "Pay by UPI" on the bill: the UPI ID is empty in "My restaurant".
 // - Money goes to the wrong person: the UPI ID in "My restaurant" is wrong.
-// - The button does nothing: the device has no UPI app (a laptop, for example).
-// - Wrong amount or name in the UPI app: look at upiLink below.
-
-// The link that opens the customer's UPI app. pa = who gets the money, pn = name shown, am = amount, tn = note.
-export const upiLink = ({ upiId, name, amount, tableNumber }) =>
-  `upi://pay?pa=${upiId}&pn=${encodeURIComponent(name || 'Restaurant')}&am=${amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Table ${tableNumber} bill`)}`;
+// - "Bank limit" for a small amount: the app was opened by a link from a web page. Scan the QR or pay to the UPI ID instead.
+// - Wrong amount or name in the UPI app: look at backend/src/utils/upi.js.
 
 // The ways to pay that staff can pick. The server has the same list: PAY_MODES in backend/src/utils/bills.js.
 export const PAY_MODES = [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']];

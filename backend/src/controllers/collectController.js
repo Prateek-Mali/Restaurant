@@ -1,6 +1,5 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
-const QRCode = require('qrcode');
 const CollectOrder = require('../models/CollectOrder');
 const Order = require('../models/Order');
 const Restaurant = require('../models/Restaurant');
@@ -15,6 +14,7 @@ const { useIngredients } = require('../utils/inventory');
 const { tenDigits, isMobile } = require('../utils/mobile');
 const { oneByOne } = require('../utils/oneByOne');
 const { openRestaurant } = require('../utils/tenant');
+const { upiPay } = require('../utils/upi');
 const { visitorIp } = require('../utils/visitorIp');
 const { inHours, time12 } = require('./reservationController');
 
@@ -73,8 +73,7 @@ const byCode = (code) => (/^[a-f0-9]{48}$/.test(code) ? CollectOrder.findOne({ c
 async function page(res, order, r) {
   let pay;
   if (order.status === 'unpaid' && takesCollect(r) && order.collectAt > Date.now() + 10 * 60 * 1000) {
-    const link = `upi://pay?pa=${r.upiId}&pn=${encodeURIComponent(r.name)}&am=${order.totalAmount.toFixed(2)}&cu=INR&tn=${encodeURIComponent('Order to collect')}`;
-    pay = { upiId: r.upiId, link, qr: await QRCode.toDataURL(link, { margin: 1, width: 360 }) };
+    pay = await upiPay(r, order.totalAmount, 'Order to collect');
   }
   const { name, phone, collectAt, note, items, totalAmount, status, cancelReason, billNo, utr } = order;
   res.json({

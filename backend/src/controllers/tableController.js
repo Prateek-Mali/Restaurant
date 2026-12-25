@@ -11,6 +11,7 @@ const { getIO, kitchenRoom } = require('../config/socket');
 const { WAITER_CALL } = require('../sockets/orderEvents');
 const { rateOf } = require('../utils/bills');
 const { fail } = require('../utils/fail');
+const { upiPay } = require('../utils/upi');
 const { W, H, PARTS, blocker, roomOf, placed } = require('../utils/floorPlan');
 
 // GET / PATCH /api/tables/location — the restaurant's spot for the location check (admin).
@@ -99,6 +100,15 @@ async function resolveTable(req, res) {
       theme: restaurant.theme || 'new',
     },
   });
+}
+
+// GET /api/tables/resolve/:tableId/pay-qr?amount=250 — public. The QR code on the customer's bill, for the total shown there.
+async function payQr(req, res) {
+  const { table, restaurant } = await resolveTableContext(req.params.tableId);
+  const amount = Number(req.query.amount);
+  if (!restaurant.upiId) return fail(res, 404, 'No UPI ID. Please pay at the counter.');
+  if (!(amount > 0 && amount <= 1000000)) return fail(res, 400, 'Bad amount');
+  res.json({ success: true, qr: (await upiPay(restaurant, amount, `Table ${table.tableNumber} bill`)).qr });
 }
 
 // POST /api/tables/resolve/:tableId/near { lat, lng, accuracy } — public. Lets the menu warn
@@ -230,4 +240,4 @@ async function deleteTable(req, res) {
   res.json({ success: true, message: 'Table deleted' });
 }
 
-module.exports = { checkNear, setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, createTable, getAllTables, resolveTable, regenerateQR, setArea, setSeats, getFloorPlan, saveFloorPlan, deleteTable };
+module.exports = { checkNear, payQr, setTheme, getLocation, setLocation, callWaiter, getQrOrdering, setQrOrdering, createTable, getAllTables, resolveTable, regenerateQR, setArea, setSeats, getFloorPlan, saveFloorPlan, deleteTable };
