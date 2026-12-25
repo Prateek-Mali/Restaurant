@@ -1,4 +1,4 @@
-import { createContext, useState } from 'react';
+import { createContext, useEffect, useState } from 'react';
 import { dishName } from '../utils/happyHour';
 
 export const CartContext = createContext(null);
@@ -14,8 +14,15 @@ export function lineKey(menuItem, variant, addons = []) {
 const priceOf = (menuItem, variant, addons) =>
   (menuItem.variants?.find((v) => v.name === variant)?.price ?? menuItem.price) + (menuItem.addons || []).filter((a) => addons.includes(a.name)).reduce((s, a) => s + a.price, 0);
 
-export function CartProvider({ children }) {
-  const [lines, setLines] = useState({});
+// saveAs: a name to keep the cart under, so a page refresh doesn't empty it (gone when the tab is closed).
+const saved = (name) => {
+  try { return JSON.parse(sessionStorage.getItem(name)) || {}; } catch { return {}; }
+};
+export function CartProvider({ children, saveAs }) {
+  const [lines, setLines] = useState(() => (saveAs ? saved(saveAs) : {}));
+  useEffect(() => {
+    if (saveAs) try { sessionStorage.setItem(saveAs, JSON.stringify(lines)); } catch { /* storage is blocked */ }
+  }, [saveAs, lines]);
 
   // replaceKey: the cart line being edited. It is swapped for the new choice, keeping its
   // quantity; if the new choice is already in the cart the two lines join.
@@ -83,6 +90,8 @@ export function CartProvider({ children }) {
   }
 
   function clearCart() {
+    // At once, not in the effect: the page may close first, and the old dishes would be ordered and paid again.
+    if (saveAs) try { sessionStorage.removeItem(saveAs); } catch { /* storage is blocked */ }
     setLines({});
   }
 

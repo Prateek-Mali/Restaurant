@@ -88,6 +88,13 @@ export function Collect() {
                     </>
                   )}
                   {status !== 'unpaid' && call && <p>Any question? Call {call}.</p>}
+                  {!['unpaid', ...DONE].includes(status) && (
+                    <div className="after">
+                      <h3>Want something more?</h3>
+                      <p>Order it as a new bill. You pay only for the new dishes, and the restaurant sees both orders are yours.</p>
+                      <Link className="btn" to={`/r/${r.id}/menu`}>Add more dishes</Link>
+                    </div>
+                  )}
                   {DONE.includes(status) && <Link className="btn" to={`/r/${r.id}/menu`}>Order again</Link>}
                 </div>
                 <div className="sheet">

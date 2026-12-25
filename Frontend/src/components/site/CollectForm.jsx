@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import collectService from '../../services/collectService';
 import { apiMessage } from '../../utils/apiMessage';
 import { clock, collectTimes, niceDay } from '../../utils/bookingTime';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { DONE, myOrders } from '../../utils/myOrders';
+import { DishNote } from '../customer/DishNote';
 import { Steps } from './DishCard';
 
 // The customer's dishes, name, mobile, collection time and the terms. Then their private page opens to pay (pages/customer/Collect.jsx).
@@ -12,7 +14,18 @@ export function CollectForm({ restaurantId, info, cart, onBack, onStale }) {
   const [f, setF] = useState({ name: '', phone: '', at: '', note: '', agree: false });
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
+  const [last, setLast] = useState(null); // this device's last order, when it is paid and not collected yet
   const times = collectTimes(info);
+  // Ordered here before: no need to type the name and number again. An order still coming also gives its time.
+  useEffect(() => {
+    const [code] = myOrders(restaurantId);
+    if (code) collectService.getMine(code).then(({ order: o }) => {
+      const coming = o.status !== 'unpaid' && !DONE.includes(o.status);
+      const at = new Date(o.collectAt).getTime();
+      if (coming) setLast(o);
+      setF((now) => ({ ...now, name: now.name || o.name, phone: now.phone || o.phone, at: now.at || (coming && collectTimes(info).includes(at) ? String(at) : '') }));
+    }).catch(() => {}); // then they type it
+  }, [restaurantId]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k) => (e) => { setF({ ...f, [k]: k === 'agree' ? e.target.checked : e.target.value }); setError(''); };
 
   async function send(e) {
@@ -24,8 +37,9 @@ export function CollectForm({ restaurantId, info, cart, onBack, onStale }) {
     if (!f.agree) return setError('Tick the box to accept the terms.');
     setSending(true);
     try {
-      const items = cart.lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons, price: l.price }));
+      const items = cart.lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons, note: l.note, price: l.price }));
       const code = await collectService.place(restaurantId, { name: f.name, phone: f.phone, collectAt: new Date(Number(f.at)).toISOString(), note: f.note, agree: true, items });
+      cart.clearCart(); // it is saved: the next order starts empty, so nothing is paid twice
       navigate(`/collect/${code}`, { replace: true });
     } catch (err) {
       setError(apiMessage(err, 'Not sent. Check the internet and try again.'));
@@ -41,13 +55,14 @@ export function CollectForm({ restaurantId, info, cart, onBack, onStale }) {
         <ul className="lines">
           {cart.lineList.map((l) => (
             <li key={l.key}>
-              <span>{l.label}</span>
+              <span>{l.label}<DishNote dish={l.label} value={l.note} onChange={(text) => cart.setNote(l.key, text)} /></span>
               <Steps name={l.label} n={l.quantity} onLess={() => cart.decItem(l.key)} onMore={() => cart.incItem(l.key)} />
               <b>{formatCurrency(l.price * l.quantity)}</b>
             </li>
           ))}
           <li className="sum"><span>Total to pay</span><b>{formatCurrency(cart.subtotal)}</b></li>
         </ul>
+        {last && <p className="new">You already paid {formatCurrency(last.totalAmount)} for your order at {clock(last.collectAt)}. This is a new bill: pay only {formatCurrency(cart.subtotal)} now.</p>}
         <button type="button" className="btn line" onClick={onBack}>Add more dishes</button>
       </div>
       <div className="sheet">
