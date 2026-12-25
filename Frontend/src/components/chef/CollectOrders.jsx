@@ -60,6 +60,7 @@ export function CollectOrders({ kitchen, ticket }) {
   const open = all.filter((o) => (kitchen ? ['confirmed', 'cooking', 'ready'] : ['sent', 'confirmed', 'cooking', 'ready']).includes(o.status));
   const done = kitchen ? [] : all.filter((o) => ['collected', 'cancelled'].includes(o.status)).reverse();
   if (kitchen && !open.length) return problem || null;
+  const same = (o) => open.filter((x) => x.phone === o.phone && x._id !== o._id); // ordered again: one customer, more than one bill
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: kitchen ? 20 : 0, fontSize: 16, lineHeight: 1.4 }}>
@@ -67,7 +68,7 @@ export function CollectOrders({ kitchen, ticket }) {
       {!kitchen && failed && <Problem onRetry={load} style={{ marginBottom: 0 }}>Could not load the orders. {orders && 'What you see may be old.'}</Problem>}
       {!kitchen && !orders && !failed && <div>Loading…</div>}
       {!kitchen && orders && !open.length && <div style={{ ...card, color: D.mut }}>No order to collect right now. New ones show here after the customer has paid.</div>}
-      <div style={grid}>{open.map((o) => <Card key={o._id} o={o} kitchen={kitchen} busy={busy(o._id)} onMove={(status, reason) => move(o, status, reason)} />)}</div>
+      <div style={grid}>{open.map((o) => <Card key={o._id} o={o} same={same(o)} kitchen={kitchen} busy={busy(o._id)} onMove={(status, reason) => move(o, status, reason)} />)}</div>
       {done.length > 0 && (
         <>
           <h2 style={{ margin: '10px 0 0', fontSize: 20 }}>Finished</h2>
@@ -78,7 +79,7 @@ export function CollectOrders({ kitchen, ticket }) {
   );
 }
 
-function Card({ o, kitchen, busy, onMove }) {
+function Card({ o, same = [], kitchen, busy, onMove }) {
   const [reason, setReason] = useState(null); // null = not cancelling
   const mins = Math.round((new Date(o.collectAt) - Date.now()) / 60000);
   const soon = ['sent', 'confirmed', 'cooking'].includes(o.status) && mins <= 25;
@@ -91,8 +92,13 @@ function Card({ o, kitchen, busy, onMove }) {
       </div>
       <div style={{ fontWeight: 600, color: D.mut }}>{LABEL[o.status]}{o.billNo ? ` · Bill ${o.billNo}` : ''}</div>
       <div style={{ overflowWrap: 'anywhere' }}><strong>{o.name}</strong> · <a href={`tel:${o.phone}`} style={{ color: 'inherit', fontWeight: 700, display: 'inline-block', padding: '8px 0' }}>{o.phone}</a></div>
+      {same.length > 0 && (
+        <div style={{ background: '#FFF1B8', color: '#3D2F00', borderRadius: 10, padding: '8px 12px' }}>
+          <strong>Same customer has {same.length === 1 ? '1 more order' : `${same.length} more orders`}:</strong> {same.map((x) => `${when(x.collectAt)}, ${formatCurrency(x.totalAmount)}${x.billNo ? `, Bill ${x.billNo}` : ', not confirmed yet'}`).join('; ')}
+        </div>
+      )}
       <div style={{ borderTop: `1px solid ${D.line}`, paddingTop: 10 }}>
-        {o.items.map((i, n) => <div key={n} style={{ fontSize: 17 }}><strong>{i.quantity} ×</strong> {i.name}</div>)}
+        {o.items.map((i, n) => <div key={n} style={{ fontSize: 17 }}><strong>{i.quantity} ×</strong> {i.name}{i.note && <strong> ({i.note})</strong>}</div>)}
       </div>
       {o.note && <div style={{ background: 'var(--soft, #F5F3EE)', borderRadius: 10, padding: '8px 12px', overflowWrap: 'anywhere' }}><strong>Note:</strong> {o.note}</div>}
       {!kitchen && <div><strong>{formatCurrency(o.totalAmount)}</strong> by UPI, number <strong>{o.utr}</strong></div>}

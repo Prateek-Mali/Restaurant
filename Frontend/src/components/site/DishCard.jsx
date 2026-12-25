@@ -23,9 +23,8 @@ export const Steps = ({ name, n, onLess, onMore }) => (
   </div>
 );
 
-// order: { n, onLess, onMore } when the dish can be ordered here.
 // No photo (or a broken one): the cloth pattern behind it shows.
-export const DishCard = ({ d, order }) => (
+export const DishCard = ({ d }) => (
   <li>
     <div className="shot cloth">
       {d.imageUrl && <img src={sized(d.imageUrl)} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
@@ -33,6 +32,5 @@ export const DishCard = ({ d, order }) => (
     </div>
     <div className="name">{d.name}<b>{d.from && <small>from </small>}{formatCurrency(d.price)}</b></div>
     {d.description && <p>{d.description}</p>}
-    {order && (order.n ? <Steps name={d.name} {...order} /> : <button type="button" className="pill add" aria-label={`Add ${d.name}`} onClick={order.onMore}>Add</button>)}
   </li>
 );
