@@ -164,7 +164,7 @@ async function cancelBill(req, res) {
 
   const bill = await mongoose.connection.transaction(async (session) => {
     const cancelled = { at: new Date(), by: req.user._id, byName: req.user.name, reason, after };
-    const done = await Bill.findOneAndUpdate({ ...which, cancelled: null }, { cancelled }, { new: true, session });
+    const done = await Bill.findOneAndUpdate({ ...which, cancelled: null }, { cancelled }, { returnDocument: 'after', session });
     if (!done) throw (await Bill.exists(which)) ? httpError(409, 'This bill is already cancelled') : httpError(404, 'Bill not found');
     const paid = { _id: { $in: done.orders }, restaurant: req.restaurantId, status: 'paid', billNo: done.billNo ?? null };
     if (after === 'again') {

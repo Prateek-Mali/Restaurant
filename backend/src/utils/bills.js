@@ -18,7 +18,7 @@ function gstOf(payable) {
 function saveBill({ restaurantId, user, table, discount, payMode, payments, paidAt = new Date(), guests, guestPhone, clientId, offlineNo, printedTotal }, getOrders) {
   return mongoose.connection.transaction(async (session) => {
     // First step on purpose: bills of one restaurant wait for each other here.
-    const seller = await Restaurant.findByIdAndUpdate(restaurantId, { $inc: { billSeq: 1 } }, { new: true, session });
+    const seller = await Restaurant.findByIdAndUpdate(restaurantId, { $inc: { billSeq: 1 } }, { returnDocument: 'after', session });
     const orders = await getOrders(session, seller.billSeq);
     const totalAmount = round(orders.reduce((sum, o) => sum + o.totalAmount, 0));
     const payable = round(totalAmount - discount);

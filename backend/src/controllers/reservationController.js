@@ -75,7 +75,7 @@ async function getOnline(req, res) {
   res.json({ success: true, on: r?.onlineBooking === true });
 }
 async function setOnline(req, res) {
-  const r = await Restaurant.findByIdAndUpdate(req.restaurantId, { onlineBooking: req.body?.on === true }, { new: true });
+  const r = await Restaurant.findByIdAndUpdate(req.restaurantId, { onlineBooking: req.body?.on === true }, { returnDocument: 'after' });
   await logAction(req, 'booking.online', `Online booking turned ${r.onlineBooking ? 'ON' : 'OFF'}`);
   res.json({ success: true, on: r.onlineBooking });
 }
@@ -224,7 +224,7 @@ async function createReservation(req, res) {
 async function updateReservation(req, res) {
   const data = await clean(req.body || {}, req.restaurantId);
   if (typeof data === 'string') return fail(res, 400, data);
-  const r = await Reservation.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, data, { new: true, runValidators: true })
+  const r = await Reservation.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, data, { returnDocument: 'after', runValidators: true })
     .populate('table', 'tableNumber area')
     .catch(() => null);
   if (!r) return fail(res, 404, 'Booking not found');

@@ -74,9 +74,8 @@ const orderSchema = new mongoose.Schema(
   { timestamps: true, toJSON: { transform: (_, o) => { delete o.guestPhone; delete o.phone; delete o.tableCode; } } }
 );
 
-orderSchema.pre('validate', function calculateTotal(next) {
+orderSchema.pre('validate', function calculateTotal() {
   this.totalAmount = this.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  next();
 });
 
 // Fast count of a table's recent orders (order limit).

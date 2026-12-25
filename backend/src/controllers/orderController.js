@@ -27,8 +27,8 @@ async function nextToken(restaurantId) {
   const today = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
   for (let i = 0; i < 3; i++) {
     const r =
-      (await Restaurant.findOneAndUpdate({ _id: restaurantId, tokenDay: today }, { $inc: { tokenSeq: 1 } }, { new: true })) ||
-      (await Restaurant.findOneAndUpdate({ _id: restaurantId, tokenDay: { $ne: today } }, { tokenDay: today, tokenSeq: 1 }, { new: true }));
+      (await Restaurant.findOneAndUpdate({ _id: restaurantId, tokenDay: today }, { $inc: { tokenSeq: 1 } }, { returnDocument: 'after' })) ||
+      (await Restaurant.findOneAndUpdate({ _id: restaurantId, tokenDay: { $ne: today } }, { tokenDay: today, tokenSeq: 1 }, { returnDocument: 'after' }));
     if (r) return r.tokenSeq;
   }
   return undefined;
@@ -340,7 +340,7 @@ async function updateOrderStatus(req, res) {
 
   // Accepted: only noted on the order. Tapped twice, or cooking already began: nothing changes.
   if (status === 'accepted') {
-    const order = await Order.findOneAndUpdate({ ...its, status: 'placed', acceptedAt: null }, { acceptedAt: new Date() }, { new: true }).populate('table', TABLE_FIELDS);
+    const order = await Order.findOneAndUpdate({ ...its, status: 'placed', acceptedAt: null }, { acceptedAt: new Date() }, { returnDocument: 'after' }).populate('table', TABLE_FIELDS);
     if (order) tell(req.restaurantId, order.table?.tableId, ORDER_STATUS_UPDATED, order);
     return res.json({ success: true, order: order || (await Order.findOne(its).populate('table', TABLE_FIELDS)) });
   }
@@ -360,7 +360,7 @@ async function updateOrderStatus(req, res) {
   if (status === 'preparing') $set.cookingAt = new Date();
   if (status === 'ready') $set.readyAt = new Date();
   // Only if nobody changed it meanwhile: a tap here must never undo a payment made at the same moment.
-  const order = await Order.findOneAndUpdate({ ...its, ...unconfirmed, status: was }, { $set, $unset }, { new: true }).populate('table', 'tableNumber tableId');
+  const order = await Order.findOneAndUpdate({ ...its, ...unconfirmed, status: was }, { $set, $unset }, { returnDocument: 'after' }).populate('table', 'tableNumber tableId');
   if (!order) return fail(res, 409, 'This order was just changed on another device. Please look at it again.');
   if (cancelling) await logAction(req, 'order.cancel', `Table ${order.table?.tableNumber}: ${itemsText(order.items)} (₹${order.totalAmount}), was ${was}`);
 

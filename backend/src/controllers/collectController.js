@@ -101,7 +101,7 @@ async function publicPaid(req, res) {
   if (!/^\d{12}$/.test(utr)) return fail(res, 400, 'Enter the 12-digit UPI number (UTR) from your payment app');
   let sent;
   try {
-    sent = await CollectOrder.findOneAndUpdate({ _id: order._id, status: 'unpaid' }, { status: 'sent', utr }, { new: true });
+    sent = await CollectOrder.findOneAndUpdate({ _id: order._id, status: 'unpaid' }, { status: 'sent', utr }, { returnDocument: 'after' });
   } catch (err) {
     if (err.code !== 11000) throw err;
     return fail(res, 409, 'This payment number was already used for another order. Check the number, or call the restaurant.');
@@ -137,12 +137,12 @@ async function update(req, res) {
     const reason = typeof req.body.reason === 'string' ? req.body.reason.trim().slice(0, 200) : '';
     if (reason.length < 3) return fail(res, 400, 'Write why. The customer sees it.');
     if (['confirmed', 'cooking', 'ready'].includes(now.status)) return fail(res, 400, `This order is already billed. The admin can cancel Bill ${now.billNo} in Bills.`);
-    order = await CollectOrder.findOneAndUpdate({ ...its, status: 'sent' }, { status, cancelReason: reason }, { new: true });
+    order = await CollectOrder.findOneAndUpdate({ ...its, status: 'sent' }, { status, cancelReason: reason }, { returnDocument: 'after' });
     if (!order) return changed();
     await logAction(req, 'order.cancel', `Order to collect, ${order.name}: ₹${order.totalAmount}, UPI ${order.utr}. ${reason}`);
   } else {
     if (!Object.hasOwn(BEFORE, String(status))) return fail(res, 400, 'Invalid status value');
-    order = await CollectOrder.findOneAndUpdate({ ...its, status: BEFORE[status] }, { status }, { new: true });
+    order = await CollectOrder.findOneAndUpdate({ ...its, status: BEFORE[status] }, { status }, { returnDocument: 'after' });
     if (!order) return changed();
     if (status === 'cooking') await useIngredients([order.order]);
   }
@@ -162,7 +162,7 @@ async function confirm(req, res, now, changed) {
   try {
     await saveBill({ restaurantId: req.restaurantId, user: req.user, table, discount: 0, payMode: 'upi', paidAt, guestPhone: now.phone }, async (session, billNo) => {
       const [paid] = await Order.create([{ restaurant: req.restaurantId, table: table._id, items: now.toObject().items, status: 'paid', paidAt, billNo, payMode: 'upi', settledBy: req.user._id, settledByName: req.user.name, takenByName: 'Customer (online)' }], { session });
-      order = await CollectOrder.findOneAndUpdate({ _id: now._id, status: 'sent' }, { status: 'confirmed', billNo, order: paid._id }, { new: true, session });
+      order = await CollectOrder.findOneAndUpdate({ _id: now._id, status: 'sent' }, { status: 'confirmed', billNo, order: paid._id }, { returnDocument: 'after', session });
       if (!order) throw CHANGED;
       return [paid];
     });

@@ -8,7 +8,7 @@ import { ActivityTmc } from './ActivityTmc';
 const KINDS = {
   bill: 'Bills & payments',
   order: 'Cancelled orders',
-  blocked: 'Blocked customer orders',
+  blocked: 'Blocked orders and logins',
   menu: 'Menu & prices',
   stock: 'Stock',
   expense: 'Expenses',
