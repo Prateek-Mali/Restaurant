@@ -27,7 +27,7 @@ import { apiMessage, wrongLink } from '../../utils/apiMessage';
 
 // The customer's menu: at a table, or from outside to pick the food up (usePlace).
 export function Menu() {
-  const { id: tableId, outside, cart } = usePlace();
+  const { id: tableId, outside, site, menu, cart } = usePlace();
   const navigate = useNavigate();
   const { lineList, totalQuantity, subtotal, addItem, reprice, incItem, decItem, clearCart } = useCart();
   const { hasActiveOrder, latestStatus, total, me } = useActiveOrder(outside ? undefined : tableId);
@@ -187,7 +187,7 @@ export function Menu() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: isNew ? '#FFFFFF' : 'var(--bg, #FFFBF5)', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
-      <CustomerHeader tableNumber={table.tableNumber} restaurantName={table.restaurantName} right={isNew && !user?.restaurant && !outside ? <CallWaiterButton onClick={() => setCalling(true)} /> : null} />
+      <CustomerHeader home={site || menu} tableNumber={table.tableNumber} restaurantName={table.restaurantName} right={isNew && !user?.restaurant && !outside ? <CallWaiterButton onClick={() => setCalling(true)} /> : null} />
       {outside && <OutsideBar phone={table.phone} />}
       {hasActiveOrder && !user?.restaurant && <ActiveOrderBanner tableId={tableId} status={latestStatus} total={total} />}
 

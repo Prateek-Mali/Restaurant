@@ -17,7 +17,7 @@ export function SitePage({ id, name = '', children }) {
     <div className="site full">
       <header className="top"><div>
         <nav className="bar" aria-label="Main">
-          <span className="mark">{name}</span>
+          {id && name ? <a className="mark home-link" title="Home" href={`/r/${id}`}>{name}</a> : <span className="mark">{name}</span>}
           {id && (
             <>
               <NavLink className="nav" end to={`/r/${id}`}>Home</NavLink>

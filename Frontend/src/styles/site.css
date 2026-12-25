@@ -64,7 +64,7 @@
   .bar .btn { min-height: 48px; padding-inline: 22px; font-size: 18px; flex: none; }
   .nav { flex: none; text-decoration: none; font-weight: 600; padding: 10px 16px; border-radius: 99px; color: var(--wine); }
   .nav:hover, .nav[aria-current=page] { background: var(--gold); }
-  .mark { margin-right: auto; font: 400 30px/1.2 'Rozha One', Georgia, serif; color: var(--wine); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mark { margin-right: auto; font: 400 30px/44px 'Rozha One', Georgia, serif; color: var(--wine); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .page { padding-top: 132px; }
   .lead { margin-top: 32px; font-size: 20px; }
   .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 56px; align-items: start; }

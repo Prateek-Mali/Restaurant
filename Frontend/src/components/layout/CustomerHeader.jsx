@@ -7,7 +7,7 @@ export const initials = (name = '') => {
 };
 const pill = { padding: '6px 12px', borderRadius: 999, background: 'var(--soft, #F5EFE7)', color: 'var(--text, #1F1A17)', fontSize: 13, fontWeight: 500, flexShrink: 0 };
 
-function OldCustomerHeader({ tableNumber, restaurantName, title, onBack }) {
+function OldCustomerHeader({ home, tableNumber, restaurantName, title, onBack }) {
   return (
     <div style={{ padding: '16px 18px 12px', boxSizing: 'border-box', background: 'var(--bg, #FFFBF5)', borderBottom: onBack ? '1px solid var(--border, #EDE6DC)' : 0, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
       {onBack ? (
@@ -20,8 +20,10 @@ function OldCustomerHeader({ tableNumber, restaurantName, title, onBack }) {
         </>
       ) : (
         <>
+          <a className="home-link" title="Home" href={home} style={{ flex: 1, minWidth: 0, minHeight: 44, display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--accent, #DC2626)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 11, fontWeight: 700, flexShrink: 0 }}>{initials(restaurantName || 'Menu')}</div>
           <div style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: 19, color: 'var(--text, #1F1A17)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{restaurantName || 'Menu'}</div>
+          </a>
           {tableNumber && <div style={pill}>Table {tableNumber}</div>}
         </>
       )}

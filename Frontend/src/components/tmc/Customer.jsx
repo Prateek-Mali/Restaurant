@@ -394,7 +394,7 @@ export function OptionSheet({ item, lang, onAdd, onClose, initial, buttonLabel =
 }
 
 // Header: restaurant logo square with the yellow line, name, table; or back + title on inner screens.
-export function HeaderNew({ tableNumber, restaurantName, title, onBack, right }) {
+export function HeaderNew({ home, tableNumber, restaurantName, title, onBack, right }) {
   const name = restaurantName || 'Menu';
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: onBack ? 0 : 4, padding: onBack ? '10px 18px 8px 8px' : '14px 8px 10px 18px', background: '#FFFFFF', flexShrink: 0, color: D.ink }}>
@@ -406,10 +406,10 @@ export function HeaderNew({ tableNumber, restaurantName, title, onBack, right })
         </>
       ) : (
         <>
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <a className="home-link" title="Home" href={home} style={{ flex: 1, minWidth: 0, minHeight: 44, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
             <h1 style={{ margin: 0, fontWeight: 700, letterSpacing: '-.01em', fontSize: 25, lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</h1>
             {tableNumber && <span style={{ color: D.mut }}>Table {tableNumber}</span>}
-          </div>
+          </a>
           {right}
         </>
       )}

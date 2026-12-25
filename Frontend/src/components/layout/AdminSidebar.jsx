@@ -102,17 +102,17 @@ export function AdminLayout() {
         <button type="button" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
-        <span>{name}</span>
+        <a className="home-link" title="Home" href="/admin">{name}</a>
       </div>
       {menuOpen && <div className="admin-backdrop" onClick={() => setMenuOpen(false)} />}
       <aside className={`admin-side${menuOpen ? ' open' : ''}`} style={{ width: isNew ? 236 : 268, flexShrink: 0, background: 'var(--side-bg, #FFFFFF)', color: 'var(--side-text, inherit)', borderRight: '1px solid var(--side-line, var(--border, #E5E7EB))', boxSizing: 'border-box', position: 'sticky', top: 0, height: '100vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 18px', borderBottom: '1px solid var(--side-line, var(--border, #EEEEEE))' }}>
+        <a className="home-link" title="Home" href="/admin" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 18px', borderBottom: '1px solid var(--side-line, var(--border, #EEEEEE))' }}>
           {isNew ? <BarLogo name={name} /> : <div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--side-on-bg, var(--accent, #DC2626))', color: 'var(--side-on-text, #fff)', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{initials(name)}</div>}
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: isNew ? 700 : 600, fontFamily: isNew ? 'var(--font-head, serif)' : 'inherit', fontSize: isNew ? 17 : 15.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
             <div style={{ fontSize: isNew ? 16 : 12.5, color: 'var(--side-muted, var(--muted, #6B7280))' }}>Admin console</div>
           </div>
-        </div>
+        </a>
 
         <nav onClick={() => setMenuOpen(false)} style={{ padding: '12px', flex: 1, overflowY: 'auto' }}>
           {(user?.outlets ? [OUTLETS, ...NAV_ITEMS] : NAV_ITEMS).map((item) => (
