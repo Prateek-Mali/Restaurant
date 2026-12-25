@@ -24,7 +24,12 @@ app.set('trust proxy', 1); // the limits use utils/visitorIp.js
 // Reflects whatever origin the request came from. Safe here since auth uses a
 // Bearer token in headers, not cookies — there's no session to leak cross-origin.
 app.disable('x-powered-by');
-app.use((req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
+app.use((req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff'); // don't let the browser guess a type and run a reply as a script
+  res.set('X-Frame-Options', 'SAMEORIGIN'); // can't be put in an <iframe> on another site (clickjacking)
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin'); // never leak a table's secret link to another site
+  next();
+});
 app.use(cors({ origin: true }));
 app.use(express.json());
 
