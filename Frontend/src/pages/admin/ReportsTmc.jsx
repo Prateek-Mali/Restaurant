@@ -12,7 +12,6 @@ import { thumb } from '../../components/customer/MenuItemCard';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { D, bare } from '../../components/tmc/Customer';
 import { GREEN, IconBox, PURPLE, Panel, RED, Segments } from '../../components/tmc/Admin';
-import { WaveChart, ChartStyle, useChartStyle, INK_WAVE, WAVE } from '../../components/admin/WaveChart';
 import { useInk } from '../../hooks/useLook';
 import { useSmooth } from '../../hooks/useSmooth';
 import { rateOf, withoutGst } from '../../utils/gst';
@@ -342,9 +341,7 @@ export function ReportsTmc() {
   const [cmp, setCmp] = useState(false);
   const [sort, setSort] = useState('amount');
   const [mail, setMail] = useState(false); // the Email report box is open
-  const [chart, setChart] = useChartStyle();
-  const ink = useInk();
-  const wave = chart === 'wave';
+  const [allUnsold, setAllUnsold] = useState(false); // the whole list of dishes nobody ordered
   // #list = the report list, #hours = that report. After a #, so the switch above (PageTabs) still knows the page.
   const navigate = useNavigate();
   const report = useLocation().hash.slice(1);
@@ -566,29 +563,13 @@ export function ReportsTmc() {
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                   {select('take-order', 'Dine in or takeaway', type, setType, [['all', 'All orders'], ['dine', 'Dine in'], ['take', 'Takeaway']])}
                   {select('payments', 'How they paid', pay, setPay, [['all', 'All payments'], ['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card'], ['online', 'Online'], ['mixed', 'In parts (like cash + UPI)']])}
-                  <ChartStyle value={chart} options={[['wave', 'Wave'], ['plain', 'Bars']]} onChange={setChart} />
                   <button type="button" aria-pressed={cmp} onClick={() => setCmp(!cmp)} style={{ ...tool, minHeight: 46, padding: '0 14px' }}>
                     <span style={{ width: 20, height: 20, borderRadius: 6, boxSizing: 'border-box', border: `2px solid ${INK}`, background: cmp ? INK : '#FFFFFF', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{cmp && <TmcIcon name="yes" size={14} stroke={3} />}</span>
                     Compare
                   </button>
                 </div>
               </div>
-              {wave ? (
-                <WaveChart
-                  title={NAME[met]}
-                  labels={mainRows.map((r) => (one ? hourShort(r.key) : short(r.key)[1]))}
-                  series={[
-                    { name: NAME[met], colour: WAVE.main, values: mainRows.map((r) => val(r, met)) },
-                    ...(cmp ? [{ name: 'Before', colour: WAVE.before, values: mainRows.map((_, i) => (prevRows[i] ? val(prevRows[i], met) : 0)) }] : []),
-                  ]}
-                  format={(v) => fmt(v, met)}
-                  note={(i) => (met === 'o' ? `${rs(mainRows[i].s)} earned` : count(mainRows[i].o, 'order', 'orders'))}
-                  sel={s1}
-                  onSel={pickBar}
-                  height={320}
-                  legend={false}
-                />
-              ) : <Bars
+              <Bars
                 rows={mainRows}
                 prev={cmp ? prevRows : null}
                 m={met}
@@ -596,12 +577,12 @@ export function ReportsTmc() {
                 onSel={pickBar}
                 lab={one ? (r) => [hourShort(r.key), ''] : (r) => short(r.key)}
                 names={one ? (r) => hourName(r.key) : (r) => long(r.key)}
-              />}
+              />
               <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center', color: MUT, fontSize: 16, fontWeight: 600 }}>
-                {legend(wave ? (ink ? INK_WAVE : WAVE.main) : A, one ? long(from) : `These ${n} days`)}
-                {cmp && legend(wave ? WAVE.before : PREV, month ? 'The month before' : one ? 'Same day, week before' : `${n} days before`)}
-                {legend(wave && !ink ? '#C0392B' : BRASS, 'The one you tapped', wave ? 7 : 4)}
-                <span style={{ marginLeft: 'auto', fontWeight: 400 }}>{wave ? 'Tap the wave to see any amount' : 'Tap any bar to see its amount'}</span>
+                {legend(A, one ? long(from) : `These ${n} days`)}
+                {cmp && legend(PREV, month ? 'The month before' : one ? 'Same day, week before' : `${n} days before`)}
+                {legend(BRASS, 'The one you tapped')}
+                <span style={{ marginLeft: 'auto', fontWeight: 400 }}>Tap any bar to see its amount</span>
               </div>
             </div>
           </div>
@@ -642,18 +623,7 @@ export function ReportsTmc() {
                   <Tile key={t} label={t} value={v} style={{ flex: '1 1 200px', minWidth: 0, padding: '14px 18px' }} />
                 ))}
               </div>
-              {wave ? (
-                <WaveChart
-                  title={`${NAME[met]} by hour`}
-                  labels={H.map((r) => hourShort(r.key))}
-                  series={[{ name: NAME[met], colour: WAVE.dark, values: H.map((r) => val(r, met)) }]}
-                  format={(v) => fmt(v, met)}
-                  note={(i) => (met === 'o' ? `${rs(H[i].s)} earned` : count(H[i].o, 'order', 'orders'))}
-                  sel={hs}
-                  onSel={setHsel}
-                  height={280}
-                />
-              ) : <Bars rows={H} m={met} sel={hs} onSel={setHsel} lab={(r) => [hourShort(r.key), '']} names={(r) => hourName(r.key)} height={230} headroom={1.46} />}
+              <Bars rows={H} m={met} sel={hs} onSel={setHsel} lab={(r) => [hourShort(r.key), '']} names={(r) => hourName(r.key)} height={230} headroom={1.46} />
             </div>
           )}
 
@@ -773,7 +743,8 @@ export function ReportsTmc() {
             </Panel>
             <Panel icon="problem" title="Not ordered in these dates">
               <Hint>{unsold.length ? `${unsold.length} of ${menu.filter((m) => m.isAvailable).length} dishes on the menu` : 'Every dish on the menu was ordered'}</Hint>
-              {unsold.length > 0 && <Table maxHeight={420} cols={[['Dish', '70%'], ['Price', '30%']]} rows={unsold.map((m) => [wrap(m.name), rs(m.price)])} />}
+              {unsold.length > 0 && <Table maxHeight={420} cols={[['Dish', '70%'], ['Price', '30%']]} rows={(allUnsold ? unsold : unsold.slice(0, 5)).map((m) => [wrap(m.name), rs(m.price)])} />}
+              {unsold.length > 5 && <button type="button" onClick={() => setAllUnsold(!allUnsold)} style={{ ...tool, minHeight: 46, padding: '0 14px', alignSelf: 'flex-start' }}>{allUnsold ? 'Show less' : `See all ${unsold.length}`}</button>}
             </Panel>
             {Object.keys(areas).length > 1 && <Panel icon="location" title="Sales by area"><Share rows={rank(areas)} /></Panel>}
             <Panel icon="close" title="Cancelled orders">

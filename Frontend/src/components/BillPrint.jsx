@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { autoPrint, printBill } from '../utils/printBill';
+import { autoKot } from '../utils/printKot';
 import { formatCurrency } from '../utils/formatCurrency';
 import { paidByText } from '../utils/payment';
 import { billTitle, rateOf, taxLines, taxNote } from '../utils/gst';
@@ -64,6 +65,6 @@ export function BillPrint({ bill, mark, auto }) {
 // Under the Print button of a finished bill.
 export function PrinterLink() {
   const { user } = useAuth();
-  if (user?.role === 'waiter') return null; // the printer is set up at the counter
+  if (user?.role === 'waiter' || autoPrint.on() || autoKot.on(user?.restaurant?.id)) return null; // waiter: the printer is at the counter. On: it is set up here
   return <Link to={user?.role === 'admin' ? '/sonnet/printer' : '/haiku/printer'} style={{ display: 'block', textAlign: 'center', padding: '12px 0 0', fontSize: 15, color: 'var(--muted, #5C5148)' }}>Set up the printer</Link>;
 }

@@ -1,10 +1,8 @@
 import { Link } from 'react-router-dom';
 import { D } from '../../components/tmc/Customer';
-import { NumberCard, RankBar, StaffButton, StatusLabel } from '../../components/tmc/Staff';
+import { NumberCard, StaffButton, StatusLabel } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
-import { Empty, GREEN, IconBox, PageHead, Panel, Table, col, page, small, td } from '../../components/tmc/Admin';
-import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
-import { WaveChart, ChartStyle, WAVE } from '../../components/admin/WaveChart';
+import { AMBER, Empty, GREEN, IconBox, PageHead, Panel, Table, col, page, small, td } from '../../components/tmc/Admin';
 import { useInk } from '../../hooks/useLook';
 import { useSmooth } from '../../hooks/useSmooth';
 import { qtyText, whatsappLink } from '../../services/ingredientService';
@@ -16,12 +14,13 @@ const row = { display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'stretch' 
 function HourBars({ bars, peakHour, hourLabel, hourLong }) {
   const max = Math.max(1, ...bars.map((b) => b.value));
   const up = useSmooth(bars.map((b) => b.value / max), useInk());
+  const every = window.innerWidth < 700 ? Math.ceil(bars.length / 6) : 1; // a phone has room for about 6 hour names
   return (
     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 230 }}>
       {bars.map((b, i) => (
         <div key={b.hour} title={`${hourLong(b.hour)}: ${formatCurrency(b.value)}`} style={{ ...col, flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%', gap: 8 }}>
           <div style={{ width: '100%', height: `${Math.round(up[i] * 100)}%`, minHeight: 6, borderRadius: '6px 6px 0 0', background: !b.value ? D.soft : b.hour === peakHour ? D.brass : D.a }} />
-          <span style={small}>{hourLabel(b.hour)}</span>
+          <span style={{ ...small, whiteSpace: 'nowrap' }}>{i % every ? '\u00a0' : hourLabel(b.hour)}</span>
         </div>
       ))}
     </div>
@@ -29,7 +28,7 @@ function HourBars({ bars, peakHour, hourLabel, hourLong }) {
 }
 
 // Dashboard of the 2nd design. Dashboard.jsx works out the numbers.
-export function DashboardTmc({ popular, thisWeek, thisMonth, onExcel, cards, hourBars, peakHour, peakValue, hourLabel, hourLong, chart, setChart, topDishes, photoOf, lowStock, orders, restaurantName }) {
+export function DashboardTmc({ thisWeek, thisMonth, onExcel, cards, hourBars, peakHour, peakValue, hourLabel, hourLong, lowStock, orders, allowedM, restaurantName }) {
   return (
     <div style={page}>
       <PageHead title="Dashboard" sub={`${new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}. This week ${formatCurrency(thisWeek)}, this month ${formatCurrency(thisMonth)}`}>
@@ -41,33 +40,10 @@ export function DashboardTmc({ popular, thisWeek, thisMonth, onExcel, cards, hou
         {cards.map((c) => <NumberCard key={c.label} {...c} />)}
       </div>
 
-      {popular && (
-        <Panel title="Most popular, last 30 days" icon="reports" right={<Link to="/sonnet/reports" style={{ ...asButton, background: 'var(--accent-light, #EFECE5)', color: D.ink }}>See all</Link>}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(230px, 100%), 1fr))', gap: 14 }}>
-            {popular.map((c) => (
-              <div key={c.label} style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-                <IconBox icon={c.icon} />
-                <span style={{ ...col, overflowWrap: 'anywhere' }}><span style={small}>{c.label}</span><b style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.2 }}>{c.value}</b><span style={small}>{c.delta}</span></span>
-              </div>
-            ))}
-          </div>
-        </Panel>
-      )}
-
-      <div style={row}>
-        <Panel title="Sales by hour" icon="time" style={{ flex: '3 1 480px', maxWidth: '100%' }} right={<ChartStyle value={chart} options={[['wave', 'Wave'], ['plain', 'Bars']]} onChange={setChart} />}>
-          <span style={small}>{peakHour >= 0 ? `Busiest: ${hourLong(peakHour)}, ${formatCurrency(peakValue)}` : 'No sales yet today'}</span>
-          {chart === 'wave' ? (
-            <WaveChart title="Sales by hour" labels={hourBars.map((b) => hourLong(b.hour))} series={[{ name: 'Sales', colour: WAVE.main, values: hourBars.map((b) => b.value) }]} format={formatCurrency} />
-          ) : (
-            <HourBars bars={hourBars} {...{ peakHour, hourLabel, hourLong }} />
-          )}
-        </Panel>
-        <Panel title="Top dishes today" icon="new" style={{ flex: '2 1 320px' }}>
-          {!topDishes.length && <Empty>No orders yet today.</Empty>}
-          {topDishes.map((d) => <RankBar key={d.name} photo={photoOf[d.name]} name={d.name} right={`${d.qty} sold, ${formatCurrency(d.sales)}`} share={(d.sales / topDishes[0].sales) * 100} />)}
-        </Panel>
-      </div>
+      <Panel title="Sales by hour" icon="time">
+        <span style={small}>{peakHour >= 0 ? `Busiest: ${hourLong(peakHour)}, ${formatCurrency(peakValue)}` : 'No sales yet today'}</span>
+        <HourBars bars={hourBars} {...{ peakHour, hourLabel, hourLong }} />
+      </Panel>
 
       <div style={row}>
         <Panel title="Low stock" icon="problem" style={{ flex: '2 1 340px' }} right={<Link to="/sonnet/ingredients" style={{ ...asButton, background: 'var(--accent-light, #EFECE5)', color: D.ink }}><TmcIcon name="stock" size={19} />Manage stock</Link>}>
@@ -87,22 +63,20 @@ export function DashboardTmc({ popular, thisWeek, thisMonth, onExcel, cards, hou
           {!orders.length ? (
             <Empty>No orders yet.</Empty>
           ) : (
-            <Table bare min={540} cols={[['Table', '12%'], ['Items', '11%'], ['Distance', '16%'], ['Time', '16%'], ['Total', '17%'], ['Status', '28%']]}>
+            <Table bare min={460} cols={[['Table', '16%'], ['Items', '14%'], ['Time', '20%'], ['Total', '20%'], ['Status', '30%']]}>
               {orders.map((o) => (
                 <tr key={o._id}>
                   <td style={{ ...td, fontWeight: 700 }}><span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><TmcIcon name="table" size={18} />T{o.table?.tableNumber ?? '–'}</span></td>
                   <td style={td}>{o.items.length}</td>
-                  <td style={{ ...td, color: D.mut }} title={o.gpsAccuracyM != null ? `GPS is right to about ${o.gpsAccuracyM} m` : undefined}>{o.distanceM != null ? `${o.distanceM} m` : '–'}</td>
                   <td style={{ ...td, color: D.mut }}>{new Date(o.createdAt).toDateString() === new Date().toDateString() ? new Date(o.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : new Date(o.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}</td>
                   <td style={{ ...td, fontWeight: 600 }}>{formatCurrency(o.totalAmount)}</td>
-                  <td style={td}><StatusLabel status={['paid', 'cancelled'].includes(o.status) ? 'noshow' : o.status} icon={{ paid: 'yes', cancelled: 'close' }[o.status]}>{{ paid: 'Paid', cancelled: 'Cancelled' }[o.status]}</StatusLabel></td>
+                  <td style={td}><StatusLabel status={['paid', 'cancelled'].includes(o.status) ? 'noshow' : o.status} icon={{ paid: 'yes', cancelled: 'close' }[o.status]}>{{ paid: 'Paid', cancelled: 'Cancelled' }[o.status]}</StatusLabel>{o.distanceM > allowedM && <div style={{ color: AMBER, fontWeight: 600, marginTop: 4 }}>Far away</div>}</td>
                 </tr>
               ))}
             </Table>
           )}
         </Panel>
       </div>
-      <QrOrderingSwitch />
     </div>
   );
 }

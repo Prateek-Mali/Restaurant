@@ -5,8 +5,6 @@ import { PlanNotice } from '../admin/PlanNotice';
 import { OfflineOrders } from '../chef/OfflineOrders';
 import { CounterPrinter } from '../chef/CounterPrinter';
 import tableService from '../../services/tableService';
-import { applyTheme, themeName } from '../../utils/theme';
-import { ThemeSwitch } from './ThemeSwitch';
 import { useIsNew } from '../../hooks/useLook';
 import { PageTabs, rowActive } from './PageTabs';
 import { HelpLink } from './HelpLink';
@@ -62,21 +60,6 @@ const initials = (name = '') => { const w = name.split(/\s+/).filter(Boolean); r
 
 export function AdminLayout() {
   const { user, logout } = useAuth();
-  const [theme, setThemeState] = useState(() => themeName(localStorage.getItem('theme')));
-  async function pickTheme(next) {
-    if (next === theme) return;
-    const before = theme;
-    setThemeState(next);
-    applyTheme(next);
-    try {
-      await tableService.setTheme(next);
-    } catch {
-      // Not saved: go back so this screen never shows colours the restaurant doesn't have.
-      setThemeState(before);
-      applyTheme(before);
-      alert('Could not change the colours. Please try again.');
-    }
-  }
   const name = user?.restaurant?.name || 'Restaurant';
   const isNew = useIsNew();
   const { pathname } = useLocation();
@@ -129,8 +112,6 @@ export function AdminLayout() {
         </nav>
 
         <div style={{ padding: 12, borderTop: '1px solid var(--side-line, var(--border, #EEEEEE))' }}>
-          {/* Look for every screen of this restaurant (admin, staff, customer phones). */}
-          <ThemeSwitch value={theme} onPick={pickTheme} />
           <div style={{ display: 'flex', gap: 8 }}>
             {isNew && <HelpLink style={{ flex: 1, background: 'var(--side-soft, var(--soft, #F3F4F6))', color: 'var(--side-text, var(--text, #1F2937))', fontWeight: 600, fontSize: 14 }} />}
             <button onClick={logout} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '11px', border: 0, borderRadius: 10, background: 'var(--side-soft, var(--soft, #F3F4F6))', color: 'var(--side-text, var(--text, #1F2937))', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>

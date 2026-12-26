@@ -1,4 +1,5 @@
 import { formatCurrency } from '../../utils/formatCurrency';
+import { useIsNew } from '../../hooks/useLook';
 import { ChartStyle, useChartStyle } from './WaveChart';
 import { EarnedProfit, wavesOf } from './EarnedProfit';
 
@@ -26,7 +27,9 @@ function Dot({ color, label, value }) {
 // days: [['YYYY-MM-DD', { amount, cost, gst }]], dishes: [[name, { amount, profit }]]
 // Super admin's Earnings also gives: expenses (already taken off profit), byMonth (one day per month), best (what the last card lists).
 export function ReportCharts({ sales, gst, rawCost, profit, days, dishes, expenses = 0, byMonth, best: bestText = ['Top 5 dishes by profit', 'Profit = sales without GST − raw material'] }) {
-  const [style, setStyle] = useChartStyle();
+  const isNew = useIsNew();
+  const [picked, setStyle] = useChartStyle();
+  const style = isNew ? 'plain' : picked; // the switch is only in Classic
   if (!sales) return null;
   const parts = [
     { label: 'Raw material', value: rawCost, color: COST },
@@ -60,7 +63,7 @@ export function ReportCharts({ sales, gst, rawCost, profit, days, dishes, expens
       <div style={card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
           <div style={title}>Sales and profit by {byMonth ? 'month' : 'day'}</div>
-          <ChartStyle value={style} options={[['wave', 'Wave'], ['plain', 'Bars']]} onChange={setStyle} />
+          {!isNew && <ChartStyle value={style} options={[['wave', 'Wave'], ['plain', 'Bars']]} onChange={setStyle} />}
         </div>
         <div style={sub}>{style === 'wave' ? 'Tap the wave to see the amounts' : 'Full bar = sales · green part = profit'}{expenses ? ' · profit here is before expenses' : ''}</div>
         {style === 'wave' ? (

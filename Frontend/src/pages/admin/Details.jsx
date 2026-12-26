@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import restaurantService from '../../services/restaurantService';
 import { Problem } from '../../components/Problem';
 import { PhotoPicker, isUploaded } from '../../components/admin/PhotoPicker';
+import tableService from '../../services/tableService';
+import { THEMES, applyTheme, themeName } from '../../utils/theme';
 import { useAuth } from '../../hooks/useAuth';
 import { apiMessage } from '../../utils/apiMessage';
 import { GST_HINT, GST_RATES } from '../../utils/gst';
@@ -10,6 +12,30 @@ import { Btn, C, Card, Choice, ErrorText, Field, PageTitle, dateText } from '../
 
 const FIELDS = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'address', 'gstin', 'gstPercent', 'fssai', 'upiId', 'upiKind', 'logoUrl', 'phone', 'openAt', 'closeAt', 'discountLimit', 'chefBills'];
 const two = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', columnGap: 12 };
+
+// The look of every screen of this restaurant (admin, staff, customer phones). Saved at once.
+function Look() {
+  const [look, setLook] = useState(() => themeName(localStorage.getItem('theme')));
+  const [error, setError] = useState('');
+  async function pick(next) {
+    const before = look;
+    const show = (t) => { setLook(t); applyTheme(t); };
+    setError('');
+    show(next);
+    try {
+      await tableService.setTheme(next);
+    } catch (err) {
+      show(before); // not saved: never show colours the restaurant doesn't have
+      setError(apiMessage(err, 'Could not change the look. Check the internet and try again.'));
+    }
+  }
+  return (
+    <Card style={{ marginTop: 16 }}>
+      <Choice label="Look" value={look} onChange={(e) => pick(e.target.value)} options={THEMES} hint="Changes at once, for your staff and customers too" />
+      <ErrorText>{error}</ErrorText>
+    </Card>
+  );
+}
 
 // The owner's own restaurant details: what is printed on the bill, where UPI money goes, the logo.
 export function Details() {
@@ -61,12 +87,13 @@ export function Details() {
   return (
     <div style={{ maxWidth: 720 }}>
       <PageTitle title="Restaurant details" subtitle="Your name, address and tax numbers are printed on every bill" />
-      <Card style={{ marginBottom: 16 }}>
+      {(data.plan || data.paidUntil || support) && <Card style={{ marginBottom: 16 }}>
         <div style={{ color: C.body }}>
-          Plan: <b style={{ color: C.ink }}>{data.plan || 'Not set'}</b>. Paid until: <b style={{ color: C.ink }}>{dateText(data.paidUntil)}</b>.
+          {data.plan && <>Plan: <b style={{ color: C.ink }}>{data.plan}</b>. </>}
+          {(data.plan || data.paidUntil) && <>Paid until: <b style={{ color: C.ink }}>{dateText(data.paidUntil)}</b>.</>}
           {support && <> To renew or get help: <b style={{ color: C.ink }}>{support}</b></>}
         </div>
-      </Card>
+      </Card>}
       <Card>
         <form onSubmit={save}>
           <div id="hours" style={{ border: `1px solid ${C.line}`, borderRadius: 12, padding: '14px 14px 0', marginBottom: 16 }}>
@@ -111,6 +138,7 @@ export function Details() {
           <Btn kind="primary" type="submit" disabled={state === 'saving' || uploading} style={{ minHeight: 44 }}>{state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved ✓' : 'Save details'}</Btn>
         </form>
       </Card>
+      <Look />
     </div>
   );
 }
