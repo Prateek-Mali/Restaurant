@@ -99,6 +99,7 @@ const resetAsks = new Map();
 async function forgotPassword(req, res) {
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
   if (!email) return fail(res, 400, 'Enter your email');
+  // Only with Brevo, on purpose: MAIL_SCRIPT_URL alone must not turn this on, as TMC's login emails may not be the owner's real inboxes.
   if (!process.env.BREVO_API_KEY || !process.env.MAIL_FROM) {
     return fail(res, 503, 'Password reset by email is not set up yet. Ask your restaurant admin or the super admin to change it for you.');
   }
