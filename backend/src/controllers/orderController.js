@@ -664,24 +664,31 @@ async function uploadOfflineBills(req, res) {
     const done = (await Bill.findOne(mine).select('billNo')) || (await Order.findOne(mine).select('billNo')); // no Bill: made before the bill book
     if (done) { results.push({ clientId, billNo: done.billNo }); continue; } // sent before: skip
 
+    const away = b.tableId === 'takeaway'; // no table: the normal menu price, "Takeaway" on the bill
+    if (away) b.tableId = String(new mongoose.Types.ObjectId());
     if (!mongoose.isValidObjectId(b.tableId) || typeof b.tableId !== 'string' || !Array.isArray(b.items) || !b.items.length || b.items.length > 100) { fail('Bad bill'); continue; }
     // The customer already paid what the bill said. So if the table or a dish was deleted, or a price
     // changed meanwhile, the bill is saved as it was printed, and the activity log says so.
     const printed = Array.isArray(b.lines) ? b.lines : [];
     let changed = '';
-    let table = await Table.findById(b.tableId);
+    let table = away ? { _id: b.tableId, area: 'Takeaway' } : await Table.findById(b.tableId);
     if (!table && Number.isInteger(b.tableNumber)) {
       table = { _id: b.tableId, tableNumber: b.tableNumber, area: typeof b.area === 'string' ? b.area.slice(0, 60) : undefined };
       changed = 'the table was deleted';
     }
     if (!table || (table.restaurant && !table.restaurant.equals(req.restaurantId))) { fail('Table not found'); continue; }
+    // askOpen: sent live, nobody was asked yet. Guests of this table did not pay, so the cashier says if this is really a separate bill.
+    if (b.askOpen === true && !away && !TOKEN_AREA.test(table.area || '')) {
+      const open = await Order.find({ restaurant: req.restaurantId, table: table._id, status: { $in: UNPAID_STATUSES } }).select('totalAmount');
+      if (open.length) { results.push({ clientId, openBill: open.reduce((s, x) => s + x.totalAmount, 0) }); continue; }
+    }
 
     const ids = b.items.map((i) => String(i?.menuItem));
     if (!ids.every((id) => mongoose.isValidObjectId(id)) || (await MenuItem.exists({ _id: { $in: ids }, restaurant: { $ne: req.restaurantId } }))) { fail('Bad bill'); continue; }
     const menuItems = await MenuItem.find({ _id: { $in: ids }, restaurant: req.restaurantId });
     const map = await withInside(menuItems, req.restaurantId);
     const createdAt = madeAtOf(b.madeAt); // the time the bill was really made
-    const then = { area: table.area, dishes: map, restaurant, at: createdAt.getTime() };
+    const then = { area: away ? undefined : table.area, dishes: map, restaurant, at: createdAt.getTime() };
     const lines = [];
     for (const [i, requested] of b.items.entries()) {
       const m = map.get(ids[i]);
@@ -726,7 +733,7 @@ async function uploadOfflineBills(req, res) {
     const sold = countDishes(lines);
     for (const [id, qty] of sold) await MenuItem.updateOne({ _id: id, stock: { $ne: null } }, { $inc: { stock: -qty } });
     await MenuItem.updateMany({ _id: { $in: [...sold.keys()] }, stock: { $lte: 0 } }, { stock: 0, isAvailable: false });
-    await logAction(req, 'bill.quick', `Quick bill ${order.billNo}${offlineNo ? ` (${offlineNo})` : ''}, Table ${table.tableNumber}: ₹${total - discount} by ${payMode.toUpperCase()}${discount ? ` (discount ₹${discount}${approved.by ? `, approved by ${approved.by}: ${approved.reason}` : ''})` : ''}${changed ? `, saved as printed because ${changed}` : ''}${paperSaid(b.printedTotal, total - discount)}`);
+    await logAction(req, 'bill.quick', `Quick bill ${order.billNo}${offlineNo ? ` (${offlineNo})` : ''}, ${table.tableNumber == null ? table.area : `Table ${table.tableNumber}`}: ₹${total - discount} by ${payMode.toUpperCase()}${discount ? ` (discount ₹${discount}${approved.by ? `, approved by ${approved.by}: ${approved.reason}` : ''})` : ''}${changed ? `, saved as printed because ${changed}` : ''}${paperSaid(b.printedTotal, total - discount)}`);
     results.push({ clientId, billNo: order.billNo, bill: printable(bill) });
   }
   if (results.some((r) => r.billNo)) getIO().to(kitchenRoom(req.restaurantId)).emit(PAYMENT_UPDATED, { offline: true });

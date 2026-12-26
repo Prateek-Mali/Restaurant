@@ -20,7 +20,7 @@ const PAID_BY = { CASH: 'Cash', UPI: 'UPI', CARD: 'Card' };
 // A line that does not match (older wording) keeps the plain name and its full text.
 const READ = [
   [/^bill\.cancel/, /^Bill (\d+), (Table \S+): ₹([\d.]+) cancelled, (.*)$/, (m) => [`Bill ${m[1].padStart(4, '0')} cancelled, ${rupees(m[3])}`, `${m[2]}, ${m[4]}`]],
-  [/^bill\./, /^(?:Quick bill|Bill) (\S+?)(?: \([^)]*\))?, (Table \S+): ₹([\d.]+) by (\w+)(.*)$/, (m) => [`Bill ${m[1].padStart(4, '0')} paid, ${rupees(m[3])}`, `${m[2]}, ${PAID_BY[m[4]] || m[4]}${m[5]}`]],
+  [/^bill\./, /^(?:Quick bill|Bill) (\S+?)(?: \([^)]*\))?, (Table \S+|Takeaway): ₹([\d.]+) by (\w+)(.*)$/, (m) => [`Bill ${m[1].padStart(4, '0')} paid, ${rupees(m[3])}`, `${m[2]}, ${PAID_BY[m[4]] || m[4]}${m[5]}`]],
   [/^order\.cancel/, /^(Table \S+): (.*) \(₹([\d.]+)\), was \w+(?:\. Reason: (.*))?$/, (m) => [`Order cancelled, ${rupees(m[3])}${m[4] ? `: ${m[4]}` : ''}`, `${m[1]}, ${m[2]}`]],
   [/^blocked\./, /^(Table \S+): phone was (\d+) m away.*, limit (\d+) m$/, (m) => [`Customer order blocked, ${m[2]} m away`, `${m[1]}, outside the ${m[3]} m circle`]],
   [/^menu\.edit/, /^(.*): price ₹([\d.]+) → ₹([\d.]+)$/, (m) => [`Price changed, ${rupees(m[2])} to ${rupees(m[3])}`, m[1]]],

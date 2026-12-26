@@ -1,5 +1,4 @@
 import { askBox } from '../../utils/askBox';
-import { useState } from 'react';
 import { printKot, stationsOf } from '../../utils/printKot';
 import { useIsNew } from '../../hooks/useLook';
 import { StaffButton, TableBadge, Ticket } from '../tmc/Staff';

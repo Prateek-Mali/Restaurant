@@ -30,7 +30,7 @@ export function billText(bill) {
     r.fssai && `FSSAI: ${r.fssai}`,
     '',
     `${billTitle(r.gstin, rate)}${bill.billNo ? ` No. ${bill.billNo}` : ''}`,
-    `${bill.tableNumber === undefined ? '' : `Table ${bill.tableNumber}${bill.area ? `, ${bill.area}` : ''}, `}${new Date(bill.date).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`,
+    `${bill.tableNumber == null ? '' : `Table ${bill.tableNumber}, `}${bill.area ? `${bill.area}, ` : ''}${new Date(bill.date).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`,
     cameAt(bill) && `Came: ${cameAt(bill)}`,
     bill.guestPhone && `Mobile: ${bill.guestPhone}`,
     '',

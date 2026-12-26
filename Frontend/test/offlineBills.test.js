@@ -128,3 +128,11 @@ test('one number for the same order', async () => {
   assert.deepEqual([{ orderNo: 43 }, { token: 7 }].map(orderName), ['Order 43', 'Token 7']);
   assert.match(orderName({ createdAt: new Date() }), /^Order of \d/);
 });
+
+test('quick bill: Takeaway is the first choice, with or without a takeaway table', async () => {
+  const { billPlaces } = await vite.ssrLoadModule('/src/utils/quickBill.js');
+  const t = (tableNumber, area) => ({ _id: `t${tableNumber}`, tableNumber, tableId: `q${tableNumber}`, area });
+  assert.deepEqual(billPlaces([t(1), t(2, 'Garden')], 'r').map((p) => p._id), ['takeaway', 't1', 't2']);
+  assert.deepEqual(billPlaces([t(1), t(9, 'Takeaway')], 'r').map((p) => p._id), ['t9', 't1']);
+  assert.equal(billPlaces([], 'r').length, 1);
+});
