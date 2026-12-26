@@ -34,11 +34,15 @@ function isTime(now = new Date()) {
 async function buildWeek(restaurant, { from, to }) {
   const endsAt = restaurant.dayEndsAt || 0;
   const at = (day) => new Date(`${day}T00:00:00${zoneOf(endsAt)}`);
-  const [orders, ingredients, expenses] = await Promise.all([
-    Order.find({ restaurant: restaurant._id, status: 'paid', ...soldIn({ $gte: at(from), $lt: at(plus(to, 1)) }) }).sort({ paidAt: 1, createdAt: 1 }).populate('table', 'tableNumber').lean(),
-    Ingredient.find({ restaurant: restaurant._id }).select('cost').lean(),
+  const [all, ingredients, expenses] = await Promise.all([
+    Order.find({ restaurant: restaurant._id, ...soldIn({ $gte: at(from), $lt: at(plus(to, 1)) }) }).sort({ paidAt: 1, createdAt: 1 }).populate('table', 'tableNumber').lean(),
+    Ingredient.find({ restaurant: restaurant._id }).select('name unit stock alertAt cost').lean(),
     Expense.find({ restaurant: restaurant._id, day: { $gte: from, $lte: to } }).sort({ day: 1 }).lean(),
   ]);
+  const orders = all.filter((o) => o.status === 'paid');
+  const cancelled = all.filter((o) => o.status === 'cancelled');
+  const unpaid = all.filter((o) => !['paid', 'cancelled'].includes(o.status));
+  const total = (list) => round(list.reduce((s, o) => s + o.totalAmount - (o.discount || 0), 0));
   const price = Object.fromEntries(ingredients.map((i) => [String(i._id), i.cost || 0]));
   const used = orders.flatMap((o) => o.items.flatMap((i) => [i.menuItem, ...(i.parts || []).map((p) => p.menuItem)]));
   const plate = Object.fromEntries((await MenuItem.find({ _id: { $in: used }, restaurant: restaurant._id }).select('recipe').lean()).map((m) => [String(m._id), (m.recipe || []).reduce((s, x) => s + x.qty * (price[String(x.ingredient)] || 0), 0)]));
@@ -82,7 +86,9 @@ async function buildWeek(restaurant, { from, to }) {
     byKind: Object.entries(byKind).sort((a, b) => b[1] - a[1]),
     dishes: Object.entries(dishes).sort((a, b) => b[1].sales - a[1].sales),
     noCost: { dishes: noCost.length, sales: noCost.reduce((s, d) => s + d.sales, 0) },
-    orders: orders.length, sales: sum('sales'), gst: sum('gst'), raw: sum('raw'), spent: sum('expenses'), profit: sum('profit'),
+    discounts: round(orders.reduce((s, o) => s + (o.discount || 0), 0)), cancelled: { count: cancelled.length, amount: total(cancelled) }, unpaid: total(unpaid),
+    lowStock: ingredients.filter((i) => i.alertAt > 0 && i.stock <= i.alertAt).map((i) => `${i.name} (${round(i.stock)} ${i.unit})`), // now, not on those days
+    orders: orders.length, average: orders.length ? round(sum('sales') / orders.length) : 0, sales: sum('sales'), gst: sum('gst'), raw: sum('raw'), spent: sum('expenses'), profit: sum('profit'),
   };
 }
 
@@ -93,7 +99,10 @@ const warnings = (w) => [
   !w.expenses.length && 'No expenses were added for these days, so rent, salary, gas and electricity are not taken off.',
   w.expenses.some((e) => ['Rent', 'Salary'].includes(e.kind)) && 'Rent and salary count fully on the day you added them, so a short report with them can look bad.',
 ].filter(Boolean);
-const lines = (w) => [['Sales (with GST, after discounts)', w.sales], ['GST', -w.gst], ['Raw material (from recipes)', -w.raw], ...w.byKind.map(([k, v]) => [k, -v])];
+const lines = (w) => [['Total earned (with GST, after discounts)', w.sales], ['GST', -w.gst], ['Raw material (from recipes)', -w.raw], ...w.byKind.map(([k, v]) => [k, -v])];
+
+// The other numbers an owner looks at: [name, value, true when it is a count].
+const usual = (w) => [['Orders', w.orders, true], ['Average order', w.average], ['Discounts given', w.discounts], ['Cancelled orders', w.cancelled.count, true], ['Cancelled amount', w.cancelled.amount], ['Not paid yet', w.unpaid]];
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const minus = (n) => (n < 0 ? `−${rupees(-n)}` : rupees(n));
@@ -107,14 +116,17 @@ function weekHtml(name, w, before, weekly = true) {
   const notes = warnings(w);
   return `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.45;color:#1B1A17;max-width:520px">
 <h2 style="margin:0">${esc(name)}: ${weekly ? 'last week' : 'report'}</h2><div style="color:#66625A">${esc(weekText(w))}</div>
-<p style="font-size:24px;font-weight:bold;color:${colour};margin:18px 0 2px">${esc(result(w))}</p>
-<div style="color:#66625A">${was}: ${before.orders || before.expenses.length ? esc(result(before).toLowerCase()) : 'no sales'}</div>
+<p style="font-size:24px;font-weight:bold;margin:18px 0 0">Total earned ${esc(rupees(w.sales))}</p>
+<p style="font-size:24px;font-weight:bold;color:${colour};margin:2px 0">${esc(result(w))}</p>
+<div style="color:#66625A">${was}: ${before.orders || before.expenses.length ? `${esc(rupees(before.sales))} earned, ${esc(result(before).toLowerCase())}` : 'no sales'}</div>
 <table style="border-collapse:collapse;width:100%;margin-top:14px">${lines(w).map(([k, v]) => row(k, minus(v))).join('')}${row(w.profit < 0 ? 'Loss' : 'Profit', rupees(Math.abs(w.profit)), `font-weight:bold;border-top:1px solid #C9C4B8;color:${colour};`)}</table>
 ${notes.length ? `<div style="background:#FFF6E3;padding:10px 14px;margin-top:14px">${notes.map((n) => `<div style="margin:4px 0">${esc(n)}</div>`).join('')}</div>` : ''}
+<table style="border-collapse:collapse;width:100%;margin-top:20px">${usual(w).map(([k, v, many]) => row(k, many ? String(v) : rupees(v))).join('')}</table>
 ${w.pay.length ? `<h3 style="margin:20px 0 4px">Paid by</h3><table style="border-collapse:collapse;width:100%">${w.pay.map(([k, v]) => row(k.toUpperCase(), rupees(v))).join('')}</table>` : ''}
 ${count > 31 || count === 1 ? '' : `<h3 style="margin:20px 0 4px">Day by day</h3>
 <table style="border-collapse:collapse;width:100%">${row('Day', 'Sales', 'color:#66625A;')}${Object.entries(w.days).map(([d, v]) => row(`${nice(d, { weekday: 'short' })}, ${v.orders} ${v.orders === 1 ? 'order' : 'orders'}`, rupees(v.sales))).join('')}</table>`}
 <h3 style="margin:20px 0 4px">Sold the most</h3>${w.dishes.slice(0, 5).map(([n, d]) => `${d.qty} × ${esc(n)}, ${esc(rupees(d.sales))}`).join('<br>') || 'Nothing sold'}
+${w.lowStock.length ? `<h3 style="margin:20px 0 4px">Low stock now</h3>${w.lowStock.slice(0, 15).map(esc).join('<br>')}${w.lowStock.length > 15 ? `<br>and ${w.lowStock.length - 15} more` : ''}` : ''}
 <p style="color:#66625A;margin-top:20px">Every day, dish, expense and bill is in the Excel file.${weekly ? ' To stop this email, turn off Weekly report by email on the Reports page.' : ''}</p></div>`;
 }
 
@@ -125,15 +137,17 @@ function weekXlsx(name, w, before, weekly = true) {
   return makeXlsx([
     { name: 'Profit or loss', widths: [44, 18, 18], rows: [
       [`${name}, ${weekText(w)}`, weekly ? 'This week' : 'These dates', weekly ? 'Week before' : weekText(before)],
-      ['Sales (with GST, after discounts)', w.sales, before.sales],
+      ['Total earned (with GST, after discounts)', w.sales, before.sales],
       ['GST', -w.gst, -before.gst],
       ['Raw material (from recipes)', -w.raw, -before.raw],
       ['Expenses', -w.spent, -before.spent],
       total(w.profit < 0 ? 'LOSS' : 'PROFIT', w.profit, before.profit),
-      ['Orders', n(w.orders), n(before.orders)],
+      [],
+      ...usual(w).map(([k, v, many], i) => { const old = usual(before)[i][1]; return many ? [k, n(v), n(old)] : [k, v, old]; }),
       [],
       total('Paid by'),
       ...w.pay.map(([k, v]) => [k.toUpperCase(), v]),
+      ...(w.lowStock.length ? [[], total('Low stock now'), ...w.lowStock.map((t) => [t])] : []),
       [],
       ...warnings(w).map((t) => [t]),
     ] },
