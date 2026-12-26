@@ -17,7 +17,7 @@ import { getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsed
 import { BillPrint, PrinterLink } from '../../components/BillPrint';
 import { useAction } from '../../hooks/useAction';
 import { autoPrint, printBill } from '../../utils/printBill';
-import { printKots } from '../../utils/printKot';
+import { orderName, printKots } from '../../utils/printKot';
 import { SendBill } from '../../components/SendBill';
 import tableService from '../../services/tableService';
 import { useIsNew } from '../../hooks/useLook';
@@ -334,7 +334,7 @@ export function Payments({ only, onDue, onPaid }) {
                     <TableBadge label={`T${tab.table.tableNumber}`} status="served" />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: 19 }}>Table {tab.table.tableNumber}{tab.table.area ? `, ${tab.table.area}` : ''}</div>
-                      <div style={{ color: D.mut }}>{tab.orders.length} {tab.orders.length === 1 ? 'order' : 'orders'}, {formatElapsedLabel(getElapsedMinutes(tab.orders[0].createdAt))}</div>
+                      <div style={{ color: D.mut }}>{tab.orders.length === 1 ? orderName(tab.orders[0]) : `${tab.orders.length} orders`}, {formatElapsedLabel(getElapsedMinutes(tab.orders[0].createdAt))}</div>
                     </div>
                     <div style={{ textAlign: 'right' }}>
                       <div style={{ color: D.mut }}>To pay</div>
@@ -342,11 +342,11 @@ export function Payments({ only, onDue, onPaid }) {
                     </div>
                   </div>
                   <div style={{ borderTop: `1px solid ${D.line}`, paddingTop: 10 }}>
-                    {tab.orders.length > 1 && tab.orders.map((o, i) => (
+                    {tab.orders.length > 1 && tab.orders.map((o) => (
                       <label key={o._id} style={{ ...row, alignItems: 'center', minHeight: 40, cursor: 'pointer', opacity: skipped[o._id] ? 0.45 : 1 }}>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                           <input type="checkbox" checked={!skipped[o._id]} onChange={() => skip(o._id)} style={{ width: 22, height: 22, margin: 0 }} />
-                          <b>Order {i + 1}</b>
+                          <b>{orderName(o)}</b>
                         </span>
                         <span>{formatCurrency(o.totalAmount)}</span>
                       </label>
@@ -448,11 +448,11 @@ export function Payments({ only, onDue, onPaid }) {
                 {tab.orders.length > 1 ? (
                   // Split bill: untick the orders this customer is not paying for now.
                   <div style={{ marginBottom: 14 }}>
-                    {tab.orders.map((o, i) => (
+                    {tab.orders.map((o) => (
                       <label key={o._id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, color: 'var(--text, #111111)', padding: '5px 0', cursor: 'pointer', opacity: skipped[o._id] ? 0.45 : 1 }}>
                         <input type="checkbox" checked={!skipped[o._id]} onChange={() => skip(o._id)} style={{ marginTop: 3 }} />
                         <span style={{ flex: 1 }}>
-                          <b>Order {i + 1}:</b> {o.items.map((it) => `${it.quantity}× ${it.name}`).join(', ')}
+                          <b>{orderName(o)}:</b> {o.items.map((it) => `${it.quantity}× ${it.name}`).join(', ')}
                         </span>
                         <span>{formatCurrency(o.totalAmount)}</span>
                       </label>

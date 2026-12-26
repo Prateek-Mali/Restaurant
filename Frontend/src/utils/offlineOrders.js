@@ -29,6 +29,9 @@ const listOf = (name) => {
 };
 export const orderList = listOf('owQueue');
 export const billList = listOf('owBills');
+// Just being sent: the button says Sending…, nothing else, until it fails or takes over 5 seconds.
+const SLOW_MS = 5000;
+export const isSending = (o) => navigator.onLine && !o.failed && !o.error && Date.now() - new Date(o.madeAt) < SLOW_MS;
 export const isOld = (o) => !o.sendAnyway && Date.now() - new Date(o.madeAt) > HOLD_MS;
 
 // The network failed: no answer at all, or only the host's page that the server can't be reached.
@@ -48,7 +51,10 @@ async function sendOne(list, rid, x, post, config) {
   } catch (err) {
     const status = err.response?.status;
     if (status === 401) list.patch(rid, x.clientId, { note: 'Sign out and sign in again to send it.' });
-    if (!status || status === 401 || status >= 500) return {};
+    if (!status || status === 401 || status >= 500) {
+      list.patch(rid, x.clientId, { failed: true });
+      return {};
+    }
     return { refused: err.response.data?.message || 'The server did not accept it', again: status === 429 };
   } finally {
     busy.delete(x.clientId);

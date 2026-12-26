@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';
-import { billList, isOld, orderList, sendWaiting } from '../../utils/offlineOrders';
+import { billList, isOld, isSending, orderList, sendWaiting } from '../../utils/offlineOrders';
 import { askBox } from '../../utils/askBox';
 import { paidByText } from '../../utils/payment';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -22,8 +22,12 @@ export function OfflineOrders({ style }) {
 
   useEffect(() => {
     if (!rid) return undefined;
+    let slow;
     const show = () => {
-      setOrders(orderList.all(rid));
+      const all = orderList.all(rid);
+      setOrders(all.filter((o) => !isSending(o)));
+      clearTimeout(slow);
+      if (all.some(isSending)) slow = setTimeout(show, 1000);
       setBills(billList.all(rid));
     };
     const net = () => {
@@ -46,6 +50,7 @@ export function OfflineOrders({ style }) {
       window.removeEventListener('online', net);
       window.removeEventListener('offline', net);
       clearInterval(timer);
+      clearTimeout(slow);
     };
   }, [rid]);
 
