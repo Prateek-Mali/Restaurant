@@ -3,6 +3,7 @@ import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { D, bare } from '../../components/tmc/Customer';
 import { IconButton, Person, StaffButton, Switch } from '../../components/tmc/Staff';
 import { AMBER, BLUE, ErrorLine, Field, GREEN, PageHead, Panel, Pill, RED, Table, col, page, picked, plainInput, small, td } from '../../components/tmc/Admin';
+import { formatCurrency } from '../../utils/formatCurrency';
 import { roleLabel } from '../../utils/roles';
 
 const ROLE = {
@@ -14,17 +15,18 @@ const ROLE = {
 const short = (role) => (role === 'cashier' ? 'Cashier' : roleLabel(role));
 
 // Staff screen of the 2nd design. ManageStaff.jsx holds the data and the saving.
-export function StaffTmc({ staff, loading, busy, selfId, form, setForm, onSave, saving, error, onToggle, onPin, onRemove }) {
+export function StaffTmc({ staff, loading, busy, selfId, form, setForm, onSave, saving, error, onToggle, onPin, onSalary, onRemove }) {
   const nameBox = useRef(null);
+  const salaries = staff.filter((p) => p.active).reduce((s, p) => s + (p.salary || 0), 0);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   return (
     <div style={page}>
-      <PageHead title="Staff" sub={loading ? 'Loading staff…' : `${staff.length} people, ${staff.filter((p) => p.active).length} can sign in now`}>
+      <PageHead title="Staff" sub={loading ? 'Loading staff…' : `${staff.length} people, ${staff.filter((p) => p.active).length} can sign in now${salaries ? `. Salaries ${formatCurrency(salaries)} a month` : ''}`}>
         <StaffButton icon="add" onClick={() => nameBox.current?.focus()}>Add staff member</StaffButton>
       </PageHead>
 
-      <Table min={800} cols={[['Name', '23%'], ['Email', '24%'], ['Role', '15%'], ['Active', '15%'], ['Payment PIN', '16%'], ['', '7%']]}>
+      <Table min={960} cols={[['Name', '19%'], ['Email', '20%'], ['Role', '13%'], ['Salary a month', '15%'], ['Active', '14%'], ['Payment PIN', '13%'], ['', '6%']]}>
         {staff.map((p) => (
           <tr key={p._id}>
             <td style={td}>
@@ -32,6 +34,7 @@ export function StaffTmc({ staff, loading, busy, selfId, form, setForm, onSave, 
             </td>
             <td style={{ ...td, color: D.mut }}>{p.email}</td>
             <td style={td}><Pill icon={(ROLE[p.role] || ROLE.admin).icon} color={(ROLE[p.role] || ROLE.admin).color}>{short(p.role)}</Pill></td>
+            <td style={td}><StaffButton kind="second" icon="money" disabled={busy(p._id)} aria-label={`Salary of ${p.name}`} onClick={() => onSalary(p)}>{p.salary ? formatCurrency(p.salary) : 'Set salary'}</StaffButton></td>
             <td style={td}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Switch on={p.active} label={`${p.name} active`} disabled={busy(p._id)} onClick={() => onToggle(p._id)} />
@@ -60,6 +63,7 @@ export function StaffTmc({ staff, loading, busy, selfId, form, setForm, onSave, 
             <Field label="Name" icon="person"><input ref={nameBox} required className="tmc-bare" value={form.name} onChange={set('name')} style={plainInput} /></Field>
             <Field label="Email" icon="email"><input required type="email" className="tmc-bare" value={form.email} onChange={set('email')} style={plainInput} /></Field>
             <Field label="Password (8 letters or more)" icon="password"><input required minLength={8} type="password" autoComplete="new-password" className="tmc-bare" value={form.password} onChange={set('password')} style={plainInput} /></Field>
+            <Field label="Salary a month (optional)" icon="money"><input type="number" min="0" max="10000000" step="1" className="tmc-bare" value={form.salary} onChange={set('salary')} style={plainInput} /></Field>
           </div>
           <div style={{ ...col, gap: 8 }}>
             <span style={{ fontWeight: 600, fontSize: 16 }}>What will they do?</span>

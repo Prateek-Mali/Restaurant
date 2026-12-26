@@ -11,7 +11,7 @@ import { paidByText } from '../../utils/payment';
 import { businessNow, dayEndMs } from '../../utils/businessDay';
 import { halfTaxOf, rateOf, withoutGst } from '../../utils/gst';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { useExpenses } from '../../hooks/useExpenses';
+import { STAFF, useExpenses } from '../../hooks/useExpenses';
 import { useIsNew } from '../../hooks/useLook';
 import { ReportsTmc } from './ReportsTmc';
 
@@ -173,7 +173,7 @@ export async function downloadExcel(list, from, to, expenses, unpaid) {
     ...(expenses.list ? [['Expenses', money(expenses.total)], ['Profit after expenses', money(profit - expenses.total)]] : [['Expenses', 'did not load']]),
     ['Food cost %', pct(rawCost, sales - gst)],
     [],
-    ...(expenses.list?.length ? [['EXPENSES', 'What for', 'Amount', 'Note'], ...expenses.list.map((e) => [e.day, e.kind, money(e.amount), e.note]), []] : []),
+    ...(expenses.list?.length || expenses.salary ? [['EXPENSES', 'What for', 'Amount', 'Note'], ...expenses.list.map((e) => [e.day, e.kind, money(e.amount), e.note]), ...(expenses.salary ? [['', STAFF, money(expenses.salary), 'From the Staff page, for these days']] : []), []] : []),
     ['GST SUMMARY FOR FILING (paid bills)'],
     ['Period', `${from} to ${to}`],
     ['SAC code', '996331 (restaurant service)'],

@@ -677,7 +677,7 @@ export function ReportsTmc() {
                   rows={[['Sales without GST', S.sales - S.gst], ['Raw material', -S.rawCost], ...expenses.byKind.map(([k, v]) => [k, -v])].map(([k, v]) => [wrap(k), rs(v)])}
                   foot={['Profit after expenses', <span key="v" style={{ color: S.profit < expenses.total ? RED : GREEN }}>{rs(S.profit - expenses.total)}</span>]}
                 />
-                <Hint>{expenses.list.length ? 'An expense counts on its own date, so rent makes one day look bad. Look at a full month.' : 'No expenses in these dates. Add rent, salary, gas and electricity to see your real profit.'}</Hint>
+                <Hint>{expenses.salary > 0 && 'Staff salary is from the Staff page, one share for each day. '}{expenses.list.length ? 'An expense counts on its own date, so rent makes one day look bad. Look at a full month.' : `No expenses in these dates. Add rent, ${expenses.salary ? '' : 'salary, '}gas and electricity to see your real profit.`}</Hint>
               </>
             )}
           </Panel>

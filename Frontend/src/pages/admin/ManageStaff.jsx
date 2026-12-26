@@ -12,7 +12,7 @@ import { apiMessage } from '../../utils/apiMessage';
 import { askBox } from '../../utils/askBox';
 
 const badge = { fontSize: 'var(--fs-11-5, 11.5px)', fontWeight: 600, padding: '3px 8px', borderRadius: 999, display: 'inline-block', width: 'fit-content' };
-const EMPTY_FORM = { name: '', email: '', role: 'chef', password: '' };
+const EMPTY_FORM = { name: '', email: '', role: 'chef', password: '', salary: '' };
 
 export function ManageStaff() {
   const isNew = useIsNew();
@@ -52,7 +52,7 @@ export function ManageStaff() {
     setSaving(true);
     setError('');
     try {
-      await authService.registerStaff(form);
+      await authService.registerStaff({ ...form, salary: Number(form.salary) || 0 });
       setFormOpen(false);
       setForm(EMPTY_FORM);
       await loadStaff();
@@ -77,6 +77,14 @@ export function ManageStaff() {
       setStaff((prev) => prev.map((x) => (x._id === p._id ? { ...x, hasPin } : x)));
     }, 'Could not save the PIN.', p._id);
 
+  const handleSalary = (p) =>
+    run(async () => {
+      const typed = await askBox({ title: `Salary of ${p.name}`, text: 'For one month. Reports takes it off your profit day by day. Only admins see it.', ok: 'Save', fields: [{ label: 'Salary for one month (₹)', input: { type: 'number', min: '0', max: '10000000', step: '1', inputMode: 'numeric', value: p.salary || '' } }] });
+      if (!typed) return;
+      const salary = await authService.setStaffSalary(p._id, Number(typed[0]) || 0);
+      setStaff((prev) => prev.map((x) => (x._id === p._id ? { ...x, salary } : x)));
+    }, 'Could not save the salary.', p._id);
+
   const handleRemove = (id) =>
     run(async () => {
       await authService.deleteStaff(id);
@@ -90,7 +98,7 @@ export function ManageStaff() {
     return (
       <>
         {problem}
-        <StaffTmc staff={staff} loading={loading} busy={busy} selfId={currentUser?.id} form={form} setForm={setForm} onSave={handleSave} saving={saving} error={error} onToggle={handleToggleActive} onPin={handlePin} onRemove={handleRemove} />
+        <StaffTmc staff={staff} loading={loading} busy={busy} selfId={currentUser?.id} form={form} setForm={setForm} onSave={handleSave} saving={saving} error={error} onToggle={handleToggleActive} onPin={handlePin} onSalary={handleSalary} onRemove={handleRemove} />
       </>
     );
 

@@ -12,8 +12,9 @@ const getAllStaff = () => api.get('/auth/staff').then((r) => r.data.staff);
 const registerStaff = (payload) => api.post('/auth/register', payload).then((r) => r.data.user);
 const toggleStaffActive = (id) => api.patch(`/auth/staff/${id}/toggle-active`).then((r) => r.data.user);
 const setStaffPin = (id, pin, password) => api.patch(`/auth/staff/${id}/pin`, { pin, password }).then((r) => r.data.hasPin);
+const setStaffSalary = (id, salary) => api.patch(`/auth/staff/${id}/salary`, { salary }).then((r) => r.data.salary);
 const deleteStaff = (id) => api.delete(`/auth/staff/${id}`);
 const forgotPassword = (email) => api.post('/auth/forgot', { email }).then((r) => r.data.message);
 const resetPassword = (token, password) => api.post('/auth/reset', { token, password }).then((r) => r.data.message);
 
-export default { openOutlet, forgotPassword, resetPassword, login, getMe, updateMe, getAllStaff, registerStaff, toggleStaffActive, setStaffPin, deleteStaff };
+export default { openOutlet, forgotPassword, resetPassword, login, getMe, updateMe, getAllStaff, registerStaff, toggleStaffActive, setStaffPin, setStaffSalary, deleteStaff };

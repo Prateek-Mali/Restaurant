@@ -23,6 +23,7 @@ const userSchema = new mongoose.Schema({
   outlets: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Restaurant' }],
   active: { type: Boolean, default: true },
   payPin: { type: String, select: false }, // hash of the payment PIN (utils/payPin.js). Empty = none is asked
+  salary: { type: Number, min: 0, max: 1e7, select: false }, // ₹ per month, seen by the admin only (utils/salary.js)
   // Forgot password: hash of the emailed one-time link, and when it stops working.
   resetHash: { type: String, select: false },
   resetUntil: { type: Date },

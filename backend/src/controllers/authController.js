@@ -163,6 +163,7 @@ async function publicUser(user) {
 // admin are then created from the super admin panel.
 async function registerStaff(req, res) {
   const { name, email, password, role } = req.body || {};
+  const salary = req.body?.salary === undefined ? undefined : salaryOf(req.body.salary);
 
   const userCount = await User.countDocuments();
   const isBootstrap = userCount === 0;
@@ -174,6 +175,8 @@ async function registerStaff(req, res) {
 
   if (!name || !email || !password || (!isBootstrap && !role)) return fail(res, 400, 'name, email, password and role are required');
   if (typeof email !== 'string') return fail(res, 400, 'Enter a valid email');
+
+  if (typeof salary === 'string') return fail(res, 400, salary);
 
   const finalRole = isBootstrap ? 'superadmin' : role;
   if (!isBootstrap && !User.STAFF_ROLES.includes(finalRole)) return fail(res, 400, 'role must be one of: ' + User.STAFF_ROLES.join(', '));
@@ -188,6 +191,7 @@ async function registerStaff(req, res) {
     email: email.toLowerCase(),
     password,
     role: finalRole,
+    salary,
     restaurant: isBootstrap ? undefined : req.restaurantId,
   });
   await logAction(req, 'staff.add', `${user.name} (${user.role}), ${user.email}`);
@@ -265,9 +269,22 @@ async function setStaffPin(req, res) {
   res.json({ success: true, hasPin: Boolean(pin) });
 }
 
+// ₹ per month, or the reason it is refused. Empty or 0 = no salary.
+const salaryOf = (v) => (typeof v === 'number' && v >= 0 && v <= 1e7 ? Math.round(v) : 'Enter the salary for one month, 0 or more');
+
+// PATCH /api/auth/staff/:id/salary { salary } — admin-only: ₹ per month, taken off the profit day by day.
+async function setStaffSalary(req, res) {
+  const salary = salaryOf(req.body?.salary);
+  if (typeof salary === 'string') return fail(res, 400, salary);
+  const before = await User.findOneAndUpdate({ _id: String(req.params.id), restaurant: req.restaurantId }, { salary }).select('+salary');
+  if (!before) return fail(res, 404, 'Staff member not found');
+  await logAction(req, 'staff.salary', `Salary of ${before.name}: ₹${before.salary || 0} → ₹${salary} a month`);
+  res.json({ success: true, salary });
+}
+
 // GET /api/auth/staff — admin-only
 async function getAllStaff(req, res) {
-  const all = await User.find({ restaurant: req.restaurantId }).select('+payPin').sort({ createdAt: 1 }).lean();
+  const all = await User.find({ restaurant: req.restaurantId }).select('+payPin +salary').sort({ createdAt: 1 }).lean();
   const staff = all.map(({ payPin, ...u }) => ({ ...u, hasPin: Boolean(payPin) }));
   res.json({ success: true, staff });
 }
@@ -301,4 +318,4 @@ async function deleteStaff(req, res) {
   res.json({ success: true, message: 'Staff member removed' });
 }
 
-module.exports = { openOutlet, forgotPassword, resetPassword, login, registerStaff, getMe, updateMe, getAllStaff, setStaffPin, toggleStaffActive, deleteStaff };
+module.exports = { openOutlet, forgotPassword, resetPassword, login, registerStaff, getMe, updateMe, getAllStaff, setStaffPin, setStaffSalary, toggleStaffActive, deleteStaff };

@@ -3,7 +3,7 @@ import { D, bare } from '../../components/tmc/Customer';
 import { IconButton, StaffButton } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { AMBER, Empty, Field, GREEN, IconBox, PageHead, Panel, Pill, RED, Segments, Table, col, field, line, page, small, td } from '../../components/tmc/Admin';
-import { qtyText, isLow, whatsappLink } from '../../services/ingredientService';
+import { expiry, qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { PurchaseOrders } from './PurchaseOrders';
 import { formatCurrency } from '../../utils/formatCurrency';
 
@@ -24,6 +24,7 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
   const card = useRef(null);
   const showForm = open || !!editingId;
   const list = items || [];
+  const soon = list.filter((i) => expiry(i)).sort((a, b) => (a.useBy < b.useBy ? -1 : 1));
   const sum = (f) => formatCurrency(history.filter(f).reduce((s, l) => s + logMoney(l), 0));
 
   return (
@@ -49,6 +50,7 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
               <Field label="In stock now"><input type="number" min="0" step="any" value={form.stock} onChange={set('stock')} style={field} /></Field>
               <Field label="Alert at"><input type="number" min="0" step="any" value={form.alertAt} onChange={set('alertAt')} style={field} /></Field>
               <Field label={`Cost (₹ per ${form.unit})`}><input type="number" min="0" step="any" value={form.cost} onChange={set('cost')} style={field} /></Field>
+              <Field label="Use before (can be empty)"><input type="date" value={form.useBy} onChange={set('useBy')} style={field} /></Field>
               <Field label="Supplier"><input value={form.supplierName} onChange={set('supplierName')} style={field} /></Field>
               <Field label="Supplier WhatsApp"><input type="tel" value={form.supplierPhone} onChange={set('supplierPhone')} style={field} /></Field>
             </div>
@@ -100,6 +102,13 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
 
       <PurchaseOrders items={list} restaurantName={restaurantName} onReceived={onReload} />
 
+      {soon.length > 0 && (
+        <div style={{ ...line, gap: 8 }}>
+          <b style={{ fontWeight: 700, marginRight: 4 }}>Use first</b>
+          {soon.map((i) => <Pill key={i._id} icon="time" color={expiry(i).late ? RED : AMBER} background="var(--brass-light, #F9E7C3)">{i.name}, {expiry(i).text}</Pill>)}
+        </div>
+      )}
+
       {low.length > 0 && (
         <div style={{ ...line, gap: 8 }}>
           <b style={{ fontWeight: 700, marginRight: 4 }}>Buy soon</b>
@@ -117,7 +126,7 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
         {items && !list.length && <tr><td colSpan={6} style={td}><Empty>No ingredients yet. Add your costly ones: paneer, chicken, oil, milk.</Empty></td></tr>}
         {list.map((i) => (
           <tr key={i._id}>
-            <td style={{ ...td, fontWeight: 600 }}><span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><TmcIcon name="stock" size={20} />{i.name}</span></td>
+            <td style={{ ...td, fontWeight: 600 }}><span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><TmcIcon name="stock" size={20} /><span style={col}>{i.name}{expiry(i) && <span style={{ ...small, color: expiry(i).late ? RED : AMBER }}>{expiry(i).text}</span>}</span></span></td>
             <td style={td}>
               <span style={{ fontWeight: 600, color: i.stock < 0 ? RED : isLow(i) ? AMBER : D.ink }}>{qtyText(i.stock)} {i.unit}</span>
               {/* The bar is full at 3 times the alert level; without an alert level there is nothing to compare with. */}
