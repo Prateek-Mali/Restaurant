@@ -3,11 +3,10 @@ const MenuItem = require('../models/MenuItem');
 const Ingredient = require('../models/Ingredient');
 const Expense = require('../models/Expense');
 const Restaurant = require('../models/Restaurant');
-const User = require('../models/User');
 const { soldIn } = require('./dateFilter');
 const { dayOfDate, zoneOf } = require('./businessDay');
 const { gstOf, paidByText, round } = require('./bills');
-const { sendMail, mailReady, rupees } = require('./dailySummary');
+const { sendMail, mailReady, ownerMail, NO_OWNER, rupees } = require('./dailySummary');
 const { makeXlsx } = require('./xlsx');
 
 // Every Sunday morning: last week (Sunday to Saturday, full days) by email, with its profit or loss and an Excel file.
@@ -143,13 +142,14 @@ function weekXlsx(name, w, before) {
   ]);
 }
 
-// Last week of one restaurant, to the address the admin saved or else to these logins.
-async function sendWeek(restaurant, logins, now) {
-  const emails = restaurant.weeklyTo ? [restaurant.weeklyTo] : logins;
-  if (!emails.length) return { sent: false, reason: 'No admin email' };
+// Last week of one restaurant, to its owner.
+async function sendWeek(restaurant, now) {
+  const to = ownerMail(restaurant);
+  if (!to) return { sent: false, reason: NO_OWNER };
   const week = lastWeek(now);
   const [w, before] = await Promise.all([buildWeek(restaurant, week), buildWeek(restaurant, { from: plus(week.from, -7), to: plus(week.to, -7) })]);
-  return sendMail(emails, `${restaurant.name}: ${result(w)}, ${weekText(w)}`, weekHtml(restaurant.name, w, before), [{ name: `weekly-report-${w.to}.xlsx`, content: weekXlsx(restaurant.name, w, before).toString('base64') }]);
+  const sent = await sendMail([to], `${restaurant.name}: ${result(w)}, ${weekText(w)}`, weekHtml(restaurant.name, w, before), [{ name: `weekly-report-${w.to}.xlsx`, content: weekXlsx(restaurant.name, w, before).toString('base64') }]);
+  return { ...sent, to };
 }
 
 // Everyone who turned it on and did not get this week yet. The week is noted before sending, so a restart
@@ -158,10 +158,9 @@ async function sendDueWeeks(now = new Date()) {
   if (!isTime(now) || !mailReady()) return;
   const { to } = lastWeek(now);
   for (const r of await Restaurant.find({ weeklyEmail: true, weeklySent: { $ne: to } })) {
-    if (r.blockReason(now)) continue;
+    if (r.blockReason(now) || !ownerMail(r)) continue;
     if (!(await Restaurant.findOneAndUpdate({ _id: r._id, weeklyEmail: true, weeklySent: { $ne: to } }, { weeklySent: to }))) continue;
-    const admins = await User.find({ $or: [{ restaurant: r._id }, { outlets: r._id }], role: 'admin', active: { $ne: false } }).select('email');
-    const out = await sendWeek(r, admins.map((u) => u.email), now).catch((e) => ({ sent: false, reason: e.message }));
+    const out = await sendWeek(r, now).catch((e) => ({ sent: false, reason: e.message }));
     if (out.sent) continue;
     console.error('Weekly report failed:', r.name, out.reason);
     await Restaurant.updateOne({ _id: r._id, weeklySent: to }, r.weeklySent ? { weeklySent: r.weeklySent } : { $unset: { weeklySent: 1 } });
