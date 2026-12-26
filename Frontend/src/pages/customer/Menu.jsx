@@ -22,6 +22,7 @@ import { useIsNew } from '../../hooks/useLook';
 import { MenuList, MenuLoading } from '../../components/tmc/MenuList';
 import { D, bare, CallWaiterButton, BrowseButton, BrowseRow, Sheet, WaiterChoices, VegMarkNew } from '../../components/tmc/Customer';
 import { useHappyMenu } from '../../hooks/useHappyMenu';
+import { HowItWorks } from '../../components/customer/HowItWorks';
 import { HappyBanner } from '../../components/customer/HappyBanner';
 import { Problem } from '../../components/Problem';
 import { apiMessage, wrongLink } from '../../utils/apiMessage';
@@ -31,7 +32,7 @@ export function Menu() {
   const { id: tableId, outside, site, menu, cart } = usePlace();
   const navigate = useNavigate();
   const { lineList, totalQuantity, subtotal, addItem, reprice, incItem, decItem, clearCart } = useCart();
-  const { hasActiveOrder, latestStatus, total, me } = useActiveOrder(outside ? undefined : tableId);
+  const { hasActiveOrder, latestStatus, total, me, loading: orderLoading } = useActiveOrder(outside ? undefined : tableId);
   const { taxonomy, loading: taxonomyLoading, failed: taxonomyFailed, reload: reloadTaxonomy } = useMenuTaxonomy(tableId);
   const { user: signedIn } = useAuth();
   const user = outside ? null : signedIn; // staff looking at their own website are visitors there
@@ -60,6 +61,13 @@ export function Menu() {
   function switchLang(next) {
     setLang(next);
     localStorage.setItem('menuLang', next);
+  }
+
+  // The short tutorial: once for every scan (a scan opens a new tab), not again on a refresh.
+  const [tour, setTour] = useState(() => !sessionStorage.getItem(`tour:${tableId}`));
+  function closeTour() {
+    sessionStorage.setItem(`tour:${tableId}`, '1');
+    setTour(false);
   }
 
   // The cart is shared by the whole app: empty it when moving to another table, so a
@@ -297,6 +305,10 @@ export function Menu() {
             )}
           </div>
         </>
+      )}
+
+      {tour && isNew && !outside && !user?.restaurant && !paused && !orderLoading && !hasActiveOrder && totalQuantity === 0 && (
+        <HowItWorks lang={lang} onLang={switchLang} onClose={closeTour} />
       )}
 
       {picking && (
