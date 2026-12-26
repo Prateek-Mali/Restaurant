@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { useKitchenTickets } from '../../hooks/useKitchenTickets';
 import { useSocket } from '../../hooks/useSocket';
 import { autoPrint, printBill } from '../../utils/printBill';
 import { BillPrint } from '../BillPrint';
 
-// On the computer with the bill printer (switch on the Printer page): prints the bills waiters send from their phones.
+// On the computer with the bill printer (switch on the Printer page): prints the bills waiters send from their phones,
+// and the kitchen tickets if this computer is set to.
 export function CounterPrinter() {
   const socket = useSocket();
+  useKitchenTickets(socket);
   const [jobs, setJobs] = useState([]); // { id, bill, mark }
   const paper = useRef(null);
 
