@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ReportList } from '../../components/admin/ReportList';
 import { EarnedProfit } from '../../components/admin/EarnedProfit';
 import { useExpenses } from '../../hooks/useExpenses';
-import { CaEmail, WeeklyEmail } from '../../components/admin/WeeklyEmail';
+import { CaEmail, DailyEmail, WeeklyEmail } from '../../components/admin/WeeklyEmail';
 import orderService from '../../services/orderService';
 import menuService from '../../services/menuService';
 import reportService from '../../services/reportService';
@@ -693,6 +693,7 @@ export function ReportsTmc() {
               </>
             )}
           </Panel>
+          <DailyEmail />
           <WeeklyEmail />
           <CaEmail />
 

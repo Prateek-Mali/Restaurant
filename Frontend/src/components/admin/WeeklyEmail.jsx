@@ -8,8 +8,8 @@ import { apiMessage } from '../../utils/apiMessage';
 import { Panel, field } from '../tmc/Admin';
 import { StaffButton, Switch } from '../tmc/Staff';
 
-// The two emails that go by themselves to the Owner email of My restaurant, each with a switch and a button to send it now:
-// WeeklyEmail, on Sunday: the week's profit or loss. The admin picks what goes in it.
+// The three emails that go by themselves to the Owner email of My restaurant, each with a switch and a button to send it now:
+// DailyEmail, every morning: yesterday. WeeklyEmail, on Sunday: the week's profit or loss. The admin picks what goes in it.
 // CaEmail, on the 1st: the raw data of the month for the accountant.
 const PARTS = [
   ['profit', 'Profit or loss'], ['orders', 'Orders, discounts, cancelled'], ['pay', 'Cash, UPI and card'], ['days', 'Day by day'],
@@ -40,6 +40,25 @@ function SendNow({ to, send, children }) {
   );
 }
 
+export function DailyEmail() {
+  const [to, setTo] = useState('');
+  const read = () => reportService.getWeekly().then((d) => { setTo(d.to); return d.daily === true; });
+  const power = useSwitch(read, reportService.setDaily, 'the daily report');
+
+  return (
+    <Panel icon="email" title="Daily report by email" right={power.on !== null && <Switch on={power.on} label="Daily report by email" disabled={power.busy} onClick={power.flip} />}>
+      <span>{power.on ? 'On. Every morning the owner gets yesterday’s report, with an Excel file.' : 'Off. Turn it on to send yesterday’s report every morning, with an Excel file.'}</span>
+      {power.on !== null && (
+        <>
+          <Goes to={to} />
+          <div style={row}><SendNow to={to} send={() => reportService.sendWeekly({ from: daysAgo(1), to: daysAgo(1) })}>Email yesterday now</SendNow></div>
+        </>
+      )}
+      {power.problem}
+    </Panel>
+  );
+}
+
 export function WeeklyEmail() {
   const [to, setTo] = useState('');
   const [parts, setParts] = useState([]);
@@ -63,7 +82,7 @@ export function WeeklyEmail() {
                 </label>
               ))}
             </div>
-            <span>Total earned is always in it. Email these dates, on top of this page, uses the same choice.</span>
+            <span>Total earned is always in it. The daily report and Email these dates use the same choice.</span>
           </fieldset>
           {problem}
           <div style={row}><SendNow to={to} send={() => reportService.sendWeekly({ from: daysAgo(6), to: daysAgo(0) })}>Email last 7 days now</SendNow></div>

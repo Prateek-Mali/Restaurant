@@ -104,13 +104,13 @@ async function sendMySummary(req, res) {
   res.json({ success: true, ...(await sendToday(await Restaurant.findById(req.restaurantId))) });
 }
 
-// GET / PUT /api/reports/weekly { on } the Sunday email, { monthly } the month-end data for the CA, { parts } what goes in the Sunday one — admin. POST: last week now, or the days { from, to }.
+// GET / PUT /api/reports/weekly { on } the Sunday email, { daily } yesterday's report every morning, { monthly } the month-end data for the CA, { parts } what goes in the Sunday one — admin. POST: last week now, or the days { from, to }.
 async function getWeekly(req, res) {
-  const r = await Restaurant.findById(req.restaurantId).select('weeklyEmail monthlyEmail reportParts ownerEmail');
-  res.json({ success: true, on: r?.weeklyEmail === true, to: ownerMail(r), monthly: r?.monthlyEmail === true, parts: r ? partsOf(r) : PARTS });
+  const r = await Restaurant.findById(req.restaurantId).select('weeklyEmail dailyEmail monthlyEmail reportParts ownerEmail');
+  res.json({ success: true, on: r?.weeklyEmail === true, to: ownerMail(r), daily: r?.dailyEmail === true, monthly: r?.monthlyEmail === true, parts: r ? partsOf(r) : PARTS });
 }
 async function setWeekly(req, res) {
-  const { parts, monthly } = req.body || {};
+  const { parts, daily, monthly } = req.body || {};
   if (parts !== undefined) {
     if (!Array.isArray(parts) || !parts.every((p) => PARTS.includes(p))) return fail(res, 400, 'Pick from the list what goes in the email');
     const picked = PARTS.filter((p) => parts.includes(p));
@@ -118,12 +118,12 @@ async function setWeekly(req, res) {
     await logAction(req, 'report.weekly', `Report by email now has: ${picked.join(', ') || 'only the total earned'}`);
     return res.json({ success: true, parts: picked });
   }
-  const forCa = typeof monthly === 'boolean';
-  const on = forCa ? monthly : req.body?.on === true;
+  const [field, name, on] = typeof monthly === 'boolean' ? ['monthlyEmail', 'Month-end data for the CA', monthly]
+    : typeof daily === 'boolean' ? ['dailyEmail', 'Daily report', daily] : ['weeklyEmail', 'Weekly report', req.body?.on === true];
   if (on && !mailReady()) return fail(res, 409, 'Email is not set up on the server yet, so nothing could be sent. Ask support to set it up.');
   if (on && !ownerMail(await Restaurant.findById(req.restaurantId).select('ownerEmail'))) return fail(res, 409, NO_OWNER);
-  await Restaurant.updateOne({ _id: req.restaurantId }, { [forCa ? 'monthlyEmail' : 'weeklyEmail']: on });
-  await logAction(req, 'report.weekly', `${forCa ? 'Month-end data for the CA' : 'Weekly report'} by email turned ${on ? 'ON' : 'OFF'}`);
+  await Restaurant.updateOne({ _id: req.restaurantId }, { [field]: on });
+  await logAction(req, 'report.weekly', `${name} by email turned ${on ? 'ON' : 'OFF'}`);
   res.json({ success: true, on });
 }
 async function sendMyWeek(req, res) {
