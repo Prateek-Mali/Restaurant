@@ -5,7 +5,7 @@ const DayClose = require('../models/DayClose');
 const Expense = require('../models/Expense');
 const { logAction } = require('../utils/activity');
 const Restaurant = require('../models/Restaurant');
-const { buildDailySummary, summaryHtml, sendMail, mailReady, ownerMail, NO_OWNER, rupees } = require('../utils/dailySummary');
+const { mailReady, ownerMail, NO_OWNER } = require('../utils/dailySummary');
 const { sendWeek } = require('../utils/weeklyReport');
 const { fail } = require('../utils/fail');
 
@@ -91,18 +91,16 @@ async function deleteExpense(req, res) {
   res.json({ success: true });
 }
 
-async function sendFor(restaurant) {
-  const to = ownerMail(restaurant);
-  const summary = await buildDailySummary(restaurant._id);
-  if (!to) return { restaurant: restaurant.name, summary, sent: false, reason: NO_OWNER };
-  const result = await sendMail([to], `${restaurant.name}: ${summary.date} sales ${rupees(summary.sales)}`, summaryHtml(restaurant.name, summary));
-  return { restaurant: restaurant.name, summary, to, ...result };
+// Today's report, the same email as for any other dates: profit or loss and the Excel file.
+// A day can end after midnight, so at 1 am "today" may still be yesterday.
+function sendToday(restaurant) {
+  const day = new Date(Date.now() + (5.5 - (restaurant.dayEndsAt || 0)) * 3600 * 1000).toISOString().slice(0, 10);
+  return sendWeek(restaurant, new Date(), { from: day, to: day });
 }
 
 // POST /api/reports/daily-summary — admin: email today's summary to the owner now.
 async function sendMySummary(req, res) {
-  const restaurant = await Restaurant.findById(req.restaurantId);
-  res.json({ success: true, ...(await sendFor(restaurant)) });
+  res.json({ success: true, ...(await sendToday(await Restaurant.findById(req.restaurantId))) });
 }
 
 // GET / PUT /api/reports/weekly { on } — admin: the switch of the Sunday email to the owner. POST: last week now, or the days { from, to }.
@@ -139,8 +137,8 @@ async function cronDailySummary(req, res) {
   const results = [];
   for (const r of await Restaurant.find()) {
     if (r.blockReason()) continue;
-    const out = await sendFor(r);
-    results.push({ restaurant: out.restaurant, sent: out.sent, reason: out.reason });
+    const out = await sendToday(r);
+    results.push({ restaurant: r.name, sent: out.sent, reason: out.reason });
   }
   res.json({ success: true, results });
 }
