@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';
 import { billList, isOld, orderList, sendWaiting } from '../../utils/offlineOrders';
+import { askBox } from '../../utils/askBox';
 import { paidByText } from '../../utils/payment';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { StaffButton } from '../tmc/Staff';
@@ -59,16 +60,17 @@ export function OfflineOrders({ style }) {
     orderList.patch(rid, o.clientId, { error: undefined, note: undefined, sendAnyway: true });
     sendWaiting(rid);
   }
-  function remove(o) {
-    if (bills.some((b) => b.body.clientIds.includes(o.clientId))) return window.alert('This order is on a paid bill, so it must be sent.');
-    if (window.confirm(`Remove this order for ${o.tableName}? The kitchen will not get it.`)) orderList.remove(rid, o.clientId);
+  async function remove(o) {
+    if (bills.some((b) => b.body.clientIds.includes(o.clientId))) return askBox({ title: 'This order must be sent', text: 'It is on a paid bill. Tap Try again.', ok: 'OK' });
+    if (await askBox({ title: `Remove the order of ${o.tableName}?`, text: 'The kitchen will not get it.', ok: 'Remove' })) orderList.remove(rid, o.clientId);
+    return undefined;
   }
   function retryBill(b) {
     billList.patch(rid, b.clientId, { error: undefined, note: undefined });
-    sendWaiting(rid);
+    sendWaiting(rid, b.clientId);
   }
-  function removeBill(b) {
-    if (window.confirm(`Remove bill ${b.offlineNo} (${formatCurrency(b.payable)})? It will not be in your sales. Do this only after you checked Payments.`)) billList.remove(rid, b.clientId);
+  async function removeBill(b) {
+    if (await askBox({ title: `Remove the bill of Table ${b.table.tableNumber}, ${formatCurrency(b.payable)}?`, text: 'It will not be in your sales. First check in Payments that this table is paid.', ok: 'Remove' })) billList.remove(rid, b.clientId);
   }
 
   return (

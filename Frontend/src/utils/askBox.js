@@ -30,7 +30,7 @@ function pickOne(words) {
   return { box, get value() { return picked() === 'Other' ? other.value.trim() || 'Other' : picked() || ''; }, focus: () => radios[0].focus() };
 }
 
-function show({ title, text, error, ok, fields }) {
+function show({ title, text, error, ok, fields = [] }) {
   return new Promise((resolve) => {
     const button = { flex: '1', minHeight: '48px', borderRadius: '12px', border: '1px solid #1B1A17', font: 'inherit', fontWeight: '700', cursor: 'pointer' };
     const inputs = fields.map(({ digits, input, choices }) => (choices ? pickOne(choices) : el('input', { display: 'block', width: '100%', boxSizing: 'border-box', height: '50px', marginTop: '6px', padding: '0 14px', borderRadius: '12px', border: '1px solid #8A8378', background: '#fff', color: '#1B1A17', fontSize: '20px' }, { type: 'password', autocomplete: 'off', required: Boolean(digits !== 'optional'), ...(digits && { inputMode: 'numeric', maxLength: 6 }), ...(input && { required: false, ...input }) })));
@@ -46,9 +46,11 @@ function show({ title, text, error, ok, fields }) {
     dialog.setAttribute('aria-label', title);
     let values = null;
     form.onsubmit = () => { values = inputs.map((i) => i.value); };
-    dialog.onclose = () => { dialog.remove(); resolve(values); };
+    const left = () => dialog.close(); // Back was pressed: the question belongs to the screen it came from
+    window.addEventListener('popstate', left);
+    dialog.onclose = () => { window.removeEventListener('popstate', left); dialog.remove(); resolve(values); };
     document.body.append(dialog);
     dialog.showModal();
-    inputs[0].focus();
+    (inputs[0] || form.querySelector('[type=submit]')).focus();
   });
 }

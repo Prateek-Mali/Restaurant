@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import ingredientService, { shelfOf, qtyText, isLow, whatsappLink } from '../../services/ingredientService';
+import ingredientService, { byNeed, shelfOf, qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { useAuth } from '../../hooks/useAuth';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
@@ -105,7 +105,7 @@ export function Ingredients() {
   }
 
   const list = items || [];
-  const low = list.filter(isLow);
+  const low = list.filter(isLow).sort(byNeed);
   const bySupplier = {};
   low.filter((i) => i.supplierPhone).forEach((i) => {
     (bySupplier[i.supplierPhone] ||= { name: i.supplierName, items: [] }).items.push(i);

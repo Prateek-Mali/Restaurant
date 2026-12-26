@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { pinRefused } from '../../services/api';
 import orderService from '../../services/orderService';
 import menuService from '../../services/menuService';
 import tableService from '../../services/tableService';
@@ -17,7 +16,8 @@ import { printBill } from '../../utils/printBill';
 import { SendBill } from '../../components/SendBill';
 import { useIsNew } from '../../hooks/useLook';
 import { QuickBillTmc } from './QuickBillTmc';
-import { nextOfflineNo } from '../../utils/offlineOrders';
+import { discountAbout, nextOfflineNo, noAnswer } from '../../utils/offlineOrders';
+import { apiMessage } from '../../utils/apiMessage';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 
 // Quick bill: the cashier taps dishes and prints a bill, with or without internet.
@@ -113,23 +113,22 @@ export function QuickBill() {
     }
   }
 
-  // Upload waiting bills. Returns { saved: { clientId: { billNo, bill } }, failed: { clientId: why }, refused }.
-  async function sync() {
-    const waiting = load(queueKey, []).filter((b) => !b.error).slice(0, 20); // 20 at a time: the server takes no huge uploads
-    if (syncing.current || !waiting.length || !navigator.onLine) return { saved: {}, failed: {} };
+  // Upload the bills made without internet. asked: the one whose Try again was tapped, only that one may open a box.
+  async function sync(asked) {
+    const waiting = load(queueKey, []).filter((b) => !b.error && (!asked || b.clientId === asked.clientId)).slice(0, 20); // 20 at a time: the server takes no huge uploads
+    if (syncing.current || !waiting.length || !navigator.onLine) return;
     syncing.current = true;
     try {
-      const { results } = await orderService.uploadOfflineBills(waiting);
-      const saved = Object.fromEntries(results.filter((r) => r.billNo).map((r) => [r.clientId, r]));
+      const { results } = await orderService.uploadOfflineBills(waiting, { about: asked && `Table ${asked.tableNumber}: ${formatCurrency(asked.printedTotal)}` });
+      const saved = new Set(results.filter((r) => r.billNo).map((r) => r.clientId));
       const failed = Object.fromEntries(results.filter((r) => r.error).map((r) => [r.clientId, r.error]));
-      setQueueSaved((q) => q.filter((b) => !saved[b.clientId]).map((b) => (failed[b.clientId] ? { ...b, error: failed[b.clientId] } : b)));
-      return { saved, failed };
+      setQueueSaved((q) => q.filter((b) => !saved.has(b.clientId)).map((b) => (failed[b.clientId] ? { ...b, error: failed[b.clientId] } : b)));
     } catch (err) {
-      const refused = pinRefused(err);
-      if (!refused) return { saved: {}, failed: {} }; // no internet or server asleep: try again later
+      const status = err.response?.status;
+      if (!status || status >= 500 || status === 401 || status === 429) return; // no internet, or the server is busy: try again later
+      const refused = apiMessage(err, 'The server did not accept it.');
       const ids = new Set(waiting.map((b) => b.clientId));
       setQueueSaved((q) => q.map((b) => (ids.has(b.clientId) ? { ...b, error: refused } : b)));
-      return { saved: {}, failed: {}, refused };
     } finally {
       syncing.current = false;
     }
@@ -146,7 +145,7 @@ export function QuickBill() {
     const goOffline = () => setOnline(false);
     window.addEventListener('online', goOnline);
     window.addEventListener('offline', goOffline);
-    const timer = setInterval(sync, 30000); // in case the "online" signal is missed
+    const timer = setInterval(() => sync(), 30000); // in case the "online" signal is missed
     return () => {
       window.removeEventListener('online', goOnline);
       window.removeEventListener('offline', goOffline);
@@ -199,22 +198,31 @@ export function QuickBill() {
       tableNumber: table.tableNumber,
       area: table.area,
     };
-    setQueueSaved((q) => [...q, entry]); // saved on the phone first, so it is never lost
+    // Straight to the server. Only when the network fails the bill is kept on this device and sent later.
     saveDraft(draftKey, { lines: [] }); // now, not after the upload: leaving this screen meanwhile must not bring a paid bill back
     making.current = true;
-    const { saved, failed: notSaved, refused } = await sync();
+    let saved;
+    let why = '';
+    try {
+      if (navigator.onLine) {
+        const { results: [r] } = await orderService.uploadOfflineBills([entry], { timeout: 30000, about: discountAbout(table.area || `Table ${table.tableNumber}`, off, total) });
+        if (r?.billNo) saved = r;
+        else why = r?.error || 'The server did not accept this bill.';
+      }
+    } catch (err) {
+      if (!noAnswer(err)) why = apiMessage(err, 'The server could not save this bill. Please try again.');
+    }
     making.current = false;
-    const why = refused || notSaved[entry.clientId];
     if (why) {
-      setQueueSaved((q) => q.filter((b) => b.clientId !== entry.clientId)); // no PIN or refused, no bill: the dishes stay on the screen
-      saveDraft(draftKey, { lines, disc, guests });
+      saveDraft(draftKey, { lines, disc, guests }); // refused or cancelled, no bill: the dishes stay on the screen
       return setError(why);
     }
+    if (!saved) setQueueSaved((q) => [...q, entry]);
     const info = cache.info || {};
     // What the server saved, or without internet what was worked out here.
-    setBill(saved[entry.clientId]?.bill || {
+    setBill(saved?.bill || {
       restaurant: { name: info.restaurantName, address: info.address, gstin: info.gstin, fssai: info.fssai, logoUrl: info.logoUrl },
-      billNo: saved[entry.clientId]?.billNo || entry.offlineNo,
+      billNo: saved?.billNo || entry.offlineNo,
       date: entry.madeAt,
       tableNumber: table.tableNumber,
       area: table.area,
@@ -244,7 +252,7 @@ export function QuickBill() {
   const tapDish = (m) => (m.variants?.length || m.addons?.length ? setPicking(m) : addLine(m));
   function retryFailed(id) {
     setQueueSaved((q) => q.map((b) => (b.clientId === id ? { ...b, error: undefined } : b)));
-    sync();
+    sync(queue.find((b) => b.clientId === id));
   }
   const removeFailed = (id) => setQueueSaved((qq) => qq.filter((x) => x.clientId !== id));
   const box = { background: '#fff', border: '1px solid var(--soft, #F3F4F6)', borderRadius: 16, padding: 16 };

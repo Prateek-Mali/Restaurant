@@ -142,9 +142,9 @@ export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, o
               <div style={row}><span>Item total</span><span>{formatCurrency(total)}</span></div>
               <div style={row}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><TmcIcon name="discount" size={18} />Discount</span>
-                {discOpen ? (
+                {discOpen || disc.value ? (
                   <span style={{ display: 'flex', gap: 6 }}>
-                    <input type="number" min="0" step="any" autoFocus aria-label="Discount" placeholder="0" value={disc.value} onChange={(e) => setDisc({ ...disc, value: e.target.value })} style={{ width: 72, padding: '0 10px', boxSizing: 'border-box', fontSize: 17 }} />
+                    <input type="number" min="0" step="any" autoFocus={discOpen} aria-label="Discount" placeholder="0" value={disc.value} onChange={(e) => setDisc({ ...disc, value: e.target.value })} style={{ width: 72, padding: '0 10px', boxSizing: 'border-box', fontSize: 17 }} />
                     <select aria-label="Discount in" value={disc.type} onChange={(e) => setDisc({ ...disc, type: e.target.value })} style={{ width: 54, padding: '0 6px', fontSize: 17 }}>
                       <option value="amount">₹</option>
                       <option value="percent">%</option>

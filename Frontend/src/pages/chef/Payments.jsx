@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
-import { billList, newId, orderList, remember, seen, sendBill } from '../../utils/offlineOrders';
+import { billList, newId, orderList, discountAbout, remember, seen, sendBill } from '../../utils/offlineOrders';
 import { CustomerPhone, isPhone } from '../../components/chef/CustomerPhone';
 import { Guests, guestCount } from '../../components/chef/Guests';
 import { SplitBill } from '../../components/chef/SplitBill';
@@ -194,13 +194,13 @@ export function Payments({ only, onDue, onPaid }) {
   // another device did not take money for the same dish.
   async function payDishes(tab, { orders, payments, dishes }) {
     const id = tab.table._id;
-    const { discount, wrong } = sumFor(tab, orders);
+    const { discount, wrong, off, total } = sumFor(tab, orders);
     if (wrong) return setError(wrong);
     if (phoneWrong(tab)) return undefined;
     setCheckingOutId(id);
     setError('');
     try {
-      const { bill: paid } = await orderService.checkoutTable(id, { orderIds: dishes.map((d) => d.id), dishes, discount, payMode: 'mixed', payments, guests: guestCount(guests[id]), guestPhone: phones[id], clientId: newId() }, { timeout: 30000 });
+      const { bill: paid } = await orderService.checkoutTable(id, { orderIds: dishes.map((d) => d.id), dishes, discount, payMode: 'mixed', payments, guests: guestCount(guests[id]), guestPhone: phones[id], clientId: newId() }, { timeout: 30000, about: discountAbout(`Table ${tab.table.tableNumber}`, off, total) });
       setBill(paid);
       if (discount?.type === 'amount') setDisc((p) => ({ ...p, [id]: undefined })); // ₹ off is given once, a % stays for the next friend
       setGuests((p) => ({ ...p, [id]: undefined })); // counted on the first bill only
@@ -226,7 +226,7 @@ export function Payments({ only, onDue, onPaid }) {
     setError('');
     try {
       const print = { restaurant: seen(rid).info || { name: user.restaurant.name }, tableNumber: tab.table.tableNumber, area: tab.table.area, items: orders.flatMap((o) => o.items), totalAmount: total, discount: off, payable, gstPercent: rate, payMode, payments, guestPhone: phoneOf(tab) || undefined, orderedAt: new Date(Math.min(...orders.map((o) => new Date(o.offlineAt || o.createdAt)))) };
-      const { sent, refused, offline: paper } = await sendBill(rid, { table: tab.table, orders, payable, discount, payMode, payments, guests: guestCount(guests[tableMongoId]), guestPhone: phones[tableMongoId], print });
+      const { sent, refused, offline: paper } = await sendBill(rid, { table: tab.table, orders, payable, discount, payMode, payments, guests: guestCount(guests[tableMongoId]), guestPhone: phones[tableMongoId], print, about: discountAbout(`Table ${tab.table.tableNumber}`, off, total) });
       if (refused) {
         setError(refused);
         loadTabs();

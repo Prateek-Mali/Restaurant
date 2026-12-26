@@ -3,8 +3,8 @@ import { D, bare } from '../../components/tmc/Customer';
 import { StaffButton } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { useNarrow } from '../../hooks/useNarrow';
-import { AMBER, Empty, Field, Fold, GREEN, IconBox, IconInput, More, PageHead, Panel, Pill, RED, Segments, Table, col, field, line, page, plainInput, small, stay, td } from '../../components/tmc/Admin';
-import { expiry, shelfOf, qtyText, isLow, whatsappLink } from '../../services/ingredientService';
+import { AMBER, Empty, Field, Fold, GREEN, IconBox, IconInput, More, PageHead, Panel, Pill, RED, Segments, Table, col, field, line, page, plainInput, small, stay, stayEnd, td } from '../../components/tmc/Admin';
+import { expiry, shelfOf, notStocked, qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { PurchaseOrders } from './PurchaseOrders';
 import { formatCurrency } from '../../utils/formatCurrency';
 
@@ -30,6 +30,7 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
   const list = items || [];
   const q = search.trim().toLowerCase();
   const shown = list.filter((i) => !q || i.name.toLowerCase().includes(q) || (i.supplierName || '').toLowerCase().includes(q));
+  const none = list.filter(notStocked);
   const noDate = list.filter((i) => i.stock > 0 && !i.useBy && shelfOf(i));
   const soon = list.filter((i) => expiry(i)).sort((a, b) => (a.useBy < b.useBy ? -1 : 1));
   const editing = list.find((i) => i._id === editingId);
@@ -39,7 +40,7 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
   const nameOf = (i) => <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, minWidth: 0 }}><TmcIcon name="stock" size={20} /><span style={{ ...col, overflowWrap: 'anywhere' }}>{i.name}{shelfOf(i) > 0 && <span style={{ ...small, fontWeight: 400 }}>Keeps {shelfOf(i)} days</span>}{expiry(i) && <span style={{ ...small, color: expiry(i).late ? RED : AMBER }}>{expiry(i).text}</span>}</span></span>;
   const stockOf = (i) => (
     <>
-      <span style={{ fontWeight: 600, color: i.stock <= 0 ? RED : isLow(i) ? AMBER : D.ink }}>{qtyText(i.stock)} {i.unit}</span>
+      <span style={{ fontWeight: 600, color: i.stock < 0 ? RED : isLow(i) ? (i.stock ? AMBER : RED) : i.stock ? D.ink : D.mut }}>{qtyText(i.stock)} {i.unit}</span>
       {/* The bar is full at 3 times the alert level; without an alert level there is nothing to compare with. */}
       {i.alertAt > 0 && (
         <span style={{ display: 'block', height: 8, borderRadius: 4, background: D.soft, marginTop: 4 }}>
@@ -93,6 +94,13 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
           <span style={{ flex: '1 1 260px' }}>{noDate.length} products in stock have no use-before date, so nothing warns you when they expire. New stock gets its date by itself.</span>
           <StaffButton kind="second" icon="time" disabled={busy()} onClick={onStartDates}>Start dates from today</StaffButton>
         </div>
+      )}
+
+      {none.length > 0 && (
+        <Fold title={`Not stocked (${none.length})`} icon="stock">
+          <span style={small}>Nothing in stock and no alert level, so these are not counted as low. To be warned, tap More, Edit, and fill in Alert at.</span>
+          <div style={{ ...line, gap: 8 }}>{none.map((i) => <Pill key={i._id}>{i.name}</Pill>)}</div>
+        </Fold>
       )}
 
       {showForm && (
@@ -180,7 +188,7 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
         </Panel>
       ))}
       {!phone && shown.length > 0 && (
-        <Table keep min={900} cols={[['Ingredient', '25%'], ['In stock', '13%'], ['Alert at', '10%'], ['Cost', '13%'], ['Supplier', '16%'], ['', '23%']]}>
+        <Table keep="both" min={900} cols={[['Ingredient', '23%'], ['In stock', '13%'], ['Alert at', '10%'], ['Cost', '12%'], ['Supplier'], ['', 256]]}>
           {shown.map((i) => (
             <tr key={i._id}>
               <td style={{ ...td, ...stay, background: '#FFFFFF' }}>{nameOf(i)}</td>
@@ -188,7 +196,7 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
               <td style={{ ...td, color: D.mut }}>{i.alertAt ? `${qtyText(i.alertAt)} ${i.unit}` : '–'}</td>
               <td style={td}>{i.cost ? `${formatCurrency(i.cost)} / ${i.unit}` : '–'}</td>
               <td style={td}>{supplierOf(i)}</td>
-              <td style={td}>{actionsOf(i)}</td>
+              <td style={{ ...td, ...stayEnd, background: '#FFFFFF' }}>{actionsOf(i)}</td>
             </tr>
           ))}
         </Table>

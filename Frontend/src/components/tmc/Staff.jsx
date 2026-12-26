@@ -214,6 +214,7 @@ const FLOOR = {
   new: { chair: '#A3341F', top: '#A3341F', edge: '#A3341F', ink: '#FFFFFF', icon: 'new' },
   kitchen: { chair: D.brass, top: D.brass, edge: D.brass, ink: D.ink, icon: 'kitchen' },
   ready: { chair: '#1E6B41', top: '#1E6B41', edge: '#1E6B41', ink: '#FFFFFF', icon: 'food-ready' },
+  paid: { chair: '#1E6B41', top: '#E3F1E8', edge: '#1E6B41', ink: '#1E6B41', icon: 'kitchen' },
   eating: { chair: D.ink, top: D.ink, edge: D.ink, ink: '#FFFFFF', icon: 'eating' },
   reserved: { chair: D.mut, top: D.linen, edge: D.mut, ink: D.ink, icon: 'booking' },
 };

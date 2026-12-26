@@ -24,6 +24,7 @@ const STATES = {
   new: { label: 'New', bg: '#FBE9E5', border: '1.5px solid #A3341F', text: '#A3341F' },
   kitchen: { label: 'Cooking', bg: '#FFF1B8', border: '1.5px solid #E9C43A', text: '#6B5200' },
   ready: { label: 'Ready', bg: '#FFD9C2', border: '1.5px solid var(--accent, #DC2626)', text: '#9A3412' },
+  paid: { label: 'Paid, food pending', bg: '#E3F1E8', border: '1.5px solid #1E6B41', text: '#1E6B41' },
   eating: { label: 'Served', bg: 'var(--blue-bg, #CFE8FF)', border: '1.5px solid #5AA6E8', text: 'var(--blue, #1E4E79)' },
 };
 
@@ -33,13 +34,14 @@ const SWATCH = {
   new: ['#A3341F', '#FFFFFF', 'new'],
   kitchen: ['var(--brass, #F2A625)', 'var(--text, #1B1A17)', 'kitchen'],
   ready: ['#1E6B41', '#FFFFFF', 'food-ready'],
+  paid: ['#E3F1E8', '#1E6B41', 'kitchen'],
   eating: ['var(--text, #1B1A17)', '#FFFFFF', 'eating'],
   reserved: ['var(--linen, #EFECE5)', 'var(--text, #1B1A17)', 'booking'],
 };
 
-// What is happening at a table, from its unpaid orders.
-function stateOf(tab) {
-  if (!tab) return 'free';
+// What is happening at a table, from its unpaid orders. waits: it paid, but its food is not served yet.
+function stateOf(tab, waits) {
+  if (!tab) return waits ? 'paid' : 'free';
   const s = tab.orders.map((o) => o.status);
   if (s.includes('placed')) return 'new';
   if (s.includes('preparing')) return 'kitchen';
@@ -65,6 +67,7 @@ export function TakeOrder() {
   const menusSaved = useRef(false);
   const [tables, setTables] = useState(null);
   const [tabs, setTabs] = useState({}); // table id → { orders, totalAmount }
+  const [pending, setPending] = useState({}); // table id → since when its paid food is waited for
   const [known, setKnown] = useState(false); // the orders are here too: before that every table would look free
   const [booked, setBooked] = useState({}); // table id → today's next booking
   const [view, setView] = useState(null); // table whose orders are shown
@@ -82,15 +85,18 @@ export function TakeOrder() {
 
   async function loadTabs() {
     try {
-      const list = await orderService.getOpenTabs();
+      const { tabs: list, pending: waits = [] } = await orderService.getFloor();
       const next = Object.fromEntries(list.map((t) => [t.table._id, t]));
       setTabs(next);
       setOffline(false);
-      remember(rid, { tabs: next, tabsAt: Date.now() });
+      const food = Object.fromEntries(waits.map((w) => [w.table, w.since]));
+      setPending(food);
+      remember(rid, { tabs: next, pending: food, tabsAt: Date.now() });
       setKnown(true);
     } catch {
       setOffline(true); // keep the last picture, but say it may be old
       setTabs((now) => (Object.keys(now).length ? now : seen(rid).tabs));
+      setPending((now) => (Object.keys(now).length ? now : seen(rid).pending || {}));
       if (seen(rid).tabsAt) setKnown(true); // never loaded here: a table must not look free
     }
   }
@@ -157,8 +163,8 @@ export function TakeOrder() {
 
   const areas = {};
   (tables || []).forEach((t) => (areas[t.area || 'Main hall'] ||= []).push(t));
-  const counts = { free: 0, new: 0, kitchen: 0, ready: 0, eating: 0 };
-  (tables || []).forEach((t) => counts[stateOf(tabs[t._id])]++);
+  const counts = { free: 0, new: 0, kitchen: 0, ready: 0, paid: 0, eating: 0 };
+  (tables || []).forEach((t) => counts[stateOf(tabs[t._id], pending[t._id])]++);
   const viewTab = view && tabs[view._id];
   const viewBooking = view && booked[view._id];
 
@@ -225,18 +231,19 @@ export function TakeOrder() {
             <div style={{ display: 'grid', gridTemplateColumns: isNew ? 'repeat(auto-fill, minmax(min(176px, 46%), 1fr))' : 'repeat(auto-fill, minmax(118px, 1fr))', gap: '14px 12px' }}>
               {list.map((t) => {
                 const tab = tabs[t._id];
-                const st = STATES[stateOf(tab)];
+                const waits = !tab && pending[t._id];
+                const st = STATES[stateOf(tab, waits)];
                 const b = booked[t._id];
                 if (isNew)
                   return (
                     <FloorTable
                       key={t._id}
                       seats={t.seats}
-                      state={!tab && b ? 'reserved' : stateOf(tab)}
+                      state={!tab && !waits && b ? 'reserved' : stateOf(tab, waits)}
                       number={`T${t.tableNumber}`}
-                      big={tab ? rupees(tab.totalAmount) : b ? clock(b.at) : 'Free'}
-                      small={tab ? `${st.label} · ${since(tab.orders[0].createdAt)}${b ? ' · booked' : ''}` : b ? (b.people ? `Reserved, ${b.people} people` : 'Reserved') : 'Tap to order'}
-                      ring={tab && b}
+                      big={tab ? rupees(tab.totalAmount) : waits ? 'Paid' : b ? clock(b.at) : 'Free'}
+                      small={tab ? `${st.label} · ${since(tab.orders[0].createdAt)}${b ? ' · booked' : ''}` : waits ? `Food pending · ${since(waits)}${b ? ' · booked' : ''}` : b ? (b.people ? `Reserved, ${b.people} people` : 'Reserved') : 'Tap to order'}
+                      ring={(tab || waits) && b}
                       onClick={() => (tab || b ? setView(t) : openOrder(t))}
                     />
                   );
@@ -256,7 +263,7 @@ export function TakeOrder() {
                           </div>
                         </>
                       ) : (
-                        <div style={{ fontSize: 11.5 }}>Free</div>
+                        <div style={{ fontSize: 11.5 }}>{st.label}</div>
                       )}
                       {b && (
                         <div style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--purple, #6D28D9)' }}>
@@ -276,7 +283,7 @@ export function TakeOrder() {
         <div style={{ position: 'sticky', bottom: 12, zIndex: 20, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', borderRadius: 18, padding: '14px 16px', background: 'var(--side-bg, #1B1A17)', color: '#FFFFFF', fontSize: 17 }}>
           <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: 54, height: 56, borderRadius: 12, flexShrink: 0, fontWeight: 700, background: 'var(--brass, #F2A625)', color: 'var(--text, #1B1A17)' }}><TmcIcon name="table" size={18} />T{view.tableNumber}</span>
           <span style={{ display: 'flex', flexDirection: 'column', flex: '1 1 170px', minWidth: 0 }}>
-            <span style={{ fontWeight: 700, fontSize: 18 }}>Table {view.tableNumber}: {viewTab ? STATES[stateOf(viewTab)].label : viewBooking ? 'Reserved' : 'Free'}</span>
+            <span style={{ fontWeight: 700, fontSize: 18 }}>Table {view.tableNumber}: {viewTab ? STATES[stateOf(viewTab)].label : pending[view._id] ? STATES.paid.label : viewBooking ? 'Reserved' : 'Free'}</span>
             <span style={{ fontSize: 16, color: 'var(--side-muted, #C9C4B8)' }}>{viewTab ? `${viewTab.orders.length} ${viewTab.orders.length === 1 ? 'order' : 'orders'}, ${rupees(viewTab.totalAmount)} so far` : viewBooking ? `${viewBooking.name}, ${clock(viewBooking.at)}` : 'No open orders'}</span>
           </span>
           <StaffButton kind="onblack" icon="take-order" onClick={() => setDetails(true)}>{viewTab ? 'See orders' : 'See booking'}</StaffButton>
@@ -311,7 +318,7 @@ export function TakeOrder() {
               </div>
             )}
             {!viewTab ? (
-              <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>No open orders. The table is free.</div>
+              <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>{pending[view._id] ? 'Paid. The food is not served yet.' : 'No open orders. The table is free.'}</div>
             ) : (
               viewTab.orders.map((o) => (
                 <div key={o._id} style={{ background: '#fff', border: '1px solid var(--soft, #F3F4F6)', borderRadius: 12, padding: '10px 12px', marginBottom: 8 }}>
