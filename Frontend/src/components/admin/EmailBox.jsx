@@ -12,12 +12,13 @@ import { IconButton, StaffButton, Switch } from '../tmc/Staff';
 // Everything about reports by email, in one box: pick the days and what goes in, and send it now; or let the
 // daily, weekly and monthly ones go by themselves. All go to the Owner email of My restaurant.
 const PARTS = [
-  ['profit', 'Profit or loss'], ['orders', 'Orders, discounts, cancelled'], ['pay', 'Cash, UPI and card'], ['days', 'Day by day'],
-  ['dishes', 'Dishes sold'], ['expenses', 'Expenses list'], ['bills', 'All bills'], ['stock', 'Low stock'],
+  ['profit', 'Profit or loss, with salary'], ['orders', 'Orders, discounts, cancelled'], ['pay', 'Cash, UPI and card'], ['days', 'Day by day'],
+  ['dishes', 'Dishes ordered the most'], ['quiet', 'Dishes nobody ordered'], ['busy', 'Busiest time and tables'],
+  ['expenses', 'Expenses list'], ['bills', 'All bills'], ['stock', 'Stock: low, expiring, to buy'],
 ];
 const AUTO = [
   ['on', 'Every week', 'Sunday morning, for the week that just ended', reportService.setWeekly],
-  ['monthly', 'Every month', 'The 1st, full data of last month for your CA', reportService.setMonthly],
+  ['monthly', 'Every month', 'The 1st, report of last month and the data for your CA', reportService.setMonthly],
   ['daily', 'Every day', 'Each morning, for yesterday', reportService.setDaily],
 ];
 const PICK = 'Pick dates';
@@ -107,7 +108,7 @@ export function EmailBox({ start, onClose }) {
                       </label>
                     ))}
                   </div>
-                  <span style={{ color: D.mut }}>Total earned is always in it. The daily and weekly emails use the same ticks.</span>
+                  <span style={{ color: D.mut }}>Total earned is always in it. The daily, weekly and monthly emails use the same ticks.</span>
                 </fieldset>
               </>
             )}

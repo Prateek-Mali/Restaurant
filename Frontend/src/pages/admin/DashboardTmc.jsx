@@ -29,7 +29,7 @@ function HourBars({ bars, peakHour, hourLabel, hourLong }) {
 }
 
 // Dashboard of the 2nd design. Dashboard.jsx works out the numbers.
-export function DashboardTmc({ thisWeek, thisMonth, onExcel, cards, hourBars, peakHour, peakValue, hourLabel, hourLong, chart, setChart, topDishes, photoOf, lowStock, orders, restaurantName }) {
+export function DashboardTmc({ popular, thisWeek, thisMonth, onExcel, cards, hourBars, peakHour, peakValue, hourLabel, hourLong, chart, setChart, topDishes, photoOf, lowStock, orders, restaurantName }) {
   return (
     <div style={page}>
       <PageHead title="Dashboard" sub={`${new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}. This week ${formatCurrency(thisWeek)}, this month ${formatCurrency(thisMonth)}`}>
@@ -40,6 +40,19 @@ export function DashboardTmc({ thisWeek, thisMonth, onExcel, cards, hourBars, pe
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 14 }}>
         {cards.map((c) => <NumberCard key={c.label} {...c} />)}
       </div>
+
+      {popular && (
+        <Panel title="Most popular, last 30 days" icon="reports" right={<Link to="/sonnet/reports" style={{ ...asButton, background: 'var(--accent-light, #EFECE5)', color: D.ink }}>See all</Link>}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(230px, 100%), 1fr))', gap: 14 }}>
+            {popular.map((c) => (
+              <div key={c.label} style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                <IconBox icon={c.icon} />
+                <span style={{ ...col, overflowWrap: 'anywhere' }}><span style={small}>{c.label}</span><b style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.2 }}>{c.value}</b><span style={small}>{c.delta}</span></span>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
 
       <div style={row}>
         <Panel title="Sales by hour" icon="time" style={{ flex: '3 1 480px', maxWidth: '100%' }} right={<ChartStyle value={chart} options={[['wave', 'Wave'], ['plain', 'Bars']]} onChange={setChart} />}>

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import reportService from '../services/reportService';
 
+export const STAFF = 'Staff salary';
+
 // Expenses between two days (YYYY-MM-DD). list is null while loading or when it did not load (failed).
 export function useExpenses(from, to) {
   const [data, setData] = useState(null);
@@ -15,8 +17,11 @@ export function useExpenses(from, to) {
   const list = !failed && data?.key === from + to ? data.expenses : null;
   const byKind = {};
   (list || []).forEach((e) => (byKind[e.kind] = (byKind[e.kind] || 0) + e.amount));
+  const salary = (list && data.salary) || 0; // from the Staff page, spread over the days
+  if (salary) byKind[STAFF] = salary;
   return {
     list,
+    salary,
     failed,
     reload: () => setAgain((n) => n + 1),
     kinds: data?.kinds || [],

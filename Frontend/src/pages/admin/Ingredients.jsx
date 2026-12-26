@@ -6,9 +6,10 @@ import { useIsNew } from '../../hooks/useLook';
 import { StockTmc, change, logMoney } from './StockTmc';
 import { Problem } from '../../components/Problem';
 import { useAction } from '../../hooks/useAction';
+import { askBox } from '../../utils/askBox';
 
 const UNITS = ['g', 'kg', 'ml', 'L', 'pcs'];
-const EMPTY = { name: '', unit: 'g', stock: '', alertAt: '', cost: '', supplierName: '', supplierPhone: '' };
+const EMPTY = { name: '', unit: 'g', stock: '', alertAt: '', cost: '', useBy: '', supplierName: '', supplierPhone: '' };
 const input = { padding: '9px 10px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 'var(--fs-13-5, 13.5px)', background: '#FFFFFF', minWidth: 0 };
 const btn = { padding: '8px 12px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 'var(--fs-13, 13px)', fontWeight: 500, background: '#FFFFFF', color: 'var(--muted, #374151)', cursor: 'pointer' };
 const cell = { padding: '12px 10px', borderTop: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-13-5, 13.5px)', color: 'var(--text, #1F2937)', verticalAlign: 'middle' };
@@ -52,15 +53,20 @@ export function Ingredients() {
 
   function edit(i) {
     setEditingId(i._id);
-    setForm({ name: i.name, unit: i.unit, stock: qtyText(i.stock), alertAt: i.alertAt || '', cost: i.cost || '', supplierName: i.supplierName || '', supplierPhone: i.supplierPhone || '' });
+    setForm({ name: i.name, unit: i.unit, stock: qtyText(i.stock), alertAt: i.alertAt || '', cost: i.cost || '', useBy: i.useBy || '', supplierName: i.supplierName || '', supplierPhone: i.supplierPhone || '' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function received(i) {
-    const qty = window.prompt(`${i.name}: how much arrived? (in ${i.unit})`);
-    if (!qty || !(Number(qty) > 0)) return;
-    const cost = window.prompt(`Price per ${i.unit} (₹)? Leave empty to keep ${i.cost || 0}`);
-    if (await run(() => ingredientService.addStock(i._id, Number(qty), cost ? Number(cost) : undefined), `Could not add the ${i.name} stock.`, i._id)) load();
+    const number = { type: 'number', min: '0', step: 'any', inputMode: 'decimal' };
+    const typed = await askBox({ title: `${i.name} received`, ok: 'Save', fields: [
+      { label: `How much arrived? (${i.unit})`, input: { ...number, min: '0.001', required: true } },
+      { label: `Price per ${i.unit} (₹), empty = same as before`, input: number },
+      { label: 'Use before (the soonest date, can be empty)', input: { type: 'date', value: i.stock > 0 ? i.useBy || '' : '' } },
+    ] });
+    if (!typed) return;
+    const [qty, cost, useBy] = typed;
+    if (await run(() => ingredientService.addStock(i._id, Number(qty), cost ? Number(cost) : undefined, useBy), `Could not add the ${i.name} stock.`, i._id)) load();
   }
 
   async function count(i) {

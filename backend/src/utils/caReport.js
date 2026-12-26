@@ -94,23 +94,30 @@ function monthXlsx(restaurant, m, title) {
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
+const noGstin = (restaurant) => (restaurant.gstin ? '' : '<div style="background:#FFF6E3;padding:10px 14px;margin-top:14px">No GSTIN is filled in, so new bills have no GST on them. If the restaurant has one, add it in Settings, My restaurant.</div>');
+
 function monthHtml(restaurant, m, title) {
   const row = ([k, v]) => `<tr><td style="padding:6px 16px 6px 0">${esc(k)}</td><td style="padding:6px 0;text-align:right;white-space:nowrap">${esc(v)}</td></tr>`;
   const rows = [['Bills', m.total.bills], ['Total sales (with GST)', rupees(m.total.value)], ['Taxable value', rupees(m.total.taxable)], ['CGST', rupees(m.total.cgst)], ['SGST', rupees(m.total.sgst)], ['Discount', rupees(m.total.discount)], ['Cancelled bills', `${m.cancelled.bills} (${rupees(m.cancelled.value)})`], ['Expenses', rupees(m.spent)]];
   return `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.45;color:#1B1A17;max-width:520px">
 <h2 style="margin:0">${esc(restaurant.name)}: data for the CA</h2><div style="color:#66625A">${esc(title)}</div>
 <table style="border-collapse:collapse;width:100%;margin-top:14px">${rows.map(row).join('')}</table>
-${restaurant.gstin ? '' : '<div style="background:#FFF6E3;padding:10px 14px;margin-top:14px">No GSTIN is filled in, so new bills have no GST on them. If the restaurant has one, add it in Settings, My restaurant.</div>'}
+${noGstin(restaurant)}
 <p style="color:#66625A;margin-top:20px">The Excel file has every bill, every dish sold, GST by rate, day totals and expenses. Forward this email to your CA.</p></div>`;
 }
 
-async function sendMonth(restaurant, month, now = new Date()) {
-  const to = ownerMail(restaurant);
-  if (!to) return { sent: false, reason: NO_OWNER };
+async function caFile(restaurant, month, now = new Date()) {
   const m = await buildMonth(restaurant, month);
   const title = `${monthName(month)}${dayOfDate(now, restaurant.dayEndsAt || 0).slice(0, 7) === month ? ' (so far)' : ''}`;
-  const sent = await sendMail([to], `${restaurant.name}: data for the CA, ${title}`, monthHtml(restaurant, m, title), [{ name: `ca-data-${month}.xlsx`, content: monthXlsx(restaurant, m, title).toString('base64') }]);
+  return { m, title, file: { name: `ca-data-${month}.xlsx`, content: monthXlsx(restaurant, m, title).toString('base64') } };
+}
+
+async function sendMonth(restaurant, month, now) {
+  const to = ownerMail(restaurant);
+  if (!to) return { sent: false, reason: NO_OWNER };
+  const { m, title, file } = await caFile(restaurant, month, now);
+  const sent = await sendMail([to], `${restaurant.name}: data for the CA, ${title}`, monthHtml(restaurant, m, title), [file]);
   return { ...sent, to };
 }
 
-module.exports = { lastMonth, buildMonth, monthXlsx, monthHtml, sendMonth };
+module.exports = { lastMonth, monthName, noGstin, caFile, buildMonth, monthXlsx, monthHtml, sendMonth };

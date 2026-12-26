@@ -2,7 +2,7 @@
 // Made without React, because services/api.js opens it for any screen. One at a time.
 let last = Promise.resolve();
 
-// fields: [{ label, digits }]. Returns the typed values, or null when closed.
+// fields: [{ label, digits }], or { label, input: { type: 'number', … } } for a box that shows what is typed. Returns the typed values, or null when closed.
 export function askBox(box) {
   const mine = last.then(() => show(box));
   last = mine.catch(() => {});
@@ -19,7 +19,7 @@ function el(tag, style, props, ...kids) {
 function show({ title, text, error, ok, fields }) {
   return new Promise((resolve) => {
     const button = { flex: '1', minHeight: '48px', borderRadius: '12px', border: '1px solid #1B1A17', font: 'inherit', fontWeight: '700', cursor: 'pointer' };
-    const inputs = fields.map(({ digits }) => el('input', { display: 'block', width: '100%', boxSizing: 'border-box', height: '50px', marginTop: '6px', padding: '0 14px', borderRadius: '12px', border: '1px solid #8A8378', background: '#fff', color: '#1B1A17', fontSize: '20px' }, { type: 'password', autocomplete: 'off', required: Boolean(digits !== 'optional'), ...(digits && { inputMode: 'numeric', maxLength: 6 }) }));
+    const inputs = fields.map(({ digits, input }) => el('input', { display: 'block', width: '100%', boxSizing: 'border-box', height: '50px', marginTop: '6px', padding: '0 14px', borderRadius: '12px', border: '1px solid #8A8378', background: '#fff', color: '#1B1A17', fontSize: '20px' }, { type: 'password', autocomplete: 'off', required: Boolean(digits !== 'optional'), ...(digits && { inputMode: 'numeric', maxLength: 6 }), ...(input && { required: false, ...input }) }));
     const form = el('form', { display: 'flex', flexDirection: 'column', gap: '14px', margin: '0' }, { method: 'dialog' },
       el('h2', { margin: '0', fontSize: '21px' }, { textContent: title }),
       ...(text ? [el('p', { margin: '0', lineHeight: '1.45' }, { textContent: text })] : []),

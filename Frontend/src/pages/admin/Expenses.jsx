@@ -18,7 +18,7 @@ export function Expenses() {
   const [back, setBack] = useState(0); // months before this one
   const now = new Date();
   const first = new Date(now.getFullYear(), now.getMonth() - back, 1);
-  const { list, failed, reload, kinds, total, byKind } = useExpenses(day(first), day(new Date(first.getFullYear(), first.getMonth() + 1, 0)));
+  const { list, failed, reload, kinds, total, byKind, salary } = useExpenses(day(first), day(new Date(first.getFullYear(), first.getMonth() + 1, 0)));
   const month = first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState(null); // id of the expense being changed
@@ -85,7 +85,7 @@ export function Expenses() {
             <Field label="Date" type="date" required max={daysAgo(0)} value={form.day} onChange={set('day')} />
             <Field label="Note" maxLength={200} placeholder="Ramesh, December" value={form.note} onChange={set('note')} />
           </div>
-          <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, marginBottom: 14 }}>Don't add vegetables, milk or other cooking items here. Reports already counts them from your recipes.</div>
+          <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, marginBottom: 14 }}>Don't add vegetables, milk or other cooking items here. Reports already counts them from your recipes.{salary > 0 && ' Salaries set on the Staff page are counted too: add here only salary of people who are not on that page.'}</div>
           <ErrorText>{error}</ErrorText>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
             <Btn kind="primary" type="submit" disabled={busy} style={tall}>{busy ? 'Saving…' : editing ? 'Save change' : 'Add expense'}</Btn>
@@ -108,11 +108,12 @@ export function Expenses() {
           <Problem onRetry={reload} style={{ marginBottom: 0 }}>Could not load the expenses. Check the internet and try again.</Problem>
         ) : !list ? (
           <div style={{ color: C.muted }}>Loading…</div>
-        ) : !list.length ? (
+        ) : !list.length && !salary ? (
           <div style={{ color: C.muted }}>No expenses in {month} yet.</div>
         ) : (
           <>
             {byKind.length > 1 && <div style={{ color: C.muted, marginBottom: 12 }}>{byKind.map(([k, n]) => `${k} ${formatCurrency(n)}`).join(', ')}</div>}
+            {salary > 0 && <div style={line}><div style={{ flex: '1 1 180px' }}><b>Staff salary</b><div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted }}>{back ? 'Whole month' : 'So far this month'}, from the <Link to="/sonnet/staff" style={{ color: C.ink }}>Staff page</Link></div></div><b>{formatCurrency(salary)}</b></div>}
             {list.map((x) => (
               <div key={x._id} style={line}>
                 <div style={{ flex: '1 1 180px', minWidth: 0, overflowWrap: 'anywhere' }}>

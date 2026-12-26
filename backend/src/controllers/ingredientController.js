@@ -7,7 +7,7 @@ const StockLog = require('../models/StockLog');
 const { fail } = require('../utils/fail');
 const { dateFilter } = require('../utils/dateFilter');
 
-const FIELDS = ['name', 'unit', 'stock', 'alertAt', 'cost', 'supplierName', 'supplierPhone'];
+const FIELDS = ['name', 'unit', 'stock', 'alertAt', 'cost', 'useBy', 'supplierName', 'supplierPhone'];
 const pick = (body) => Object.fromEntries(FIELDS.filter((f) => body[f] !== undefined).map((f) => [f, body[f]]));
 
 // GET /api/ingredients
@@ -55,10 +55,9 @@ async function updateIngredient(req, res) {
 }
 
 // Goods received: stock + qty (atomic, safe while orders cook), new cost if given. null = no such ingredient.
-async function receive(req, id, qty, cost, supplier) {
-  const update = { $inc: { stock: qty } };
-  if (cost > 0) update.$set = { cost };
-  const ingredient = await Ingredient.findOneAndUpdate({ _id: id, restaurant: req.restaurantId }, update, { returnDocument: 'after' });
+async function receive(req, id, qty, cost, supplier, useBy) {
+  const update = { $inc: { stock: qty }, $set: { ...(cost > 0 && { cost }), ...(useBy !== undefined && { useBy }) } };
+  const ingredient = await Ingredient.findOneAndUpdate({ _id: id, restaurant: req.restaurantId }, update, { returnDocument: 'after', runValidators: true });
   if (!ingredient) return null;
   await log(req, ingredient, 'received', qty, supplier ? `From ${supplier}` : undefined, { supplier: supplier || ingredient.supplierName });
   await logAction(req, 'stock.received', `${ingredient.name}: ${qty} ${ingredient.unit} received`);
@@ -69,7 +68,7 @@ async function receive(req, id, qty, cost, supplier) {
 async function addStock(req, res) {
   const qty = Number(req.body.qty);
   if (!(qty > 0)) return fail(res, 400, 'Quantity must be more than 0');
-  const ingredient = await receive(req, req.params.id, qty, Number(req.body.cost));
+  const ingredient = await receive(req, req.params.id, qty, Number(req.body.cost), undefined, typeof req.body.useBy === 'string' ? req.body.useBy : undefined);
   if (!ingredient) return fail(res, 404, 'Ingredient not found');
   res.json({ success: true, ingredient });
 }

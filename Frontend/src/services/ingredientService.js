@@ -5,7 +5,7 @@ const ingredientService = {
   getAll: () => api.get('/ingredients').then((r) => r.data.ingredients),
   create: (payload) => api.post('/ingredients', payload).then((r) => r.data.ingredient),
   update: (id, payload) => api.put(`/ingredients/${id}`, payload).then((r) => r.data.ingredient),
-  addStock: (id, qty, cost) => api.patch(`/ingredients/${id}/add`, { qty, cost }).then((r) => r.data.ingredient),
+  addStock: (id, qty, cost, useBy) => api.patch(`/ingredients/${id}/add`, { qty, cost, useBy }).then((r) => r.data.ingredient),
   remove: (id) => api.delete(`/ingredients/${id}`),
   waste: (id, qty, note) => api.patch(`/ingredients/${id}/waste`, { qty, note }).then((r) => r.data.ingredient),
   orders: () => api.get('/ingredients/purchase-orders').then((r) => r.data.orders),
@@ -19,6 +19,14 @@ export default ingredientService;
 
 // 0.44999999 → 0.45
 export const qtyText = (n) => String(Number(Number(n || 0).toFixed(3)));
+// Use within a week, or already too late: { late, text }, else null.
+export function expiry(i, today = new Date()) {
+  if (!i.useBy || !(i.stock > 0)) return null;
+  const day = (n) => { const d = new Date(today); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+  if (i.useBy > day(7)) return null;
+  const date = new Date(`${i.useBy}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return { late: i.useBy < day(0), text: i.useBy < day(0) ? `expired ${date}` : i.useBy === day(0) ? 'use today' : `use before ${date}` };
+}
 export const isLow = (i) => i.alertAt > 0 && i.stock <= i.alertAt;
 
 // WhatsApp link to a supplier listing the low items.

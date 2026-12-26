@@ -131,12 +131,31 @@ export function Dashboard() {
   const excel30 = async () => {
     const [from, to] = [daysAgo(29), daysAgo(0)];
     const { paid, unpaid } = sortOrders(allOrders.filter((o) => dayOfSale(o) >= from));
-    const list = await reportService.getExpenses(from, to).then((d) => d.expenses).catch(() => null);
-    downloadExcel(paid, from, to, { list, total: (list || []).reduce((s, e) => s + e.amount, 0) }, totalOf(unpaid));
+    const { expenses: list = null, salary = 0 } = await reportService.getExpenses(from, to).catch(() => ({}));
+    downloadExcel(paid, from, to, { list, salary, total: (list || []).reduce((s, e) => s + e.amount, salary) }, totalOf(unpaid));
   };
 
+  // The most popular dish, hour and table of the last 30 days. One bill = one visit, at the time of its first order.
+  const month = sortOrders(allOrders.filter((o) => dayOfSale(o) >= daysAgo(29))).paid;
+  const most = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  const count = (counts, k, n = 1) => { counts[k] = (counts[k] || 0) + n; };
+  const [food, hours, seats, visits] = [{}, {}, {}, {}];
+  month.forEach((o) => {
+    o.items.forEach((i) => count(food, i.name, i.quantity));
+    const v = (visits[o.billNo || o._id] ||= { at: o.createdAt, table: o.token ? null : o.table?.tableNumber });
+    if (o.createdAt < v.at) v.at = o.createdAt;
+  });
+  Object.values(visits).forEach((v) => { count(hours, new Date(v.at).getHours()); if (v.table != null) count(seats, v.table); });
+  const times = (n) => `${n} ${n === 1 ? 'visit' : 'visits'}`;
+  const [f, h, t] = [food, hours, seats].map(most);
+  const popular = f && [
+    { icon: 'menu', label: 'Most ordered dish', value: f[0], delta: `${f[1]} sold` },
+    { icon: 'time', label: 'Busiest time', value: `${hourLong(+h[0])} to ${hourLong((+h[0] + 1) % 24)}`, delta: times(h[1]) },
+    t && { icon: 'table', label: 'Busiest table', value: `Table ${t[0]}`, delta: times(t[1]) },
+  ].filter(Boolean);
+
   if (isNew)
-    return <DashboardTmc {...{ thisWeek, thisMonth, cards, hourBars, peakHour, hourLabel, hourLong, chart, setChart, topDishes, photoOf, lowStock, orders }} peakValue={byHour[peakHour]} onExcel={excel30} restaurantName={user?.restaurant?.name} />;
+    return <DashboardTmc {...{ popular, thisWeek, thisMonth, cards, hourBars, peakHour, hourLabel, hourLong, chart, setChart, topDishes, photoOf, lowStock, orders }} peakValue={byHour[peakHour]} onExcel={excel30} restaurantName={user?.restaurant?.name} />;
 
   const card = { background: '#FFFFFF', border: '1px solid var(--border, #E5E7EB)', borderRadius: 14, padding: '22px 24px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' };
   const cardTitle = { fontWeight: 600, fontSize: 19, color: 'var(--text, #1F2937)' };
