@@ -6,9 +6,9 @@ const Expense = require('../models/Expense');
 const { logAction } = require('../utils/activity');
 const Restaurant = require('../models/Restaurant');
 const { mailReady, ownerMail, NO_OWNER } = require('../utils/dailySummary');
-const { PARTS, partsOf, sendWeek } = require('../utils/weeklyReport');
+const { PARTS, partsOf, lastWeek, salesNeeded, sendWeek } = require('../utils/weeklyReport');
 const { sendMonth } = require('../utils/caReport');
-const { salaryByDay } = require('../utils/salary');
+const { FIXED, costsOf } = require('../utils/costs');
 const { fail } = require('../utils/fail');
 
 // GET /api/reports/activity?limit — admin: newest staff actions first.
@@ -58,14 +58,55 @@ function expenseFields({ day, kind, amount, note }) {
 const expenseText = (e) => `${e.day}: ${e.kind} ₹${e.amount}${e.note ? ` (${e.note})` : ''}`;
 const oneExpense = (req) => ({ _id: String(req.params.id), restaurant: req.restaurantId });
 
-// GET /api/reports/expenses?from&to — admin: newest first. salary: what the salaries of the Staff page come to in these days.
+// GET /api/reports/expenses?from&to — admin: newest first, and everything else that is taken off the profit in these days (utils/costs.js).
+// perDay: { day: ₹ } all of it together. monthly: the saved ₹ a month. missing: costs nobody told us.
 async function getExpenses(req, res) {
   const { from, to } = req.query;
   if (!isDay(from) || !isDay(to)) return fail(res, 400, 'Pick the dates');
-  const expenses = await Expense.find({ restaurant: req.restaurantId, day: { $gte: from, $lte: to } }).sort({ day: -1, createdAt: -1 });
-  const salary = Object.values(await salaryByDay(req.restaurantId, from, to)).reduce((s, n) => s + n, 0);
-  res.json({ success: true, expenses, kinds: Expense.KINDS, salary: Math.round(salary * 100) / 100 });
+  const r = await Restaurant.findById(req.restaurantId);
+  const c = await costsOf(r, from, to);
+  const round = (n) => Math.round(n * 100) / 100;
+  const each = (o, of) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, round(of(v))]));
+  res.json({ success: true, expenses: c.expenses, kinds: Expense.KINDS, salary: round(c.salary), fixed: each(c.fixed, (n) => n), wasted: round(c.wasted), perDay: each(c.perDay, (d) => d.salary + d.fixed + d.spent + d.wasted), missing: c.missing, monthly: monthlyOf(r) });
 }
+
+const monthlyOf = (r) => Object.fromEntries(Object.keys(FIXED).map((k) => [k, r.fixedCosts?.[k] ?? null]));
+
+// PUT /api/reports/fixed-costs { rent, electricity, other } — admin: ₹ a month, null = not told, 0 = none.
+async function setFixedCosts(req, res) {
+  const sent = Object.keys(FIXED).filter((k) => req.body?.[k] !== undefined);
+  if (!sent.length || !sent.every((k) => req.body[k] === null || (typeof req.body[k] === 'number' && req.body[k] >= 0 && req.body[k] <= 1e7))) return fail(res, 400, 'Enter the amount for one month, 0 or more');
+  const r = await Restaurant.findById(req.restaurantId);
+  const before = monthlyOf(r);
+  for (const k of sent) r.fixedCosts[k] = req.body[k] === null ? undefined : Math.round(req.body[k] * 100) / 100;
+  await r.save();
+  const monthly = monthlyOf(r);
+  const said = (n) => (n === null ? 'not set' : `₹${n}`);
+  await logAction(req, 'expense.monthly', sent.filter((k) => before[k] !== monthly[k]).map((k) => `${FIXED[k]}: ${said(before[k])} → ${said(monthly[k])} a month`).join(', ') || 'Monthly costs saved, nothing changed');
+  res.json({ success: true, monthly });
+}
+
+// GET /api/reports/sales-needed — admin: the sales needed today to avoid a loss.
+async function getSalesNeeded(req, res) {
+  res.json({ success: true, ...(await salesNeeded(await Restaurant.findById(req.restaurantId))) });
+}
+
+// One press sends one email: the same report to the same address is refused while it is being sent and for 2 minutes after.
+// Noted in the database in one step, so two presses at the same moment, or two servers, also send only one. If it was not sent, it can be tried again at once.
+const AGAIN_MS = 2 * 60000;
+async function onePress(id, key, send) {
+  const free = { _id: id, sentNow: { $not: { $elemMatch: { key, at: { $gt: new Date(Date.now() - AGAIN_MS) } } } } };
+  const mine = await Restaurant.updateOne(free, { $push: { sentNow: { $each: [{ key, at: new Date() }], $slice: -20 } } });
+  if (!mine.modifiedCount) return { sent: false, repeat: true, reason: 'This report was just sent, so it is not sent twice. Look in the inbox and in Spam. You can send it again in 2 minutes.' };
+  let out;
+  try {
+    out = await send();
+    return out;
+  } finally {
+    if (!out?.sent && !out?.unsure) await Restaurant.updateOne({ _id: id }, { $pull: { sentNow: { key } } });
+  }
+}
+const reportKey = (r, { from, to }) => `report ${from} ${to} ${partsOf(r).join()} ${ownerMail(r)}`;
 
 // POST /api/reports/expenses { day, kind, amount, note } — admin
 async function addExpense(req, res) {
@@ -96,14 +137,16 @@ async function deleteExpense(req, res) {
 
 // Today's report, the same email as for any other dates: profit or loss and the Excel file.
 // A day can end after midnight, so at 1 am "today" may still be yesterday.
-function sendToday(restaurant) {
+function dayNow(restaurant) {
   const day = new Date(Date.now() + (5.5 - (restaurant.dayEndsAt || 0)) * 3600 * 1000).toISOString().slice(0, 10);
-  return sendWeek(restaurant, new Date(), { from: day, to: day });
+  return { from: day, to: day };
 }
+const sendToday = (restaurant) => sendWeek(restaurant, new Date(), dayNow(restaurant));
 
 // POST /api/reports/daily-summary — admin: email today's summary to the owner now.
 async function sendMySummary(req, res) {
-  res.json({ success: true, ...(await sendToday(await Restaurant.findById(req.restaurantId))) });
+  const r = await Restaurant.findById(req.restaurantId);
+  res.json({ success: true, ...(await onePress(r._id, reportKey(r, dayNow(r)), () => sendToday(r))) });
 }
 
 // GET / PUT /api/reports/weekly { on } the Sunday email, { daily } yesterday's report every morning, { monthly } last month's report with the data for the CA, { parts } what goes in the Sunday one — admin. POST: last week now, or the days { from, to }.
@@ -133,14 +176,16 @@ async function sendMyWeek(req, res) {
   const range = from || to ? { from, to } : undefined;
   if (range && !(isDay(from) && isDay(to) && from <= to && to <= today())) return fail(res, 400, 'Pick the dates again. The last day can be today.');
   if (range && Date.parse(to) - Date.parse(from) >= 92 * 86400000) return fail(res, 400, 'Pick at most 92 days (3 months) for one email.');
-  res.json({ success: true, ...(await sendWeek(await Restaurant.findById(req.restaurantId), new Date(), range)) });
+  const r = await Restaurant.findById(req.restaurantId);
+  res.json({ success: true, ...(await onePress(r._id, reportKey(r, range || lastWeek()), () => sendWeek(r, new Date(), range))) });
 }
 
 // POST /api/reports/ca { month: '2026-12' } — admin: that month's raw data for the CA, to the owner now.
 async function sendMyMonth(req, res) {
   const { month } = req.body || {};
   if (typeof month !== 'string' || !isDay(`${month}-01`) || `${month}-01` > today()) return fail(res, 400, 'Pick the month again');
-  res.json({ success: true, ...(await sendMonth(await Restaurant.findById(req.restaurantId), month)) });
+  const r = await Restaurant.findById(req.restaurantId);
+  res.json({ success: true, ...(await onePress(r._id, `ca ${month} ${ownerMail(r)}`, () => sendMonth(r, month))) });
 }
 
 // GET /api/reports/daily-summary/cron?key=… — called once a night by a free timer
@@ -162,4 +207,4 @@ async function cronDailySummary(req, res) {
   res.json({ success: true, results });
 }
 
-module.exports = { cashFields, isDay, getExpenses, addExpense, changeExpense, deleteExpense, getCashChecks, saveCashCheck, getActivity, sendMySummary, cronDailySummary, getWeekly, setWeekly, sendMyWeek, sendMyMonth };
+module.exports = { setFixedCosts, getSalesNeeded, cashFields, isDay, getExpenses, addExpense, changeExpense, deleteExpense, getCashChecks, saveCashCheck, getActivity, sendMySummary, cronDailySummary, getWeekly, setWeekly, sendMyWeek, sendMyMonth };

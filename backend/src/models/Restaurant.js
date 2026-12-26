@@ -34,6 +34,10 @@ const restaurantSchema = new mongoose.Schema(
     weeklySent: { type: String, default: undefined },
     // What goes in that email and its Excel file (PARTS in utils/weeklyReport.js). Not set = everything.
     reportParts: { type: [String], default: undefined },
+    // Reports sent by hand in the last minutes, so one press never sends two (onePress in controllers/reportController.js).
+    sentNow: { type: [{ _id: false, key: String, at: Date }], default: undefined, select: false },
+    // ₹ a month, spread over the days (utils/costs.js). Not set = not told yet, 0 = has no such cost.
+    fixedCosts: { rent: { type: Number, min: 0, max: 1e7 }, electricity: { type: Number, min: 0, max: 1e7 }, other: { type: Number, min: 0, max: 1e7 } },
     // Last month's raw data for the CA by email, on the 1st (utils/caReport.js), and the month sent last ('2026-12'). Not set = off.
     monthlyEmail: { type: Boolean, default: undefined },
     monthlySent: { type: String, default: undefined },

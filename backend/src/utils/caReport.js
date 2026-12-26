@@ -2,7 +2,7 @@ const Bill = require('../models/Bill');
 const Expense = require('../models/Expense');
 const { dayOfDate, zoneOf } = require('./businessDay');
 const { paidByText, round } = require('./bills');
-const { sendMail, ownerMail, NO_OWNER, rupees } = require('./dailySummary');
+const { reportsOf, sendMail, ownerMail, NO_OWNER, rupees } = require('./dailySummary');
 const { makeXlsx } = require('./xlsx');
 
 // One month of raw data for the accountant (CA), as an Excel file to the owner: every bill, every dish on it, GST by rate,
@@ -116,7 +116,7 @@ async function sendMonth(restaurant, month, now) {
   const to = ownerMail(restaurant);
   if (!to) return { sent: false, reason: NO_OWNER };
   const { m, title, file } = await caFile(restaurant, month, now);
-  const sent = await sendMail([to], `${restaurant.name}: data for the CA, ${title}`, monthHtml(restaurant, m, title), [file]);
+  const sent = await sendMail([to], `${restaurant.name}: data for the CA, ${title}`, monthHtml(restaurant, m, title), [file], reportsOf(restaurant));
   return { ...sent, to };
 }
 

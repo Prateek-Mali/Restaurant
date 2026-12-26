@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import reportService from '../../services/reportService';
 import { Problem } from '../../components/Problem';
-import { useExpenses } from '../../hooks/useExpenses';
+import { SalesNeeded } from '../../components/admin/SalesNeeded';
+import { WASTED, useExpenses } from '../../hooks/useExpenses';
 import { apiMessage } from '../../utils/apiMessage';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { Btn, C, Card, ErrorText, Field, PageTitle } from '../super/ui';
@@ -13,12 +14,54 @@ const line = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4p
 const tall = { minHeight: 44 };
 const empty = () => ({ kind: '', amount: '', day: daysAgo(0), note: '' });
 
+// Rent, electricity and other costs that come every month. Empty = not told yet, 0 = there is none.
+const MONTHLY = [['rent', 'Rent'], ['electricity', 'Electricity'], ['other', 'Other']];
+function MonthlyCosts({ monthly, onSaved }) {
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [times, setTimes] = useState(0);
+  useEffect(() => { if (monthly && !form) setForm(Object.fromEntries(MONTHLY.map(([k]) => [k, monthly[k] === null ? '' : String(monthly[k])]))); }, [monthly]);
+  if (!form) return null;
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await reportService.setFixedCosts(Object.fromEntries(MONTHLY.map(([k]) => [k, form[k] === '' ? null : Number(form[k])])));
+      setTimes(times + 1);
+      onSaved();
+    } catch (err) {
+      setError(apiMessage(err, 'Could not save. Check the internet and try again.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card style={{ marginBottom: 16 }}>
+      <form onSubmit={save}>
+        <div style={{ fontWeight: 700, color: C.ink, marginBottom: 4 }}>Every month</div>
+        <div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted, marginBottom: 14 }}>Shared over the days, like salary. Enter 0 if you have no such cost. If you also add the rent or electricity bill below, it is not counted twice.</div>
+        <div style={two}>
+          {MONTHLY.map(([k, name]) => <Field key={k} label={`${name} (₹ a month)`} type="number" inputMode="decimal" min="0" max="10000000" step="0.01" value={form[k]} onChange={(e) => { setTimes(0); setForm({ ...form, [k]: e.target.value }); }} />)}
+        </div>
+        <ErrorText>{error}</ErrorText>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+          <Btn kind="primary" type="submit" disabled={busy} style={tall}>{busy ? 'Saving…' : 'Save monthly costs'}</Btn>
+          <span role="status" style={{ color: C.good, fontWeight: 600 }}>{times > 0 && 'Saved'}</span>
+        </div>
+        <SalesNeeded again={times} style={{ color: C.ink, borderTop: `1px solid ${C.line}`, paddingTop: 14 }} />
+      </form>
+    </Card>
+  );
+}
+
 // Rent, salary, gas and other running costs, one month at a time. Reports takes them off the profit.
 export function Expenses() {
   const [back, setBack] = useState(0); // months before this one
   const now = new Date();
   const first = new Date(now.getFullYear(), now.getMonth() - back, 1);
-  const { list, failed, reload, kinds, total, byKind, salary } = useExpenses(day(first), day(new Date(first.getFullYear(), first.getMonth() + 1, 0)));
+  const { list, failed, reload, kinds, total, byKind, salary, fixed, wasted, monthly } = useExpenses(day(first), day(new Date(first.getFullYear(), first.getMonth() + 1, 0)));
   const month = first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState(null); // id of the expense being changed
@@ -70,6 +113,7 @@ export function Expenses() {
   return (
     <div style={{ maxWidth: 720 }}>
       <PageTitle title="Expenses" subtitle="Money spent to run the restaurant. Reports takes it off your profit." />
+      <MonthlyCosts monthly={monthly} onSaved={reload} />
       <Card style={{ marginBottom: 16 }}>
         <form ref={top} onSubmit={save}>
           <div style={{ fontWeight: 700, color: C.ink, marginBottom: 12 }}>{editing ? 'Change expense' : 'Add an expense'}</div>
@@ -108,12 +152,15 @@ export function Expenses() {
           <Problem onRetry={reload} style={{ marginBottom: 0 }}>Could not load the expenses. Check the internet and try again.</Problem>
         ) : !list ? (
           <div style={{ color: C.muted }}>Loading…</div>
-        ) : !list.length && !salary ? (
+        ) : !list.length && !total ? (
           <div style={{ color: C.muted }}>No expenses in {month} yet.</div>
         ) : (
           <>
             {byKind.length > 1 && <div style={{ color: C.muted, marginBottom: 12 }}>{byKind.map(([k, n]) => `${k} ${formatCurrency(n)}`).join(', ')}</div>}
             {salary > 0 && <div style={line}><div style={{ flex: '1 1 180px' }}><b>Staff salary</b><div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted }}>{back ? 'Whole month' : 'So far this month'}, from the <Link to="/sonnet/staff" style={{ color: C.ink }}>Staff page</Link></div></div><b>{formatCurrency(salary)}</b></div>}
+            {[...Object.entries(fixed).map(([k, n]) => [k, n, `${back ? 'Whole month' : 'So far this month'}, from Every month above`]), ...(wasted ? [[WASTED, wasted, 'Thrown away or missing at a count, from the Stock page']] : [])].map(([k, n, from]) => (
+              <div key={k} style={line}><div style={{ flex: '1 1 180px' }}><b>{k}</b><div style={{ fontSize: 'var(--fs-13, 13px)', color: C.muted }}>{from}</div></div><b>{formatCurrency(n)}</b></div>
+            ))}
             {list.map((x) => (
               <div key={x._id} style={line}>
                 <div style={{ flex: '1 1 180px', minWidth: 0, overflowWrap: 'anywhere' }}>

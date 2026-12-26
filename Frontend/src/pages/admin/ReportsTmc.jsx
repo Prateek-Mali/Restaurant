@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ReportList } from '../../components/admin/ReportList';
 import { EarnedProfit } from '../../components/admin/EarnedProfit';
-import { useExpenses } from '../../hooks/useExpenses';
+import { profitName, useExpenses } from '../../hooks/useExpenses';
+import { SalesNeeded } from '../../components/admin/SalesNeeded';
 import { EmailBox } from '../../components/admin/EmailBox';
 import orderService from '../../services/orderService';
 import menuService from '../../services/menuService';
@@ -15,7 +16,7 @@ import { GREEN, IconBox, PURPLE, Panel, RED, Segments } from '../../components/t
 import { useInk } from '../../hooks/useLook';
 import { useSmooth } from '../../hooks/useSmooth';
 import { rateOf, withoutGst } from '../../utils/gst';
-import { PRESETS, daysAgo, day, dayOfSale, isoRange, soldAt, sortOrders, totalOf, loadPlateCost, plateCostOf, paidFor, summarize, downloadExcel, pct, COST_WARNING } from './Reports';
+import { PRESETS, daysAgo, day, dayOfSale, isoRange, soldAt, sortOrders, totalOf, loadPlateCost, plateCostOf, paidFor, summarize, missingOf, downloadExcel, pct, COST_WARNING } from './Reports';
 import { Problem } from '../../components/Problem';
 import { apiMessage } from '../../utils/apiMessage';
 
@@ -107,15 +108,15 @@ function Bars({ rows, prev, m, sel, onSel, lab, names, height = 300, headroom = 
               return (
                 <button key={r.key} type="button" aria-label={`${names(r)}, ${fmt(v[i], m)}`} aria-pressed={on} onClick={() => onSel(i)} style={{ ...bare, position: 'relative', flex: '1 1 0', minWidth: 0, height: '100%' }}>
                   <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: two ? (dense ? 1 : 5) : 0, height: '100%' }}>
-                    {two && <span style={{ display: 'block', width: dense ? '36%' : '30%', height: pc((upBefore[i] || 0) * top), background: PREV, borderRadius: '5px 5px 0 0' }} />}
-                    <span style={{ display: 'block', width: two ? '40%' : dense ? '72%' : '58%', height: pc(up[i] * top), background: on ? BRASS : A, borderRadius: '6px 6px 0 0' }} />
+                    {two && <span style={{ display: 'block', width: dense ? '36%' : '30%', height: pc(Math.max(0, upBefore[i] || 0) * top), background: PREV, borderRadius: '5px 5px 0 0' }} />}
+                    <span style={{ display: 'block', width: two ? '40%' : dense ? '72%' : '58%', height: pc(Math.max(0, up[i]) * top), background: on ? BRASS : A, borderRadius: '6px 6px 0 0' }} />
                   </div>
-                  {!on && !dense && <span style={{ ...num, fontSize: 16, fontWeight: 600, position: 'absolute', left: '50%', transform: 'translateX(-50%)', bottom: `calc(${pc(Math.max(v[i], q[i] || 0))} + 5px)` }}>{fmt(v[i], m)}</span>}
+                  {!on && !dense && <span style={{ ...num, fontSize: 16, fontWeight: 600, position: 'absolute', left: '50%', transform: 'translateX(-50%)', bottom: `calc(${pc(Math.max(0, v[i], q[i] || 0))} + 5px)` }}>{fmt(v[i], m)}</span>}
                 </button>
               );
             })}
           </div>
-          <div className="graph-glide" style={{ position: 'absolute', left: `${Math.min(94, Math.max(6, ((sel + 0.5) / n) * 100))}%`, bottom: `calc(${pc(Math.max(v[sel], q[sel] || 0))} + 8px)`, transform: 'translateX(-50%)', background: 'var(--side-bg, #1B1A17)', color: '#FFFFFF', borderRadius: 12, padding: '6px 10px', textAlign: 'center', pointerEvents: 'none', whiteSpace: 'nowrap' }}>
+          <div className="graph-glide" style={{ position: 'absolute', left: `${Math.min(94, Math.max(6, ((sel + 0.5) / n) * 100))}%`, bottom: `calc(${pc(Math.max(0, v[sel], q[sel] || 0))} + 8px)`, transform: 'translateX(-50%)', background: 'var(--side-bg, #1B1A17)', color: '#FFFFFF', borderRadius: 12, padding: '6px 10px', textAlign: 'center', pointerEvents: 'none', whiteSpace: 'nowrap' }}>
             <span style={{ ...num, fontWeight: 700, fontSize: 19, display: 'block', lineHeight: 1.3 }}>{fmt(v[sel], m)}</span>
             <span style={{ fontSize: 16, display: 'block', lineHeight: 1.3, color: '#E9E6DF' }}>{m === 'o' ? `${rs(rows[sel].s)} earned` : `${rows[sel].o} orders`}</span>
           </div>
@@ -398,6 +399,7 @@ export function ReportsTmc() {
   const orders = all?.paid || [];
   const unpaid = totalOf((all?.unpaid || []).filter((o) => dateOf(o) >= from));
   const expenses = useExpenses(from, to);
+  const spentBefore = useExpenses(prevFrom, one && !month ? prevFrom : shift(prevEnd < from ? prevEnd : from, -1));
   const inRange = orders.filter((o) => dateOf(o) >= from);
   const before = orders.filter((o) => { const d = dateOf(o); return d < from && d < prevEnd && (!one || month || d === prevFrom); });
   const S = summarize(inRange, plateCost);
@@ -419,11 +421,16 @@ export function ReportsTmc() {
   const byHour = (list) => group(list, series(h1 - h0 + 1, (i) => h0 + i), hourOf);
   const best = (rows) => rows.reduce((b, r, i) => (val(r, met) > val(rows[b], met) ? i : b), 0);
 
-  const T = sum(inRange);
-  const P = sum(before);
+  // Profit after expenses is the main one. Costs belong to a whole day, not to an hour or to a part of the orders, so there it stays before expenses.
+  const after = type === 'all' && pay === 'all' && !!expenses.list && !!spentBefore.list;
+  const less = (row, cost) => (after ? { ...row, p: row.p - (cost || 0) } : row);
+  const missing = missingOf(expenses, S.dishes);
+  const T = less(sum(inRange), expenses.total);
+  const P = less(sum(before), spentBefore.total);
+  const nameOf = (f, hours) => (f === 'p' && after && !hours ? profitName(missing, T.p < 0) : NAME[f]);
   const was = one && !month ? `last ${DOW[toDate(from).getDay()]}` : per === 'Last 7 days' ? 'last week' : per === 'This month' ? 'the same dates last month' : month ? 'the month before' : `${n} days before`;
-  const mainRows = one ? byHour(inRange) : byDay(inRange, from);
-  const prevRows = one ? byHour(before) : byDay(before, prevFrom);
+  const mainRows = one ? byHour(inRange) : byDay(inRange, from).map((r) => less(r, expenses.perDay[r.key]));
+  const prevRows = one ? byHour(before) : byDay(before, prevFrom).map((r) => less(r, spentBefore.perDay[r.key]));
   const s1 = Math.min(sel ?? best(mainRows), mainRows.length - 1);
   const dayIso = one ? from : mainRows[s1]?.key;
   const H = byHour(inRange.filter((o) => dateOf(o) === dayIso));
@@ -487,14 +494,14 @@ export function ReportsTmc() {
   const tab = (f) => {
     const v = val(T, f);
     const q = val(P, f);
-    const c = q ? Math.round((v / q - 1) * 100) : 0;
+    const c = q > 0 ? Math.round((v / q - 1) * 100) : Math.sign(v - q); // from a loss there is no percent, only better or worse
     const on = f === met;
     return (
       <button key={f} type="button" aria-pressed={on} onClick={() => { setMet(f); pickBar(null); }} style={{ ...bare, display: 'flex', flexDirection: 'column', gap: 2, textAlign: 'left', padding: '18px 20px 16px', minWidth: 0, background: on ? SOFT : '#FFFFFF', boxShadow: `inset 0 -5px 0 ${on ? BRASS : 'transparent'}` }}>
-        <span style={{ fontSize: 17, fontWeight: 600, color: on ? INK : MUT }}>{NAME[f]}</span>
+        <span style={{ fontSize: 17, fontWeight: 600, color: on ? INK : MUT }}>{nameOf(f)}</span>
         <span style={{ ...num, fontSize: 32, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-.01em' }}>{fmt(v, f)}</span>
         <span style={{ fontSize: 16, fontWeight: 600, color: c < 0 ? RED : c > 0 ? GREEN : MUT }}>
-          {!q ? `Nothing to compare with ${was}` : c === 0 ? `Same as ${was}` : `${c > 0 ? '▲' : '▼'} ${Math.abs(c)}% ${c > 0 ? 'more' : 'less'} than ${was}`}
+          {!q ? `Nothing to compare with ${was}` : q < 0 ? `${was.charAt(0).toUpperCase()}${was.slice(1)}: ${rs(q)}` : c === 0 ? `Same as ${was}` : `${c > 0 ? '▲' : '▼'} ${Math.abs(c)}% ${c > 0 ? 'more' : 'less'} than ${was}`}
         </span>
       </button>
     );
@@ -555,7 +562,7 @@ export function ReportsTmc() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: 20 }}>
               <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 280 }}>
-                  <span style={{ color: MUT }}>{one ? 'Best time, ' : 'Best day, '}{NAME[met].toLowerCase()}</span>
+                  <span style={{ color: MUT }}>{one ? 'Best time, ' : 'Best day, '}{(one ? nameOf(met, true) : met === 'p' && after ? 'Profit after expenses' : NAME[met]).toLowerCase()}</span>
                   <span style={{ fontWeight: 700, fontSize: 22, lineHeight: 1.3 }}>
                     {T.o ? `${one ? hourName(mainRows[bi].key) : long(mainRows[bi].key)}: ${fmt(val(mainRows[bi], met), met)}` : 'No orders in these dates'}
                   </span>
@@ -593,7 +600,7 @@ export function ReportsTmc() {
                 <TmcIcon name="reports" size={24} />
                 <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                   <span style={{ fontWeight: 700, fontSize: 22, lineHeight: 1.25 }}>Earned and profit together</span>
-                  <span style={{ color: MUT }}>{one ? 'Per hour' : 'Per day'}. Profit is before expenses. Tap to see the amounts.</span>
+                  <span style={{ color: MUT }}>{one ? 'Per hour' : 'Per day'}. Profit is {after && !one ? 'after' : 'before'} expenses. Tap to see the amounts.</span>
                 </div>
               </div>
               <EarnedProfit
@@ -611,7 +618,7 @@ export function ReportsTmc() {
                 <TmcIcon name="time" size={24} />
                 <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 260 }}>
                   <span style={{ fontWeight: 700, fontSize: 22, lineHeight: 1.25 }}>What time you earned</span>
-                  <span style={{ color: MUT }}>{long(dayIso)}</span>
+                  <span style={{ color: MUT }}>{long(dayIso)}{met === 'p' && '. Profit here is before expenses.'}</span>
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   {arrow('Day before', 'back', Math.max(0, s1 - 1))}
@@ -639,15 +646,20 @@ export function ReportsTmc() {
             ))}
           </div>
 
-          <Panel icon="money" title="Profit after expenses" right={<Link to="/sonnet/expenses" style={{ ...tool, color: INK, textDecoration: 'none' }}><TmcIcon name="add" size={19} />Add expense</Link>}>
+          <Panel icon="money" title={expenses.list ? profitName(missing, S.profit < expenses.total) : 'Profit after expenses'} right={<Link to="/sonnet/expenses" style={{ ...tool, color: INK, textDecoration: 'none' }}><TmcIcon name="add" size={19} />Add expense</Link>}>
             {expenses.failed ? <Problem onRetry={expenses.reload} style={{ marginBottom: 0 }}>Could not load the expenses. Check the internet and try again.</Problem> : !expenses.list ? <None>Loading…</None> : (
               <>
                 <Table
                   cols={[['From sales to profit', '64%'], ['Amount', '36%']]}
                   rows={[['Sales without GST', S.sales - S.gst], ['Raw material', -S.rawCost], ...expenses.byKind.map(([k, v]) => [k, -v])].map(([k, v]) => [wrap(k), rs(v)])}
-                  foot={['Profit after expenses', <span key="v" style={{ color: S.profit < expenses.total ? RED : GREEN }}>{rs(S.profit - expenses.total)}</span>]}
+                  foot={[profitName(missing, S.profit < expenses.total), <span key="v" style={{ color: S.profit < expenses.total ? RED : GREEN }}>{rs(S.profit - expenses.total)}</span>]}
                 />
-                <Hint>{expenses.salary > 0 && 'Staff salary is from the Staff page, one share for each day. '}{expenses.list.length ? 'An expense counts on its own date, so rent makes one day look bad. Look at a full month.' : `No expenses in these dates. Add rent, ${expenses.salary ? '' : 'salary, '}gas and electricity to see your real profit.`}</Hint>
+                <Hint>
+                  {missing.length > 0 && `Not taken off yet: ${missing.join(', ')}. The real profit is lower. `}
+                  {Object.keys(expenses.fixed).length > 0 && 'Monthly costs are shared over the days. '}
+                  {expenses.wasted > 0 && 'Food wasted is what was thrown away or missing at a count on the Stock page.'}
+                </Hint>
+                {to === daysAgo(0) && <SalesNeeded style={{ background: SOFT, borderRadius: 14, padding: '14px 18px' }} />}
               </>
             )}
           </Panel>

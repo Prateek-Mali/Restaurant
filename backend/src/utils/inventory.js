@@ -31,4 +31,8 @@ async function useIngredients(orderIds) {
   }
 }
 
-module.exports = { useIngredients };
+// Low stock and its order, the same as isLow and byNeed on the website (services/ingredientService.js), change both together.
+const isLow = (i) => i.stock < 0 || (i.alertAt > 0 && i.stock <= i.alertAt);
+const byNeed = (a, b) => (a.stock < 0 ? -1 : a.stock / a.alertAt) - (b.stock < 0 ? -1 : b.stock / b.alertAt) || a.stock - b.stock;
+
+module.exports = { useIngredients, isLow, byNeed };

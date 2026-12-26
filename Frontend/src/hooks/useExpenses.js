@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import reportService from '../services/reportService';
 
 export const STAFF = 'Staff salary';
+export const WASTED = 'Food wasted';
+// The name of the profit number, the same as in the emails (profitName in backend/src/utils/costs.js), change both together.
+export const profitName = (missing, loss) => `${loss ? 'Loss' : 'Profit'} ${missing.length ? `so far, ${missing[0]} not added` : 'after expenses'}`;
 
-// Expenses between two days (YYYY-MM-DD). list is null while loading or when it did not load (failed).
+// Everything taken off the profit between two days (YYYY-MM-DD), worked out by the server: expenses, salary, monthly costs, wasted food. list is null while loading or when it did not load (failed).
 export function useExpenses(from, to) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -19,9 +22,18 @@ export function useExpenses(from, to) {
   (list || []).forEach((e) => (byKind[e.kind] = (byKind[e.kind] || 0) + e.amount));
   const salary = (list && data.salary) || 0; // from the Staff page, spread over the days
   if (salary) byKind[STAFF] = salary;
+  const fixed = (list && data.fixed) || {}; // rent, electricity and other monthly costs, spread over the days
+  Object.entries(fixed).forEach(([k, n]) => (byKind[k] = (byKind[k] || 0) + n));
+  const wasted = (list && data.wasted) || 0;
+  if (wasted) byKind[WASTED] = wasted;
   return {
     list,
     salary,
+    fixed,
+    wasted,
+    perDay: (list && data.perDay) || {}, // day → ₹, all of it together
+    missing: (list && data.missing) || [], // costs nobody told us, like 'rent'
+    monthly: data?.monthly || null, // { rent, electricity, other } ₹ a month, null = not told
     failed,
     reload: () => setAgain((n) => n + 1),
     kinds: data?.kinds || [],
