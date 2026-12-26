@@ -111,8 +111,8 @@ function reportsOf({ list, cancelled, unsold, types, S }) {
 
     ['discounts', 'Checks', 'Discounts given', 'Every discount and who gave it', [['Bill'], ['When'], ['Given by'], ['Bill amount', RS], ['Discount', RS]],
       offs.map((o) => { const b = bills[billOf(o)]; return [no(o.billNo), stamp(soldAt(o)), o.settledByName || 'Not recorded', add(b.orders, (x) => x.totalAmount), o.discount]; }), ['Total', '', '', add(offs, (o) => add(bills[billOf(o)].orders, (x) => x.totalAmount)), add(offs, (o) => o.discount)]],
-    ['cancelled-orders', 'Checks', 'Cancelled orders', 'Orders that were cancelled, with the dishes', [['When'], ['Table'], ['Dishes'], ['Amount', RS]],
-      cancelled.map((o) => [stamp(o.createdAt), table(o), o.items.map((i) => `${i.quantity} × ${i.name}`).join(', '), o.totalAmount]), ['Total', '', '', add(cancelled, (o) => o.totalAmount)]],
+    ['cancelled-orders', 'Checks', 'Cancelled orders', 'Who cancelled the order and why', [['When'], ['Table'], ['Dishes'], ['Why'], ['By'], ['Amount', RS]],
+      cancelled.map((o) => [stamp(o.createdAt), table(o), o.items.map((i) => `${i.quantity} × ${i.name}`).join(', '), o.cancel?.reason || 'Not recorded', o.cancel?.byName || 'Not recorded', o.totalAmount]), ['Total', '', '', '', '', add(cancelled, (o) => o.totalAmount)]],
     ['cancelled-bills', 'Checks', 'Cancelled bills', 'Who cancelled the bill and why', null], // loaded when opened
     ['stay', 'Checks', 'Time at the table', 'From the first order to paying. Quick bills are not counted', [['Table'], ['Bills'], ['Usual time'], ['Longest']],
       Object.entries(stays).sort((a, b) => middle(b[1]) - middle(a[1])).map(([t, l]) => [t, ...stay(l)]), everyStay.length ? ['All tables', ...stay(everyStay)] : undefined],

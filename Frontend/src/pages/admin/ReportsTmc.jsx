@@ -761,7 +761,7 @@ export function ReportsTmc() {
             {Object.keys(areas).length > 1 && <Panel icon="location" title="Sales by area"><Share rows={rank(areas)} /></Panel>}
             <Panel icon="close" title="Cancelled orders">
               {lost.length ? (
-                <Table maxHeight={420} cols={[['When', '50%'], ['Table', '20%'], ['Amount', '30%']]} rows={lost.map((o) => [stamp(o.createdAt), o.table?.tableNumber ?? '—', rs(o.totalAmount)])} foot={[`Total, ${lost.length}`, '', rs(lost.reduce((t, o) => t + o.totalAmount, 0))]} />
+                <Table maxHeight={420} cols={[['Order', '45%'], ['Why', '30%'], ['Amount', '25%']]} rows={lost.map((o) => [<span key="o">Table {o.table?.tableNumber ?? '—'}<Under>{stamp(o.createdAt)}</Under></span>, <span key="w">{wrap(o.cancel?.reason || 'Not recorded')}{o.cancel?.byName && <Under>{o.cancel.byName}</Under>}</span>, rs(o.totalAmount)])} foot={[`Total, ${lost.length}`, '', rs(lost.reduce((t, o) => t + o.totalAmount, 0))]} />
               ) : <None>No cancelled orders in these dates</None>}
             </Panel>
             <Panel icon="discount" title="Discounts given">

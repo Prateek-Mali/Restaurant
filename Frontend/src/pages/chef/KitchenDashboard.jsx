@@ -146,8 +146,8 @@ export function KitchenDashboard() {
   }, [socket]);
 
   const { run, problem } = useAction();
-  const handleAdvance = (orderId, nextStatus) => run(async () => {
-    const o = await orderService.updateOrderStatus(orderId, nextStatus);
+  const handleAdvance = (orderId, nextStatus, reason) => run(async () => {
+    const o = await orderService.updateOrderStatus(orderId, nextStatus, reason);
     applyUpdate(o);
     if (isNew) say(`${o.token ? `Token ${o.token}` : `Table ${o.table?.tableNumber ?? ''}`}: ${DONE[nextStatus]}`);
   }, 'Could not change this order.', orderId);

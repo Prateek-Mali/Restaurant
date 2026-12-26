@@ -22,7 +22,7 @@ test('a bill paid first stays on the kitchen screen until it is served', async (
     mine = (await kitchen(a)).find((x) => x._id === o._id);
     assert.equal(mine?.status, step);
   }
-  assert.equal((await call(a.chef, 'PATCH', `/orders/${o._id}/status`, { status: 'cancelled' })).status, 400);
+  assert.equal((await call(a.chef, 'PATCH', `/orders/${o._id}/status`, { status: 'cancelled', reason: 'Guest left' })).status, 400);
   assert.equal((await call(a.waiter, 'PATCH', `/orders/${o._id}/status`, { status: 'served' })).status, 200);
   assert.equal((await kitchen(a)).some((x) => x._id === o._id), false);
   const saved = (await call(a.admin, 'GET', '/orders')).orders.find((x) => x._id === o._id);

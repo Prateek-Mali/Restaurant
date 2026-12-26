@@ -71,6 +71,8 @@ const orderSchema = new mongoose.Schema(
     // Customer orders: the phone's own secret id, and the code others at the table need (utils/tableGuard.js). Never sent out with an order.
     phone: { type: String, default: undefined, select: false },
     tableCode: { type: String, default: undefined, select: false },
+    // Who cancelled it and why. Empty on orders cancelled before this field.
+    cancel: { type: new mongoose.Schema({ reason: String, by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, byName: String, at: Date }, { _id: false }), default: undefined },
     // Kitchen times, for the kitchen time report.
     cookingAt: { type: Date, default: undefined },
     readyAt: { type: Date, default: undefined },

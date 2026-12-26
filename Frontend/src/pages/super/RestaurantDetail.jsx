@@ -8,6 +8,7 @@ import { useCopy } from '../../hooks/useCopy';
 import { GST_HINT, GST_RATES, rateOf } from '../../utils/gst';
 import { UPI_KIND_HINT, UPI_KINDS } from '../../utils/payment';
 import { saveFile } from '../../utils/saveFile';
+import { say } from '../../utils/say';
 import { apiMessage } from '../../utils/apiMessage';
 import { ErrorList } from './Errors';
 import { ChartStyle } from '../../components/admin/WaveChart';
@@ -324,7 +325,8 @@ function AddLogin({ restaurantId, onClose, onDone }) {
     setSaving(true);
     setError('');
     try {
-      await superService.addStaff(restaurantId, form);
+      const { linkSent } = await superService.addStaff(restaurantId, form);
+      say(linkSent ? `${form.name} must open the link sent to ${form.email.trim()}, then can sign in` : `${form.name} added`);
       onDone();
     } catch (err) {
       setError(apiMessage(err, 'Could not add the login'));
@@ -370,7 +372,9 @@ function EditLogin({ restaurantId, user, onClose, onSaved }) {
     setError('');
     setSaving(true);
     try {
-      await superService.updateStaff(restaurantId, user._id, { ...form, ...(others && form.role === 'admin' ? { outlets } : {}) });
+      const { link } = await superService.updateStaff(restaurantId, user._id, { ...form, ...(others && form.role === 'admin' ? { outlets } : {}) });
+      if (link && !link.sent) { setSaving(false); return setError(`The email was not changed. ${link.reason || 'Please try again.'}`); }
+      if (link) say(`Saved. The new email works after the link sent to ${link.to} is opened`);
       onSaved();
     } catch (err) {
       setError(apiMessage(err, 'Could not save this login. Check the internet and try again.'));

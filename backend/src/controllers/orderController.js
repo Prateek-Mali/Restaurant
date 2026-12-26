@@ -3,6 +3,8 @@ const Table = require('../models/Table');
 const Restaurant = require('../models/Restaurant');
 const MenuItem = require('../models/MenuItem');
 const { getIO, kitchenRoom, printAtCounter } = require('../config/socket');
+const { limiter, MIN } = require('../utils/limit');
+const { visitorIp } = require('../utils/visitorIp');
 const { resolveTableContext, locationOn, locationProblem, metresBetween } = require('../utils/tenant');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
@@ -192,6 +194,8 @@ async function takeStock(lines) {
 // POST /api/orders — public, called by the customer using their tableId
 // Customer orders of one table go one after another, or many sent at once would all pass the limit of 3.
 const placeOrder = (req, res) => (req.user ? takeOrder(req, res) : oneByOne(`order:${req.body?.tableId}`, () => takeOrder(req, res)));
+// Many tables behind one Wi-Fi share an address, so this only stops a flood: the real limits are per table and per phone.
+const ordersByVisitor = limiter(60, 10 * MIN);
 const lastRefused = new Map(); // table and reason → when it was last written in the log
 const MOST_PLATES = 100; // in one customer order; a bigger party orders again or asks a waiter
 async function takeOrder(req, res) {
@@ -205,6 +209,7 @@ async function takeOrder(req, res) {
 
   // Paused by the admin or a waiter: only this restaurant's staff can still place orders.
   const isStaff = req.user && String(req.user.restaurant) === String(restaurant._id);
+  if (!isStaff && ordersByVisitor(visitorIp(req))) return fail(res, 429, 'Too many orders from here. Please wait a few minutes or ask a waiter.');
 
   // Staff phones give each order their own id, so one sent again after bad internet is saved once.
   const { clientId } = req.body;
@@ -373,6 +378,8 @@ async function updateOrderStatus(req, res) {
   if (['preparing', 'ready', 'served'].includes(status) && (paid ? now.kitchenStep : now.status) === 'placed' && !now.acceptedAt) return fail(res, 400, 'Confirm this order first.');
 
   const cancelling = status === 'cancelled';
+  const reason = cancelling && typeof req.body.reason === 'string' ? req.body.reason.trim().slice(0, 100) : '';
+  if (cancelling && reason.length < 3) return res.status(400).json({ success: false, code: 'REASON_NEEDED', message: 'Pick why this order is cancelled: Guest left, Wrong order, Item finished or Other.' });
   // A waiter turns away a QR order nobody confirmed yet (an empty table). Later than that it may be cooking or already served.
   const unconfirmed = waiter && cancelling ? { acceptedAt: null } : {};
   if (waiter && cancelling && (now.status !== 'placed' || now.acceptedAt)) return fail(res, 403, 'This order is already confirmed. Ask the admin to cancel it.');
@@ -387,10 +394,11 @@ async function updateOrderStatus(req, res) {
   if (['placed', 'preparing'].includes(status)) $unset.readyAt = 1; // sent back to the kitchen
   if (status === 'preparing') $set.cookingAt = new Date();
   if (status === 'ready') $set.readyAt = new Date();
+  if (cancelling) $set.cancel = { reason, by: req.user._id, byName: req.user.name, at: new Date() };
   // Only if nobody changed it meanwhile: a tap here must never undo a payment made at the same moment.
   const order = await Order.findOneAndUpdate({ ...its, ...unconfirmed, status: was, ...(paid && { kitchenStep: now.kitchenStep }), ...(cancelling && !now.stockUsed && { stockUsed: { $ne: true } }) }, { $set, $unset }, { returnDocument: 'after' }).populate('table', 'tableNumber tableId');
   if (!order) return fail(res, 409, 'This order was just changed on another device. Please look at it again.');
-  if (cancelling) await logAction(req, 'order.cancel', `Table ${order.table?.tableNumber}: ${itemsText(order.items)} (₹${order.totalAmount}), was ${was}`);
+  if (cancelling) await logAction(req, 'order.cancel', `Table ${order.table?.tableNumber}: ${itemsText(order.items)} (₹${order.totalAmount}), was ${was}. Reason: ${reason}`);
 
   // Cooking started (or later): take its ingredients out of stock, once. A cancel after
   // this keeps them out, because the food was already made (waste).

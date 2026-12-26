@@ -1,6 +1,7 @@
 const Restaurant = require('../models/Restaurant');
 const Settings = require('../models/Settings');
-const { httpError } = require('../utils/tenant');
+const User = require('../models/User');
+const { httpError, locationOn } = require('../utils/tenant');
 const { logAction } = require('../utils/activity');
 const { pinOk, DISCOUNT_LIMIT } = require('../utils/payPin');
 
@@ -11,6 +12,13 @@ const DAY = 24 * 60 * 60 * 1000;
 
 // These show a value also when none is saved.
 const shownOf = (r) => ({ gstPercent: String(r.gstPercent ?? 5), discountLimit: String(r.discountLimit ?? DISCOUNT_LIMIT) });
+
+// Safety switches that are open, shown in "Do this now" on the dashboard.
+async function openChecks(r) {
+  const limit = r.discountLimit ?? DISCOUNT_LIMIT;
+  const pin = limit >= 100 || (await User.exists({ role: 'admin', active: true, $or: [{ restaurant: r._id }, { outlets: r._id }], payPin: { $type: 'string' } }));
+  return { location: r.qrOrdering === false || locationOn(r), discountPin: Boolean(pin) };
+}
 
 function details(r, settings) {
   const daysLeft = r.paidUntil ? Math.ceil((r.paidUntil.getTime() + DAY - Date.now()) / DAY) - 1 : null; // 0 = ends today
@@ -30,7 +38,7 @@ function details(r, settings) {
 // GET /api/restaurant — admin: my restaurant's details, plan and who to call for help.
 async function getMine(req, res) {
   const [r, settings] = await Promise.all([Restaurant.findById(req.restaurantId), Settings.load()]);
-  res.json({ success: true, restaurant: details(r, settings) });
+  res.json({ success: true, restaurant: { ...details(r, settings), safe: await openChecks(r) } });
 }
 
 // PATCH /api/restaurant — admin. Only the fields that were sent change.

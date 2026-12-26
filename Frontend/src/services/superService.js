@@ -9,9 +9,9 @@ const getRestaurant = (id) => api.get(`/super/restaurants/${id}`).then((r) => r.
 const updateRestaurant = (id, payload) => api.patch(`/super/restaurants/${id}`, payload).then((r) => r.data.restaurant);
 const deleteRestaurant = (id, confirmName) => api.delete(`/super/restaurants/${id}`, { data: { confirmName } });
 const downloadBills = (id) => api.get(`/super/restaurants/${id}/bills`, { responseType: 'blob' }).then((r) => r.data);
-const addStaff = (id, payload) => api.post(`/super/restaurants/${id}/staff`, payload).then((r) => r.data.user);
+const addStaff = (id, payload) => api.post(`/super/restaurants/${id}/staff`, payload).then((r) => r.data);
 const updateStaff = (id, userId, payload) =>
-  api.patch(`/super/restaurants/${id}/staff/${userId}`, payload).then((r) => r.data.user);
+  api.patch(`/super/restaurants/${id}/staff/${userId}`, payload).then((r) => r.data);
 const deleteStaff = (id, userId) => api.delete(`/super/restaurants/${id}/staff/${userId}`);
 const renewRestaurant = (id, planId) => api.post(`/super/restaurants/${id}/renew`, { planId }).then((r) => r.data.restaurant);
 const getSettings = () => api.get('/super/settings').then((r) => r.data.settings);

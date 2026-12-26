@@ -1,3 +1,4 @@
+const { limiter, MIN } = require('../utils/limit');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Reservation = require('../models/Reservation');
@@ -121,7 +122,8 @@ async function publicTables(req, res) {
 // ponytail: per-visitor limit kept in memory (resets on restart): 3 requests an hour.
 const recent = new Map();
 const lastHour = (map, ip) => (map.get(ip) || []).filter((t) => Date.now() - t < 3600 * 1000);
-const publicRequest = (req, res) => oneByOne('booking', () => takeRequest(req, res)); // or two people could both get a table;
+const asks = limiter(30, 60 * MIN); // also tries that did not become a booking
+const publicRequest = (req, res) => asks(visitorIp(req)) ? fail(res, 429, 'Too many booking requests. Please call the restaurant.') : oneByOne('booking', () => takeRequest(req, res)); // or two people could both get a table;
 async function takeRequest(req, res) {
   const r = await openRestaurant(req.params.restaurantId);
   if (!r) return fail(res, 404, 'Restaurant not found');

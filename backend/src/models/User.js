@@ -24,6 +24,13 @@ const userSchema = new mongoose.Schema({
   active: { type: Boolean, default: true },
   payPin: { type: String, select: false }, // hash of the payment PIN (utils/payPin.js). Empty = none is asked
   salary: { type: Number, min: 0, max: 1e7, select: false }, // ₹ per month, seen by the admin only (utils/salary.js)
+  // utils/verifyEmail.js. emailVerified: the link sent to the email was opened. Not set on logins older than this: they keep working.
+  // mustVerify: a new login that cannot sign in before that. verifyEmail: the address the last link went to, maybe a new one.
+  emailVerified: { type: Boolean, default: undefined },
+  mustVerify: { type: Boolean, default: undefined },
+  verifyEmail: { type: String, default: undefined, lowercase: true, trim: true },
+  verifyHash: { type: String, select: false },
+  verifyUntil: { type: Date },
   // Forgot password: hash of the emailed one-time link, and when it stops working.
   resetHash: { type: String, select: false },
   resetUntil: { type: Date },
