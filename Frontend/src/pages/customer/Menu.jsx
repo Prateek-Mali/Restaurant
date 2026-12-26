@@ -22,7 +22,7 @@ import { useIsNew } from '../../hooks/useLook';
 import { MenuList, MenuLoading } from '../../components/tmc/MenuList';
 import { D, bare, CallWaiterButton, BrowseButton, BrowseRow, Sheet, WaiterChoices, VegMarkNew } from '../../components/tmc/Customer';
 import { useHappyMenu } from '../../hooks/useHappyMenu';
-import { HowItWorks } from '../../components/customer/HowItWorks';
+import { TapTips } from '../../components/customer/TapTips';
 import { HappyBanner } from '../../components/customer/HappyBanner';
 import { Problem } from '../../components/Problem';
 import { apiMessage, wrongLink } from '../../utils/apiMessage';
@@ -61,13 +61,6 @@ export function Menu() {
   function switchLang(next) {
     setLang(next);
     localStorage.setItem('menuLang', next);
-  }
-
-  // The short tutorial: once for every scan (a scan opens a new tab), not again on a refresh.
-  const [tour, setTour] = useState(() => !sessionStorage.getItem(`tour:${tableId}`));
-  function closeTour() {
-    sessionStorage.setItem(`tour:${tableId}`, '1');
-    setTour(false);
   }
 
   // The cart is shared by the whole app: empty it when moving to another table, so a
@@ -307,8 +300,9 @@ export function Menu() {
         </>
       )}
 
-      {tour && isNew && !outside && !user?.restaurant && !paused && !orderLoading && !hasActiveOrder && totalQuantity === 0 && (
-        <HowItWorks lang={lang} onLang={switchLang} onClose={closeTour} />
+      {/* Not over an open sheet, and not for staff, the website or a table that already ordered. */}
+      {isNew && !outside && !user?.restaurant && !paused && !orderLoading && !hasActiveOrder && !picking && !calling && !browsing && (
+        <TapTips tableId={tableId} lang={lang} hasItems={totalQuantity > 0} />
       )}
 
       {picking && (

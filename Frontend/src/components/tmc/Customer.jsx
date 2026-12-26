@@ -92,7 +92,7 @@ function AddControl({ item, quantity, hasOptions, onAdd, onInc, onDec, style }) 
     );
   }
   return (
-    <button type="button" className="tmc-press" aria-label={quantity ? `${quantity} ${item.name} in cart, add more` : `Add ${item.name}`} onClick={stop(() => onAdd(item))} style={{ ...round, ...shell, background: quantity ? D.a : '#FFFFFF', color: quantity ? '#FFFFFF' : D.ink }}>
+    <button type="button" data-tip="add" className="tmc-press" aria-label={quantity ? `${quantity} ${item.name} in cart, add more` : `Add ${item.name}`} onClick={stop(() => onAdd(item))} style={{ ...round, ...shell, background: quantity ? D.a : '#FFFFFF', color: quantity ? '#FFFFFF' : D.ink }}>
       {quantity || <TmcIcon name="add" size={20} stroke={2.2} />}
     </button>
   );
@@ -156,7 +156,7 @@ export function CartBarNew({ totalQuantity, subtotal, onClick, onBrowse }) {
   return (
     <div style={{ position: 'sticky', bottom: 14, padding: '0 12px', boxSizing: 'border-box', zIndex: 30, display: 'flex', gap: 8 }}>
       {onBrowse && <BrowseButton onClick={onBrowse} />}
-      <button type="button" className="tmc-rise" onClick={onClick} style={{ ...bare, display: 'flex', alignItems: 'center', gap: 11, fontWeight: 600, fontSize: 17, flex: 1, minWidth: 0, minHeight: 58, borderRadius: 16, background: D.a, color: '#FFFFFF', padding: '0 16px', boxShadow: '0 4px 16px rgba(27,26,23,.25)' }}>
+      <button type="button" data-tip="cart" className="tmc-rise" onClick={onClick} style={{ ...bare, display: 'flex', alignItems: 'center', gap: 11, fontWeight: 600, fontSize: 17, flex: 1, minWidth: 0, minHeight: 58, borderRadius: 16, background: D.a, color: '#FFFFFF', padding: '0 16px', boxShadow: '0 4px 16px rgba(27,26,23,.25)' }}>
         <span key={totalQuantity} className="tmc-pop" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, minWidth: 27, height: 27, padding: '0 6px', boxSizing: 'border-box', borderRadius: 14, fontSize: 16, background: D.brass, color: 'var(--side-on-text, #1B1A17)' }}>{totalQuantity}</span>
         <span style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>View cart</span>
         <span style={{ fontWeight: 700 }}>{formatCurrency(subtotal)}</span>
@@ -420,7 +420,7 @@ export function HeaderNew({ home, tableNumber, restaurantName, title, onBack, ri
 // Call waiter: 44 high, full round, on linen.
 export function CallWaiterButton({ onClick }) {
   return (
-    <button type="button" onClick={onClick} style={{ ...bare, display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 16, background: D.soft, color: D.ink, borderRadius: 99, minHeight: 44, padding: '0 16px 0 12px', marginRight: 10, flexShrink: 0 }}>
+    <button type="button" data-tip="waiter" onClick={onClick} style={{ ...bare, display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 16, background: D.soft, color: D.ink, borderRadius: 99, minHeight: 44, padding: '0 16px 0 12px', marginRight: 10, flexShrink: 0 }}>
       <TmcIcon name="call-waiter" size={20} stroke={1.7} />
       Waiter
     </button>
