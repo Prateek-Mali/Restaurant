@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { PlanNotice } from '../admin/PlanNotice';
@@ -8,7 +8,7 @@ import tableService from '../../services/tableService';
 import { applyTheme, themeName } from '../../utils/theme';
 import { ThemeSwitch } from './ThemeSwitch';
 import { useIsNew } from '../../hooks/useLook';
-import { Segments } from '../tmc/Admin';
+import { PageTabs, rowActive } from './PageTabs';
 import { BarLogo } from '../tmc/Staff';
 import { TmcIcon } from '../tmc/TmcIcon';
 
@@ -78,10 +78,7 @@ export function AdminLayout() {
   }
   const name = user?.restaurant?.name || 'Restaurant';
   const isNew = useIsNew();
-  const { pathname, search } = useLocation();
-  const navigate = useNavigate();
-  const here = pathname + search;
-  const group = NAV_ITEMS.find((item) => item.tabs?.some(([to]) => to === here));
+  const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false); // phones only: the side menu slides in
 
   return (
@@ -109,7 +106,7 @@ export function AdminLayout() {
               key={item.label}
               to={item.to || item.tabs[0][0]}
               end={item.end}
-              style={({ isActive: exact }, isActive = exact || item.tabs?.some(([to]) => to === pathname)) => ({
+              style={({ isActive: exact }, isActive = exact || rowActive(item, pathname)) => ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: 12,
@@ -145,11 +142,7 @@ export function AdminLayout() {
           <PlanNotice />
           <OfflineOrders style={{ margin: '0 0 18px' }} />
           <CounterPrinter />
-          {group && (
-            <div role="group" aria-label={`${group.label} pages`} style={{ maxWidth: 520, marginBottom: 20, fontSize: 17 }}>
-              <Segments pad={4} value={here} onChange={(to) => to !== here && navigate(to)} options={group.tabs} />
-            </div>
-          )}
+          <PageTabs rows={NAV_ITEMS} />
           <Outlet />
         </div>
       </main>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { applyTheme, themeName } from '../../utils/theme';
+import { PageTabs, rowActive } from './PageTabs';
 import { ThemeSwitch } from './ThemeSwitch';
 import { useIsNew } from '../../hooks/useLook';
 import { useNarrow } from '../../hooks/useNarrow';
@@ -11,9 +12,7 @@ import { TmcIcon } from '../tmc/TmcIcon';
 const NAV_ITEMS = [
   { to: '/oracle', label: 'Restaurants', end: true, icon: 'restaurant' },
   { to: '/oracle/earnings', label: 'Earnings', icon: 'money' },
-  { to: '/oracle/errors', label: 'Errors', icon: 'problem' },
-  { to: '/oracle/settings', label: 'Plans & settings', icon: 'payments' },
-  { to: '/oracle/account', label: 'My account', icon: 'person' },
+  { label: 'Settings', icon: 'note', tabs: [['/oracle/settings', 'Plans & settings'], ['/oracle/errors', 'Errors'], ['/oracle/account', 'My account']] },
 ];
 
 // Shell for the platform owner's panel. Deliberately dark so it is never
@@ -24,6 +23,7 @@ export function SuperLayout() {
   const [theme, setTheme] = useState(() => themeName(localStorage.getItem('theme')));
   const pick = (t) => { setTheme(t); applyTheme(t); };
   const isNew = useIsNew();
+  const { pathname } = useLocation();
   const narrow = useNarrow(900); // phone: the menu sits on top of the page, not beside it
 
   return (
@@ -58,10 +58,10 @@ export function SuperLayout() {
         <nav style={narrow ? { display: 'flex', flexWrap: 'wrap', gap: 4 } : undefined}>
         {NAV_ITEMS.map((item) => (
           <NavLink
-            key={item.to}
-            to={item.to}
+            key={item.label}
+            to={item.to || item.tabs[0][0]}
             end={item.end}
-            style={({ isActive }) => isNew ? ({
+            style={({ isActive: exact }, isActive = exact || rowActive(item, pathname)) => isNew ? ({
               display: 'flex', alignItems: 'center', gap: 12, minHeight: 44, padding: '0 14px', borderRadius: 12, marginBottom: 4,
               fontWeight: isActive ? 700 : 500, fontSize: 15, textDecoration: 'none',
               background: isActive ? 'var(--side-on-bg, #F2A625)' : 'transparent', color: isActive ? 'var(--side-on-text, #1B1A17)' : '#FFFFFF',
@@ -93,6 +93,7 @@ export function SuperLayout() {
       </div>
 
       <div style={{ flex: 1, padding: narrow ? '24px 16px' : '36px 40px', boxSizing: 'border-box', minWidth: 0 }}>
+        <PageTabs rows={NAV_ITEMS} />
         <Outlet />
       </div>
     </div>
