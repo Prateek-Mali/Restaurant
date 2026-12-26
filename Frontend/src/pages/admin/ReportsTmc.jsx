@@ -386,6 +386,7 @@ export function ReportsTmc() {
   function pickPreset(label) {
     const [f, t] = PRESETS.find((p) => p[0] === label)[1]();
     setPer(label);
+    setMail('');
     setFrom(f);
     setTo(t);
   }
@@ -395,16 +396,17 @@ export function ReportsTmc() {
     let t = k === 'to' ? v : to;
     if (f > t) f = t = v;
     setPer('');
+    setMail('');
     setFrom(f);
     setTo(t);
   }
   async function emailSummary() {
     setMail('Sending…');
     try {
-      const r = await reportService.sendDailySummary();
-      setMail(r.sent ? `Sent to ${r.to}` : r.reason || 'Not sent');
-    } catch {
-      setMail('Could not send');
+      const r = await reportService.sendWeekly({ from, to });
+      setMail(r.sent ? `Sent to ${r.to}` : `Not sent. ${r.reason}`);
+    } catch (err) {
+      setMail(apiMessage(err, 'Could not send. Check the internet and try again.'));
     }
   }
 
@@ -533,9 +535,9 @@ export function ReportsTmc() {
           <span style={{ color: MUT }}>{one ? long(from) : `${long(from)} to ${long(to)}`}. Sales count on the day the bill was paid; orders not paid yet are not in them.</span>
         </div>
         {!report && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          {mail && <span style={{ color: MUT }}>{mail}</span>}
-          <button type="button" onClick={emailSummary} style={tool}>
-            <TmcIcon name="email" size={19} />Email today's summary
+          {mail && <span role="status" style={{ color: MUT, overflowWrap: 'anywhere' }}>{mail}</span>}
+          <button type="button" disabled={mail === 'Sending…'} onClick={emailSummary} title="Profit or loss of the dates below, with an Excel file, to the owner email" style={tool}>
+            <TmcIcon name="email" size={19} />Email these dates
           </button>
           <button type="button" disabled={!inRange.length} onClick={() => downloadExcel(inRange, from, to, expenses, unpaid)} style={{ ...tool, border: 0, background: A, color: '#FFFFFF', opacity: inRange.length ? 1 : 0.5 }}>
             <TmcIcon name="download" size={19} />Download Excel

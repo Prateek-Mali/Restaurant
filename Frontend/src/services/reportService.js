@@ -8,7 +8,8 @@ const sendDailySummary = () => api.post('/reports/daily-summary').then((r) => r.
 // Last week's profit or loss with an Excel file: the switch of the Sunday email, and one to me now.
 const getWeekly = () => api.get('/reports/weekly').then((r) => r.data);
 const setWeekly = (on) => api.put('/reports/weekly', { on }).then((r) => r.data.on);
-const sendWeekly = () => api.post('/reports/weekly', {}, { timeout: 60000 }).then((r) => r.data);
+// dates: { from, to }, empty = last week.
+const sendWeekly = (dates = {}) => api.post('/reports/weekly', dates, { timeout: 60000 }).then((r) => r.data);
 
 // Every outlet of this owner, same numbers as the super admin's Earnings page.
 const getOutlets = (from, to) => api.get('/reports/outlets', { params: { from, to } }).then((r) => r.data);

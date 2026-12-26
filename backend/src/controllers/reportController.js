@@ -105,7 +105,7 @@ async function sendMySummary(req, res) {
   res.json({ success: true, ...(await sendFor(restaurant)) });
 }
 
-// GET / PUT /api/reports/weekly { on } — admin: the switch of the Sunday email to the owner. POST: last week now.
+// GET / PUT /api/reports/weekly { on } — admin: the switch of the Sunday email to the owner. POST: last week now, or the days { from, to }.
 async function getWeekly(req, res) {
   const r = await Restaurant.findById(req.restaurantId).select('weeklyEmail ownerEmail');
   res.json({ success: true, on: r?.weeklyEmail === true, to: ownerMail(r) });
@@ -119,7 +119,11 @@ async function setWeekly(req, res) {
   res.json({ success: true, on });
 }
 async function sendMyWeek(req, res) {
-  res.json({ success: true, ...(await sendWeek(await Restaurant.findById(req.restaurantId))) });
+  const { from, to } = req.body || {};
+  const range = from || to ? { from, to } : undefined;
+  if (range && !(isDay(from) && isDay(to) && from <= to && to <= today())) return fail(res, 400, 'Pick the dates again. The last day can be today.');
+  if (range && Date.parse(to) - Date.parse(from) >= 92 * 86400000) return fail(res, 400, 'Pick at most 92 days (3 months) for one email.');
+  res.json({ success: true, ...(await sendWeek(await Restaurant.findById(req.restaurantId), new Date(), range)) });
 }
 
 // GET /api/reports/daily-summary/cron?key=… — called once a night by a free timer
