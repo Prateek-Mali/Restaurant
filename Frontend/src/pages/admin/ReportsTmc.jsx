@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ReportList } from '../../components/admin/ReportList';
 import { EarnedProfit } from '../../components/admin/EarnedProfit';
 import { useExpenses } from '../../hooks/useExpenses';
 import orderService from '../../services/orderService';
@@ -337,6 +338,10 @@ export function ReportsTmc() {
   const [mail, setMail] = useState('');
   const [chart, setChart] = useChartStyle();
   const wave = chart === 'wave';
+  // #list = the report list, #hours = that report. After a #, so the switch above (PageTabs) still knows the page.
+  const navigate = useNavigate();
+  const report = useLocation().hash.slice(1);
+  const goTo = (id) => navigate({ hash: id });
 
   const n = Math.round((toDate(to) - toDate(from)) / 864e5) + 1;
   const one = n === 1;
@@ -358,14 +363,16 @@ export function ReportsTmc() {
   useEffect(loadCosts, []);
   // Tapping a bar (or nothing, null) also clears the hour picked below it.
   const pickBar = (i) => { setSel(i); setHsel(null); };
+  const last = useRef(0); // only the newest answer counts: a slow one for the dates before must not show under these dates
   function loadOrders() {
+    const mine = (last.current += 1);
     setAll(null);
     setFailed(false);
     pickBar(null);
     orderService
       .getAllOrders({ ...isoRange(prevFrom, to), by: 'sold' })
-      .then((l) => setAll(sortOrders(l)))
-      .catch(() => setFailed(true));
+      .then((l) => mine === last.current && setAll(sortOrders(l)))
+      .catch(() => mine === last.current && setFailed(true));
   }
   useEffect(loadOrders, [prevFrom, to]);
 
@@ -518,7 +525,7 @@ export function ReportsTmc() {
           <h1 style={{ margin: 0, fontWeight: 700, letterSpacing: '-.01em', fontSize: 30, lineHeight: 1.15 }}>Reports</h1>
           <span style={{ color: MUT }}>{one ? long(from) : `${long(from)} to ${long(to)}`}. Sales count on the day the bill was paid; orders not paid yet are not in them.</span>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        {!report && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {mail && <span style={{ color: MUT }}>{mail}</span>}
           <button type="button" onClick={emailSummary} style={tool}>
             <TmcIcon name="email" size={19} />Email today's summary
@@ -526,7 +533,7 @@ export function ReportsTmc() {
           <button type="button" disabled={!inRange.length} onClick={() => downloadExcel(inRange, from, to, expenses, unpaid)} style={{ ...tool, border: 0, background: A, color: '#FFFFFF', opacity: inRange.length ? 1 : 0.5 }}>
             <TmcIcon name="download" size={19} />Download Excel
           </button>
-        </div>
+        </div>}
       </div>
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -538,11 +545,15 @@ export function ReportsTmc() {
         </div>
       </div>
 
+      <Segments pad={15} options={[['', 'Overview', 'dashboard'], ['list', 'Report list', 'open-list']]} value={report ? 'list' : ''} onChange={goTo} />
+
       {costFailed && <Problem onRetry={loadCosts} style={{ marginBottom: 0 }}>{COST_WARNING} Dish types below can be wrong too.</Problem>}
       {all === null && failed ? (
         <Problem onRetry={loadOrders} style={{ marginBottom: 0 }}>Could not load the orders for these dates. Check the internet and try again.</Problem>
       ) : all === null ? (
         <div style={{ color: MUT }}>Loading report…</div>
+      ) : report ? (
+        <ReportList open={report} onOpen={(id) => goTo(id || 'list')} from={from} to={to} data={{ list: inRange, cancelled: lost, unsold, types, S }} />
       ) : (
         <>
           <div style={{ ...card, overflow: 'hidden' }}>

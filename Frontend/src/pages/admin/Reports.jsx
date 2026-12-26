@@ -62,7 +62,7 @@ export const plateCostOf = (line, plateCost) =>
 
 export const paidFor = (o) => o.totalAmount - (o.discount || 0); // what the customer really paid
 // How it was paid: [{ mode, amount }]. Parts of a mixed payment are for the whole bill, on its first order.
-const partsOf = (o) => (o.payMode === 'mixed' ? o.payments || [] : [{ mode: o.payMode, amount: paidFor(o) }]);
+export const partsOf = (o) => (o.payMode === 'mixed' ? o.payments || [] : [{ mode: o.payMode, amount: paidFor(o) }]);
 export const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
 // Totals used by the Reports page and the Excel file. list: paid orders only.
@@ -139,6 +139,12 @@ export function summarize(list, plateCost = {}) {
   };
 }
 
+// Rows → a file that opens in Excel. A text starting with = + - @ would run as a formula there, so it gets a ' in front.
+export function saveCsv(lines, name) {
+  const cell = (v) => `"${String(typeof v === 'string' && /^[=+\-@\t\r]/.test(v) && Number.isNaN(Number(v)) ? `'${v}` : v ?? '').replace(/"/g, '""')}"`;
+  saveFile(new Blob(['\uFEFF' + lines.map((l) => l.map(cell).join(',')).join('\n')], { type: 'text/csv' }), name);
+}
+
 // Shown when recipe costs did not load: without them every plate costs ₹0 and profit looks too high.
 export const COST_WARNING = 'Recipe costs did not load, so raw material cost shows ₹0 and profit looks too high.';
 
@@ -207,9 +213,7 @@ export async function downloadExcel(list, from, to, expenses, unpaid) {
       ];
     }),
   ];
-  const cell = (v) => `"${String(v).replace(/"/g, '""')}"`;
-  const blob = new Blob(['\uFEFF' + lines.map((l) => l.map(cell).join(',')).join('\n')], { type: 'text/csv' });
-  saveFile(blob, `sales-${from}-to-${to}.csv`);
+  saveCsv(lines, `sales-${from}-to-${to}.csv`);
 }
 
 // Ink and Chilli draw the 2nd design (ReportsTmc); Classic keeps this page.

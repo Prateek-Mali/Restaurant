@@ -10,6 +10,15 @@ const time = (d) => new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkat
 const date = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 const table = (heads, rows, foot) => `<table><thead><tr>${heads.map((h) => `<th>${safe(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${safe(c)}</td>`).join('')}</tr>`).join('')}${foot ? `<tr class="total">${foot.map((c) => `<td>${safe(c)}</td>`).join('')}</tr>` : ''}</tbody></table>`;
 
+const CSS = `
+    @page { size: A4; margin: 14mm; }
+    body { margin: 0; font: 12px/1.45 Arial, sans-serif; color: #000; }
+    h1 { font-size: 20px; margin: 0 0 2px; } h2 { font-size: 14px; margin: 18px 0 6px; break-after: avoid; }
+    table { width: 100%; border-collapse: collapse; } thead { display: table-header-group; } tr { break-inside: avoid; }
+    th, td { border: 1px solid #999; padding: 4px 6px; text-align: right; overflow-wrap: anywhere; } th:first-child, td:first-child { text-align: left; }
+    th { background: #eee; } .total td { font-weight: 700; } .sign { margin-top: 40px; display: flex; justify-content: space-between; }
+  `;
+
 // The sales and GST record on A4, for the accountant or a tax officer. d: GET /api/bills/record.
 export function recordHtml(d) {
   const { restaurant: r, totals: t, seals } = d;
@@ -20,13 +29,7 @@ export function recordHtml(d) {
     t.bills + t.cancelled > seals.sealed && `${t.bills + t.cancelled - seals.sealed} older ${t.bills + t.cancelled - seals.sealed === 1 ? 'bill was' : 'bills were'} made before seals were used.`,
   ].filter(Boolean);
   return `<!doctype html><html><head><meta charset="utf-8"><title>Sales and GST record ${safe(d.from)} to ${safe(d.to)}</title><style>
-    @page { size: A4; margin: 14mm; }
-    body { margin: 0; font: 12px/1.45 Arial, sans-serif; color: #000; }
-    h1 { font-size: 20px; margin: 0 0 2px; } h2 { font-size: 14px; margin: 18px 0 6px; break-after: avoid; }
-    table { width: 100%; border-collapse: collapse; } thead { display: table-header-group; } tr { break-inside: avoid; }
-    th, td { border: 1px solid #999; padding: 4px 6px; text-align: right; overflow-wrap: anywhere; } th:first-child, td:first-child { text-align: left; }
-    th { background: #eee; } .total td { font-weight: 700; } .sign { margin-top: 40px; display: flex; justify-content: space-between; }
-  </style></head><body>
+${CSS}</style></head><body>
     <h1>${safe(r.name)}</h1>
     <div>Address: ${safe(r.address || 'not filled in')}</div><div>GSTIN: ${safe(r.gstin || 'not filled in')} &nbsp; FSSAI: ${safe(r.fssai || 'not filled in')}</div>
     <h2>Sales and GST record, ${safe(date(d.from))} to ${safe(date(d.to))}</h2>
@@ -46,3 +49,10 @@ export function recordHtml(d) {
 }
 
 export const printRecord = (d) => printHtml(recordHtml(d));
+
+// One report from the report list on A4.
+export const printReport = ({ restaurant, title, about, dates, heads, rows, foot }) => printHtml(`<!doctype html><html><head><meta charset="utf-8"><title>${safe(title)} ${safe(dates)}</title><style>${CSS}</style></head><body>
+    <h1>${safe(restaurant)}</h1><h2>${safe(title)}, ${safe(dates)}</h2><div style="margin-bottom:8px">${safe(about)}</div>
+    ${table(heads, rows, foot)}
+    <div class="sign"><span>Made on ${safe(time(new Date()))}</span></div>
+  </body></html>`);
