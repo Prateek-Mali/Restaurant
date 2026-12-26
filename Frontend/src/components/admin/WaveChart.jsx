@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { useInk } from '../../hooks/useLook';
+import { InkWave } from './InkWave';
 
 // Smooth layered area chart ("wave"): striped columns behind, soft waves, and a red dot with a
 // speech bubble for the day (or hour) you point at. Plain SVG, no library.
@@ -13,9 +15,14 @@ export function niceTop(max) {
 }
 export const shortMoney = (n) => (n >= 1e7 ? `₹${(n / 1e7).toFixed(1)}Cr` : n >= 1e5 ? `₹${(n / 1e5).toFixed(1)}L` : n >= 1e3 ? `₹${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}k` : `₹${Math.round(n)}`);
 export const WAVE = { main: '#5DB39A', dark: '#3F8F75', before: '#A9A496' };
+// In Ink every graph of money earned has the same green, also the ones that are lighter in the other looks.
+export const INK_WAVE = '#2E8468';
 const BUBBLE = '#2C6E5A';
 
 export function WaveChart({ labels, series, format = String, height = 230, sel = null, onSel, note, legend = true, clear = false, grid = false, title = 'Wave chart' }) {
+  const ink = useInk(); // Ink has its own drawing (InkWave.jsx) and always a scale; Chilli and Classic keep theirs
+  const money = format(1).includes('₹');
+  if (ink) series = series.map((s) => (s.colour === WAVE.main || s.colour === WAVE.dark ? { ...s, colour: INK_WAVE } : s));
   const box = useRef(null);
   const [w, setW] = useState(280); // starts phone-narrow, so it never pushes the page wide before it is measured
   const [hover, setHover] = useState(null);
@@ -32,8 +39,9 @@ export function WaveChart({ labels, series, format = String, height = 230, sel =
   const H = height;
   const base = H - pad.b;
   const top = Math.max(1, ...series.flatMap((s) => s.values));
-  const max = grid ? niceTop(top) : top * 1.04;
-  const left = grid ? 50 : 0; // room for the scale
+  const max = ink && !money ? 4 * Math.ceil((top > 40 ? niceTop(top) : top) / 4) : grid || ink ? niceTop(top) : top * 1.04; // orders: whole numbers on the scale
+  if (ink) pad.t = Math.max(14, (pad.t - (1 - top / max) * base) / (top / max)); // the empty part of the scale is room for the bubble too
+  const left = ink ? (money ? 52 : 34) : grid ? 50 : 0; // room for the scale
   const slot = (w - left) / Math.max(1, n);
   const x = (i) => left + (i + 0.5) * slot; // middle of its own column, so labels and stripes line up
   const y = (v) => pad.t + (1 - Math.max(0, v) / max) * (base - pad.t);
@@ -61,11 +69,12 @@ export function WaveChart({ labels, series, format = String, height = 230, sel =
     onSel(Math.min(n - 1, Math.max(0, (sel ?? 0) + step)));
   }
 
+  const bubble = ink ? '#1B1A17' : BUBBLE;
   const i = hover ?? sel;
   const on = i !== null && i < n;
   const hx = on ? x(i) : 0;
   const hy = on ? y(lead?.values[i] ?? 0) : 0;
-  const tipW = Math.min(220, w);
+  const tipW = Math.min(ink ? 200 : 220, w);
   const tipLeft = Math.min(Math.max(hx - tipW / 2, 0), w - tipW);
 
   const names = legend && series.length > 1 && (
@@ -95,8 +104,9 @@ export function WaveChart({ labels, series, format = String, height = 230, sel =
           onPointerDown={(e) => setHover(at(e))}
           onPointerLeave={() => setHover(null)}
           onClick={(e) => onSel?.(at(e))}
-          style={{ display: 'block', touchAction: 'pan-y', borderRadius: 10, background: '#F4F4F4', cursor: onSel ? 'pointer' : 'default' }}
+          style={{ display: 'block', touchAction: 'pan-y', borderRadius: 10, background: ink ? '#FFFFFF' : '#F4F4F4', cursor: onSel ? 'pointer' : 'default' }}
         >
+          {ink ? <InkWave {...{ layers, labels, every, max, money, left, w, H, base, x }} top={pad.t} empty={!series.some((s) => s.values.some((v) => v > 0))} dot={on && { x: hx, y: hy }} /> : <>
           {grid && [0, 0.25, 0.5, 0.75, 1].map((f) => (
             <g key={f}>
               <line x1={left} x2={w} y1={y(f * max)} y2={y(f * max)} stroke="#D9D9DC" />
@@ -121,19 +131,20 @@ export function WaveChart({ labels, series, format = String, height = 230, sel =
               <circle cx={hx} cy={hy} r="7" fill="#C0392B" stroke="#FFFFFF" strokeWidth="2" />
             </>
           )}
+          </>}
         </svg>
       )}
       {on && (
-        <div style={{ position: 'absolute', left: tipLeft, top: hy - 16, transform: 'translateY(-100%)', width: tipW, boxSizing: 'border-box', background: BUBBLE, color: '#FFFFFF', borderRadius: 14, padding: '7px 12px', fontSize: 'var(--fs-13, 13px)', lineHeight: '22px', pointerEvents: 'none', boxShadow: '0 6px 16px rgba(0,0,0,0.15)', zIndex: 5 }}>
+        <div className="graph-glide" style={{ position: 'absolute', left: 0, top: 0, transform: `translate(${tipLeft}px, ${hy - 16}px) translateY(-100%)`, width: tipW, boxSizing: 'border-box', background: bubble, color: '#FFFFFF', borderRadius: 14, padding: '7px 12px', fontSize: 'var(--fs-13, 13px)', lineHeight: '22px', pointerEvents: 'none', boxShadow: '0 6px 16px rgba(0,0,0,0.15)', zIndex: 5 }}>
           <div style={{ fontWeight: 700 }}>{labels[i]}</div>
           {series.map((s) => (
             <div key={s.name} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, whiteSpace: 'nowrap' }}>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}</span>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{ink && series.length > 1 && <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, marginRight: 6, background: s.colour, border: '1.5px solid #FFFFFF' }} />}{s.name}</span>
               <b>{format(s.values[i])}</b>
             </div>
           ))}
           {note && <div>{note(i)}</div>}
-          <span style={{ position: 'absolute', left: Math.min(Math.max(hx - tipLeft - 7, 10), tipW - 24), bottom: -6, width: 14, height: 14, background: BUBBLE, transform: 'rotate(45deg)', zIndex: -1 }} />
+          <span className="graph-glide" style={{ position: 'absolute', left: Math.min(Math.max(hx - tipLeft - 7, 10), tipW - 24), bottom: -6, width: 14, height: 14, background: bubble, transform: 'rotate(45deg)', zIndex: -1 }} />
         </div>
       )}
     </div>

@@ -120,3 +120,8 @@ to{transform:scaleY(1.12) skewX(5deg)}
 @keyframes tmc-point{50%{opacity:.35}}
 .tmc-point{animation:tmc-point 1.4s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.tmc-point{animation:none}}
+/* Graphs, Ink only: the bubble and dot slide to the point you tap, dish bars grow. The graphs themselves move with hooks/useSmooth. */
+[data-look="new"] .graph-glide{transition:transform .24s ease-out,left .24s ease-out,bottom .24s ease-out}
+[data-look="new"] .graph-grow{animation:graph-grow .5s ease-out;transform-origin:left}
+@keyframes graph-grow{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){[data-look="new"] .graph-glide{transition:none}[data-look="new"] .graph-grow{animation:none}}

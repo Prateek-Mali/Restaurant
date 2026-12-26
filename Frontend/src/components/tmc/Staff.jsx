@@ -263,7 +263,7 @@ export function RankBar({ photo, name, right, share }) {
           <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{right}</span>
         </div>
         <div style={{ height: 10, borderRadius: 5, background: D.soft }}>
-          <div style={{ height: 10, borderRadius: 5, width: `${Math.max(2, Math.min(100, share))}%`, background: D.a }} />
+          <div className="graph-grow" style={{ height: 10, borderRadius: 5, width: `${Math.max(2, Math.min(100, share))}%`, background: D.a }} />
         </div>
       </div>
     </div>
