@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { BillsSwitch } from '../../components/admin/PageSwitch';
 import { useAuth } from '../../hooks/useAuth';
 import { pinRefused } from '../../services/api';
 import orderService from '../../services/orderService';
@@ -288,7 +287,6 @@ export function QuickBill() {
 
   return (
     <div style={{ maxWidth: inAdmin ? 'none' : 1100, margin: '0 auto', padding: inAdmin ? 0 : '24px 20px 40px', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
-      {inAdmin && <BillsSwitch style={{ marginBottom: 20 }} />}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
         <div>
           <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 26 }}>{inAdmin ? 'Bills' : 'Quick bill'}</div>

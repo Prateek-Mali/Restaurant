@@ -3,7 +3,6 @@ import tableService from '../../services/tableService';
 import { TableCard } from '../../components/admin/TableCard';
 import { QRCodeModal } from '../../components/admin/QRCodeModal';
 import { PhoneCheckSwitch } from '../../components/admin/QrOrderingSwitch';
-import { TablesSwitch } from '../../components/admin/PageSwitch';
 import { LocationSetting } from '../../components/admin/LocationSetting';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';
@@ -83,7 +82,7 @@ export function ManageTables() {
 
   const regenerate = (id) => run(async () => replace(await tableService.regenerateQR(id)), 'Could not make a new QR.', id);
 
-  if (failed) return <><TablesSwitch style={{ marginBottom: 20 }} /><Problem onRetry={load}>Could not load the tables. Check the internet and try again.</Problem></>;
+  if (failed) return <Problem onRetry={load}>Could not load the tables. Check the internet and try again.</Problem>;
 
   if (isNew)
     return (
@@ -98,7 +97,6 @@ export function ManageTables() {
 
   return (
     <div>
-      <TablesSwitch style={{ marginBottom: 20 }} />
       {problem}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginBottom: 26, flexWrap: 'wrap' }}>
         <div>

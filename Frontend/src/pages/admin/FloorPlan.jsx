@@ -4,7 +4,6 @@ import { useAuth } from '../../hooks/useAuth';
 import { useAction } from '../../hooks/useAction';
 import { Problem } from '../../components/Problem';
 import { Room, TableArt } from '../../components/site/Room';
-import { TablesSwitch } from '../../components/admin/PageSwitch';
 import { PageHead, page } from '../../components/tmc/Admin';
 import { StaffButton, TABLE_TYPES } from '../../components/tmc/Staff';
 import { useIsNew } from '../../hooks/useLook';
@@ -26,14 +25,8 @@ export function FloorPlan() {
       {isNew ? (
         <div style={{ ...page, marginBottom: 18 }}>
           <PageHead title="Tables" sub={sub}><StaffButton kind="second" icon="booking" onClick={see}>See the booking page</StaffButton></PageHead>
-          <TablesSwitch />
         </div>
-      ) : (
-        <>
-          <TablesSwitch style={{ marginBottom: 20 }} />
-          <PageTitle title="Tables" subtitle={sub} action={<Btn onClick={see}>See the booking page</Btn>} />
-        </>
-      )}
+      ) : <PageTitle title="Tables" subtitle={sub} action={<Btn onClick={see}>See the booking page</Btn>} />}
       <Planner />
     </div>
   );
