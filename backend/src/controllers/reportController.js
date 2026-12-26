@@ -7,6 +7,7 @@ const { logAction } = require('../utils/activity');
 const Restaurant = require('../models/Restaurant');
 const User = require('../models/User');
 const { buildDailySummary, summaryHtml, sendMail, rupees } = require('../utils/dailySummary');
+const { sendWeek } = require('../utils/weeklyReport');
 const { fail } = require('../utils/fail');
 
 // GET /api/reports/activity?limit — admin: newest staff actions first.
@@ -104,6 +105,21 @@ async function sendMySummary(req, res) {
   res.json({ success: true, ...(await sendFor(restaurant, [req.user.email])) });
 }
 
+// GET / PUT /api/reports/weekly { on } — admin: the switch of the Sunday email. POST: last week to me now.
+async function getWeekly(req, res) {
+  res.json({ success: true, on: (await Restaurant.findById(req.restaurantId).select('weeklyEmail'))?.weeklyEmail === true });
+}
+async function setWeekly(req, res) {
+  const on = req.body?.on === true;
+  if (on && !(process.env.BREVO_API_KEY && process.env.MAIL_FROM)) return fail(res, 409, 'Email is not set up on the server yet, so nothing could be sent. Ask support to set it up.');
+  await Restaurant.updateOne({ _id: req.restaurantId }, { weeklyEmail: on });
+  await logAction(req, 'report.weekly', `Weekly report by email turned ${on ? 'ON' : 'OFF'}`);
+  res.json({ success: true, on });
+}
+async function sendMyWeek(req, res) {
+  res.json({ success: true, ...(await sendWeek(await Restaurant.findById(req.restaurantId), [req.user.email])) });
+}
+
 // GET /api/reports/daily-summary/cron?key=… — called once a night by a free timer
 // (cron-job.org). Emails every open restaurant's admins. Needs CRON_SECRET.
 async function cronDailySummary(req, res) {
@@ -124,4 +140,4 @@ async function cronDailySummary(req, res) {
   res.json({ success: true, results });
 }
 
-module.exports = { cashFields, isDay, getExpenses, addExpense, changeExpense, deleteExpense, getCashChecks, saveCashCheck, getActivity, sendMySummary, cronDailySummary };
+module.exports = { cashFields, isDay, getExpenses, addExpense, changeExpense, deleteExpense, getCashChecks, saveCashCheck, getActivity, sendMySummary, cronDailySummary, getWeekly, setWeekly, sendMyWeek };

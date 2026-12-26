@@ -64,12 +64,13 @@ ${row('Cancelled orders', `${s.cancelled.count} (${rupees(s.cancelled.amount)})`
 }
 
 // Sends through Brevo (free plan). Needs BREVO_API_KEY and MAIL_FROM (a sender email verified in Brevo).
-async function sendMail(to, subject, html) {
+// files: [{ name, content }], content in base64.
+async function sendMail(to, subject, html, files) {
   if (!process.env.BREVO_API_KEY || !process.env.MAIL_FROM) return { sent: false, reason: 'Email is not set up (BREVO_API_KEY, MAIL_FROM)' };
   const r = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: { 'api-key': process.env.BREVO_API_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ sender: { email: process.env.MAIL_FROM, name: 'Restaurant summary' }, to: to.map((email) => ({ email })), subject, htmlContent: html }),
+    body: JSON.stringify({ sender: { email: process.env.MAIL_FROM, name: 'Restaurant summary' }, to: to.map((email) => ({ email })), subject, htmlContent: html, attachment: files }),
   });
   return r.ok ? { sent: true } : { sent: false, reason: `Email service said ${r.status}` };
 }

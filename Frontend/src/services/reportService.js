@@ -5,6 +5,11 @@ const getActivity = () => api.get('/reports/activity').then((r) => r.data.logs);
 // Emails today's summary to the logged-in admin now.
 const sendDailySummary = () => api.post('/reports/daily-summary').then((r) => r.data);
 
+// Last week's profit or loss with an Excel file: the switch of the Sunday email, and one to me now.
+const getWeekly = () => api.get('/reports/weekly').then((r) => r.data.on);
+const setWeekly = (on) => api.put('/reports/weekly', { on }).then((r) => r.data.on);
+const sendWeekly = () => api.post('/reports/weekly', {}, { timeout: 60000 }).then((r) => r.data);
+
 // Every outlet of this owner, same numbers as the super admin's Earnings page.
 const getOutlets = (from, to) => api.get('/reports/outlets', { params: { from, to } }).then((r) => r.data);
 
@@ -24,4 +29,4 @@ const addExpense = (body) => api.post('/reports/expenses', body);
 const changeExpense = (id, body) => api.put(`/reports/expenses/${id}`, body);
 const deleteExpense = (id) => api.delete(`/reports/expenses/${id}`);
 
-export default { getDay, closeDay, openDay, setDayEnd, getExpenses, addExpense, changeExpense, deleteExpense, getCash, saveCash, getOutlets, getActivity, sendDailySummary };
+export default { getDay, closeDay, openDay, setDayEnd, getExpenses, addExpense, changeExpense, deleteExpense, getCash, saveCash, getOutlets, getActivity, sendDailySummary, getWeekly, setWeekly, sendWeekly };
