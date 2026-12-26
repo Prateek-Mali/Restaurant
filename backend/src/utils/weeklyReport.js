@@ -9,12 +9,14 @@ const { gstOf, paidByText, round } = require('./bills');
 const { sendMail, mailReady, ownerMail, NO_OWNER, rupees } = require('./dailySummary');
 const { makeXlsx } = require('./xlsx');
 
+// The same report also goes out for any dates the admin picks on the Reports page (range in sendWeek).
 // Every Sunday morning: last week (Sunday to Saturday, full days) by email, with its profit or loss and an Excel file.
 // Profit is worked out as on the Reports page: sales without GST − raw material (recipes, today's prices) − expenses.
 const DAY = 86400000;
 const plus = (day, n) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
 const nice = (day, more) => new Date(day).toLocaleDateString('en-IN', { timeZone: 'UTC', day: 'numeric', month: 'short', ...more });
-const weekText = ({ from, to }) => `${nice(from)} to ${nice(to, { year: 'numeric' })}`;
+const weekText = ({ from, to }) => (from === to ? nice(to, { year: 'numeric' }) : `${nice(from, from.slice(0, 4) === to.slice(0, 4) ? {} : { year: 'numeric' })} to ${nice(to, { year: 'numeric' })}`);
+const daysIn = ({ from, to }) => (Date.parse(to) - Date.parse(from)) / DAY + 1;
 
 // The last full week, India time.
 function lastWeek(now = new Date()) {
@@ -28,6 +30,7 @@ function isTime(now = new Date()) {
   return india.getUTCDay() === 1 || (india.getUTCDay() === 0 && india.getUTCHours() >= 8);
 }
 
+// Works for any number of days.
 async function buildWeek(restaurant, { from, to }) {
   const endsAt = restaurant.dayEndsAt || 0;
   const at = (day) => new Date(`${day}T00:00:00${zoneOf(endsAt)}`);
@@ -42,7 +45,7 @@ async function buildWeek(restaurant, { from, to }) {
   // Half plate = half the recipe. A combo costs what the dishes inside it cost.
   const costOf = (line) => line.quantity * [{ ...line, qty: 1 }, ...(line.parts || [])].reduce((s, d) => s + (plate[String(d.menuItem)] || 0) * (d.portion ?? 1) * d.qty, 0);
 
-  const days = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [plus(from, i), { orders: 0, sales: 0, gst: 0, raw: 0, expenses: 0 }]));
+  const days = Object.fromEntries(Array.from({ length: daysIn({ from, to }) }, (_, i) => [plus(from, i), { orders: 0, sales: 0, gst: 0, raw: 0, expenses: 0 }]));
   const dishes = {};
   const bills = {}; // bill number (or the order, when it has none) → one row
   for (const o of orders) {
@@ -69,11 +72,13 @@ async function buildWeek(restaurant, { from, to }) {
   for (const e of expenses) days[e.day].expenses += e.amount;
   const sum = (key) => round(Object.values(days).reduce((s, d) => s + d[key], 0));
   for (const d of Object.values(days)) d.profit = d.sales - d.gst - d.raw - d.expenses;
+  const pay = {}; // cash, upi… → ₹
+  for (const o of orders) for (const p of o.payMode === 'mixed' ? o.payments || [] : [{ mode: o.payMode || 'not recorded', amount: o.totalAmount - (o.discount || 0) }]) pay[p.mode] = (pay[p.mode] || 0) + p.amount;
   const byKind = {};
   for (const e of expenses) byKind[e.kind] = (byKind[e.kind] || 0) + e.amount;
   const noCost = Object.values(dishes).filter((d) => !d.raw);
   return {
-    from, to, days, expenses, bills: Object.values(bills),
+    from, to, days, pay: Object.entries(pay).sort((a, b) => b[1] - a[1]), expenses, bills: Object.values(bills),
     byKind: Object.entries(byKind).sort((a, b) => b[1] - a[1]),
     dishes: Object.entries(dishes).sort((a, b) => b[1].sales - a[1].sales),
     noCost: { dishes: noCost.length, sales: noCost.reduce((s, d) => s + d.sales, 0) },
@@ -85,43 +90,50 @@ const result = (w) => (w.profit < 0 ? `LOSS of ${rupees(-w.profit)}` : `PROFIT o
 // What the profit does not know. Said in the email and the file, or a missing recipe looks like money earned.
 const warnings = (w) => [
   w.noCost.dishes && `${w.noCost.dishes} sold ${w.noCost.dishes === 1 ? 'dish has' : 'dishes have'} no recipe cost (${rupees(w.noCost.sales)} of sales), so the cost of ingredients is not taken off for ${w.noCost.dishes === 1 ? 'it' : 'them'}. The real profit is lower.`,
-  !w.expenses.length && 'No expenses were added for this week, so rent, salary, gas and electricity are not taken off.',
-  w.expenses.some((e) => ['Rent', 'Salary'].includes(e.kind)) && 'Rent and salary count fully on the day you added them, so a week with them can look bad.',
+  !w.expenses.length && 'No expenses were added for these days, so rent, salary, gas and electricity are not taken off.',
+  w.expenses.some((e) => ['Rent', 'Salary'].includes(e.kind)) && 'Rent and salary count fully on the day you added them, so a short report with them can look bad.',
 ].filter(Boolean);
 const lines = (w) => [['Sales (with GST, after discounts)', w.sales], ['GST', -w.gst], ['Raw material (from recipes)', -w.raw], ...w.byKind.map(([k, v]) => [k, -v])];
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const minus = (n) => (n < 0 ? `−${rupees(-n)}` : rupees(n));
 
-function weekHtml(name, w, before) {
+// weekly: the Sunday email, else the dates the admin picked.
+function weekHtml(name, w, before, weekly = true) {
+  const count = daysIn(w);
+  const was = weekly ? 'The week before' : count === 1 ? 'The day before' : `The ${count} days before`;
   const colour = w.profit < 0 ? '#A3341F' : '#1E6B41';
   const row = (k, v, style = '') => `<tr><td style="padding:6px 16px 6px 0;${style}">${esc(k)}</td><td style="padding:6px 0;text-align:right;white-space:nowrap;${style}">${esc(v)}</td></tr>`;
   const notes = warnings(w);
   return `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.45;color:#1B1A17;max-width:520px">
-<h2 style="margin:0">${esc(name)}: last week</h2><div style="color:#66625A">${esc(weekText(w))}</div>
+<h2 style="margin:0">${esc(name)}: ${weekly ? 'last week' : 'report'}</h2><div style="color:#66625A">${esc(weekText(w))}</div>
 <p style="font-size:24px;font-weight:bold;color:${colour};margin:18px 0 2px">${esc(result(w))}</p>
-<div style="color:#66625A">The week before: ${before.orders || before.expenses.length ? esc(result(before).toLowerCase()) : 'no sales'}</div>
+<div style="color:#66625A">${was}: ${before.orders || before.expenses.length ? esc(result(before).toLowerCase()) : 'no sales'}</div>
 <table style="border-collapse:collapse;width:100%;margin-top:14px">${lines(w).map(([k, v]) => row(k, minus(v))).join('')}${row(w.profit < 0 ? 'Loss' : 'Profit', rupees(Math.abs(w.profit)), `font-weight:bold;border-top:1px solid #C9C4B8;color:${colour};`)}</table>
 ${notes.length ? `<div style="background:#FFF6E3;padding:10px 14px;margin-top:14px">${notes.map((n) => `<div style="margin:4px 0">${esc(n)}</div>`).join('')}</div>` : ''}
-<h3 style="margin:20px 0 4px">Day by day</h3>
-<table style="border-collapse:collapse;width:100%">${row('Day', 'Sales', 'color:#66625A;')}${Object.entries(w.days).map(([d, v]) => row(`${nice(d, { weekday: 'short' })}, ${v.orders} ${v.orders === 1 ? 'order' : 'orders'}`, rupees(v.sales))).join('')}</table>
+${w.pay.length ? `<h3 style="margin:20px 0 4px">Paid by</h3><table style="border-collapse:collapse;width:100%">${w.pay.map(([k, v]) => row(k.toUpperCase(), rupees(v))).join('')}</table>` : ''}
+${count > 31 || count === 1 ? '' : `<h3 style="margin:20px 0 4px">Day by day</h3>
+<table style="border-collapse:collapse;width:100%">${row('Day', 'Sales', 'color:#66625A;')}${Object.entries(w.days).map(([d, v]) => row(`${nice(d, { weekday: 'short' })}, ${v.orders} ${v.orders === 1 ? 'order' : 'orders'}`, rupees(v.sales))).join('')}</table>`}
 <h3 style="margin:20px 0 4px">Sold the most</h3>${w.dishes.slice(0, 5).map(([n, d]) => `${d.qty} × ${esc(n)}, ${esc(rupees(d.sales))}`).join('<br>') || 'Nothing sold'}
-<p style="color:#66625A;margin-top:20px">Every day, dish, expense and bill is in the Excel file. To stop this email, turn off Weekly report by email on the Reports page.</p></div>`;
+<p style="color:#66625A;margin-top:20px">Every day, dish, expense and bill is in the Excel file.${weekly ? ' To stop this email, turn off Weekly report by email on the Reports page.' : ''}</p></div>`;
 }
 
-function weekXlsx(name, w, before) {
+function weekXlsx(name, w, before, weekly = true) {
   const total = (...cells) => Object.assign(cells, { bold: true });
   const n = (v) => ({ v, count: true });
   const time = (d) => new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   return makeXlsx([
     { name: 'Profit or loss', widths: [44, 18, 18], rows: [
-      [`${name}, ${weekText(w)}`, 'This week', 'Week before'],
+      [`${name}, ${weekText(w)}`, weekly ? 'This week' : 'These dates', weekly ? 'Week before' : weekText(before)],
       ['Sales (with GST, after discounts)', w.sales, before.sales],
       ['GST', -w.gst, -before.gst],
       ['Raw material (from recipes)', -w.raw, -before.raw],
       ['Expenses', -w.spent, -before.spent],
       total(w.profit < 0 ? 'LOSS' : 'PROFIT', w.profit, before.profit),
       ['Orders', n(w.orders), n(before.orders)],
+      [],
+      total('Paid by'),
+      ...w.pay.map(([k, v]) => [k.toUpperCase(), v]),
       [],
       ...warnings(w).map((t) => [t]),
     ] },
@@ -142,13 +154,14 @@ function weekXlsx(name, w, before) {
   ]);
 }
 
-// Last week of one restaurant, to its owner.
-async function sendWeek(restaurant, now) {
+// Last week of one restaurant to its owner, or the days of range { from, to }. Compared with as many days just before.
+async function sendWeek(restaurant, now, range) {
   const to = ownerMail(restaurant);
   if (!to) return { sent: false, reason: NO_OWNER };
-  const week = lastWeek(now);
-  const [w, before] = await Promise.all([buildWeek(restaurant, week), buildWeek(restaurant, { from: plus(week.from, -7), to: plus(week.to, -7) })]);
-  const sent = await sendMail([to], `${restaurant.name}: ${result(w)}, ${weekText(w)}`, weekHtml(restaurant.name, w, before), [{ name: `weekly-report-${w.to}.xlsx`, content: weekXlsx(restaurant.name, w, before).toString('base64') }]);
+  const week = range || lastWeek(now);
+  const back = -daysIn(week);
+  const [w, before] = await Promise.all([buildWeek(restaurant, week), buildWeek(restaurant, { from: plus(week.from, back), to: plus(week.to, back) })]);
+  const sent = await sendMail([to], `${restaurant.name}: ${result(w)}, ${weekText(w)}`, weekHtml(restaurant.name, w, before, !range), [{ name: range ? `report-${w.from}-to-${w.to}.xlsx` : `weekly-report-${w.to}.xlsx`, content: weekXlsx(restaurant.name, w, before, !range).toString('base64') }]);
   return { ...sent, to };
 }
 
