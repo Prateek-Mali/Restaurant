@@ -261,7 +261,7 @@ export function BookingsTmc({ problem, saving, failed, noTables, restaurantId, v
           </div>
         </div>}
         {list === null && !failed && <Empty>Loading…</Empty>}
-        {list && !phone && view === 'day' && !tables.length && !noTables && <Empty>No tables yet. The admin adds them under Tables & QR.</Empty>}
+        {list && !phone && view === 'day' && !tables.length && !noTables && <Empty>No tables yet. The admin adds them under Tables, QR & settings.</Empty>}
         {!phone && <div style={{ ...line, gap: 8 }}>
           {['booked', 'seated', 'noshow', 'requested'].map((s) => <Pill key={s} icon={LOOK[s].icon} color={LOOK[s].color}>{LOOK[s].word}</Pill>)}
         </div>}

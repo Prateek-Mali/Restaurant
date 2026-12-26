@@ -3,16 +3,18 @@ import { IconButton, StaffButton, TableBadge, TableTypePicker } from '../../comp
 import { AMBER, Empty, ErrorLine, Field, GREEN, PageHead, Panel, Pill, RED, col, field, page, small } from '../../components/tmc/Admin';
 import { LocationSetting } from '../../components/admin/LocationSetting';
 import { PhoneCheckSwitch, QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
+import { TablesSwitch } from '../../components/admin/TablesSwitch';
 import { printQr } from '../../components/admin/TableCard';
 
-// Tables & QR screen of the 2nd design. ManageTables.jsx holds the data and the saving.
+// QR & settings side of the admin's Tables page, 2nd design. ManageTables.jsx holds the data and the saving.
 export function TablesTmc({ tables, loading, error, restaurantName, number, setNumber, nextNumber, area, setArea, seats, setSeats, areas, adding, onAdd, onArea, onSeats, onView, onRegenerate, onDelete }) {
   const navigate = useNavigate();
   return (
     <div style={page}>
-      <PageHead title="Tables & QR" sub={loading ? 'Loading tables…' : `${tables.length} tables, ${tables.filter((t) => t.status === 'occupied').length} in use`}>
+      <PageHead title="Tables" sub={loading ? 'Loading tables…' : `${tables.length} tables, ${tables.filter((t) => t.status === 'occupied').length} in use`}>
         <StaffButton kind="second" icon="table" onClick={() => navigate('/sonnet/floor-plan')}>Floor plan</StaffButton>
       </PageHead>
+      <TablesSwitch />
       <ErrorLine>{error}</ErrorLine>
 
       <LocationSetting>
