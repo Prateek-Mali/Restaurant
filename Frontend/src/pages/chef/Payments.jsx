@@ -14,6 +14,7 @@ import { getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsed
 import { BillPrint, PrinterLink } from '../../components/BillPrint';
 import { useAction } from '../../hooks/useAction';
 import { autoPrint, printBill } from '../../utils/printBill';
+import { printKots } from '../../utils/printKot';
 import { SendBill } from '../../components/SendBill';
 import tableService from '../../services/tableService';
 import { useIsNew } from '../../hooks/useLook';
@@ -50,6 +51,9 @@ function linesOf(orders) {
   }
   return lines;
 }
+
+// Orders the kitchen still needs a ticket for: confirmed and not cooked yet.
+const forKitchen = (orders) => orders.filter((o) => o.acceptedAt && ['placed', 'preparing'].includes(o.status));
 
 // only: a table's id. Then it is the Bill side of that table's screen (OrderPad): just its bill, no page heading.
 // onDue gets what that table still has to pay, onPaid is called after its last bill.
@@ -375,7 +379,10 @@ export function Payments({ only, onDue, onPaid }) {
                   <StaffButton icon="yes" disabled={!mode[id] || busy || !b.orders.length} onClick={() => handleCheckout(tab, mode[id])} style={{ minHeight: 52, fontSize: 18, background: '#1E6B41' }}>
                     {busy ? 'Saving…' : 'Mark as paid'}
                   </StaffButton>
-                  <StaffButton kind="second" disabled={busy || !b.orders.length} onClick={() => openSplit(tab)}>Split bill</StaffButton>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <StaffButton kind="second" disabled={busy || !b.orders.length} onClick={() => openSplit(tab)} style={{ flex: 1, padding: '0 8px' }}>Split bill</StaffButton>
+                    {!waiter && <StaffButton kind="second" icon="print" disabled={!forKitchen(b.orders).length} onClick={() => printKots(forKitchen(b.orders), user.restaurant.name)} style={{ flex: 1, padding: '0 8px' }}>Print KOT</StaffButton>}
+                  </div>
                 </div>
               );
             })}

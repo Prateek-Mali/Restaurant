@@ -6,7 +6,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 // station: print only that station's lines (e.g. 'Bar'); '' = Kitchen; undefined = all.
 // A combo shows at every station that makes a dish in it.
 export const stationsOf = (it) => (it.parts?.length ? it.parts : [it]).map((x) => x.station || 'Kitchen');
-export function printKot(order, restaurantName = '', station) {
+// copy: says COPY on top, so the kitchen does not cook it twice.
+export function printKot(order, restaurantName = '', station, copy) {
   const lines = station ? order.items.filter((it) => stationsOf(it).includes(station)) : order.items;
   if (!lines.length) return; // nothing for this station
   const time = new Date(order.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -21,6 +22,7 @@ export function printKot(order, restaurantName = '', station) {
     table { width: 100%; border-collapse: collapse; font-size: 15px; }
     td { padding: 2px 0; vertical-align: top; } .q { width: 38px; font-weight: bold; }
   </style></head><body>
+    ${copy ? '<h1>COPY, ALREADY PRINTED</h1>' : ''}
     <h1>KOT${station ? ` · ${esc(station)}` : ''}${restaurantName ? ` · ${esc(restaurantName)}` : ''}</h1>
     <div class="row"><span>${order.collectAt ? `COLLECT ${new Date(order.collectAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${esc(order.name)}` : `Table ${esc(order.table?.tableNumber ?? '-')}${order.table?.area ? ` · ${esc(order.table.area)}` : ''}`}</span><span>${time}</span></div>
     ${order.token ? `<div style="font-size:22px;font-weight:bold;text-align:center">TOKEN ${esc(order.token)}</div>` : order.orderNo ? `<div style="font-size:22px;font-weight:bold;text-align:center">ORDER ${esc(order.orderNo)}</div>` : ''}
@@ -29,9 +31,17 @@ export function printKot(order, restaurantName = '', station) {
     <hr /><table>${items}</table><hr />${order.collectAt && order.note ? `<b>** ${esc(order.note)} **</b>` : ''}
   </body></html>`;
 
+  autoKot.first(order._id); // printed by hand: it does not come out by itself as well
   printHtml(html);
 }
 
+// The KOT button in Payments: what the kitchen has no paper for yet. All printed or cooking already: the same tickets again, as a copy.
+export function printKots(orders, restaurantName) {
+  const fresh = orders.filter((o) => o.status === 'placed' && !autoKot.printed(o._id));
+  (fresh.length ? fresh : orders).forEach((o) => printKot(o, restaurantName, undefined, !fresh.length));
+}
+
+const printedIds = () => JSON.parse(localStorage.getItem('kotPrinted') || '[]');
 // Kept on this computer only: the one next to the printer prints the tickets, see hooks/useKitchenTickets.js.
 export const autoKot = {
   // The switch holds the restaurant it was turned on for: an owner looking at another outlet here must not print its tickets.
@@ -44,11 +54,11 @@ export const autoKot = {
     localStorage.setItem('kotSince', Date.now()); // orders from before this are not printed
   },
   since: () => Number(localStorage.getItem('kotSince')),
+  printed: (id) => printedIds().includes(id),
   // true the first time for this order. Print again: the button on its card.
   first: (id) => {
-    const done = JSON.parse(localStorage.getItem('kotPrinted') || '[]');
-    if (done.includes(id)) return false;
-    localStorage.setItem('kotPrinted', JSON.stringify([...done, id].slice(-300)));
+    if (autoKot.printed(id)) return false;
+    localStorage.setItem('kotPrinted', JSON.stringify([...printedIds(), id].slice(-300)));
     return true;
   },
 };

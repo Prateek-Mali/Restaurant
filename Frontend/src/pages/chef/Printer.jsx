@@ -34,18 +34,20 @@ export function Printer() {
   };
   return (
     <div style={{ maxWidth: 720, margin: '0 auto', padding: pathname.startsWith('/haiku') ? 16 : 0, color: C.ink }}>
-      <PageTitle title="Printer" subtitle="Connect the bill printer on this computer. Every computer has its own setting." />
+      <PageTitle title="Printer" subtitle="Choose what this computer prints. Every computer has its own setting." />
       <Card style={{ marginBottom: 14 }}>
+        <h2 style={{ margin: 0, fontSize: 'inherit', fontWeight: 700 }}>Print by itself</h2>
+        <div style={quiet}>To save paper, turn off what you don't need. You can still print a bill or a KOT by hand in Payments.</div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44, fontWeight: 700, cursor: 'pointer' }}>
           <input type="checkbox" checked={auto} onChange={(e) => pick(e.target.checked)} style={{ width: 22, height: 22, margin: 0, flexShrink: 0 }} />
-          Print the bill by itself after payment
+          Bill, after payment
         </label>
-        <div style={quiet}>Turn this on only at the counter. It works in Payments and Quick bill, also without internet. Bills that waiters print from their phones come out here too, while this website is open.</div>
+        <div style={quiet}>Only at the counter. Bills that waiters print from their phones come out here too, so keep this on if waiters print.</div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44, marginTop: 10, fontWeight: 700, cursor: 'pointer' }}>
           <input type="checkbox" checked={tickets} onChange={(e) => { autoKot.set(e.target.checked && user.restaurant.id); setTickets(e.target.checked); }} style={{ width: 22, height: 22, margin: 0, flexShrink: 0 }} />
-          Print the kitchen ticket by itself when an order is confirmed
+          KOT (kitchen ticket), when an order is confirmed
         </label>
-        <div style={quiet}>For the computer whose printer the kitchen uses. It works on every page of this website, and prints what it missed while the internet was off. The same switch as Auto-print KOT on the kitchen screen.</div>
+        <div style={quiet}>On one computer only. It works on every page, and prints what it missed while the internet was off.</div>
       </Card>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'start' }}>
         <Card style={{ flex: '1 1 320px' }}>

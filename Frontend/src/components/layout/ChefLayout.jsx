@@ -13,7 +13,7 @@ import { CounterPrinter } from '../chef/CounterPrinter';
 // Pages that belong together share one row; tabs = the switch on top of them (address, name, who sees it, icon).
 const TABS = [
   { to: '/haiku', label: 'Kitchen Display', short: 'Kitchen', icon: 'kitchen', end: true, roles: ['admin', 'chef', 'waiter'] },
-  { label: 'Bills', icon: 'payments', tabs: [['/haiku/payments', 'Payments', ['admin', 'chef', 'cashier', 'waiter'], 'payments'], ['/haiku/quick-bill', 'Quick bill', ['admin', 'chef', 'cashier'], 'quick-bill']] },
+  { label: 'Bills', icon: 'payments', tabs: [['/haiku/payments', 'Payments', ['admin', 'chef', 'cashier', 'waiter'], 'payments'], ['/haiku/quick-bill', 'Quick bill', ['admin', 'chef', 'cashier'], 'quick-bill'], ['/haiku/printer', 'Printer', ['admin', 'chef', 'cashier'], 'print']] },
   { to: '/haiku/tables', label: 'Take order', short: 'Tables', icon: 'take-order', roles: ['admin', 'waiter', 'cashier'] },
   { label: 'Bookings & pickup', short: 'Bookings', icon: 'booking', tabs: [['/haiku/bookings', 'Bookings', ['admin', 'waiter', 'cashier'], 'booking'], ['/haiku/collect', 'Collect', ['admin', 'chef', 'waiter', 'cashier'], 'cart']] },
   { to: '/tokens', label: 'Token screen', short: 'Tokens', icon: 'token-screen', roles: ['admin', 'chef', 'cashier'] },
