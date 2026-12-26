@@ -161,3 +161,26 @@ test('the profit name says how many dishes have no recipe', async () => {
   assert.equal(profitName([noRecipe(2)], true), 'Loss so far, 2 dishes have no recipe');
   assert.equal(profitName([noRecipe(1)], false), 'Profit so far, 1 dish has no recipe');
 });
+
+test('the search forgives small spelling mistakes, and a right word stays exact', async () => {
+  const { findDishes } = await vite.ssrLoadModule('/src/utils/findDish.js');
+  const menu = ['Paneer Tikka', 'Kadhai Paneer', 'Veg Biryani', 'Chicken Biryani', 'Butter Chicken', 'Masala Chai', 'Dal Makhani', 'Jeera Rice', 'Vanilla Ice Cream', 'Garlic Naan', 'Margherita Pizza', 'Manchurian'].map((name) => ({ name }));
+  const find = (q) => findDishes(menu, q).map((d) => d.name);
+  assert.deepEqual(find('panner'), ['Paneer Tikka', 'Kadhai Paneer']);
+  assert.deepEqual(find('biriyani'), ['Veg Biryani', 'Chicken Biryani']);
+  assert.deepEqual(find('chiken biriyani'), ['Chicken Biryani']);
+  assert.deepEqual(find('piza'), ['Margherita Pizza']);
+  assert.deepEqual(find('manchuria'), ['Manchurian']);
+  assert.deepEqual(find('chai'), ['Masala Chai']);
+  assert.deepEqual(find('rice'), ['Jeera Rice']);
+  assert.deepEqual(find('dal'), ['Dal Makhani']);
+  assert.deepEqual(find('sushi'), []);
+  assert.equal(find('').length, menu.length);
+});
+
+test('photos are asked for only as big as they are shown', async () => {
+  const { thumb } = await vite.ssrLoadModule('/src/utils/thumb.js');
+  assert.equal(thumb('https://commons.wikimedia.org/wiki/Special:FilePath/A.jpg', 250), 'https://commons.wikimedia.org/wiki/Special:FilePath/A.jpg?width=250');
+  assert.equal(thumb('https://images.unsplash.com/photo-1?w=640&h=640&fit=crop&q=70&fm=jpg'), 'https://images.unsplash.com/photo-1?w=330&h=330&fit=crop&q=70&auto=format');
+  for (const same of ['/api/photos/1', 'https://x.test/a.jpg?w=9', undefined]) assert.equal(thumb(same), same);
+});

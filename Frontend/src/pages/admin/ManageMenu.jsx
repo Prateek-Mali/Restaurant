@@ -14,6 +14,7 @@ import { Problem } from '../../components/Problem';
 import { useAction } from '../../hooks/useAction';
 import { Btn } from '../super/ui';
 import { say } from '../../utils/say';
+import { askBox } from '../../utils/askBox';
 import { apiMessage } from '../../utils/apiMessage';
 
 // Category is a path now: section → group → (subgroup, for Mains only).
@@ -133,7 +134,15 @@ export function ManageMenu() {
         areaPrices: form.areaPrices.filter((a) => String(a.area).trim()).map((a) => ({ area: String(a.area).trim(), price: Number(a.price) || 0 })),
       };
       if (editingId) await menuService.updateMenuItem(editingId, payload);
-      else await menuService.createMenuItem(payload);
+      else {
+        try {
+          await menuService.createMenuItem(payload);
+        } catch (err) {
+          if (err.response?.data?.code !== 'SAME_NAME') throw err;
+          if (!(await askBox({ title: 'This dish is already there', text: `${err.response.data.message} Better change that one, or give this dish another name.`, ok: 'Add it anyway', no: 'Go back' }))) return;
+          await menuService.createMenuItem({ ...payload, sameName: true });
+        }
+      }
       say(`${form.name} saved`);
       setFormOpen(false);
       await loadItems();

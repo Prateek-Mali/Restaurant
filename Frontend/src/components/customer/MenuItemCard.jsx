@@ -1,3 +1,4 @@
+import { thumb } from '../../utils/thumb';
 import { OldPrice } from '../OldPrice';
 import { lowest } from '../../utils/happyHour';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -8,7 +9,7 @@ const stripeOn = 'repeating-linear-gradient(135deg,#EFE6D8 0px,#EFE6D8 8px,#E4D6
 const stripeOff = 'repeating-linear-gradient(135deg,#ECECEC 0px,#ECECEC 8px,#E0E0E0 8px,#E0E0E0 16px)';
 
 // Wikimedia links give the full original (often 4 MB+); ask for a small copy instead.
-export const thumb = (url) => (url?.includes('Special:FilePath') && !url.includes('?') ? `${url}?width=200` : url);
+export { thumb };
 
 // Indian-standard food mark: green dot = veg, red = non-veg.
 function OldVegMark({ isVeg }) {

@@ -1,3 +1,4 @@
+import { thumb } from '../../utils/thumb';
 // Customer phone parts of the TMC 2nd design ("Elements: customer phone"), with the design's
 // sizes. Drawn in the Ink and Chilli looks; Classic keeps the old parts.
 import { OldPrice } from '../OldPrice';
@@ -22,7 +23,7 @@ export const D = {
 // The design's button reset.
 export const bare = { font: 'inherit', border: 0, color: 'inherit', background: 'transparent', cursor: 'pointer', padding: 0, boxSizing: 'border-box' };
 
-export const thumb = (url) => (url?.includes('Special:FilePath') && !url.includes('?') ? `${url}?width=480` : url);
+export { thumb };
 
 // Veg: green square with a dot. Non-veg: brown-red square with a triangle. 14 to 16.
 export function VegMarkNew({ isVeg, size = 14 }) {
@@ -143,7 +144,7 @@ export function DishCard({ item, quantity = 0, onAdd, onInc, onDec, onOpen, lead
     <div style={{ display: 'flex', flexDirection: 'column', gap: 9, width: '100%', minWidth: 0, gridColumn: lead ? 'span 2' : undefined }}>
       <div onClick={open} style={{ position: 'relative', height: lead ? 200 : 132, borderRadius: 14, overflow: 'hidden', background: D.soft, display: 'flex', alignItems: 'center', justifyContent: 'center', color: D.bd, cursor: open ? 'pointer' : 'default' }}>
         <TmcIcon name="food-ready" size={40} stroke={1.3} />
-        {photo && <img src={thumb(photo)} alt="" loading="lazy" onError={() => onBadPhoto?.(item._id)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block', filter: sold ? 'grayscale(1) opacity(.55)' : undefined }} />}
+        {photo && <img src={thumb(photo, lead ? 500 : 330)} alt="" loading="lazy" onError={() => onBadPhoto?.(item._id)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block', filter: sold ? 'grayscale(1) opacity(.55)' : undefined }} />}
         {item.popular && !tile && !sold && <span style={{ ...tag, top: 8, fontSize: 14, padding: '3px 10px' }}>Popular</span>}
         {sold ? <span style={{ ...tag, bottom: 8, fontSize: 16 }}>Sold out</span> : add}
       </div>
@@ -174,7 +175,7 @@ export function CartLineNew({ line, onInc, onDec, onNote, onEdit }) {
   return (
     <div style={{ display: 'flex', gap: 14, width: '100%', padding: '14px 0', borderBottom: `1px solid ${D.line}` }}>
       <div style={{ width: 76, height: 76, borderRadius: 12, background: D.soft, overflow: 'hidden', flexShrink: 0 }}>
-        {menuItem.imageUrl && <img src={thumb(menuItem.imageUrl)} alt="" style={{ width: 76, height: 76, objectFit: 'cover', display: 'block' }} onError={(e) => (e.currentTarget.style.display = 'none')} />}
+        {menuItem.imageUrl && <img src={thumb(menuItem.imageUrl, 250)} alt="" style={{ width: 76, height: 76, objectFit: 'cover', display: 'block' }} onError={(e) => (e.currentTarget.style.display = 'none')} />}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontWeight: 600, fontSize: 17, color: D.ink }}>
@@ -327,7 +328,7 @@ export function BrowseRow({ photo, name, inside, count, onClick }) {
   return (
     <button type="button" onClick={onClick} style={{ ...bare, display: 'flex', alignItems: 'center', gap: 14, width: '100%', padding: '12px 0', borderTop: `1px solid ${D.line}`, textAlign: 'left', color: D.ink }}>
       <span style={{ width: 58, height: 58, borderRadius: 12, overflow: 'hidden', background: D.soft, flexShrink: 0 }}>
-        {photo && <img src={thumb(photo)} alt="" style={{ width: 58, height: 58, objectFit: 'cover', display: 'block' }} />}
+        {photo && <img src={thumb(photo, 250)} alt="" style={{ width: 58, height: 58, objectFit: 'cover', display: 'block' }} />}
       </span>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', fontWeight: 600, fontSize: 18 }}>{name}</span>
@@ -356,7 +357,7 @@ export function OptionSheet({ item, lang, onAdd, onClose, initial, buttonLabel =
       onClose={onClose}
       top={
         <div style={{ position: 'relative', height: item.imageUrl ? 270 : 64, background: D.soft, flexShrink: 0 }}>
-          {item.imageUrl && <img src={thumb(item.imageUrl)} alt={item.name} onError={(e) => (e.currentTarget.style.display = 'none')} style={{ width: '100%', height: 270, objectFit: 'cover', display: 'block' }} />}
+          {item.imageUrl && <img src={thumb(item.imageUrl, 500)} alt={item.name} onError={(e) => (e.currentTarget.style.display = 'none')} style={{ width: '100%', height: 270, objectFit: 'cover', display: 'block' }} />}
           <button type="button" aria-label="Close" onClick={onClose} style={{ ...bare, position: 'absolute', right: 12, top: 12, width: 44, height: 44, borderRadius: 22, background: '#FFFFFF', color: D.ink, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <TmcIcon name="close" size={20} stroke={2} />
           </button>

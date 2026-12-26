@@ -13,6 +13,7 @@ import { MenuItemCard, VegMark } from '../../components/customer/MenuItemCard';
 import { CartSummaryBar } from '../../components/customer/CartSummaryBar';
 import { ActiveOrderBanner } from '../../components/customer/ActiveOrderBanner';
 import { OutsideBar } from '../../components/customer/OutsideBar';
+import { findDishes } from '../../utils/findDish';
 import { usePlace } from '../../utils/outside';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 import { lineKey } from '../../context/CartContext';
@@ -161,13 +162,11 @@ export function Menu() {
   const justPaid = !user?.restaurant && me.waitUntil; // this phone paid its bill in the last 10 minutes
   const paused = off || justPaid;
   const q = search.trim().toLowerCase();
-  const filteredItems = items.filter(
+  const veg = items.filter((i) => !vegOnly || i.isVeg === true);
+  // Searching looks across the whole menu, not just the open category.
+  const filteredItems = q ? findDishes(veg, q) : veg.filter(
     (i) =>
-      (!vegOnly || i.isVeg === true) &&
-      // Searching looks across the whole menu, not just the open category.
-      (q
-        ? `${i.name} ${i.description || ''} ${i.nameHi || ''} ${i.descriptionHi || ''}`.toLowerCase().includes(q)
-        : isNew || // the New look shows the whole menu in one scroll
+      (isNew || // the New look shows the whole menu in one scroll
           (i.section === selection.section &&
             i.group === selection.group &&
             // No subgroup picked means "All" within this group.

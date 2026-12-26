@@ -38,3 +38,12 @@ test('a table with an open bill is asked about first, and its order stays unpaid
   assert.equal((await call(a.admin, 'GET', '/orders')).orders.find((o) => o._id === order._id).status, 'placed');
   assert.ok((await quick(String(a.tables[1]._id), { askOpen: true })).billNo, 'a free table is not asked about');
 });
+
+test('a second dish with the same name is asked about first', async () => {
+  const dish = { name: '  test   DISH ', price: 90, isVeg: true, section: 'beverages', group: 'cold' };
+  const r = await call(a.admin, 'POST', '/menu', dish);
+  assert.equal(r.status, 409);
+  assert.equal(r.code, 'SAME_NAME');
+  assert.equal((await call(a.admin, 'POST', '/menu', { ...dish, sameName: true })).status, 201);
+  assert.equal((await call(a.admin, 'POST', '/menu', { ...dish, name: 'Test Dish 2' })).status, 201);
+});
