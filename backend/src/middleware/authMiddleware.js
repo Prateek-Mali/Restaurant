@@ -3,12 +3,15 @@ const User = require('../models/User');
 const Restaurant = require('../models/Restaurant');
 const Settings = require('../models/Settings');
 const { BLOCK_MESSAGES } = require('../utils/tenant');
+const { sessionOf, renewed } = require('../utils/token');
 
 // Verifies a Bearer token and returns its user, or null.
 async function userFromToken(token) {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.id);
+    const user = await User.findById(decoded.id).select('+signedOut');
+    const session = sessionOf(decoded);
+    if (user?.signedOut?.includes(session.sid)) return null; // Sign out was tapped
     if (user?.passwordChangedAt && decoded.iat * 1000 < user.passwordChangedAt.getTime() - 1000) return null; // logged in before a reset
     // An owner of several outlets has one of them open. The link is checked every time, so
     // unlinking takes effect at once. No fallback to the first outlet: that could save to the wrong one.
@@ -16,6 +19,7 @@ async function userFromToken(token) {
       if (user.role !== 'admin' || !user.outlets.some((o) => String(o) === decoded.outlet)) return null;
       user.restaurant = decoded.outlet; // in memory only; never save this document
     }
+    if (user) user.$locals.session = session;
     return user;
   } catch {
     return null;
@@ -24,7 +28,7 @@ async function userFromToken(token) {
 
 // Why this staff account can't be used right now, or null. Checked on every
 // request, so suspending a restaurant or a staff member takes effect at once
-// instead of waiting for their 7-day token to expire.
+// instead of waiting for their token to expire.
 // ponytail: one Restaurant lookup per request; cache it if request volume ever matters.
 async function accessBlock(user) {
   if (!user.active) return { status: 403, message: 'This account has been deactivated' };
@@ -49,7 +53,7 @@ async function protect(req, res, next) {
 
   const user = await userFromToken(authHeader.split(' ')[1]);
   if (!user) {
-    return res.status(401).json({ success: false, message: 'Not authorized, invalid or expired token' });
+    return res.status(401).json({ success: false, code: 'SIGNED_OUT', message: 'Please sign in again.' });
   }
 
   const block = await accessBlock(user);
@@ -61,6 +65,16 @@ async function protect(req, res, next) {
   // Every restaurant-scoped query filters on this. Undefined for the super admin,
   // who is kept out of restaurant routes by restrictTo().
   req.restaurantId = user.restaurant;
+  const fresh = renewed(user, user.$locals.session);
+  if (fresh) res.set('X-New-Token', fresh);
+  next();
+}
+
+// A chef confirms no money unless the admin allows it (chefBills in My restaurant). After restrictTo, on every route that does.
+async function billsAllowed(req, res, next) {
+  if (req.user.role === 'chef' && (await Restaurant.findById(req.restaurantId).select('chefBills'))?.chefBills !== 'yes') {
+    return res.status(403).json({ success: false, code: 'CHEF_NO_BILLS', message: 'A chef cannot take payments here. The admin can allow it in My restaurant.' });
+  }
   next();
 }
 
@@ -88,4 +102,4 @@ async function optionalAuth(req, res, next) {
   next();
 }
 
-module.exports = { protect, restrictTo, optionalAuth, userFromToken, accessBlock };
+module.exports = { protect, restrictTo, billsAllowed, optionalAuth, userFromToken, accessBlock };

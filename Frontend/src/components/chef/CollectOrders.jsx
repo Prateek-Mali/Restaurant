@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import collectService from '../../services/collectService';
+import { useAuth } from '../../hooks/useAuth';
 import { useAction } from '../../hooks/useAction';
 import { useSocket } from '../../hooks/useSocket';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -77,6 +78,8 @@ export function CollectOrders({ kitchen }) {
 
 function Card({ o, same = [], kitchen, busy, onMove }) {
   const [reason, setReason] = useState(null); // null = not cancelling
+  const { user } = useAuth();
+  const noBills = user?.role === 'chef' && !user.restaurant?.chefBills; // the server refuses it too
   const mins = Math.round((new Date(o.collectAt) - Date.now()) / 60000);
   const soon = ['sent', 'confirmed', 'cooking'].includes(o.status) && mins <= 25;
   const next = NEXT[o.status];
@@ -101,8 +104,8 @@ function Card({ o, same = [], kitchen, busy, onMove }) {
       {o.cancelReason && <div>Reason: {o.cancelReason}</div>}
       {onMove && o.status === 'sent' && reason === null && (
         <>
-          <div style={{ color: D.mut }}>1. Find this amount and number in your own UPI app or bank. 2. Call the customer. 3. Confirm.</div>
-          <StaffButton disabled={busy} onClick={() => onMove('confirmed')}>{busy ? 'Saving…' : 'Money received, confirm'}</StaffButton>
+          {noBills ? <div style={{ color: D.mut }}>The admin, a waiter or the cashier checks the money and confirms.</div> : <><div style={{ color: D.mut }}>1. Find this amount and number in your own UPI app or bank. 2. Call the customer. 3. Confirm.</div>
+          <StaffButton disabled={busy} onClick={() => onMove('confirmed')}>{busy ? 'Saving…' : 'Money received, confirm'}</StaffButton></>}
           <StaffButton kind="sayno" disabled={busy} onClick={() => setReason('')}>Cancel order</StaffButton>
         </>
       )}

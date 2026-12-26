@@ -39,6 +39,7 @@ async function call(user, method, path, body, headers = {}) {
   const res = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(user && { Authorization: `Bearer ${user.token}` }), ...headers }, ...(body && { body: JSON.stringify(body) }) });
   return { ...(await res.json().catch(() => ({}))), status: res.status };
 }
+call.base = () => base;
 
 // A new restaurant with one login per role, two tables and a dish of ₹100.
 async function makeRestaurant(name) {

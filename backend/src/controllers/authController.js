@@ -2,7 +2,7 @@ const { logAction } = require('../utils/activity');
 const { pinOk, DISCOUNT_LIMIT, pinProblem, hashPin } = require('../utils/payPin');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+const { signToken } = require('../utils/token');
 const { sendMail } = require('../utils/dailySummary');
 const User = require('../models/User');
 const Restaurant = require('../models/Restaurant');
@@ -13,12 +13,6 @@ const { accessBlock } = require('../middleware/authMiddleware');
 const { fail } = require('../utils/fail');
 const { visitorIp } = require('../utils/visitorIp');
 const { recheckStaff } = require('../config/socket');
-
-function signToken(user) {
-  return jwt.sign({ id: user._id, role: user.role, ...(user.outlets?.length ? { outlet: String(user.restaurant) } : {}) }, process.env.JWT_SECRET, {
-    expiresIn: '7d',
-  });
-}
 
 // POST /api/auth/login — chef/admin only
 // Stops password guessing: 5 wrong tries on one email, or 20 from one internet address
@@ -88,6 +82,14 @@ async function login(req, res) {
   res.json({ success: true, token, user: await publicUser(user) });
 }
 
+// POST /api/auth/logout — ends this sign-in on the server too: a copy of its token stops working, and its live screens.
+async function logout(req, res) {
+  await User.updateOne({ _id: req.user._id }, { $push: { signedOut: { $each: [req.user.$locals.session.sid], $slice: -200 } } });
+  await recheckStaff(req.user._id);
+  res.removeHeader('X-New-Token');
+  res.json({ success: true });
+}
+
 // ---- Forgot password ----
 const sha256 = (t) => crypto.createHash('sha256').update(t).digest('hex');
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -144,12 +146,12 @@ async function resetPassword(req, res) {
 async function publicUser(user) {
   let restaurant = null;
   if (user.restaurant) {
-    const r = await Restaurant.findById(user.restaurant).select('name theme dayEndsAt collectOrders upiId openAt closeAt discountLimit');
+    const r = await Restaurant.findById(user.restaurant).select('name theme dayEndsAt collectOrders upiId openAt closeAt discountLimit chefBills');
     // collect: show the Collect page to staff. Also when it was turned off while a customer's order is still open.
     const collect = r && (takesCollect(r) || Boolean(await CollectOrder.exists({ restaurant: r._id, status: { $in: ['sent', 'confirmed', 'cooking', 'ready'] } })));
     const s = await Settings.findById('platform').select('supportPhone supportEmail').lean();
     const help = s?.supportPhone || s?.supportEmail || ''; // the Help button of staff and admin screens
-    if (r) restaurant = { id: r._id, name: r.name, theme: r.theme || 'new', dayEndsAt: r.dayEndsAt || 0, collect, help, openAt: r.openAt || '', closeAt: r.closeAt || '', discountLimit: r.discountLimit ?? DISCOUNT_LIMIT };
+    if (r) restaurant = { id: r._id, name: r.name, theme: r.theme || 'new', dayEndsAt: r.dayEndsAt || 0, collect, help, openAt: r.openAt || '', closeAt: r.closeAt || '', discountLimit: r.discountLimit ?? DISCOUNT_LIMIT, chefBills: r.chefBills === 'yes' };
   }
   const outlets = user.role === 'admin' && user.outlets?.length > 1 ? user.outlets.map(String) : undefined;
   return { id: user._id, name: user.name, email: user.email, role: user.role, restaurant, outlets };
@@ -211,7 +213,7 @@ async function openOutlet(req, res) {
   const block = await accessBlock(req.user);
   // No code here: the website signs out on RESTAURANT_UNAVAILABLE, but the outlet they are in still works.
   if (block) return fail(res, 409, block.message);
-  res.json({ success: true, token: signToken(req.user), user: await publicUser(req.user) });
+  res.json({ success: true, token: signToken(req.user, req.user.$locals.session), user: await publicUser(req.user) });
 }
 
 // GET /api/auth/me
@@ -246,7 +248,7 @@ async function updateMe(req, res) {
   if (what.length) await logAction(req, 'account', `Changed own ${what.join(' and ')}`);
   user.restaurant = req.restaurantId; // the outlet that is open now (after the save, so it is not stored)
   // A new password ends every older login, also this one, so it gets a new token.
-  res.json({ success: true, token: signToken(user), user: await publicUser(user) });
+  res.json({ success: true, token: signToken(user, what.includes('password') ? undefined : req.user.$locals.session), user: await publicUser(user) });
   if (what.includes('password')) recheckStaff(user._id).catch((err) => console.error(err)); // after the reply, so this screen has its new token first
 }
 
@@ -318,4 +320,4 @@ async function deleteStaff(req, res) {
   res.json({ success: true, message: 'Staff member removed' });
 }
 
-module.exports = { openOutlet, forgotPassword, resetPassword, login, registerStaff, getMe, updateMe, getAllStaff, setStaffPin, setStaffSalary, toggleStaffActive, deleteStaff };
+module.exports = { openOutlet, forgotPassword, resetPassword, login, logout, registerStaff, getMe, updateMe, getAllStaff, setStaffPin, setStaffSalary, toggleStaffActive, deleteStaff };

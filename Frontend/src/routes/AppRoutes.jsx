@@ -109,7 +109,7 @@ export function AppRoutes() {
         <Route
           path="payments"
           element={
-            <ProtectedRoute roles={['chef', 'admin', 'cashier', 'waiter']} redirectTo="/haiku">
+            <ProtectedRoute bills roles={['chef', 'admin', 'cashier', 'waiter']} redirectTo="/haiku">
               <Payments />
             </ProtectedRoute>
           }
@@ -117,7 +117,7 @@ export function AppRoutes() {
         <Route
           path="quick-bill"
           element={
-            <ProtectedRoute roles={['chef', 'admin', 'cashier']} redirectTo="/haiku">
+            <ProtectedRoute bills roles={['chef', 'admin', 'cashier']} redirectTo="/haiku">
               <QuickBill />
             </ProtectedRoute>
           }

@@ -34,7 +34,7 @@ app.use((req, res, next) => {
   if (req.headers.authorization) res.set('Cache-Control', 'no-store'); // bills and phone numbers are not kept by a shared computer
   next();
 });
-app.use(cors({ origin: true }));
+app.use(cors({ origin: true, exposedHeaders: ['X-New-Token'] })); // the renewed login (utils/token.js)
 app.use(express.json());
 
 const DB_STATES = ['disconnected', 'connected', 'connecting', 'disconnecting'];

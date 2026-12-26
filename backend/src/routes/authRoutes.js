@@ -1,6 +1,7 @@
 const express = require('express');
 const {
   login,
+  logout,
   openOutlet,
   registerStaff,
   getMe,
@@ -18,6 +19,7 @@ const { protect, restrictTo, optionalAuth } = require('../middleware/authMiddlew
 const router = express.Router();
 
 router.post('/login', login);
+router.post('/logout', protect, logout);
 router.post('/forgot', forgotPassword);
 router.post('/reset', resetPassword);
 router.get('/me', protect, getMe);

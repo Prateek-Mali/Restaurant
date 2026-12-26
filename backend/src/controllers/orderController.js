@@ -6,6 +6,7 @@ const { getIO, kitchenRoom, printAtCounter } = require('../config/socket');
 const { resolveTableContext, locationOn, locationProblem, metresBetween } = require('../utils/tenant');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
+const ActivityLog = require('../models/ActivityLog');
 const Bill = require('../models/Bill');
 const { PAY_MODES, readPayment, paidByText, saveBill, madeAtOf } = require('../utils/bills');
 const { useIngredients } = require('../utils/inventory');
@@ -112,6 +113,18 @@ function countDishes(lines) {
 function printedLine(p, { quantity }) {
   const ok = p && typeof p.name === 'string' && p.name.trim() && Number.isFinite(p.price) && p.price >= 0 && p.price <= 1e6 && p.quantity === quantity && Number.isInteger(quantity) && quantity >= 1 && quantity <= 50;
   return ok ? { name: p.name.trim().slice(0, 200), price: p.price, quantity } : null;
+}
+
+// Was this dish (or happy hour) changed or deleted by the admin around then? Only then a bill made without internet may
+// keep a price the menu does not have. A day before too: that phone may still have shown the older menu.
+async function menuChanged(restaurant, madeAt, name) {
+  const logs = await ActivityLog.find({ restaurant, action: { $in: ['menu.edit', 'menu.delete', 'menu.happy'] }, createdAt: { $gte: new Date(madeAt.getTime() - 24 * 3600 * 1000) } }).select('action details').lean();
+  return logs.some(({ action, details }) => {
+    if (action === 'menu.happy') return true;
+    const its = action === 'menu.delete' ? details.replace(/^Deleted /, '').replace(/ \(₹[\d.]+\)$/, '') : details.split(': ')[0];
+    const before = details.match(/renamed from (.+?)(, |$)/)?.[1];
+    return [its, before].some((n) => n && name.startsWith(n));
+  });
 }
 
 function parseDiscount(d, totalAmount) {
@@ -661,7 +674,7 @@ async function uploadOfflineBills(req, res) {
       const m = map.get(ids[i]);
       let line = m ? linePriced(m, requested, then, printed[i]?.price) : 'A dish on this bill was deleted from the menu';
       const paper = printedLine(printed[i], requested);
-      if (paper && (typeof line === 'string' || line.price !== paper.price)) {
+      if (paper && (typeof line === 'string' || line.price !== paper.price) && (await menuChanged(req.restaurantId, createdAt, m?.name || paper.name))) {
         line = { menuItem: ids[i], ...(m && { station: m.station || '' }), ...(typeof line === 'object' && line), ...paper };
         changed ||= m ? `the menu price of ${m.name} changed` : `${paper.name} was deleted from the menu`;
       }

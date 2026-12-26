@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import { sessionOf } from '../utils/session';
 import menuService from '../services/menuService';
 
 // The categories of one restaurant: of the scanned table (customer), or of the signed-in staff.
 // Fetched once per page load and shared, rather than every component asking for it.
 const cached = {};
-const keyOf = (tableId) => tableId || localStorage.getItem('token') || '';
+const keyOf = (tableId) => tableId || sessionOf(localStorage.getItem('token'));
 
 // After the admin changed the categories, so the next screen shows them at once.
 export const keepTaxonomy = (taxonomy) => { cached[keyOf()] = taxonomy; };

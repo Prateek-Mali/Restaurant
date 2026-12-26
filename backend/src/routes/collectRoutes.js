@@ -1,6 +1,6 @@
 const express = require('express');
 const { publicPlace, publicOrder, publicPaid, list, update, getOnline, setOnline } = require('../controllers/collectController');
-const { protect, restrictTo } = require('../middleware/authMiddleware');
+const { protect, restrictTo, billsAllowed } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 // The customer, no login. code = the secret in their private link.
@@ -12,6 +12,7 @@ router.use(protect, restrictTo('admin', 'chef', 'waiter', 'cashier'));
 router.get('/online', restrictTo('admin'), getOnline);
 router.patch('/online', restrictTo('admin'), setOnline);
 router.get('/', list);
-router.patch('/:id', update);
+// Confirming saves the bill, so it needs the same right as Payments. Cooking and handing over do not.
+router.patch('/:id', (req, res, next) => (req.body?.status === 'confirmed' ? billsAllowed(req, res, next) : next()), update);
 
 module.exports = router;

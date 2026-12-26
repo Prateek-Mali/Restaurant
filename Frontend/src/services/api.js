@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { keepNewToken } from '../utils/session';
 import { askBox } from '../utils/askBox';
 
 const api = axios.create({
@@ -7,7 +8,7 @@ const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
-  if (token) {
+  if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
@@ -18,7 +19,10 @@ api.interceptors.request.use((config) => {
 // page, instead of leaving screens that silently fail. Customer pages handle the
 // same response themselves, so they are left alone.
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    keepNewToken(response.headers['x-new-token'], response.config.headers.Authorization?.slice(7));
+    return response;
+  },
   async (error) => {
     const { status, data } = error.response || {};
     // Money is confirmed with the staff member's payment PIN (backend/src/utils/payPin.js): ask, and send the same request again.
@@ -54,6 +58,12 @@ api.interceptors.response.use(
     if (status === 403 && onStaffScreen && localStorage.getItem('token') && data?.code === 'RESTAURANT_UNAVAILABLE') {
       localStorage.removeItem('token');
       sessionStorage.setItem('loginNotice', data.message);
+      window.location.assign('/login');
+    }
+    // The login ran out (12 hours without use) or was ended elsewhere: the login page, not screens that quietly fail.
+    if (data?.code === 'SIGNED_OUT' && localStorage.getItem('token') && /^\/(haiku|sonnet|oracle|tokens)/.test(window.location.pathname)) {
+      localStorage.removeItem('token');
+      sessionStorage.setItem('loginNotice', 'Please sign in again.');
       window.location.assign('/login');
     }
     return Promise.reject(error);
