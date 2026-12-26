@@ -5,8 +5,7 @@ const DayClose = require('../models/DayClose');
 const Expense = require('../models/Expense');
 const { logAction } = require('../utils/activity');
 const Restaurant = require('../models/Restaurant');
-const User = require('../models/User');
-const { buildDailySummary, summaryHtml, sendMail, mailReady, rupees } = require('../utils/dailySummary');
+const { buildDailySummary, summaryHtml, sendMail, mailReady, ownerMail, NO_OWNER, rupees } = require('../utils/dailySummary');
 const { sendWeek } = require('../utils/weeklyReport');
 const { fail } = require('../utils/fail');
 
@@ -92,45 +91,39 @@ async function deleteExpense(req, res) {
   res.json({ success: true });
 }
 
-async function sendFor(restaurant, emails) {
+async function sendFor(restaurant) {
+  const to = ownerMail(restaurant);
   const summary = await buildDailySummary(restaurant._id);
-  if (!emails.length) return { restaurant: restaurant.name, summary, sent: false, reason: 'No admin email' };
-  const result = await sendMail(emails, `${restaurant.name}: ${summary.date} sales ${rupees(summary.sales)}`, summaryHtml(restaurant.name, summary));
-  return { restaurant: restaurant.name, summary, ...result };
+  if (!to) return { restaurant: restaurant.name, summary, sent: false, reason: NO_OWNER };
+  const result = await sendMail([to], `${restaurant.name}: ${summary.date} sales ${rupees(summary.sales)}`, summaryHtml(restaurant.name, summary));
+  return { restaurant: restaurant.name, summary, to, ...result };
 }
 
-// POST /api/reports/daily-summary — admin: email today's summary to me now (to test the setup).
+// POST /api/reports/daily-summary — admin: email today's summary to the owner now.
 async function sendMySummary(req, res) {
   const restaurant = await Restaurant.findById(req.restaurantId);
-  res.json({ success: true, ...(await sendFor(restaurant, [req.user.email])) });
+  res.json({ success: true, ...(await sendFor(restaurant)) });
 }
 
-// GET / PUT /api/reports/weekly { on } or { to } — admin: the switch of the Sunday email, and who gets it ('' = the admin logins). POST: last week now.
+// GET / PUT /api/reports/weekly { on } — admin: the switch of the Sunday email to the owner. POST: last week now.
 async function getWeekly(req, res) {
-  const r = await Restaurant.findById(req.restaurantId).select('weeklyEmail weeklyTo');
-  res.json({ success: true, on: r?.weeklyEmail === true, to: r?.weeklyTo || '' });
+  const r = await Restaurant.findById(req.restaurantId).select('weeklyEmail ownerEmail');
+  res.json({ success: true, on: r?.weeklyEmail === true, to: ownerMail(r) });
 }
 async function setWeekly(req, res) {
-  if (typeof req.body?.to === 'string') {
-    const r = await Restaurant.findById(req.restaurantId);
-    r.weeklyTo = req.body.to.trim() || undefined;
-    if (r.validateSync('weeklyTo')) return fail(res, 400, 'This email looks wrong. Check it and save again.');
-    await r.save({ validateModifiedOnly: true });
-    await logAction(req, 'report.weekly', `Weekly report goes to ${r.weeklyTo || 'the admin logins'}`);
-    return res.json({ success: true, to: r.weeklyTo || '' });
-  }
   const on = req.body?.on === true;
   if (on && !mailReady()) return fail(res, 409, 'Email is not set up on the server yet, so nothing could be sent. Ask support to set it up.');
+  if (on && !ownerMail(await Restaurant.findById(req.restaurantId).select('ownerEmail'))) return fail(res, 409, NO_OWNER);
   await Restaurant.updateOne({ _id: req.restaurantId }, { weeklyEmail: on });
   await logAction(req, 'report.weekly', `Weekly report by email turned ${on ? 'ON' : 'OFF'}`);
   res.json({ success: true, on });
 }
 async function sendMyWeek(req, res) {
-  res.json({ success: true, ...(await sendWeek(await Restaurant.findById(req.restaurantId), [req.user.email])) });
+  res.json({ success: true, ...(await sendWeek(await Restaurant.findById(req.restaurantId))) });
 }
 
 // GET /api/reports/daily-summary/cron?key=… — called once a night by a free timer
-// (cron-job.org). Emails every open restaurant's admins. Needs CRON_SECRET.
+// (cron-job.org). Emails the owner of every open restaurant. Needs CRON_SECRET.
 async function cronDailySummary(req, res) {
   const secret = process.env.CRON_SECRET;
   const key = String(req.query.key || '');
@@ -142,8 +135,7 @@ async function cronDailySummary(req, res) {
   const results = [];
   for (const r of await Restaurant.find()) {
     if (r.blockReason()) continue;
-    const admins = await User.find({ $or: [{ restaurant: r._id }, { outlets: r._id }], role: 'admin', active: { $ne: false } }).select('email');
-    const out = await sendFor(r, admins.map((u) => u.email));
+    const out = await sendFor(r);
     results.push({ restaurant: out.restaurant, sent: out.sent, reason: out.reason });
   }
   res.json({ success: true, results });

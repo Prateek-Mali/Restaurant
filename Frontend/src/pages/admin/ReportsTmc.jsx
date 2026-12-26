@@ -402,7 +402,7 @@ export function ReportsTmc() {
     setMail('Sending…');
     try {
       const r = await reportService.sendDailySummary();
-      setMail(r.sent ? 'Sent to your email' : r.reason || 'Not sent');
+      setMail(r.sent ? `Sent to ${r.to}` : r.reason || 'Not sent');
     } catch {
       setMail('Could not send');
     }

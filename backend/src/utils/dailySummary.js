@@ -79,6 +79,10 @@ async function sendByGoogle(mail) {
   return { sent: false, reason: said?.reason ? `Google said: ${String(said.reason).slice(0, 200)}` : 'Google did not accept it. In the script, Who has access must be Anyone.' };
 }
 
+// Reports with sales go only to the Owner email of My restaurant, never to a login email: that is often a made-up address, so somebody else's inbox.
+const ownerMail = (restaurant) => (/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(restaurant?.ownerEmail || '') ? restaurant.ownerEmail : '');
+const NO_OWNER = 'Fill in Owner email in Settings, My restaurant, and save it first.';
+
 // files: [{ name, content }], content in base64.
 async function sendMail(to, subject, html, files) {
   if (!mailReady()) return { sent: false, reason: 'Email is not set up on the server yet' };
@@ -91,4 +95,4 @@ async function sendMail(to, subject, html, files) {
   return r.ok ? { sent: true } : { sent: false, reason: `Email service said ${r.status}` };
 }
 
-module.exports = { buildDailySummary, summaryHtml, sendMail, mailReady, startOfIndianDay, rupees };
+module.exports = { buildDailySummary, summaryHtml, sendMail, mailReady, ownerMail, NO_OWNER, startOfIndianDay, rupees };
