@@ -27,6 +27,7 @@ const restaurantSchema = new mongoose.Schema(
     // Last week's profit or loss by email every Sunday (utils/weeklyReport.js), and the last day of the week sent last. Not set = off.
     weeklyEmail: { type: Boolean, default: undefined },
     weeklySent: { type: String, default: undefined },
+    weeklyTo: { type: String, trim: true, lowercase: true, maxlength: 100, default: undefined, match: [/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/, 'This email looks wrong'] }, // who gets it. Not set = the admin logins
     // Admin turns on the public "Book a table" page (/book/<restaurant id>).
     onlineBooking: { type: Boolean, default: false },
     // Location check: customer QR orders are taken only within geoRadius metres of this spot.

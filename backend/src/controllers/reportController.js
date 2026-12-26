@@ -105,11 +105,20 @@ async function sendMySummary(req, res) {
   res.json({ success: true, ...(await sendFor(restaurant, [req.user.email])) });
 }
 
-// GET / PUT /api/reports/weekly { on } — admin: the switch of the Sunday email. POST: last week to me now.
+// GET / PUT /api/reports/weekly { on } or { to } — admin: the switch of the Sunday email, and who gets it ('' = the admin logins). POST: last week now.
 async function getWeekly(req, res) {
-  res.json({ success: true, on: (await Restaurant.findById(req.restaurantId).select('weeklyEmail'))?.weeklyEmail === true });
+  const r = await Restaurant.findById(req.restaurantId).select('weeklyEmail weeklyTo');
+  res.json({ success: true, on: r?.weeklyEmail === true, to: r?.weeklyTo || '' });
 }
 async function setWeekly(req, res) {
+  if (typeof req.body?.to === 'string') {
+    const r = await Restaurant.findById(req.restaurantId);
+    r.weeklyTo = req.body.to.trim() || undefined;
+    if (r.validateSync('weeklyTo')) return fail(res, 400, 'This email looks wrong. Check it and save again.');
+    await r.save({ validateModifiedOnly: true });
+    await logAction(req, 'report.weekly', `Weekly report goes to ${r.weeklyTo || 'the admin logins'}`);
+    return res.json({ success: true, to: r.weeklyTo || '' });
+  }
   const on = req.body?.on === true;
   if (on && !(process.env.BREVO_API_KEY && process.env.MAIL_FROM)) return fail(res, 409, 'Email is not set up on the server yet, so nothing could be sent. Ask support to set it up.');
   await Restaurant.updateOne({ _id: req.restaurantId }, { weeklyEmail: on });
