@@ -1,35 +1,47 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useIsNew } from '../../hooks/useLook';
 import { TmcIcon } from '../tmc/TmcIcon';
 import { useAuth } from '../../hooks/useAuth';
 import { useNarrow } from '../../hooks/useNarrow';
+import { PageTabs, rowActive } from './PageTabs';
 import { WorkClock } from '../chef/WorkClock';
 import { WaiterCalls } from '../chef/WaiterCalls';
 import { OfflineOrders } from '../chef/OfflineOrders';
 import { CounterPrinter } from '../chef/CounterPrinter';
 
+// Pages that belong together share one row; tabs = the switch on top of them (address, name, who sees it, icon).
 const TABS = [
   { to: '/haiku', label: 'Kitchen Display', short: 'Kitchen', icon: 'kitchen', end: true, roles: ['admin', 'chef', 'waiter'] },
-  { to: '/haiku/payments', label: 'Payments', short: 'Payments', icon: 'payments', end: false, roles: ['admin', 'chef', 'cashier', 'waiter'] },
-  { to: '/haiku/quick-bill', label: 'Quick bill', short: 'Quick bill', icon: 'quick-bill', end: false, roles: ['admin', 'chef', 'cashier'] },
-  { to: '/haiku/tables', label: 'Take order', short: 'Tables', icon: 'take-order', end: false, roles: ['admin', 'waiter', 'cashier'] },
-  { to: '/haiku/collect', label: 'Collect', short: 'Collect', icon: 'cart', end: false, roles: ['admin', 'chef', 'waiter', 'cashier'] },
-  { to: '/haiku/bookings', label: 'Bookings', short: 'Bookings', icon: 'booking', end: false, roles: ['admin', 'waiter', 'cashier'] },
-  { to: '/tokens', label: 'Token screen', short: 'Tokens', icon: 'token-screen', end: false, roles: ['admin', 'chef', 'cashier'] },
+  { label: 'Bills', icon: 'payments', tabs: [['/haiku/payments', 'Payments', ['admin', 'chef', 'cashier', 'waiter'], 'payments'], ['/haiku/quick-bill', 'Quick bill', ['admin', 'chef', 'cashier'], 'quick-bill']] },
+  { to: '/haiku/tables', label: 'Take order', short: 'Tables', icon: 'take-order', roles: ['admin', 'waiter', 'cashier'] },
+  { label: 'Bookings & pickup', short: 'Bookings', icon: 'booking', tabs: [['/haiku/bookings', 'Bookings', ['admin', 'waiter', 'cashier'], 'booking'], ['/haiku/collect', 'Collect', ['admin', 'chef', 'waiter', 'cashier'], 'cart']] },
+  { to: '/tokens', label: 'Token screen', short: 'Tokens', icon: 'token-screen', roles: ['admin', 'chef', 'cashier'] },
 ];
+
+// The rows this login may use. A row with one page left is that page itself, without a switch.
+function rowsFor(user) {
+  const may = (roles) => roles.includes(user?.role);
+  return TABS.flatMap((row) => {
+    if (!row.tabs) return may(row.roles) ? [row] : [];
+    const tabs = row.tabs.filter(([to, , roles]) => may(roles) && (to !== '/haiku/collect' || user.restaurant?.collect !== false)); // Collect: only when the admin has it on
+    if (tabs.length > 1) return [{ ...row, tabs }];
+    return tabs.map(([to, label, , icon]) => ({ to, label, icon }));
+  });
+}
 
 export function ChefLayout() {
   const { user, logout } = useAuth();
   const narrow = useNarrow();
   const isNew = useIsNew();
-  const tabs = TABS.filter((tab) => tab.roles.includes(user?.role) && (tab.icon !== 'cart' || user.restaurant?.collect !== false)); // Collect: only when the admin has it on
+  const { pathname } = useLocation();
+  const tabs = rowsFor(user);
 
   const tabLinks = tabs.map((tab) => (
     <NavLink
-      key={tab.to}
-      to={tab.to}
+      key={tab.label}
+      to={tab.to || tab.tabs[0][0]}
       end={tab.end}
-      style={({ isActive }) =>
+      style={({ isActive: exact }, isActive = exact || rowActive(tab, pathname)) =>
         isNew
           ? narrow
             ? { flex: 1, minWidth: 0, minHeight: 58, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, fontSize: 13, fontWeight: isActive ? 700 : 500, textDecoration: 'none', color: isActive ? 'var(--side-on-bg, #F2A625)' : '#FFFFFF' }
@@ -40,7 +52,7 @@ export function ChefLayout() {
       }
     >
       {isNew && <TmcIcon name={tab.icon} size={20} />}
-      {narrow ? tab.short : tab.label}
+      {(narrow && tab.short) || tab.label}
     </NavLink>
   ));
 
@@ -67,6 +79,7 @@ export function ChefLayout() {
       <WaiterCalls />
         <CounterPrinter />
         <OfflineOrders style={narrow ? { margin: '14px 14px 0' } : undefined} />
+        <PageTabs rows={tabs} style={{ margin: narrow ? '14px 14px 0' : '18px 24px 0' }} />
         <Outlet />
         {narrow && (
           <nav style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 40, display: 'flex', background: 'var(--side-bg, #1B1A17)', paddingBottom: 'env(safe-area-inset-bottom)' }}>{tabLinks}</nav>
@@ -76,7 +89,7 @@ export function ChefLayout() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', width: '100%', fontFamily: 'var(--font, Inter), system-ui, sans-serif', paddingBottom: narrow ? 56 : 0, boxSizing: 'border-box' }}>
+    <div style={{ minHeight: '100vh', width: '100%', background: 'var(--bg, #F7F7F7)', fontFamily: 'var(--font, Inter), system-ui, sans-serif', paddingBottom: narrow ? 56 : 0, boxSizing: 'border-box' }}>
       <div
         style={{
           height: narrow ? 50 : 60,
@@ -112,6 +125,7 @@ export function ChefLayout() {
       <WaiterCalls />
       <CounterPrinter />
       <OfflineOrders style={narrow ? { margin: '14px 14px 0' } : undefined} />
+      <PageTabs rows={tabs} style={{ margin: narrow ? '14px 14px 0' : '18px 24px 0' }} />
       <Outlet />
 
       {narrow && (
