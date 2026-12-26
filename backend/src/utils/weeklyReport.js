@@ -9,6 +9,8 @@ const { gstOf, paidByText, round } = require('./bills');
 const { sendMail, mailReady, ownerMail, NO_OWNER, rupees } = require('./dailySummary');
 const { makeXlsx } = require('./xlsx');
 const { lastMonth, sendMonth } = require('./caReport');
+const { sendDuePlans } = require('./planMail');
+const { sendOnce } = require('./sendOnce');
 
 // What the admin can leave out of the email and its Excel file. Total earned is always in it.
 const PARTS = ['profit', 'orders', 'pay', 'days', 'dishes', 'expenses', 'bills', 'stock'];
@@ -187,17 +189,18 @@ async function sendWeek(restaurant, now, range) {
   return { ...sent, to };
 }
 
-// Everyone who turned an email on (the field on) and did not get this one yet (the field done holds the last one). It is noted
-// before sending, so a restart or a second server never sends it twice; if it fails the note is taken back and the next round tries again.
+// Everyone who turned an email on (the field on) and did not get this one yet (the field done).
 async function sendDue(on, done, period, send, now) {
   for (const r of await Restaurant.find({ [on]: true, [done]: { $ne: period } })) {
-    if (r.blockReason(now) || !ownerMail(r)) continue;
-    if (!(await Restaurant.findOneAndUpdate({ _id: r._id, [on]: true, [done]: { $ne: period } }, { [done]: period }))) continue;
-    const out = await send(r).catch((e) => ({ sent: false, reason: e.message }));
-    if (out.sent) continue;
-    console.error('Report by email failed:', r.name, period, out.reason);
-    await Restaurant.updateOne({ _id: r._id, [done]: period }, r[done] ? { [done]: r[done] } : { $unset: { [done]: 1 } });
+    if (!r.blockReason(now) && ownerMail(r)) await sendOnce(r, done, period, () => send(r), { [on]: true });
   }
+}
+// Yesterday, every morning from 8 to noon: by then the day is over everywhere, also for a restaurant open past midnight.
+async function sendDueDays(now = new Date()) {
+  const hour = new Date(now.getTime() + 5.5 * 3600 * 1000).getUTCHours();
+  if (hour < 8 || hour >= 12 || !mailReady()) return;
+  const day = plus(dayOfDate(now), -1);
+  await sendDue('dailyEmail', 'dailySent', day, (r) => sendWeek(r, now, { from: day, to: day }), now);
 }
 async function sendDueWeeks(now = new Date()) {
   if (isTime(now) && mailReady()) await sendDue('weeklyEmail', 'weeklySent', lastWeek(now).to, (r) => sendWeek(r, now), now);
@@ -213,7 +216,10 @@ async function sendDueMonths(now = new Date()) {
 
 // Only on Render: a server on somebody's own computer must not send emails to real owners.
 function startWeekly(on = process.env.RENDER_EXTERNAL_URL) {
-  if (on) setInterval(() => sendDueWeeks().then(() => sendDueMonths()).catch((e) => console.error('Report by email:', e.message)), 10 * 60 * 1000).unref();
+  if (!on) return;
+  setInterval(async () => {
+    for (const send of [sendDuePlans, sendDueDays, sendDueWeeks, sendDueMonths]) await send().catch((e) => console.error('Emails:', send.name, e.message)); // one that fails never stops the others
+  }, 10 * 60 * 1000).unref();
 }
 
-module.exports = { PARTS, partsOf, lastWeek, isTime, buildWeek, weekHtml, weekXlsx, sendWeek, sendDueWeeks, sendDueMonths, startWeekly };
+module.exports = { PARTS, partsOf, lastWeek, isTime, buildWeek, weekHtml, weekXlsx, sendWeek, sendDueDays, sendDueWeeks, sendDueMonths, startWeekly };

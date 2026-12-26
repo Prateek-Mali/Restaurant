@@ -24,6 +24,11 @@ const restaurantSchema = new mongoose.Schema(
     collectOrders: { type: Boolean, default: undefined },
     // Staff press Start work and End work, the admin sees the hours. Not set = off.
     attendance: { type: Boolean, default: undefined },
+    // Yesterday's report by email every morning (utils/weeklyReport.js), and the day sent last. Not set = off.
+    dailyEmail: { type: Boolean, default: undefined },
+    dailySent: { type: String, default: undefined },
+    // The last email about the plan ending (utils/planMail.js): its end date and which reminder.
+    planMailed: { type: String, default: undefined },
     // Last week's profit or loss by email every Sunday (utils/weeklyReport.js), and the last day of the week sent last. Not set = off.
     weeklyEmail: { type: Boolean, default: undefined },
     weeklySent: { type: String, default: undefined },

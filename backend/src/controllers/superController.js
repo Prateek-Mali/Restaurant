@@ -14,6 +14,7 @@ const Expense = require('../models/Expense');
 const Photo = require('../models/Photo');
 const Settings = require('../models/Settings');
 const { startOfIndianDay } = require('../utils/dailySummary');
+const { sendRenewed } = require('../utils/planMail');
 const { soldIn, SOLD_AT } = require('../utils/dateFilter');
 const { billsToSave, sendBills } = require('../utils/billsCsv');
 const { httpError } = require('../utils/tenant');
@@ -178,6 +179,7 @@ async function renewRestaurant(req, res) {
   restaurant.paidUntil = planEnd(restaurant.paidUntil, plan.months);
   restaurant.plan = plan.name;
   await restaurant.save();
+  sendRenewed(restaurant).catch((e) => console.error('Renewed email:', e.message)); // the renewal never waits for it
   res.json({ success: true, restaurant: { ...restaurant.toObject(), blockReason: restaurant.blockReason() } });
 }
 
