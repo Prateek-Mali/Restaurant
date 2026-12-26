@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { PlanNotice } from '../admin/PlanNotice';
@@ -8,30 +8,23 @@ import tableService from '../../services/tableService';
 import { applyTheme, themeName } from '../../utils/theme';
 import { ThemeSwitch } from './ThemeSwitch';
 import { useIsNew } from '../../hooks/useLook';
+import { Segments } from '../tmc/Admin';
 import { BarLogo } from '../tmc/Staff';
 import { TmcIcon } from '../tmc/TmcIcon';
 
 // Small line icons (24x24 paths), so the menu needs no icon library.
 const ICONS = {
-  account: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
   dashboard: 'M3 3h7v7H3zM14 3h7v4h-7zM14 11h7v10h-7zM3 14h7v7H3z',
   floor: 'M4 10h16M6 10v9M18 10v9M8 6h8a2 2 0 0 1 2 2v2H6V8a2 2 0 0 1 2-2z',
-  'quick-bill': 'M13 3 5 13h6l-1 8 9-11h-6z',
   menu: 'M4 3v7a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V3M6 12v9M17 3c-1.7 0-3 2-3 5s1.3 4 3 4v9M17 3v18',
   bookings: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
-  collect: 'M5 8h14l-1.2 12H6.2zM9 10V7a3 3 0 0 1 6 0v3',
   customers: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   staff: 'M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
-  attendance: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
   stock: 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8',
   outlets: 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6',
   bills: 'M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21zM9 8h6M9 12h6',
-  'close-day': 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
-  expenses: 'M7 4h11M7 9h11M7 4h3a5 5 0 0 1 0 10H7l8 7',
   reports: 'M3 3v18h18M8 17v-5M13 17V8M18 17v-9',
-  activity: 'M22 12h-4l-3 9L9 3l-3 9H2',
   details: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
-  printer: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z',
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
 };
 
@@ -43,31 +36,26 @@ export function Icon({ name, size = 18 }) {
   );
 }
 
+// Pages that belong together share one row; tabs = the switch on top of them. Every page keeps its own address,
+// so a refresh, the back button and old links open the right one. At most 3 tabs: more do not fit on a phone.
 const NAV_ITEMS = [
   { to: '/sonnet', label: 'Dashboard', icon: 'dashboard', end: true },
-  { to: '/sonnet/floor', also: ['/sonnet/floor-plan', '/sonnet/tables'], label: 'Tables', icon: 'floor' },
-  { to: '/sonnet/quick-bill', also: ['/sonnet/bills'], label: 'Bills', icon: 'bills' },
-  { to: '/sonnet/close-day', label: 'Close day', icon: 'close-day' },
+  { label: 'Tables', icon: 'floor', tabs: [['/sonnet/floor', 'Live'], ['/sonnet/floor-plan', 'Floor plan'], ['/sonnet/tables', 'QR & settings']] },
+  { label: 'Bills', icon: 'bills', tabs: [['/sonnet/quick-bill', 'Quick bill'], ['/sonnet/bills', 'All bills'], ['/sonnet/bills?view=days', 'Day book']] },
+  { label: 'Bookings & pickup', icon: 'bookings', tabs: [['/sonnet/bookings', 'Bookings'], ['/sonnet/collect', 'Orders to collect']] },
   { to: '/sonnet/menu', label: 'Menu', icon: 'menu' },
-  { to: '/sonnet/bookings', label: 'Bookings', icon: 'bookings' },
-  { to: '/sonnet/collect', label: 'Orders to collect', icon: 'collect' },
-  { to: '/sonnet/customers', label: 'Customers', icon: 'customers' },
-  { to: '/sonnet/staff', label: 'Staff', icon: 'staff' },
-  { to: '/sonnet/attendance', label: 'Attendance', icon: 'attendance' },
   { to: '/sonnet/ingredients', label: 'Stock', icon: 'stock' },
-  { to: '/sonnet/expenses', label: 'Expenses', icon: 'expenses' },
-  { to: '/sonnet/reports', label: 'Reports', icon: 'reports' },
-  { to: '/sonnet/activity', label: 'Activity', icon: 'activity' },
-  { to: '/sonnet/printer', label: 'Printer', icon: 'printer' },
-  { to: '/sonnet/details', label: 'My restaurant', icon: 'details' },
-  { to: '/sonnet/account', label: 'My account', icon: 'account' },
+  { to: '/sonnet/customers', label: 'Customers', icon: 'customers' },
+  { label: 'Staff', icon: 'staff', tabs: [['/sonnet/staff', 'Staff'], ['/sonnet/attendance', 'Attendance'], ['/sonnet/activity', 'Activity']] },
+  { label: 'Money & reports', icon: 'reports', tabs: [['/sonnet/reports', 'Reports'], ['/sonnet/expenses', 'Expenses'], ['/sonnet/close-day', 'Close day']] },
+  { label: 'Settings', icon: 'details', tabs: [['/sonnet/details', 'My restaurant'], ['/sonnet/printer', 'Printer'], ['/sonnet/account', 'My account']] },
 ];
 
 // Only for an owner with more than one restaurant.
 const OUTLETS = { to: '/sonnet/outlets', label: 'My outlets', icon: 'outlets' };
 
 // The design's icon for each menu row (New look).
-const NEW_ICON = { printer: 'print', floor: 'table', bookings: 'booking', collect: 'cart', staff: 'people', attendance: 'login', customers: 'person', activity: 'time', expenses: 'money', bills: 'bill', 'close-day': 'yes', outlets: 'restaurant', details: 'note', account: 'password', logout: 'sign-out' };
+const NEW_ICON = { floor: 'table', bookings: 'booking', staff: 'people', customers: 'person', bills: 'bill', outlets: 'restaurant', details: 'note' };
 
 const initials = (name = '') => { const w = name.split(/\s+/).filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join('') : w[0] || 'R').slice(0, 3).toUpperCase(); };
 
@@ -90,7 +78,10 @@ export function AdminLayout() {
   }
   const name = user?.restaurant?.name || 'Restaurant';
   const isNew = useIsNew();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const here = pathname + search;
+  const group = NAV_ITEMS.find((item) => item.tabs?.some(([to]) => to === here));
   const [menuOpen, setMenuOpen] = useState(false); // phones only: the side menu slides in
 
   return (
@@ -115,11 +106,10 @@ export function AdminLayout() {
         <nav onClick={() => setMenuOpen(false)} style={{ padding: '12px', flex: 1, overflowY: 'auto' }}>
           {(user?.outlets ? [OUTLETS, ...NAV_ITEMS] : NAV_ITEMS).map((item) => (
             <NavLink
-              key={item.to}
-              to={item.to}
+              key={item.label}
+              to={item.to || item.tabs[0][0]}
               end={item.end}
-              // Tables and Bills have more than one address: item.also has the others
-              style={({ isActive: exact }, isActive = exact || item.also?.includes(pathname)) => ({
+              style={({ isActive: exact }, isActive = exact || item.tabs?.some(([to]) => to === pathname)) => ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: 12,
@@ -155,6 +145,11 @@ export function AdminLayout() {
           <PlanNotice />
           <OfflineOrders style={{ margin: '0 0 18px' }} />
           <CounterPrinter />
+          {group && (
+            <div role="group" aria-label={`${group.label} pages`} style={{ maxWidth: 520, marginBottom: 20, fontSize: 17 }}>
+              <Segments pad={4} value={here} onChange={(to) => to !== here && navigate(to)} options={group.tabs} />
+            </div>
+          )}
           <Outlet />
         </div>
       </main>

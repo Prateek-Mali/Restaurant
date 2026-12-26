@@ -1,5 +1,4 @@
 import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
-import { TablesSwitch } from '../../components/admin/PageSwitch';
 import { useEffect, useRef, useState } from 'react';
 import { Problem } from '../../components/Problem';
 import { ServerNote } from '../../components/chef/ServerNote';
@@ -163,7 +162,6 @@ export function TakeOrder() {
           <PageHead title="Tables" sub="Tap a table to take an order">
             <StaffButton icon="booking" onClick={() => navigate(inAdmin ? '/sonnet/bookings' : '/haiku/bookings')}>Table booking</StaffButton>
           </PageHead>
-          {inAdmin && <TablesSwitch />}
           <div style={{ display: 'flex', gap: '10px 18px', flexWrap: 'wrap' }}>
             {Object.entries(SWATCH).map(([k, [bg, ink, icon]]) => (
               <span key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 16 }}>
@@ -175,7 +173,6 @@ export function TakeOrder() {
         </div>
       ) : (
         <>
-      {inAdmin && <TablesSwitch style={{ marginBottom: 20 }} />}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <div style={{ flex: '1 1 auto' }}>
           <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 22 }}>Tables</div>

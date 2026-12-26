@@ -2,7 +2,6 @@ import { IconButton, StaffButton, TableBadge, TableTypePicker } from '../../comp
 import { AMBER, Empty, ErrorLine, Field, GREEN, PageHead, Panel, Pill, RED, col, field, page, small } from '../../components/tmc/Admin';
 import { LocationSetting } from '../../components/admin/LocationSetting';
 import { PhoneCheckSwitch, QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
-import { TablesSwitch } from '../../components/admin/PageSwitch';
 import { printQr } from '../../components/admin/TableCard';
 
 // QR & settings side of the admin's Tables page, 2nd design. ManageTables.jsx holds the data and the saving.
@@ -10,7 +9,6 @@ export function TablesTmc({ tables, loading, error, restaurantName, number, setN
   return (
     <div style={page}>
       <PageHead title="Tables" sub={loading ? 'Loading tables…' : `${tables.length} tables, ${tables.filter((t) => t.status === 'occupied').length} in use`} />
-      <TablesSwitch />
       <ErrorLine>{error}</ErrorLine>
 
       <LocationSetting>

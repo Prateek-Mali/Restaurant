@@ -9,7 +9,6 @@ import { apiMessage } from '../../utils/apiMessage';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { PAY_MODES, paidByText } from '../../utils/payment';
 import { Btn, C, Card, ErrorText, Field, Modal, PageTitle } from '../super/ui';
-import { BillsSwitch } from '../../components/admin/PageSwitch';
 import { PageHead, page } from '../../components/tmc/Admin';
 import { useIsNew } from '../../hooks/useLook';
 import { DayBook } from './DayBook';
@@ -25,7 +24,7 @@ const when = (d) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month:
 const quiet = { color: C.muted, fontSize: 'var(--fs-13, 13px)' };
 const input = { font: 'inherit', fontSize: 16, color: C.ink, minHeight: 44, width: '100%', boxSizing: 'border-box', padding: '0 10px', borderRadius: 10, border: `1.5px solid ${C.line}`, background: '#FFFFFF' };
 
-// Two views: every bill, or one line per day (?view=days). BillsSwitch moves between them and Quick bill.
+// Two views: every bill, or one line per day (?view=days).
 export function Bills() {
   const isNew = useIsNew();
   const [params] = useSearchParams();
@@ -36,14 +35,8 @@ export function Bills() {
       {isNew ? (
         <div style={{ ...page, marginBottom: 18 }}>
           <PageHead title="Bills" sub={sub} />
-          <BillsSwitch />
         </div>
-      ) : (
-        <>
-          <BillsSwitch style={{ marginBottom: 20 }} />
-          <PageTitle title="Bills" subtitle={sub} />
-        </>
-      )}
+      ) : <PageTitle title="Bills" subtitle={sub} />}
       {days ? <DayBook input={input} /> : <BillList />}
     </div>
   );
