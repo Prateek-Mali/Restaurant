@@ -143,8 +143,9 @@ function weekXlsx(name, w, before) {
   ]);
 }
 
-// Last week of one restaurant to these addresses.
-async function sendWeek(restaurant, emails, now) {
+// Last week of one restaurant, to the address the admin saved or else to these logins.
+async function sendWeek(restaurant, logins, now) {
+  const emails = restaurant.weeklyTo ? [restaurant.weeklyTo] : logins;
   if (!emails.length) return { sent: false, reason: 'No admin email' };
   const week = lastWeek(now);
   const [w, before] = await Promise.all([buildWeek(restaurant, week), buildWeek(restaurant, { from: plus(week.from, -7), to: plus(week.to, -7) })]);
