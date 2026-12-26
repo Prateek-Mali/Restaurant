@@ -14,5 +14,5 @@ function PageSwitch({ label, options, style }) {
   );
 }
 
-export const TablesSwitch = (props) => <PageSwitch {...props} label="Live tables or QR and settings" options={[['/sonnet/floor', 'Live tables', 'table'], ['/sonnet/tables', 'QR & settings', 'qr-code']]} />;
+export const TablesSwitch = (props) => <PageSwitch {...props} label="Live tables, floor plan, or QR and settings" options={[['/sonnet/floor', 'Live'], ['/sonnet/floor-plan', 'Floor plan'], ['/sonnet/tables', 'QR & settings']]} />;
 export const BillsSwitch = (props) => <PageSwitch {...props} label="Quick bill, all bills or day book" options={[['/sonnet/quick-bill', 'Quick bill'], ['/sonnet/bills', 'All bills'], ['/sonnet/bills?view=days', 'Day book']]} />;

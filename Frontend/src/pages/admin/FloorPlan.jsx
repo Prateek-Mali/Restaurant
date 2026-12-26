@@ -4,17 +4,43 @@ import { useAuth } from '../../hooks/useAuth';
 import { useAction } from '../../hooks/useAction';
 import { Problem } from '../../components/Problem';
 import { Room, TableArt } from '../../components/site/Room';
-import { TABLE_TYPES } from '../../components/tmc/Staff';
+import { TablesSwitch } from '../../components/admin/PageSwitch';
+import { PageHead, page } from '../../components/tmc/Admin';
+import { StaffButton, TABLE_TYPES } from '../../components/tmc/Staff';
+import { useIsNew } from '../../hooks/useLook';
+import { Btn, PageTitle } from '../super/ui';
 import { apiMessage } from '../../utils/apiMessage';
 import { fits, onFreePlace, onRoom } from '../../utils/floorPlan';
 import '../../styles/site.css';
 
 const PARTS = [['wash', 'Washrooms'], ['counter', 'Counter'], ['kitchen', 'Kitchen']];
 
-// The owner arranges the tables to match the real room. Customers see this plan when they book.
-// Every change is saved at once.
+// Floor plan side of the admin's Tables page.
 export function FloorPlan() {
+  const isNew = useIsNew();
   const { user } = useAuth();
+  const sub = 'Place the tables as in your real room. Customers see this plan when they book.';
+  const see = () => window.open(`/book/${user.restaurant.id}`, '_blank', 'noopener');
+  return (
+    <div>
+      {isNew ? (
+        <div style={{ ...page, marginBottom: 18 }}>
+          <PageHead title="Tables" sub={sub}><StaffButton kind="second" icon="booking" onClick={see}>See the booking page</StaffButton></PageHead>
+          <TablesSwitch />
+        </div>
+      ) : (
+        <>
+          <TablesSwitch style={{ marginBottom: 20 }} />
+          <PageTitle title="Tables" subtitle={sub} action={<Btn onClick={see}>See the booking page</Btn>} />
+        </>
+      )}
+      <Planner />
+    </div>
+  );
+}
+
+// The owner arranges the tables to match the real room. Every change is saved at once.
+function Planner() {
   const [plan, setPlan] = useState(null); // { room, tables }
   const [failed, setFailed] = useState(false);
   const [pick, setPick] = useState(null); // id of the chosen table
@@ -123,10 +149,6 @@ export function FloorPlan() {
   return (
     <div className="site">
       {problem}
-      <div className="head">
-        <h1>Floor plan</h1>
-        {user?.restaurant && <a className="btn" href={`/book/${user.restaurant.id}`} target="_blank" rel="noreferrer">See the booking page</a>}
-      </div>
       <div className="planner">
         <div className="map">
           {unsaved ? (
