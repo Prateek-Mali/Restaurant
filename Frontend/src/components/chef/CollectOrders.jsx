@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import collectService from '../../services/collectService';
 import { useAction } from '../../hooks/useAction';
 import { useSocket } from '../../hooks/useSocket';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { playNewOrderChime } from '../../utils/playNotificationSound';
-import { printKot } from '../../utils/printKot';
 import { Problem } from '../Problem';
 import { D } from '../tmc/Customer';
 import { StaffButton } from '../tmc/Staff';
@@ -16,15 +15,13 @@ const card = { background: '#FFFFFF', color: D.ink, border: `1px solid ${D.line}
 const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: 14 };
 
 // Orders to collect, soonest first. kitchen: the strip on the kitchen screen, only what is confirmed and not handed over,
-// with nothing shown when there is none. ticket: { name, station } when this screen prints kitchen tickets by itself.
-export function CollectOrders({ kitchen, ticket }) {
+// with nothing shown when there is none.
+export function CollectOrders({ kitchen }) {
   const socket = useSocket();
   const [orders, setOrders] = useState(null);
   const [failed, setFailed] = useState(false);
   const [, tick] = useState(0);
   const { run, busy, problem } = useAction();
-  const ticketRef = useRef(ticket);
-  ticketRef.current = ticket;
 
   const load = () => collectService.list().then((l) => { setOrders(l); setFailed(false); }).catch(() => setFailed(true));
   const put = (o) => setOrders((l) => [...(l || []).filter((x) => x._id !== o._id), o].sort((a, b) => new Date(a.collectAt) - new Date(b.collectAt)));
@@ -41,7 +38,6 @@ export function CollectOrders({ kitchen, ticket }) {
       put(o);
       if (!kitchen || o.status !== 'confirmed') return;
       playNewOrderChime();
-      if (ticketRef.current) printKot(o, ticketRef.current.name, ticketRef.current.station);
     };
     join();
     socket.on('connect', join);

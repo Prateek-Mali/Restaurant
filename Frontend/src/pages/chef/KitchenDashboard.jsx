@@ -6,7 +6,7 @@ import orderService from '../../services/orderService';
 import { CollectOrders } from '../../components/chef/CollectOrders';
 import { StatusColumn } from '../../components/chef/StatusColumn';
 import { playNewOrderChime } from '../../utils/playNotificationSound';
-import { printKot, stationsOf } from '../../utils/printKot';
+import { autoKot as kot, stationsOf } from '../../utils/printKot';
 import { useAuth } from '../../hooks/useAuth';
 import { useNarrow } from '../../hooks/useNarrow';
 import { useIsNew } from '../../hooks/useLook';
@@ -59,24 +59,18 @@ export function KitchenDashboard() {
   // On a phone one column fits: start on New (orders to confirm or cook).
   const [showCol, setShowCol] = useState('placed');
   // Per device: only the kitchen screen next to the printer should auto-print.
-  const [autoKot, setAutoKot] = useState(() => localStorage.getItem('autoKot') === '1');
+  const [autoKot, setAutoKot] = useState(() => kot.on(user?.restaurant?.id));
   // '' = all stations. A bar tablet picks "Bar" and sees and prints only bar dishes.
   const [station, setStation] = useState(() => localStorage.getItem('kdsStation') || '');
-  const stationRef = useRef(station);
-  stationRef.current = station;
-  const autoKotRef = useRef(autoKot);
-  autoKotRef.current = autoKot;
   const cooksRef = useRef(false);
   cooksRef.current = user?.role !== 'waiter';
-  const nameRef = useRef('');
-  nameRef.current = user?.restaurant?.name || '';
   const pickStation = (name) => {
     setStation(name);
     localStorage.setItem('kdsStation', name);
   };
   const pickAutoKot = (on) => {
     setAutoKot(on);
-    localStorage.setItem('autoKot', on ? '1' : '0');
+    kot.set(on && user.restaurant.id);
   };
 
   useEffect(() => {
@@ -128,18 +122,12 @@ export function KitchenDashboard() {
       setOrders((prev) => (prev.some((o) => o._id === order._id) ? prev : [...prev, order]));
       markAsNew(order._id);
       playNewOrderChime();
-      if (order.acceptedAt) ticket(order);
-    }
-    // The ticket prints when the order is confirmed, so an empty table wastes no paper. Staff orders are confirmed already.
-    function ticket(order) {
-      if (autoKotRef.current) printKot(order, nameRef.current, stationRef.current || undefined);
     }
     function handleUpdate(order) {
       applyUpdate(order);
       if (order.status !== 'placed' || !order.acceptedAt) return;
       markAsNew(order._id);
       if (cooksRef.current) playNewOrderChime();
-      ticket(order);
     }
 
     socket.on('new_order', handleNewOrder);
@@ -227,7 +215,7 @@ export function KitchenDashboard() {
         </div>
         )}
 
-        <CollectOrders kitchen ticket={autoKot ? { name: user?.restaurant?.name || '', station: station || undefined } : undefined} />
+        <CollectOrders kitchen />
         {loading ? (
           <div style={{ color: k.dim, fontSize: 14 }}>Loading orders…</div>
         ) : (

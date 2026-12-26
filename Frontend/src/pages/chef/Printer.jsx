@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { BillPrint } from '../../components/BillPrint';
 import { autoPrint, printBill } from '../../utils/printBill';
+import { autoKot, printKot } from '../../utils/printKot';
 import { seen } from '../../utils/offlineOrders';
 import { Btn, C, Card, PageTitle } from '../super/ui';
 
@@ -14,6 +15,7 @@ export function Printer() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const [auto, setAuto] = useState(autoPrint.on);
+  const [tickets, setTickets] = useState(() => autoKot.on(user.restaurant.id));
   const [copied, setCopied] = useState('');
   // Its own profile folder: Chrome ignores --kiosk-printing when it is already open with the usual one.
   const shortcut = `"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --kiosk-printing --user-data-dir="C:\\TMC-Counter" ${window.location.origin}/login`;
@@ -39,6 +41,11 @@ export function Printer() {
           Print the bill by itself after payment
         </label>
         <div style={quiet}>Turn this on only at the counter. It works in Payments and Quick bill, also without internet. Bills that waiters print from their phones come out here too, while this website is open.</div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44, marginTop: 10, fontWeight: 700, cursor: 'pointer' }}>
+          <input type="checkbox" checked={tickets} onChange={(e) => { autoKot.set(e.target.checked && user.restaurant.id); setTickets(e.target.checked); }} style={{ width: 22, height: 22, margin: 0, flexShrink: 0 }} />
+          Print the kitchen ticket by itself when an order is confirmed
+        </label>
+        <div style={quiet}>For the computer whose printer the kitchen uses. It works on every page of this website, and prints what it missed while the internet was off. The same switch as Auto-print KOT on the kitchen screen.</div>
       </Card>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'start' }}>
         <Card style={{ flex: '1 1 320px' }}>
@@ -53,12 +60,13 @@ export function Printer() {
               <span role="status" style={{ ...quiet, marginLeft: 10 }}>{copied}</span>
             </li>
             <li>Open the website from this shortcut and sign in. Bills now print without asking.</li>
-            <li>Open this page there, print the test bill, and turn on printing by itself.</li>
+            <li>Open this page there, print the test bill and the test ticket, and turn on printing by itself.</li>
           </ol>
         </Card>
         <Card style={{ flex: '1 1 260px' }}>
           <BillPrint bill={test} mark="TEST, NOT A BILL" />
           <Btn kind="dark" onClick={() => printBill()} style={{ minHeight: 48, width: '100%', marginTop: 16 }}>Print test bill</Btn>
+          <Btn onClick={() => printKot({ _id: '000000', createdAt: new Date(), orderNo: 'TEST', table: { tableNumber: 'TEST' }, items: test.items.map((it) => ({ ...it, note: 'Test, do not cook' })) }, user.restaurant.name)} style={{ minHeight: 48, width: '100%', marginTop: 10 }}>Print test ticket</Btn>
         </Card>
       </div>
     </div>
