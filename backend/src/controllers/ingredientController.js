@@ -66,7 +66,7 @@ async function updateIngredient(req, res) {
   });
   const change = ingredient.stock - before.stock;
   if (req.body.stock !== undefined && change) {
-    await log(req, ingredient, 'count', change, undefined, { was: before.stock });
+    if (ingredient.unit === before.unit) await log(req, ingredient, 'count', change, undefined, { was: before.stock }); // kg changed to g is no missing stock
     await logAction(req, 'stock.count', `${ingredient.name}: ${before.stock} → ${ingredient.stock} ${ingredient.unit} (counted)`);
   }
   if (req.body.cost !== undefined && before.cost !== ingredient.cost) await logAction(req, 'stock.cost', `${ingredient.name}: cost ₹${before.cost} → ₹${ingredient.cost} per ${ingredient.unit}`);

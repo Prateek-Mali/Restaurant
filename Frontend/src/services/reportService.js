@@ -34,4 +34,8 @@ const addExpense = (body) => api.post('/reports/expenses', body);
 const changeExpense = (id, body) => api.put(`/reports/expenses/${id}`, body);
 const deleteExpense = (id) => api.delete(`/reports/expenses/${id}`);
 
-export default { getDay, closeDay, openDay, setDayEnd, getExpenses, addExpense, changeExpense, deleteExpense, getCash, saveCash, getOutlets, getActivity, sendDailySummary, getWeekly, setWeekly, setDaily, setMonthly, setReportParts, sendWeekly, sendCa };
+// ₹ a month: { rent, electricity, other }, null = not told, 0 = none. And the sales needed today to avoid a loss.
+const setFixedCosts = (costs) => api.put('/reports/fixed-costs', costs).then((r) => r.data.monthly);
+const getSalesNeeded = () => api.get('/reports/sales-needed').then((r) => r.data);
+
+export default { setFixedCosts, getSalesNeeded, getDay, closeDay, openDay, setDayEnd, getExpenses, addExpense, changeExpense, deleteExpense, getCash, saveCash, getOutlets, getActivity, sendDailySummary, getWeekly, setWeekly, setDaily, setMonthly, setReportParts, sendWeekly, sendCa };

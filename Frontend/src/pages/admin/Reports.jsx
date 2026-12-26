@@ -11,7 +11,7 @@ import { paidByText } from '../../utils/payment';
 import { businessNow, dayEndMs } from '../../utils/businessDay';
 import { halfTaxOf, rateOf, withoutGst } from '../../utils/gst';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { STAFF, useExpenses } from '../../hooks/useExpenses';
+import { STAFF, WASTED, profitName, useExpenses } from '../../hooks/useExpenses';
 import { useIsNew } from '../../hooks/useLook';
 import { ReportsTmc } from './ReportsTmc';
 
@@ -148,6 +148,9 @@ export function saveCsv(lines, name) {
 // Shown when recipe costs did not load: without them every plate costs ₹0 and profit looks too high.
 export const COST_WARNING = 'Recipe costs did not load, so raw material cost shows ₹0 and profit looks too high.';
 
+// Costs that are not in the profit: what the server says, and sold dishes without a recipe cost.
+export const missingOf = (expenses, dishes) => [...expenses.missing, ...(dishes.some(([, d]) => !d.cost) ? ['dish costs'] : [])];
+
 // One file that opens in Excel: summary, table-wise, dish-wise, day-wise, then every order.
 // ponytail: CSV, so one sheet and no formulas; switch to real .xlsx if owners need tabs.
 export async function downloadExcel(list, from, to, expenses, unpaid) {
@@ -170,10 +173,10 @@ export async function downloadExcel(list, from, to, expenses, unpaid) {
     ['Not paid yet (not in the sales)', money(unpaid)],
     ['Raw material cost (from recipes)', money(rawCost)],
     ['Profit before expenses (sales without GST - raw cost)', money(profit)],
-    ...(expenses.list ? [['Expenses', money(expenses.total)], ['Profit after expenses', money(profit - expenses.total)]] : [['Expenses', 'did not load']]),
+    ...(expenses.list ? [['Expenses, salary, monthly costs and food wasted', money(expenses.total)], [profitName(missingOf(expenses, dishes)), money(profit - expenses.total)]] : [['Expenses', 'did not load']]),
     ['Food cost %', pct(rawCost, sales - gst)],
     [],
-    ...(expenses.list?.length || expenses.salary ? [['EXPENSES', 'What for', 'Amount', 'Note'], ...expenses.list.map((e) => [e.day, e.kind, money(e.amount), e.note]), ...(expenses.salary ? [['', STAFF, money(expenses.salary), 'From the Staff page, for these days']] : []), []] : []),
+    ...(expenses.list && expenses.total ? [['EXPENSES', 'What for', 'Amount', 'Note'], ...expenses.list.map((e) => [e.day, e.kind, money(e.amount), e.note]), ...(expenses.salary ? [['', STAFF, money(expenses.salary), 'From the Staff page, for these days']] : []), ...Object.entries(expenses.fixed).map(([k, n]) => ['', k, money(n), 'Monthly cost, for these days']), ...(expenses.wasted ? [['', WASTED, money(expenses.wasted), 'From the Stock page']] : []), []] : []),
     ['GST SUMMARY FOR FILING (paid bills)'],
     ['Period', `${from} to ${to}`],
     ['SAC code', '996331 (restaurant service)'],

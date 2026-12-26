@@ -70,7 +70,7 @@ export function EmailBox({ start, onClose }) {
     setSaid('Sending…');
     try {
       const r = await (what === 'ca' ? reportService.sendCa(month) : reportService.sendWeekly({ from: dates[0], to: dates[1] }));
-      setSaid(r.sent ? `Sent to ${r.to}. Look in Spam too.` : `Not sent. ${r.reason}`);
+      setSaid(r.sent ? `Sent to ${r.to}. Look in Spam too.` : r.repeat ? r.reason : `Not sent. ${r.reason}`);
     } catch (err) {
       setSaid(apiMessage(err, 'Could not send. Check the internet and try again.'));
     }
@@ -108,7 +108,7 @@ export function EmailBox({ start, onClose }) {
                       </label>
                     ))}
                   </div>
-                  <span style={{ color: D.mut }}>Total earned is always in it. The daily, weekly and monthly emails use the same ticks.</span>
+                  <span style={{ color: D.mut }}>The email is short, the lists are in the Excel file. Sales are always in it. The daily, weekly and monthly emails use the same ticks.</span>
                 </fieldset>
               </>
             )}
