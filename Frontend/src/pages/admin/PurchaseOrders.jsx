@@ -5,6 +5,8 @@ import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { AMBER, Empty, ErrorLine, Field, Fold, GREEN, Pill, RED, col, field, line, small } from '../../components/tmc/Admin';
 import ingredientService, { qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { askBox } from '../../utils/askBox';
+import { say } from '../../utils/say';
 import { apiMessage } from '../../utils/apiMessage';
 
 const when = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -35,11 +37,12 @@ export function PurchaseOrders({ items, restaurantName, onReceived }) {
   const open = orders.filter((o) => o.status === 'open');
   const done = orders.filter((o) => o.status !== 'open');
 
-  async function run(action) {
+  async function run(action, done) {
     setBusy(true);
     setError('');
     try {
       await action();
+      say(done);
       await load();
       return true;
     } catch (err) {
@@ -62,11 +65,11 @@ export function PurchaseOrders({ items, restaurantName, onReceived }) {
 
   async function save(e) {
     e.preventDefault();
-    if (await run(() => ingredientService.createOrder({ supplierName: draft.name, supplierPhone: draft.phone, items: draft.rows.map((r) => ({ ingredient: r.id, qty: Number(r.qty) })) }))) setDraft(null);
+    if (await run(() => ingredientService.createOrder({ supplierName: draft.name, supplierPhone: draft.phone, items: draft.rows.map((r) => ({ ingredient: r.id, qty: Number(r.qty) })) }), 'Order saved')) setDraft(null);
   }
   async function receive(e) {
     e.preventDefault();
-    if (await run(() => ingredientService.receiveOrder(coming.id, coming.rows.map((r) => ({ ...r, qty: Number(r.qty) || 0, cost: Number(r.cost) || 0 }))))) {
+    if (await run(() => ingredientService.receiveOrder(coming.id, coming.rows.map((r) => ({ ...r, qty: Number(r.qty) || 0, cost: Number(r.cost) || 0 }))), 'Goods added to stock')) {
       setComing(null);
       onReceived();
     }
@@ -140,7 +143,7 @@ export function PurchaseOrders({ items, restaurantName, onReceived }) {
                     <TmcIcon name="whatsapp" size={19} />WhatsApp
                   </a>
                 )}
-                <StaffButton kind="quiet" icon="close" disabled={busy} onClick={() => window.confirm('Cancel this order? The supplier is not told.') && run(() => ingredientService.cancelOrder(o._id))}>Cancel order</StaffButton>
+                <StaffButton kind="quiet" icon="close" disabled={busy} onClick={async () => (await askBox({ title: 'Cancel this order?', text: 'The supplier is not told.', ok: 'Cancel the order' })) && run(() => ingredientService.cancelOrder(o._id), 'Order cancelled')}>Cancel order</StaffButton>
               </div>
             </>
           )}

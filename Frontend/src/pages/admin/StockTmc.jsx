@@ -98,7 +98,7 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
 
       {none.length > 0 && (
         <Fold title={`Not stocked (${none.length})`} icon="stock">
-          <span style={small}>Nothing in stock and no alert level, so these are not counted as low. To be warned, tap More, Edit, and fill in Alert at.</span>
+          <span style={small}>Nothing in stock and no alert level, so these are not counted as low. To be warned, tap More, Edit, and fill in Warn me below.</span>
           <div style={{ ...line, gap: 8 }}>{none.map((i) => <Pill key={i._id}>{i.name}</Pill>)}</div>
         </Fold>
       )}
@@ -117,7 +117,7 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
               <Field label="Name"><input required placeholder="Paneer" value={form.name} onChange={set('name')} style={field} /></Field>
               <Field label="Counted in"><select value={form.unit} onChange={set('unit')} style={field}>{units.map((u) => <option key={u}>{u}</option>)}</select></Field>
               <Field label="In stock now"><input type="number" min="0" step="any" value={form.stock} onChange={set('stock')} style={field} /></Field>
-              <Field label="Alert at"><input type="number" min="0" step="any" value={form.alertAt} onChange={set('alertAt')} style={field} /></Field>
+              <Field label="Warn me below"><input type="number" min="0" step="any" value={form.alertAt} onChange={set('alertAt')} style={field} /></Field>
               <Field label={`Cost (₹ per ${form.unit})`}><input type="number" min="0" step="any" value={form.cost} onChange={set('cost')} style={field} /></Field>
               <Field label="Keeps how many days"><input type="number" min="0" max="3650" step="1" placeholder={`Empty = usual${editingId ? `, ${editing?.usualDays ?? 'not known'}` : ''}`} value={form.shelfDays} onChange={set('shelfDays')} style={field} /></Field>
               <Field label="Use before (can be empty)"><input type="date" value={form.useBy} onChange={set('useBy')} style={field} /></Field>
@@ -188,7 +188,7 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
         </Panel>
       ))}
       {!phone && shown.length > 0 && (
-        <Table keep="both" min={900} cols={[['Ingredient', '23%'], ['In stock', '13%'], ['Alert at', '10%'], ['Cost', '12%'], ['Supplier'], ['', 256]]}>
+        <Table keep="both" min={900} cols={[['Ingredient', '22%'], ['In stock', '12%'], ['Warn me below', '16%'], ['Cost', '11%'], ['Supplier'], ['', 256]]}>
           {shown.map((i) => (
             <tr key={i._id}>
               <td style={{ ...td, ...stay, background: '#FFFFFF' }}>{nameOf(i)}</td>

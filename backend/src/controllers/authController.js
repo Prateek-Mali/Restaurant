@@ -55,7 +55,7 @@ async function login(req, res) {
   if (!user || !right) {
     // Written once per lock, so the owner sees that someone is guessing.
     if (user && recentFails(keys[0][0]).length === keys[0][1]) await logAction({ restaurantId: user.restaurant, user: { name: user.name, role: user.role } }, 'blocked.login', `Login of ${user.name} locked for 15 minutes after ${keys[0][1]} wrong passwords`);
-    return fail(res, 401, 'Invalid email or password');
+    return fail(res, 401, 'Wrong email or password. Check both and try again.');
   }
   loginFails.delete(keys[0][0]); // right password: this email starts fresh
   const others = recentFails(keys[1][0]);
@@ -175,7 +175,7 @@ async function registerStaff(req, res) {
     if (req.user.role !== 'admin') return fail(res, 403, 'Forbidden: insufficient permissions');
   }
 
-  if (!name || !email || !password || (!isBootstrap && !role)) return fail(res, 400, 'name, email, password and role are required');
+  if (!name || !email || !password || (!isBootstrap && !role)) return fail(res, 400, 'Fill in the name, email, password and role');
   if (typeof email !== 'string') return fail(res, 400, 'Enter a valid email');
 
   if (typeof salary === 'string') return fail(res, 400, salary);
@@ -184,7 +184,7 @@ async function registerStaff(req, res) {
   if (!isBootstrap && !User.STAFF_ROLES.includes(finalRole)) return fail(res, 400, 'role must be one of: ' + User.STAFF_ROLES.join(', '));
 
   const existing = await User.findOne({ email: email.toLowerCase() });
-  if (existing) return fail(res, 409, 'A user with this email already exists');
+  if (existing) return fail(res, 409, 'This email already has a login. Use another email.');
 
   // A new login has no PIN, so making one at someone's open screen must not be the way around it.
   if (!isBootstrap && !(await pinOk(req, res))) return undefined;

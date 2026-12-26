@@ -1,3 +1,4 @@
+import { askBox } from '../../utils/askBox';
 import { useRef } from 'react';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { D, bare } from '../../components/tmc/Customer';
@@ -32,7 +33,7 @@ export function StaffTmc({ staff, loading, busy, selfId, form, setForm, onSave, 
     </span>
   );
   const pinOf = (p, word = '') => <StaffButton kind="second" icon="password" disabled={busy(p._id)} aria-label={`Payment PIN of ${p.name}`} onClick={() => onPin(p)}>{p.hasPin ? `Change ${word}` : 'Set PIN'}</StaffButton>;
-  const removeOf = (p, style) => p._id !== selfId && <IconButton icon="delete" color={RED} label={`Remove ${p.name}`} disabled={busy(p._id)} style={style} onClick={() => window.confirm(`Remove ${p.name}? They can't sign in any more.`) && onRemove(p._id)} />;
+  const removeOf = (p, style) => p._id !== selfId && <IconButton icon="delete" color={RED} label={`Remove ${p.name}`} disabled={busy(p._id)} style={style} onClick={async () => (await askBox({ title: `Remove ${p.name}?`, text: "They can't sign in any more.", ok: 'Remove' })) && onRemove(p._id)} />;
 
   return (
     <div style={page}>

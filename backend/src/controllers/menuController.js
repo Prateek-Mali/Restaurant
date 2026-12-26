@@ -227,7 +227,7 @@ const FIELDS = ['name', 'description', 'price', 'section', 'group', 'subgroup', 
 async function createMenuItem(req, res) {
   const { name, price, section, group, subgroup, recipe } = req.body;
 
-  if (!name || price === undefined || !section || !group) return fail(res, 400, 'name, price, section and group are required');
+  if (!name || price === undefined || !section || !group) return fail(res, 400, 'Fill in the name, price and category of the dish');
 
   // A combo gets its mark from what is inside. Never guessed: a wrong green mark is a real problem for the guest.
   if (!req.body.combo?.length && typeof req.body.isVeg !== 'boolean') return fail(res, 400, 'Choose Veg or Non-veg');

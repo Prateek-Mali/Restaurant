@@ -10,6 +10,7 @@ import { Problem } from '../../components/Problem';
 import { useSwitch } from '../../hooks/useSwitch';
 import { useCopy } from '../../hooks/useCopy';
 import { isOpen } from '../../utils/bookingTime';
+import { say } from '../../utils/say';
 import { apiMessage } from '../../utils/apiMessage';
 
 // Calendar of table bookings.
@@ -154,6 +155,7 @@ export function Bookings() {
     try {
       if (id) await reservationService.update(id, patch);
       else await reservationService.create(patch);
+      say('Booking saved');
       setPanel(null);
       load();
     } catch (err) {

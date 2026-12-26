@@ -32,7 +32,7 @@ export function HappyHour({ onClose }) {
   async function save(e) {
     e.preventDefault();
     const { on, percent, from, to, days } = form;
-    if (await run(() => menuService.saveHappyHour({ on, percent: Number(percent), from, to, days, groups }), 'Could not save happy hour.')) onClose();
+    if (await run(() => menuService.saveHappyHour({ on, percent: Number(percent), from, to, days, groups }), 'Could not save happy hour.', '', 'Happy hour saved')) onClose();
   }
 
   return (
