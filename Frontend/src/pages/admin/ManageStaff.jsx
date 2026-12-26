@@ -8,6 +8,7 @@ import { useIsNew } from '../../hooks/useLook';
 import { StaffTmc } from './StaffTmc';
 import { Problem } from '../../components/Problem';
 import { useAction } from '../../hooks/useAction';
+import { say } from '../../utils/say';
 import { apiMessage } from '../../utils/apiMessage';
 import { askBox } from '../../utils/askBox';
 
@@ -53,11 +54,12 @@ export function ManageStaff() {
     setError('');
     try {
       await authService.registerStaff({ ...form, salary: Number(form.salary) || 0 });
+      say(`${form.name} can sign in now`);
       setFormOpen(false);
       setForm(EMPTY_FORM);
       await loadStaff();
     } catch (err) {
-      setError(apiMessage(err, 'Could not create staff member'));
+      setError(apiMessage(err, 'Could not add this person. Check the internet and try again.'));
     } finally {
       setSaving(false);
     }
@@ -67,6 +69,7 @@ export function ManageStaff() {
     run(async () => {
       const updated = await authService.toggleStaffActive(id);
       setStaff((prev) => prev.map((p) => (p._id === id ? { ...p, active: updated.active } : p)));
+      say(updated.active ? 'Login turned on' : 'Login turned off');
     }, 'Could not change this login.', id);
 
   const handlePin = (p) =>
@@ -75,6 +78,7 @@ export function ManageStaff() {
       if (!typed) return;
       const hasPin = await authService.setStaffPin(p._id, ...typed);
       setStaff((prev) => prev.map((x) => (x._id === p._id ? { ...x, hasPin } : x)));
+      say(hasPin ? `Payment PIN of ${p.name} saved` : `Payment PIN of ${p.name} removed`);
     }, 'Could not save the PIN.', p._id);
 
   const handleSalary = (p) =>
@@ -83,6 +87,7 @@ export function ManageStaff() {
       if (!typed) return;
       const salary = await authService.setStaffSalary(p._id, Number(typed[0]) || 0);
       setStaff((prev) => prev.map((x) => (x._id === p._id ? { ...x, salary } : x)));
+      say(`Salary of ${p.name} saved`);
     }, 'Could not save the salary.', p._id);
 
   const handleRemove = (id) =>
@@ -90,7 +95,7 @@ export function ManageStaff() {
       await authService.deleteStaff(id);
       setStaff((prev) => prev.filter((p) => p._id !== id));
       setConfirmRemoveId(null);
-    }, 'Could not remove this login.', id);
+    }, 'Could not remove this login.', id, 'Login removed');
 
   if (failed) return <Problem onRetry={loadStaff}>Could not load the staff list. Check the internet and try again.</Problem>;
 

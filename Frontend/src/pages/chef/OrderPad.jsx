@@ -6,6 +6,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useCart } from '../../hooks/useCart';
 import { useNarrow } from '../../hooks/useNarrow';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { say } from '../../utils/say';
 import { remember, seen, sendOrder } from '../../utils/offlineOrders';
 import { useHappyMenu } from '../../hooks/useHappyMenu';
 import { Problem } from '../../components/Problem';
@@ -85,7 +86,7 @@ export function OrderPad() {
     setSending(true);
     setError('');
     try {
-      const { refused } = await sendOrder(rid, {
+      const { sent, refused } = await sendOrder(rid, {
         tableId,
         tableName: `Table ${table.tableNumber}${table.area ? `, ${table.area}` : ''}`,
         items: lineList.map((l) => ({ menuItem: l.menuItem._id, quantity: l.quantity, variant: l.variant, addons: l.addons, note: l.note, price: l.price })),
@@ -93,6 +94,7 @@ export function OrderPad() {
         lines: lineList.map((l) => `${l.quantity}× ${l.label}${l.note?.trim() ? ` (${l.note.trim()})` : ''}`),
       });
       if (!refused) {
+        say(sent ? 'Order sent to kitchen' : 'Order saved on this phone. It goes to the kitchen when the internet is back.');
         clearCart();
         navigate(floor);
         window.scrollTo(0, 0); // not sent yet? OfflineOrders says so at the top and keeps trying

@@ -45,10 +45,10 @@ export function WaitingList() {
     if (!(n >= 1 && n <= 100)) return setWrong('People must be 1 to 100');
     if (form.phone.trim() && !isMobile(form.phone)) return setWrong('Enter a 10-digit mobile number, or leave it empty');
     setWrong('');
-    if (await run(() => waitingService.add({ name: form.name.trim(), people: n, phone: form.phone.trim() }), 'Could not add them to the waiting list.', 'add')) setForm(null);
+    if (await run(() => waitingService.add({ name: form.name.trim(), people: n, phone: form.phone.trim() }), 'Could not add them to the waiting list.', 'add', `${form.name.trim()} is on the waiting list`)) setForm(null);
     return load();
   }
-  const set = (w, status) => run(() => waitingService.setStatus(w._id, status), 'Could not change the waiting list.', w._id).then(load);
+  const set = (w, status) => run(() => waitingService.setStatus(w._id, status), 'Could not change the waiting list.', w._id, 'Waiting list saved').then(load);
   const field = (key) => ({ value: form[key], onChange: (e) => setForm({ ...form, [key]: e.target.value }) });
 
   return (

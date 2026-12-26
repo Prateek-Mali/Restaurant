@@ -37,7 +37,7 @@ export function Printer() {
       <PageTitle title="Printer" subtitle="Choose what this computer prints. Every computer has its own setting." />
       <Card style={{ marginBottom: 14 }}>
         <h2 style={{ margin: 0, fontSize: 'inherit', fontWeight: 700 }}>Print by itself</h2>
-        <div style={quiet}>To save paper, turn off what you don't need. You can still print a bill or a KOT by hand in Payments.</div>
+        <div style={quiet}>To save paper, turn off what you don't need. You can still print a bill or a kitchen slip by hand in Payments.</div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44, fontWeight: 700, cursor: 'pointer' }}>
           <input type="checkbox" checked={auto} onChange={(e) => pick(e.target.checked)} style={{ width: 22, height: 22, margin: 0, flexShrink: 0 }} />
           Bill, after payment
@@ -45,7 +45,7 @@ export function Printer() {
         <div style={quiet}>Only at the counter. Bills that waiters print from their phones come out here too, so keep this on if waiters print.</div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44, marginTop: 10, fontWeight: 700, cursor: 'pointer' }}>
           <input type="checkbox" checked={tickets} onChange={(e) => { autoKot.set(e.target.checked && user.restaurant.id); setTickets(e.target.checked); }} style={{ width: 22, height: 22, margin: 0, flexShrink: 0 }} />
-          KOT (kitchen ticket), when an order is confirmed
+          Kitchen slip, when an order is confirmed
         </label>
         <div style={quiet}>On one computer only. It works on every page, and prints what it missed while the internet was off.</div>
       </Card>
@@ -62,13 +62,13 @@ export function Printer() {
               <span role="status" style={{ ...quiet, marginLeft: 10 }}>{copied}</span>
             </li>
             <li>Open the website from this shortcut and sign in. Bills now print without asking.</li>
-            <li>Open this page there, print the test bill and the test ticket, and turn on printing by itself.</li>
+            <li>Open this page there, print the test bill and the test slip, and turn on printing by itself.</li>
           </ol>
         </Card>
         <Card style={{ flex: '1 1 260px' }}>
           <BillPrint bill={test} mark="TEST, NOT A BILL" />
           <Btn kind="dark" onClick={() => printBill()} style={{ minHeight: 48, width: '100%', marginTop: 16 }}>Print test bill</Btn>
-          <Btn onClick={() => printKot({ _id: '000000', createdAt: new Date(), orderNo: 'TEST', table: { tableNumber: 'TEST' }, items: test.items.map((it) => ({ ...it, note: 'Test, do not cook' })) }, user.restaurant.name)} style={{ minHeight: 48, width: '100%', marginTop: 10 }}>Print test ticket</Btn>
+          <Btn onClick={() => printKot({ _id: '000000', createdAt: new Date(), orderNo: 'TEST', table: { tableNumber: 'TEST' }, items: test.items.map((it) => ({ ...it, note: 'Test, do not cook' })) }, user.restaurant.name)} style={{ minHeight: 48, width: '100%', marginTop: 10 }}>Print test slip</Btn>
         </Card>
       </div>
     </div>

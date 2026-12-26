@@ -117,21 +117,22 @@ export function IconButton({ icon, label, color = D.ink, style, ...rest }) {
   );
 }
 
-// Order ticket: table badge, time (red when late), reprint, numbered lines, big action button.
+const LATE = { yellow: { background: 'var(--amber-bg, #F9E7C3)', border: `2px solid ${D.brass}` }, red: { background: '#FBE9E5', border: '2px solid #A3341F' } };
+// Order ticket: table badge, time (late: 'yellow', then 'red'), reprint, numbered lines, big action button.
 export function Ticket({ badge, time, late, where, onReprint, lines, action, fresh }) {
   return (
-    <div style={{ ...card, display: 'flex', flexDirection: 'column', padding: 14, gap: 12, border: fresh ? '2px solid #A3341F' : card.border }}>
+    <div style={{ ...card, display: 'flex', flexDirection: 'column', padding: 14, gap: 12, ...LATE[late], ...(fresh && { border: '2px solid #A3341F' }) }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         {badge}
         <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 18, fontVariantNumeric: 'tabular-nums', color: late ? '#A3341F' : D.ink }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 18, fontVariantNumeric: 'tabular-nums', color: late === 'red' ? '#A3341F' : D.ink }}>
             <TmcIcon name="time" size={18} stroke={2.2} />
-            {time}
+            {time}{late === 'red' && ', late'}
           </span>
           <span style={{ color: D.mut, fontSize: 16 }}>{where}</span>
         </div>
         {fresh && <StatusLabel status="placed" />}
-        {onReprint && <IconButton icon="print" label="Reprint KOT" color={D.mut} onClick={onReprint} />}
+        {onReprint && <IconButton icon="print" label="Print kitchen slip again" color={D.mut} onClick={onReprint} />}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: `1px solid ${D.line}`, paddingTop: 12 }}>
         {lines.map((l, i) => (
@@ -140,7 +141,7 @@ export function Ticket({ badge, time, late, where, onReprint, lines, action, fre
             <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, paddingTop: 3 }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 17 }}>{l.veg}{l.name}</span>
               {l.note && <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--brass-dark, #8A5300)' }}>{l.note}</span>}
-              {l.ask && <span style={{ alignSelf: 'flex-start', marginTop: 3, padding: '3px 9px', borderRadius: 8, fontSize: 17, fontWeight: 700, color: '#A3341F', background: '#FBE9E5', overflowWrap: 'anywhere' }}>{l.ask}</span>}
+              {l.ask && <span style={{ alignSelf: 'flex-start', marginTop: 3, padding: '3px 9px', borderRadius: 8, fontSize: 17, fontWeight: 700, color: '#A3341F', background: late === 'red' ? '#FFFFFF' : '#FBE9E5', overflowWrap: 'anywhere' }}>{l.ask}</span>}
             </div>
           </div>
         ))}

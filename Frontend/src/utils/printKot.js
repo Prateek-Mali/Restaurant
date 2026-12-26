@@ -23,7 +23,7 @@ export function printKot(order, restaurantName = '', station, copy) {
     td { padding: 2px 0; vertical-align: top; } .q { width: 38px; font-weight: bold; }
   </style></head><body>
     ${copy ? '<h1>COPY, ALREADY PRINTED</h1>' : ''}
-    <h1>KOT${station ? ` · ${esc(station)}` : ''}${restaurantName ? ` · ${esc(restaurantName)}` : ''}</h1>
+    <h1>Kitchen slip${station ? ` · ${esc(station)}` : ''}${restaurantName ? ` · ${esc(restaurantName)}` : ''}</h1>
     <div class="row"><span>${order.collectAt ? `COLLECT ${new Date(order.collectAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${esc(order.name)}` : `Table ${esc(order.table?.tableNumber ?? '-')}${order.table?.area ? ` · ${esc(order.table.area)}` : ''}`}</span><span>${time}</span></div>
     ${order.token ? `<div style="font-size:22px;font-weight:bold;text-align:center">TOKEN ${esc(order.token)}</div>` : order.orderNo ? `<div style="font-size:22px;font-weight:bold;text-align:center">ORDER ${esc(order.orderNo)}</div>` : ''}
     <div>#${esc(order._id.slice(-6).toUpperCase())}</div>

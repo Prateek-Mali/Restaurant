@@ -93,3 +93,17 @@ test('buy soon: below zero first, then below the alert level; 0 without a level 
   assert.deepEqual(list.filter(isLow).sort(byNeed).map((i) => i.name), ['more minus', 'minus', 'empty', 'low']);
   assert.deepEqual(list.filter(notStocked).map((i) => i.name), ['none']);
 });
+
+test('waiting time is easy to read', async () => {
+  const { formatElapsedLabel: f } = await vite.ssrLoadModule('/src/utils/formatElapsedTime.js');
+  assert.deepEqual([0, 1, 59, 60, 607].map(f), ['Just now', '1 min', '59 min', '1 h 0 min', '10 h 7 min']);
+});
+
+test('an error says what to do next, and never shows words for a programmer', async () => {
+  const { apiMessage } = await vite.ssrLoadModule('/src/utils/apiMessage.js');
+  const said = (message) => apiMessage(message && { response: { data: { message } } } || {}, 'Could not save. Try again.');
+  assert.match(said('Table not found'), /^Table not found\. .*Refresh/);
+  assert.equal(said('Bad bill id'), 'Could not save. Try again.');
+  assert.equal(said(''), 'Could not save. Try again.');
+  assert.equal(said('Confirm this order first.'), 'Confirm this order first.');
+});

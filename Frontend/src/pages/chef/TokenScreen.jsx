@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import orderService from '../../services/orderService';
 import { playNewOrderChime } from '../../utils/playNotificationSound';
+import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';
 import { useNarrow } from '../../hooks/useNarrow';
 import { ServerNote } from '../../components/chef/ServerNote';
@@ -10,6 +11,8 @@ import { TokenTile } from '../../components/tmc/Staff';
 // ponytail: asks the server every 5 s instead of a live socket; plenty for a pickup board.
 export function TokenScreen() {
   const [orders, setOrders] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const { user } = useAuth();
   const [offline, setOffline] = useState(false);
   const readySeen = useRef(null);
   const isNew = useIsNew();
@@ -25,6 +28,7 @@ export function TokenScreen() {
         if (readySeen.current && ready.some((id) => !readySeen.current.has(id))) playNewOrderChime();
         readySeen.current = new Set(ready);
         setOrders(all);
+        setLoaded(true);
         setOffline(false);
       } catch {
         if (!stop) setOffline(true); // keep showing the last list
@@ -43,20 +47,23 @@ export function TokenScreen() {
   const making = orders.filter((o) => o.status !== 'ready');
 
   if (isNew) {
-    const ncol = (title, list, ready) => (
+    const ncol = (title, list, ready, empty) => (
       <div style={{ flex: 1, padding: 32 }}>
         <div style={{ fontFamily: 'var(--font-head, inherit)', fontWeight: 700, letterSpacing: '-.01em', fontSize: 44, color: ready ? 'var(--brass, #F2A625)' : '#FFFFFF', marginBottom: 24 }}>{title}</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
           {list.map((o) => <TokenTile key={o._id} number={o.token} ready={ready} />)}
-          {!list.length && <div style={{ color: 'var(--side-muted, #C9C4B8)', fontSize: 24 }}>—</div>}
+          {!list.length && <div style={{ color: 'var(--side-muted, #C9C4B8)', fontSize: 24, lineHeight: 1.4 }}>{loaded ? empty : 'Loading…'}</div>}
         </div>
       </div>
     );
     return (
-      <div style={{ minHeight: '100vh', background: 'var(--side-bg, #1B1A17)', display: 'flex', flexDirection: narrow ? 'column' : 'row' }}>
-        {ncol('Cooking', making, false)}
-        <div style={{ [narrow ? 'height' : 'width']: 2, background: 'var(--side-line, #35332D)' }} />
-        {ncol('Ready', ready, true)}
+      <div style={{ minHeight: '100vh', background: 'var(--side-bg, #1B1A17)', display: 'flex', flexDirection: 'column' }}>
+        <h1 style={{ margin: 0, padding: narrow ? '20px 32px 0' : '24px 32px', color: '#FFFFFF', fontSize: narrow ? 28 : 40, fontWeight: 700, lineHeight: 1.2, borderBottom: narrow ? 0 : '2px solid var(--side-line, #35332D)', overflowWrap: 'anywhere' }}>{user?.restaurant?.name}</h1>
+        <div style={{ flex: 1, display: 'flex', flexDirection: narrow ? 'column' : 'row' }}>
+          {ncol('Cooking', making, false, 'No takeaway order is cooking now.')}
+          <div style={{ [narrow ? 'height' : 'width']: 2, background: 'var(--side-line, #35332D)' }} />
+          {ncol('Ready', ready, true, 'Nothing to collect yet. Your number shows here when your food is ready.')}
+        </div>
         {note}
       </div>
     );

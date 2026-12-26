@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ServerNote } from '../../components/chef/ServerNote';
+import { say } from '../../utils/say';
 import { useAction } from '../../hooks/useAction';
 import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
@@ -24,12 +25,14 @@ const COLUMN_DEFS = [
   { key: 'ready', label: 'Ready', color: '#4ADE80' },
 ];
 
+const DONE = { accepted: 'order confirmed', preparing: 'cooking started', ready: 'food is ready to serve', served: 'food served', cancelled: 'order cancelled' };
 const ACTIVE_STATUSES = new Set(['placed', 'preparing', 'ready']);
 
 export function KitchenDashboard() {
   const socket = useSocket();
 
   const [orders, setOrders] = useState([]);
+  const [pickups, setPickups] = useState([]); // orders to collect, from CollectOrders
   const [now, setNow] = useState(Date.now());
   const [newOrderIds, setNewOrderIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
@@ -143,7 +146,11 @@ export function KitchenDashboard() {
   }, [socket]);
 
   const { run, problem } = useAction();
-  const handleAdvance = (orderId, nextStatus) => run(async () => applyUpdate(await orderService.updateOrderStatus(orderId, nextStatus)), 'Could not change this order.', orderId);
+  const handleAdvance = (orderId, nextStatus) => run(async () => {
+    const o = await orderService.updateOrderStatus(orderId, nextStatus);
+    applyUpdate(o);
+    if (isNew) say(`${o.token ? `Token ${o.token}` : `Table ${o.table?.tableNumber ?? ''}`}: ${DONE[nextStatus]}`);
+  }, 'Could not change this order.', orderId);
 
   // Own work first: orders to confirm for the waiter, confirmed ones for the kitchen. Then the oldest.
   const toConfirm = (o) => (o.status === 'placed' && !o.acceptedAt ? (user?.role === 'waiter' ? 1 : -1) : 0);
@@ -151,6 +158,13 @@ export function KitchenDashboard() {
     ...cd,
     orders: orders.filter((o) => o.status === cd.key && (!station || o.items.some((it) => stationsOf(it).includes(station)))).sort((a, b) => toConfirm(b) - toConfirm(a) || new Date(a.createdAt) - new Date(b.createdAt)),
   }));
+
+  // Everything still to cook of confirmed orders, the same dish added up. A pickup order counts from an hour before its time.
+  const pickupsNow = pickups.filter((o) => o.status === 'cooking' || (o.status === 'confirmed' && new Date(o.collectAt) - now < 3600000));
+  const cook = {};
+  columns.slice(0, 2).flatMap((c) => c.orders).filter((o) => o.acceptedAt || o.status === 'preparing').concat(pickupsNow).flatMap((o) => o.items).filter((it) => !station || stationsOf(it).includes(station))
+    .forEach((it) => { cook[it.name] = (cook[it.name] || 0) + it.quantity; });
+  const toCook = Object.entries(cook).sort((a, b) => b[1] - a[1]);
 
   return (
     <div style={{ width: '100%', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
@@ -177,8 +191,8 @@ export function KitchenDashboard() {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#FFFFFF', borderRadius: 14, border: '1px solid var(--border, #E9E6DF)', padding: '3px 8px 3px 14px' }}>
                   <TmcIcon name="print" size={20} />
-                  <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>Auto-print KOT</span>
-                  <Switch on={autoKot} label="Auto-print KOT" onClick={() => pickAutoKot(!autoKot)} />
+                  <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>Auto-print kitchen slip</span>
+                  <Switch on={autoKot} label="Auto-print kitchen slip" onClick={() => pickAutoKot(!autoKot)} />
                 </div>
               </div>
             )}
@@ -217,7 +231,13 @@ export function KitchenDashboard() {
         </div>
         )}
 
-        <CollectOrders kitchen />
+        {isNew && toCook.length > 0 && (
+          <section aria-label="Total to cook" style={{ display: 'flex', alignItems: 'center', gap: '8px 10px', flexWrap: 'wrap', marginBottom: 16, padding: '12px 14px', borderRadius: 14, background: '#FFFFFF', border: `1px solid ${k.line}`, fontSize: 17 }}>
+            <b>Total to cook</b>
+            {toCook.map(([name, n]) => <span key={name} style={{ padding: '5px 11px', borderRadius: 10, background: k.bar }}>{name} <b>x {n}</b></span>)}
+          </section>
+        )}
+        <CollectOrders kitchen onOrders={setPickups} />
         {loading ? (
           <div style={{ color: k.dim, fontSize: 14 }}>Loading orders…</div>
         ) : (

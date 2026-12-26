@@ -3,6 +3,7 @@ import { D } from '../../components/tmc/Customer';
 import { NumberCard, StaffButton, StatusLabel } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { AMBER, Empty, GREEN, IconBox, PageHead, Panel, Table, col, page, small, td } from '../../components/tmc/Admin';
+import { DoNow } from '../../components/admin/DoNow';
 import { useInk } from '../../hooks/useLook';
 import { useSmooth } from '../../hooks/useSmooth';
 import { qtyText, whatsappLink } from '../../services/ingredientService';
@@ -35,6 +36,8 @@ export function DashboardTmc({ thisWeek, thisMonth, onExcel, cards, hourBars, pe
         <StaffButton kind="second" icon="download" onClick={onExcel}>Download Excel (30 days)</StaffButton>
         <Link to="/sonnet/reports" style={{ ...asButton, background: D.a, color: '#FFFFFF' }}><TmcIcon name="reports" size={19} stroke={2.1} />Open reports</Link>
       </PageHead>
+
+      <DoNow />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 14 }}>
         {cards.map((c) => <NumberCard key={c.label} {...c} />)}

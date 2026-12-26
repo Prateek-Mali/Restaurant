@@ -1,3 +1,4 @@
+import { askBox } from '../../utils/askBox';
 import { IconButton, StaffButton, TableBadge, TableTypePicker } from '../../components/tmc/Staff';
 import { AMBER, Empty, ErrorLine, Field, GREEN, PageHead, Panel, Pill, RED, col, field, page, small } from '../../components/tmc/Admin';
 import { LocationSetting } from '../../components/admin/LocationSetting';
@@ -55,7 +56,7 @@ export function TablesTmc({ tables, loading, error, restaurantName, number, setN
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <IconButton icon="edit" label={`Change area of table ${t.tableNumber}`} style={{ flex: 1 }} onClick={() => onArea(t)} />
-                <IconButton icon="qr-code" label={`Make new QR for table ${t.tableNumber}`} style={{ flex: 1 }} onClick={() => window.confirm(`Make a new QR for Table ${t.tableNumber}? The old printed QR will stop working.`) && onRegenerate(t._id)} />
+                <IconButton icon="qr-code" label={`Make new QR for table ${t.tableNumber}`} style={{ flex: 1 }} onClick={async () => (await askBox({ title: `New QR for Table ${t.tableNumber}?`, text: 'The old printed QR will stop working.', ok: 'Make new QR' })) && onRegenerate(t._id)} />
                 <IconButton icon="delete" label={`Delete table ${t.tableNumber}`} color={RED} style={{ flex: 1 }} onClick={() => onDelete(t)} />
               </div>
             </Panel>

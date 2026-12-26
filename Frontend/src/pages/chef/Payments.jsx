@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { billList, newId, orderList, discountAbout, remember, seen, sendBill } from '../../utils/offlineOrders';
 import { CustomerPhone, isPhone } from '../../components/chef/CustomerPhone';
+import { CashChange } from '../../components/chef/CashChange';
+import { askBox } from '../../utils/askBox';
+import { say } from '../../utils/say';
 import { Guests, guestCount } from '../../components/chef/Guests';
 import { SplitBill } from '../../components/chef/SplitBill';
 import { ServerNote } from '../../components/chef/ServerNote';
@@ -146,16 +149,18 @@ export function Payments({ only, onDue, onPaid }) {
 
   // Move all of this table's open orders to another table (customers moved, or tables joined).
   async function handleMove(tab) {
-    const n = window.prompt(`Move Table ${tab.table.tableNumber}'s orders to which table number?`);
-    if (!n) return;
+    const typed = await askBox({ title: 'Change or join table', text: `All open orders of Table ${tab.table.tableNumber} go to another table. If that table has a bill too, both become one bill.`, ok: 'Move', fields: [{ label: 'To table number', input: { type: 'number', min: '1', step: '1', inputMode: 'numeric', required: true } }] });
+    if (!typed) return;
+    const [n] = typed;
     setError('');
     try {
       const target = (await tableService.getAllTables()).find((t) => String(t.tableNumber) === n.trim());
-      if (!target) return setError(`There is no Table ${n.trim()}`);
+      if (!target) return setError(`There is no Table ${n.trim()}. Check the number and try again.`);
       await orderService.moveTable(tab.table._id, target._id);
+      say(`Table ${tab.table.tableNumber} is now on Table ${n.trim()}`);
       loadTabs();
     } catch (err) {
-      setError(apiMessage(err, 'Could not move the orders.'));
+      setError(apiMessage(err, 'Could not move the orders. Check the internet and try again.'));
     }
   }
 
@@ -207,7 +212,7 @@ export function Payments({ only, onDue, onPaid }) {
       setPhones((p) => ({ ...p, [id]: undefined }));
       setSplitting(null);
     } catch (err) {
-      setError(err.response ? apiMessage(err, 'Could not save this bill.') : "Can't reach the server, so this may or may not be saved. Check which dishes are still open here before you try again.");
+      setError(err.response ? apiMessage(err, 'Could not save this bill. Try again.') : "Can't reach the server, so this may or may not be saved. Check which dishes are still open here before you try again.");
     } finally {
       setCheckingOutId(null);
       loadTabs();
@@ -361,6 +366,7 @@ export function Payments({ only, onDue, onPaid }) {
                       ))}
                     </div>
                   </div>
+                  {mode[id] === 'cash' && <CashChange due={b.payable} />}
                   <StaffButton icon="yes" disabled={!mode[id] || busy || !b.orders.length || !!b.wrong} onClick={() => handleCheckout(tab, mode[id])} style={{ minHeight: 52, fontSize: 18, background: '#1E6B41' }}>
                     {busy ? 'Saving…' : 'Mark as paid'}
                   </StaffButton>
@@ -379,9 +385,9 @@ export function Payments({ only, onDue, onPaid }) {
                     <Guests value={guests[id] || ''} onChange={(v) => setGuests((p) => ({ ...p, [id]: v }))} />
                     {customer(tab, b)}
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                      <StaffButton kind="second" icon="move" onClick={() => handleMove(tab)} style={{ padding: '0 8px' }}>Move / merge</StaffButton>
+                      <StaffButton kind="second" icon="move" onClick={() => handleMove(tab)} style={{ padding: '4px 8px', whiteSpace: 'normal' }}>Change or join table</StaffButton>
                       <StaffButton kind="second" disabled={busy || !b.orders.length} onClick={() => openSplit(tab)} style={{ padding: '0 8px' }}>Split bill</StaffButton>
-                      {!waiter && <StaffButton kind="second" icon="print" disabled={!forKitchen(b.orders).length} onClick={() => printKots(forKitchen(b.orders), user.restaurant.name)} style={{ padding: '0 8px' }}>Print KOT</StaffButton>}
+                      {!waiter && <StaffButton kind="second" icon="print" disabled={!forKitchen(b.orders).length} onClick={() => printKots(forKitchen(b.orders), user.restaurant.name)} style={{ padding: '4px 8px', whiteSpace: 'normal' }}>Print kitchen slip</StaffButton>}
                     </div>
                     {rate > 0 && <div style={{ ...row, color: D.mut }}><span>GST {rate}% (included)</span><span>{formatCurrency(gst)}</span></div>}
                   </Fold>

@@ -107,11 +107,11 @@ export function CloseDay() {
     e.preventDefault();
     const n = (k) => Number(form[k] || 0);
     if (warnings.length + (waiting ? 1 : 0) && !window.confirm('There are warnings on this page. Close the day anyway?')) return;
-    if (await run(() => reportService.closeDay(day, { opening: n('opening'), paidOut: n('paidOut'), counted: n('counted'), note: form.note }), 'Could not close the day.')) load();
+    if (await run(() => reportService.closeDay(day, { opening: n('opening'), paidOut: n('paidOut'), counted: n('counted'), note: form.note }), 'Could not close the day.', '', 'Day closed')) load();
   }
   async function openAgain(e) {
     e.preventDefault();
-    if (await run(() => reportService.openDay(day, opening), 'Could not open the day again.')) { setOpening(null); load(); }
+    if (await run(() => reportService.openDay(day, opening), 'Could not open the day again.', '', 'Day is open again')) { setOpening(null); load(); }
   }
   async function changeEnd(e) {
     const hour = Number(e.target.value);

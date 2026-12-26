@@ -70,7 +70,7 @@ async function createTable(req, res) {
   if (seats !== undefined && !SEATS.includes(seats)) return fail(res, 400, 'Table type must be 2, 4 or 6 seats');
 
   const existing = await Table.findOne({ restaurant: req.restaurantId, tableNumber });
-  if (existing) return fail(res, 409, 'A table with this number already exists');
+  if (existing) return fail(res, 409, 'There is already a table with this number. Pick another number.');
 
   const table = await Table.create({ restaurant: req.restaurantId, tableNumber, seats, tableId: randomUUID() });
   await logAction(req, 'table.add', `Added Table ${table.tableNumber}`);

@@ -43,7 +43,7 @@ export function Ingredients() {
 
   async function save() {
     const payload = { ...form, stock: Number(form.stock), alertAt: Number(form.alertAt), cost: Number(form.cost), shelfDays: form.shelfDays === '' ? null : Number(form.shelfDays) };
-    const saved = await run(() => (editingId ? ingredientService.update(editingId, payload) : ingredientService.create(payload)), `Could not save ${form.name}.`);
+    const saved = await run(() => (editingId ? ingredientService.update(editingId, payload) : ingredientService.create(payload)), `Could not save ${form.name}.`, '', `${form.name} saved`);
     if (saved) {
       cancelEdit();
       load();
@@ -58,8 +58,8 @@ export function Ingredients() {
   }
 
   async function startDates() {
-    if (!window.confirm('Count all stock without a date as fresh today? Then correct the ones that are older: tap Edit and set Use before.')) return;
-    if (await run(() => ingredientService.startDates(), 'Could not set the dates.')) load();
+    if (!(await askBox({ title: 'Start dates from today?', text: 'All stock without a date counts as fresh today. Then correct the older ones: tap Edit and set Use before.', ok: 'Start' }))) return;
+    if (await run(() => ingredientService.startDates(), 'Could not set the dates.', '', 'Dates set')) load();
   }
 
   async function received(i) {
@@ -74,20 +74,21 @@ export function Ingredients() {
     ] });
     if (!typed) return;
     const [qty, cost, useBy] = typed;
-    if (await run(() => ingredientService.addStock(i._id, Number(qty), cost ? Number(cost) : undefined, useBy), `Could not add the ${i.name} stock.`, i._id)) load();
+    if (await run(() => ingredientService.addStock(i._id, Number(qty), cost ? Number(cost) : undefined, useBy), `Could not add the ${i.name} stock.`, i._id, `${qty} ${i.unit} ${i.name} added to stock`)) load();
   }
 
   async function count(i) {
-    const real = window.prompt(`${i.name}: how much is really in the kitchen now? (in ${i.unit})\nApp says ${qtyText(i.stock)} ${i.unit}`);
-    if (real === null || real === '' || !(Number(real) >= 0)) return;
+    const typed = await askBox({ title: `Count ${i.name}`, text: `The app says ${qtyText(i.stock)} ${i.unit}.`, ok: 'Save', fields: [{ label: `How much is really in the kitchen now? (${i.unit})`, input: { type: 'number', min: '0', step: 'any', inputMode: 'decimal', required: true } }] });
+    if (!typed) return;
+    const [real] = typed;
     const diff = i.stock - Number(real);
-    if (!(await run(() => ingredientService.update(i._id, { stock: Number(real) }), `Could not save the ${i.name} count.`, i._id))) return;
-    if (diff > 0) window.alert(`${qtyText(diff)} ${i.unit} ${i.name} missing ≈ ${formatCurrency(diff * (i.cost || 0))} lost (waste, theft or bigger portions).`);
+    if (!(await run(() => ingredientService.update(i._id, { stock: Number(real) }), `Could not save the ${i.name} count.`, i._id, `${i.name} count saved`))) return;
     load();
+    if (diff > 0) await askBox({ title: `${qtyText(diff)} ${i.unit} ${i.name} missing`, text: `About ${formatCurrency(diff * (i.cost || 0))} lost: waste, theft or bigger portions. The count is saved.`, ok: 'OK' });
   }
 
   async function waste(i) {
-    if (!(i.stock > 0)) return window.alert(`There is no ${i.name} in stock.`);
+    if (!(i.stock > 0)) return askBox({ title: `There is no ${i.name} in stock`, text: 'If there is some in the kitchen, tap More, Count first.', ok: 'OK' });
     const all = Number(qtyText(i.stock));
     const typed = await askBox({ title: `${i.name} wasted`, text: `In stock: ${all} ${i.unit}`, ok: 'Save', fields: [
       { label: `How much was thrown away? (${i.unit})`, input: { type: 'number', min: '0.001', max: String(all), step: 'any', inputMode: 'decimal', required: true } },
@@ -96,12 +97,12 @@ export function Ingredients() {
     if (!typed) return;
     const [qty, note] = typed;
     // Everything that is shown means everything there is (0.45 may be 0.4499999).
-    if (await run(() => ingredientService.waste(i._id, Number(qty) === all ? i.stock : Number(qty), note), `Could not save the ${i.name} waste.`, i._id)) load();
+    if (await run(() => ingredientService.waste(i._id, Number(qty) === all ? i.stock : Number(qty), note), `Could not save the ${i.name} waste.`, i._id, `${i.name} waste saved`)) load();
   }
 
   async function remove(i) {
-    if (!window.confirm(`Delete ${i.name}? It is also removed from every recipe.`)) return;
-    if (await run(() => ingredientService.remove(i._id), `Could not delete ${i.name}.`, i._id)) load();
+    if (!(await askBox({ title: `Delete ${i.name}?`, text: 'It is also removed from every recipe.', ok: 'Delete' }))) return;
+    if (await run(() => ingredientService.remove(i._id), `Could not delete ${i.name}.`, i._id, `${i.name} deleted`)) load();
   }
 
   const list = items || [];

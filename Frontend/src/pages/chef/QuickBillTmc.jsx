@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { halfTaxOf, rateOf } from '../../utils/gst';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { CashChange } from '../../components/chef/CashChange';
 import { PAY_MODES } from '../../utils/payment';
 import { useNarrow } from '../../hooks/useNarrow';
 import { D, bare, VegMarkNew, thumb } from '../../components/tmc/Customer';
@@ -162,6 +163,7 @@ export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, o
 
             <Guests value={guests} onChange={setGuests} />
             <Segments options={PAY_MODES.map(([mode, label]) => [mode, label, mode])} value={payMode} onChange={setPayMode} />
+            {payMode === 'cash' && lines.length > 0 && <CashChange due={total - off} />}
             <StaffButton kind="kitchen" icon="print" disabled={!lines.length} onClick={() => { setDiscOpen(false); onPaid(); }}>Paid, make bill</StaffButton>
             <ErrorLine>{error}</ErrorLine>
 

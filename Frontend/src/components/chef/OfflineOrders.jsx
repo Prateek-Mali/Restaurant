@@ -79,7 +79,7 @@ export function OfflineOrders({ style }) {
         <TmcIcon name="offline" size={24} />
         <span style={{ flex: 1 }}>
           <b>{untold ? `${untold} ${untold === 1 ? 'order' : 'orders'} not in the kitchen yet.` : orders.length ? 'The kitchen has seen these orders.' : 'No internet.'}</b>{' '}
-          {untold ? 'Tap Kitchen ticket and show it to the kitchen.' : orders.length ? 'They are sent when the internet is back.' : 'You can still take orders. They are sent when it is back.'}
+          {untold ? 'Tap Kitchen slip and show it to the kitchen.' : orders.length ? 'They are sent when the internet is back.' : 'You can still take orders. They are sent when it is back.'}
         </span>
       </div>}
       {orders.map((o) => {
@@ -92,7 +92,7 @@ export function OfflineOrders({ style }) {
                 {o.error ? `Not sent: ${o.error}` : isOld(o) ? 'More than 1 hour old. Still needed?' : o.note || (o.given ? 'The kitchen has seen it.' : 'Sends by itself when the internet is back.')}
               </span>
             </span>
-            {!o.error && <StaffButton kind={o.given ? 'second' : 'main'} icon="kitchen" onClick={() => setTicket(o)}>Kitchen ticket</StaffButton>}
+            {!o.error && <StaffButton kind={o.given ? 'second' : 'main'} icon="kitchen" onClick={() => setTicket(o)}>Kitchen slip</StaffButton>}
             {held && <StaffButton kind="second" onClick={() => sendNow(o)}>{o.error ? 'Try again' : 'Send now'}</StaffButton>}
             <StaffButton kind="sayno" onClick={() => remove(o)}>Remove</StaffButton>
           </div>
@@ -115,7 +115,7 @@ export function OfflineOrders({ style }) {
         </div>
       ))}
       {ticket && (
-        <div role="dialog" aria-modal="true" aria-label="Kitchen ticket" style={{ position: 'fixed', inset: 0, zIndex: 60, background: '#FFFFFF', color: '#111111', padding: 20, boxSizing: 'border-box', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div role="dialog" aria-modal="true" aria-label="Kitchen slip" style={{ position: 'fixed', inset: 0, zIndex: 60, background: '#FFFFFF', color: '#111111', padding: 20, boxSizing: 'border-box', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
             <div style={{ fontSize: 34, fontWeight: 800, lineHeight: 1.15 }}>{ticket.tableName}</div>
             <div style={{ fontSize: 18 }}>Taken {new Date(ticket.madeAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, no internet</div>

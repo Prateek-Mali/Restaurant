@@ -13,6 +13,7 @@ import { emptyPart } from '../../components/admin/ComboPicker';
 import { Problem } from '../../components/Problem';
 import { useAction } from '../../hooks/useAction';
 import { Btn } from '../super/ui';
+import { say } from '../../utils/say';
 import { apiMessage } from '../../utils/apiMessage';
 
 // Category is a path now: section → group → (subgroup, for Mains only).
@@ -133,12 +134,13 @@ export function ManageMenu() {
       };
       if (editingId) await menuService.updateMenuItem(editingId, payload);
       else await menuService.createMenuItem(payload);
+      say(`${form.name} saved`);
       setFormOpen(false);
       await loadItems();
     } catch (err) {
       // Surface the server's reason ("subgroup for mains/veg must be one of…")
       // instead of silently closing and losing the admin's input.
-      setFormError(apiMessage(err, 'Could not save this item. Please try again.'));
+      setFormError(apiMessage(err, 'Could not save this dish. Check the internet and try again.'));
     } finally {
       setSaving(false);
     }
@@ -148,13 +150,14 @@ export function ManageMenu() {
     run(async () => {
       const updated = await menuService.toggleAvailability(id);
       setItems((prev) => prev.map((i) => (i._id === id ? { ...i, isAvailable: updated.isAvailable } : i)));
+      say(updated.isAvailable ? `${updated.name} is on the menu again` : `${updated.name} is marked sold out`);
     }, 'Could not change this dish.', id);
 
   const handleDelete = (id) =>
     run(async () => {
       await menuService.deleteMenuItem(id);
       setItems((prev) => prev.filter((i) => i._id !== id));
-    }, 'Could not delete this dish.', id);
+    }, 'Could not delete this dish.', id, 'Dish deleted');
 
   const formProps = { mode: editingId ? 'edit' : 'add', id: editingId, menu: items, form, ingredients, onChange: setForm, onCancel: () => setFormOpen(false), onSave: handleSave, onUploading: setUploading, saving: saving || uploading, error: formError };
 

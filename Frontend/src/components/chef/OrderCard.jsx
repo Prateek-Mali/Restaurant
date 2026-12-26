@@ -3,7 +3,7 @@ import { printKot, stationsOf } from '../../utils/printKot';
 import { useIsNew } from '../../hooks/useLook';
 import { StaffButton, TableBadge, Ticket } from '../tmc/Staff';
 import { useAuth } from '../../hooks/useAuth';
-import { getElapsedColor, getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
+import { LATE_MIN, WARN_MIN, getElapsedColor, getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
 
 // The waiter may already have told the kitchen about an order taken without internet: say so.
 const takenOffline = (o) => o.offlineAt && `Taken ${new Date(o.offlineAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, no internet${o.kitchenTold ? '. The waiter already showed it to you' : ''}`;
@@ -160,7 +160,7 @@ function NewOrderCard({ order, now, isNew, onAdvance, station }) {
       fresh={isNew}
       badge={<TableBadge token={order.token} status={order.status} label={order.token ? `#${order.token}` : `T${t}`} />}
       time={formatElapsedLabel(min)}
-      late={min > 10}
+      late={min >= LATE_MIN ? 'red' : min >= WARN_MIN ? 'yellow' : ''}
       where={[order.paid && 'Paid', order.orderNo && `Order ${order.orderNo}`, order.token ? 'Takeaway' : 'Dine in', order.table?.area, confirmText(order), takenOffline(order)].filter(Boolean).join(', ')}
       onReprint={() => printKot(order, user?.restaurant?.name, station)}
       lines={order.items.filter((it) => !station || stationsOf(it).includes(station)).map((it) => ({ qty: it.quantity, ...splitName(it), ask: it.note }))}

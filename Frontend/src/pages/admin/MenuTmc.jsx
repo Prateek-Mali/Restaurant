@@ -1,3 +1,4 @@
+import { askBox } from '../../utils/askBox';
 import { useState } from 'react';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { D, VegMarkNew } from '../../components/tmc/Customer';
@@ -74,7 +75,7 @@ export function MenuTmc({ items, loading, busy, onAdd, onCategories, onHappy, on
             <td style={td}>
               <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                 <IconButton icon="edit" label={`Edit ${m.name}`} onClick={() => onEdit(m)} />
-                <IconButton icon="delete" color={RED} label={`Delete ${m.name}`} onClick={() => window.confirm(`Delete ${m.name} from the menu?`) && onDelete(m._id)} />
+                <IconButton icon="delete" color={RED} label={`Delete ${m.name}`} onClick={async () => (await askBox({ title: `Delete ${m.name}?`, text: 'It goes off the menu for good. Only sold out today? Use the switch instead.', ok: 'Delete' })) && onDelete(m._id)} />
               </span>
             </td>
           </tr>

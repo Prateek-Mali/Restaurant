@@ -10,6 +10,8 @@ import { TablesTmc } from './TablesTmc';
 import { Problem } from '../../components/Problem';
 import { TABLE_TYPES } from '../../components/tmc/Staff';
 import { useAction } from '../../hooks/useAction';
+import { askBox } from '../../utils/askBox';
+import { say } from '../../utils/say';
 import { apiMessage } from '../../utils/apiMessage';
 
 const field = { height: 42, padding: '0 12px', border: '1px solid var(--border-strong, #D1D5DB)', borderRadius: 10, fontSize: 'var(--fs-14, 14px)', color: 'var(--text, #1F2937)', background: '#FFFFFF', fontFamily: 'inherit', boxSizing: 'border-box' };
@@ -57,30 +59,32 @@ export function ManageTables() {
         });
       setTables((prev) => [...prev, table].sort((a, b) => a.tableNumber - b.tableNumber));
       setNumber('');
+      say(`Table ${table.tableNumber} added`);
     } catch (err) {
-      setError(apiMessage(err, 'Could not add the table.'));
+      setError(apiMessage(err, 'Could not add the table. Check the internet and try again.'));
     } finally {
       setAdding(false);
     }
   }
 
-  function handleArea(table) {
-    const value = window.prompt('Area for this table, e.g. AC hall or Rooftop (empty = normal prices)', table.area || '');
-    if (value === null) return;
-    run(async () => replace(await tableService.setArea(table._id, value.trim())), 'Could not change the area.', table._id);
+  async function handleArea(table) {
+    const typed = await askBox({ title: `Area of Table ${table.tableNumber}`, text: 'For example AC hall or Rooftop. Empty = normal prices.', ok: 'Save', fields: [{ label: 'Area', input: { type: 'text', value: table.area || '' } }] });
+    if (!typed) return;
+    const [value] = typed;
+    run(async () => replace(await tableService.setArea(table._id, value.trim())), 'Could not change the area.', table._id, 'Area saved');
   }
 
-  const handleSeats = (table, n) => run(async () => replace(await tableService.setSeats(table._id, n)), 'Could not change the table type.', table._id);
+  const handleSeats = (table, n) => run(async () => replace(await tableService.setSeats(table._id, n)), 'Could not change the table type.', table._id, 'Table type saved');
 
-  function handleDelete(table) {
-    if (!window.confirm(`Delete Table ${table.tableNumber}? Its printed QR will stop working.`)) return;
+  async function handleDelete(table) {
+    if (!(await askBox({ title: `Delete Table ${table.tableNumber}?`, text: 'Its printed QR will stop working.', ok: 'Delete' }))) return;
     run(async () => {
       await tableService.deleteTable(table._id);
       setTables((prev) => prev.filter((t) => t._id !== table._id));
-    }, 'Could not delete the table.', table._id);
+    }, 'Could not delete the table.', table._id, `Table ${table.tableNumber} deleted`);
   }
 
-  const regenerate = (id) => run(async () => replace(await tableService.regenerateQR(id)), 'Could not make a new QR.', id);
+  const regenerate = (id) => run(async () => replace(await tableService.regenerateQR(id)), 'Could not make a new QR.', id, 'New QR made. Print it and change it on the table.');
 
   if (failed) return <Problem onRetry={load}>Could not load the tables. Check the internet and try again.</Problem>;
 

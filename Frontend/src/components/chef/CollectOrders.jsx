@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import collectService from '../../services/collectService';
 import { useAuth } from '../../hooks/useAuth';
+import { formatElapsedLabel } from '../../utils/formatElapsedTime';
 import { useAction } from '../../hooks/useAction';
 import { useSocket } from '../../hooks/useSocket';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -17,7 +18,7 @@ const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(m
 
 // Orders to collect, soonest first. kitchen: the strip on the kitchen screen, only what is confirmed and not handed over,
 // with nothing shown when there is none.
-export function CollectOrders({ kitchen }) {
+export function CollectOrders({ kitchen, onOrders }) {
   const socket = useSocket();
   const [orders, setOrders] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -51,8 +52,9 @@ export function CollectOrders({ kitchen }) {
     };
   }, [socket, kitchen]);
 
-  const move = (o, status, reason) => run(async () => put(await collectService.update(o._id, status, reason)), 'Could not change this order.', o._id);
+  const move = (o, status, reason) => run(async () => put(await collectService.update(o._id, status, reason)), 'Could not change this order.', o._id, `Order of ${o.name}: ${{ confirmed: 'confirmed, sent to the kitchen', cooking: 'cooking started', ready: 'ready to collect', collected: 'collected', cancelled: 'cancelled' }[status] || 'saved'}`);
 
+  useEffect(() => { if (orders) onOrders?.(orders); }, [orders]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = orders || [];
   const open = all.filter((o) => (kitchen ? ['confirmed', 'cooking', 'ready'] : ['sent', 'confirmed', 'cooking', 'ready']).includes(o.status));
   const done = kitchen ? [] : all.filter((o) => ['collected', 'cancelled'].includes(o.status)).reverse();
@@ -87,7 +89,7 @@ function Card({ o, same = [], kitchen, busy, onMove }) {
     <div style={{ ...card, ...(o.status === 'sent' && { border: `2px solid ${D.brass}` }) }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
         <strong style={{ fontSize: 20 }}>Collect at {when(o.collectAt)}</strong>
-        {onMove && <span style={{ fontWeight: 700, color: soon ? '#A3341F' : D.mut }}>{mins > 90 ? `in ${Math.floor(mins / 60)} h ${mins % 60} min` : mins >= 0 ? `in ${mins} min` : `${-mins} min late`}</span>}
+        {onMove && <span style={{ fontWeight: 700, color: soon ? '#A3341F' : D.mut }}>{mins >= 0 ? `in ${mins ? formatElapsedLabel(mins) : '0 min'}` : `${formatElapsedLabel(-mins)} late`}</span>}
       </div>
       <div style={{ fontWeight: 600, color: D.mut }}>{LABEL[o.status]}{o.billNo ? ` · Bill ${o.billNo}` : ''}</div>
       <div style={{ overflowWrap: 'anywhere' }}><strong>{o.name}</strong> · <a href={`tel:${o.phone}`} style={{ color: 'inherit', fontWeight: 700, display: 'inline-block', padding: '8px 0' }}>{o.phone}</a></div>

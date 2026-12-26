@@ -63,13 +63,13 @@ export function Attendance() {
     if (!form.inAt || (!form.id && !form.outAt)) return setWrong('Enter the start and the end');
     setWrong('');
     const body = { inAt: fromInput(form.inAt), outAt: fromInput(form.outAt) };
-    if (await run(() => (form.id ? shiftService.update(form.id, body) : shiftService.add({ ...body, user: form.user })), 'Could not save the work time.', 'save')) {
+    if (await run(() => (form.id ? shiftService.update(form.id, body) : shiftService.add({ ...body, user: form.user })), 'Could not save the work time.', 'save', 'Work time saved')) {
       setForm(null);
       load();
     }
     return undefined;
   }
-  const remove = (s) => run(() => shiftService.remove(s._id), 'Could not remove the work time.', s._id).then((ok) => { setSure(''); if (ok) load(); });
+  const remove = (s) => run(() => shiftService.remove(s._id), 'Could not remove the work time.', s._id, 'Work time removed').then((ok) => { setSure(''); if (ok) load(); });
   function download() {
     const rows = [['Name', 'Day', 'Start', 'End', 'Hours', 'Start: metres away', 'End: metres away', 'Changed by']];
     for (const s of [...shifts].reverse()) rows.push([s.name, dayOf(s.inAt), clock(s.inAt), s.outAt ? clock(s.outAt) : '', s.outAt ? (lengthOf(s) / 3600000).toFixed(2) : '', s.inAway, s.outAway, s.fixedBy]);
