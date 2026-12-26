@@ -1,5 +1,5 @@
 const express = require('express');
-const { getExpenses, addExpense, changeExpense, deleteExpense, getCashChecks, saveCashCheck, getActivity, sendMySummary, cronDailySummary, getWeekly, setWeekly, sendMyWeek } = require('../controllers/reportController');
+const { getExpenses, addExpense, changeExpense, deleteExpense, getCashChecks, saveCashCheck, getActivity, sendMySummary, cronDailySummary, getWeekly, setWeekly, sendMyWeek, sendMyMonth } = require('../controllers/reportController');
 const { getDay, closeDay, openDay, setDayEnd } = require('../controllers/closeController');
 const { getMyOutlets } = require('../controllers/superController');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
@@ -22,6 +22,7 @@ router.delete('/expenses/:id', protect, restrictTo('admin'), deleteExpense);
 router.get('/weekly', protect, restrictTo('admin'), getWeekly);
 router.put('/weekly', protect, restrictTo('admin'), setWeekly);
 router.post('/weekly', protect, restrictTo('admin'), sendMyWeek);
+router.post('/ca', protect, restrictTo('admin'), sendMyMonth);
 router.post('/daily-summary', protect, restrictTo('admin'), sendMySummary);
 
 module.exports = router;
