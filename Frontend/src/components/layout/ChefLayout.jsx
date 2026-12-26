@@ -1,4 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { VerifyNotice } from '../VerifyNotice';
 import { useIsNew } from '../../hooks/useLook';
 import { TmcIcon } from '../tmc/TmcIcon';
 import { useAuth } from '../../hooks/useAuth';
@@ -82,6 +83,7 @@ export function ChefLayout() {
       <WaiterCalls />
         <CounterPrinter />
         <OfflineOrders style={narrow ? { margin: '14px 14px 0' } : undefined} />
+      <VerifyNotice style={{ margin: narrow ? '14px 14px 0' : '18px 24px 0' }} />
         <PageTabs rows={tabs} style={{ margin: narrow ? '14px 14px 0' : '18px 24px 0' }} />
         <Outlet />
         {narrow && (
@@ -128,6 +130,7 @@ export function ChefLayout() {
       <WaiterCalls />
       <CounterPrinter />
       <OfflineOrders style={narrow ? { margin: '14px 14px 0' } : undefined} />
+      <VerifyNotice style={{ margin: narrow ? '14px 14px 0' : '18px 24px 0' }} />
       <PageTabs rows={tabs} style={{ margin: narrow ? '14px 14px 0' : '18px 24px 0' }} />
       <Outlet />
 

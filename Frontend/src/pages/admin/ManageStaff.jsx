@@ -53,8 +53,8 @@ export function ManageStaff() {
     setSaving(true);
     setError('');
     try {
-      await authService.registerStaff({ ...form, salary: Number(form.salary) || 0 });
-      say(`${form.name} can sign in now`);
+      const { linkSent } = await authService.registerStaff({ ...form, salary: Number(form.salary) || 0 });
+      say(linkSent ? `${form.name} must open the link sent to ${form.email.trim()}, then can sign in` : `${form.name} added`);
       setFormOpen(false);
       setForm(EMPTY_FORM);
       await loadStaff();

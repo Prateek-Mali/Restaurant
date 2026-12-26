@@ -6,13 +6,14 @@ import { halfTaxOf, rateOf } from '../../utils/gst';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { CashChange } from '../../components/chef/CashChange';
 import { PAY_MODES } from '../../utils/payment';
+import { isTakeaway } from '../../utils/quickBill';
 import { useNarrow } from '../../hooks/useNarrow';
 import { D, bare, VegMarkNew, thumb } from '../../components/tmc/Customer';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { IconButton, StaffButton } from '../../components/tmc/Staff';
 import { AMBER, Empty, ErrorLine, GREEN, IconBox, IconInput, PageHead, Panel, Pill, RED, Segments, col, page, plainInput, small } from '../../components/tmc/Admin';
 
-export const tableName = (t) => (/takeaway|parcel/i.test(t?.area || '') ? 'Takeaway' : `Table ${t?.tableNumber}${t?.area ? `, ${t.area}` : ''}`);
+export const tableName = (t) => (isTakeaway(t) ? 'Takeaway' : `Table ${t?.tableNumber}${t?.area ? `, ${t.area}` : ''}`);
 const hide = (e) => (e.currentTarget.style.visibility = 'hidden');
 export const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 };
 const step = { ...bare, width: 40, height: 44, display: 'grid', placeItems: 'center' };
@@ -117,8 +118,9 @@ export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, o
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               <IconInput icon="cart" style={{ flex: '1 1 220px' }}>
                 <span style={{ fontWeight: 600, color: D.ink, whiteSpace: 'nowrap' }}>Bill on:</span>
-                <select className="tmc-bare" aria-label="Bill on this table" value={cache.tableId} onChange={(e) => onTable(e.target.value)} style={{ ...plainInput, fontWeight: 600 }}>
-                  {cache.tables.map((t) => <option key={t._id} value={t._id}>{tableName(t)}{tableName(t) === 'Takeaway' ? ` (T${t.tableNumber})` : ''}</option>)}
+                <select className="tmc-bare" aria-label="Bill on this table" value={table?._id || ''} onChange={(e) => onTable(e.target.value)} style={{ ...plainInput, fontWeight: 600 }}>
+                  <option value="" disabled>Pick one</option>
+                  {cache.tables.map((t) => <option key={t._id} value={t._id}>{tableName(t)}{isTakeaway(t) && t.tableNumber != null ? ` (T${t.tableNumber})` : ''}</option>)}
                 </select>
               </IconInput>
               <IconInput icon="search" style={{ flex: '2 1 240px' }}>
@@ -126,17 +128,23 @@ export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, o
               </IconInput>
             </div>
 
-            <DishGrid {...{ dishes, inBill, onDish }} />
+            {table ? <DishGrid {...{ dishes, inBill, onDish }} /> : (
+              <Panel>
+                <b style={{ fontSize: 19 }}>Who is this bill for?</b>
+                <span style={small}>Tap Takeaway, or pick a table above. Then the dishes show.</span>
+                <StaffButton kind="kitchen" icon="cart" onClick={() => onTable(cache.tables[0]._id)}>Takeaway</StaffButton>
+              </Panel>
+            )}
             <span style={small}>Menu saved {new Date(cache.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
           </div>
 
           <Panel id="qb-bill" aria-label="Bill" style={{ flex: '1 1 320px', maxWidth: stacked ? 'none' : 380, scrollMarginTop: 80, ...(stacked ? null : { position: 'sticky', top: inAdmin ? 16 : 90, maxHeight: `calc(100vh - ${inAdmin ? 32 : 106}px)`, overflowY: 'auto' }) }}>
             <div style={{ ...row, justifyContent: 'flex-start' }}>
               <IconBox icon="cart" />
-              <h2 style={{ margin: 0, flex: 1, minWidth: 0, fontWeight: 700, fontSize: 21, lineHeight: 1.2 }}>{tableName(table)} bill</h2>
+              <h2 style={{ margin: 0, flex: 1, minWidth: 0, fontWeight: 700, fontSize: 21, lineHeight: 1.2 }}>{table ? `${tableName(table)} bill` : 'Bill'}</h2>
               <span style={{ ...small, whiteSpace: 'nowrap' }}>{count} {count === 1 ? 'item' : 'items'}</span>
             </div>
-            {!lines.length && <Empty>Tap dishes to add them.</Empty>}
+            {!lines.length && <Empty>{table ? 'Tap dishes to add them.' : 'First pick Takeaway or a table.'}</Empty>}
             {lines.map((l) => <BillLine key={l.key} name={l.name} url={photos[l.menuItem]} price={l.price} quantity={l.quantity} onLess={() => changeQty(l.key, -1)} onMore={() => changeQty(l.key, 1)} />)}
 
             <div style={{ ...col, gap: 10, borderTop: `1.5px dashed ${D.bd}`, paddingTop: 14 }}>

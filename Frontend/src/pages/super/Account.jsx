@@ -6,7 +6,7 @@ import { apiMessage } from '../../utils/apiMessage';
 
 // The super admin, or a restaurant's admin, changes their own login email and password.
 export function Account() {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   const [form, setForm] = useState({ email: user?.email || '', newPassword: '', confirm: '', currentPassword: '' });
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
@@ -26,8 +26,11 @@ export function Account() {
         newPassword: form.newPassword,
         currentPassword: form.currentPassword,
       });
+      const { link, ...me } = updated;
+      setUser(me);
       setForm({ email: updated.email, newPassword: '', confirm: '', currentPassword: '' });
-      setDone(`Saved. Your login email is now ${updated.email}.`);
+      if (link && !link.sent) return setError(link.reason ? `The email was not changed. ${link.reason}` : 'The email was not changed. Please try again.');
+      setDone(link ? `Saved. Now open the link we sent to ${link.to}. Until then sign in with ${updated.email}.` : 'Saved.');
     } catch (err) {
       setError(apiMessage(err, 'Could not save'));
     } finally {

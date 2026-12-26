@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
+import { VerifyNotice } from '../VerifyNotice';
 import { PlanNotice } from '../admin/PlanNotice';
 import { OfflineOrders } from '../chef/OfflineOrders';
 import { CounterPrinter } from '../chef/CounterPrinter';
@@ -125,6 +126,7 @@ export function AdminLayout() {
       <main className="admin-main" style={{ flex: 1, padding: '44px 48px', boxSizing: 'border-box', minWidth: 0 }}>
         <div style={{ maxWidth: 1280, margin: '0 auto' }}>
           <PlanNotice />
+          <VerifyNotice />
           <OfflineOrders style={{ margin: '0 0 18px' }} />
           <CounterPrinter />
           <PageTabs rows={NAV_ITEMS} />

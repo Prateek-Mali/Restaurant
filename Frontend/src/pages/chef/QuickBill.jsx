@@ -17,6 +17,8 @@ import { SendBill } from '../../components/SendBill';
 import { useIsNew } from '../../hooks/useLook';
 import { QuickBillTmc } from './QuickBillTmc';
 import { discountAbout, nextOfflineNo, noAnswer } from '../../utils/offlineOrders';
+import { askBox } from '../../utils/askBox';
+import { TAKEAWAY, billPlaces, isTakeaway } from '../../utils/quickBill';
 import { apiMessage } from '../../utils/apiMessage';
 import { OptionPicker } from '../../components/customer/OptionPicker';
 
@@ -46,6 +48,7 @@ const saveDraft = (key, d) => {
     else sessionStorage.removeItem(key);
   } catch { /* storage is blocked */ }
 };
+const KEEP = new Error('The cashier went back'); // not a separate bill after all
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
 
 export function QuickBill() {
@@ -58,7 +61,10 @@ export function QuickBill() {
   const draftKey = `qbDraft:${rid}`;
   const [draft] = useState(() => readDraft(draftKey));
 
-  const [cache, setCache] = useState(() => load(cacheKey, null)); // { tables, tableId, menu, info, at }
+  const [cache, setCache] = useState(() => {
+    const old = load(cacheKey, null);
+    return old && { ...old, tables: billPlaces(old.tables, rid) }; // saved before Takeaway was a choice
+  }); // { tables, tableId, menu, info, at }
   const [queue, setQueue] = useState(() => {
     // ponytail: first version saved bills under a wrong key; move them over. Remove after Feb 2027.
     const old = load('qbQueue:[object Object]', []);
@@ -69,6 +75,8 @@ export function QuickBill() {
   });
   const [payMode, setPayMode] = useState('cash');
   const [online, setOnline] = useState(navigator.onLine);
+  const [place, setPlace] = useState(draft.place || ''); // where the bill is for: nothing until it is picked
+  const separate = useRef(''); // the table whose open bill the cashier was already told about
   const [lines, setLines] = useState(draft.lines || []);
   const [search, setSearch] = useState('');
   const [picking, setPicking] = useState(null);
@@ -80,8 +88,8 @@ export function QuickBill() {
   const syncing = useRef(false);
   const making = useRef(false); // a bill is on its way: a second tap must not make it again
   useEffect(() => {
-    if (!making.current) saveDraft(draftKey, { lines, disc, guests });
-  }, [draftKey, lines, disc, guests]);
+    if (!making.current) saveDraft(draftKey, { lines, disc, guests, place });
+  }, [draftKey, lines, disc, guests, place]);
 
   // The device's storage is the real list: write it at once, so an upload started right
   // after a new bill already sees it.
@@ -96,11 +104,11 @@ export function QuickBill() {
     setNoMenu(false);
     try {
       const tables = await tableService.getAllTables();
-      const table = tables.find((t) => t._id === tableId) || tables.find((t) => /takeaway|counter|parcel/i.test(t.area || '')) || tables[0];
-      if (!table) return setError('Make a table first (for example one with area "Takeaway").');
-      const [menu, info] = await Promise.all([menuService.getMenu(table.tableId), tableService.resolveTable(table.tableId)]);
+      const places = billPlaces(tables, rid);
+      const table = places.find((t) => t._id === tableId) || places[0];
+      const [menu, info] = await Promise.all([menuService.getMenu(table.tableId), tableService.resolveTable((tables[0] || table).tableId)]);
       const next = {
-        tables: tables.map(({ _id, tableNumber, tableId: tid, area }) => ({ _id, tableNumber, tableId: tid, area })),
+        tables: places,
         tableId: table._id,
         menu,
         info,
@@ -157,7 +165,7 @@ export function QuickBill() {
   // Shown while no menu is saved on this device yet.
   const menuNote = !online ? 'Open this screen once with internet, so the menu is saved on this device.' : noMenu ? <Problem onRetry={refreshMenu} style={{ margin: 0 }}>Could not load the menu.</Problem> : 'Loading the menu…';
   const menu = useHappyMenu(cache?.menu);
-  const table = cache?.tables.find((t) => t._id === cache.tableId);
+  const table = place && cache?.tables.find((t) => t._id === place);
 
   function addLine(item, choice = {}) {
     const variant = item.variants?.length ? item.variants.find((v) => v.name === choice.variant) : null;
@@ -179,7 +187,9 @@ export function QuickBill() {
   const wrong = discountProblem(disc, total);
 
   async function makeBill() {
-    if (!lines.length || !table || making.current) return;
+    if (making.current) return;
+    if (!table) return setError('First pick Takeaway or a table.');
+    if (!lines.length) return;
     setError(wrong);
     if (wrong) return;
     const limit = user?.restaurant?.discountLimit ?? 50;
@@ -205,16 +215,22 @@ export function QuickBill() {
     let why = '';
     try {
       if (navigator.onLine) {
-        const { results: [r] } = await orderService.uploadOfflineBills([entry], { timeout: 30000, about: discountAbout(table.area || `Table ${table.tableNumber}`, off, total) });
+        const send = (askOpen) => orderService.uploadOfflineBills([{ ...entry, askOpen }], { timeout: 30000, about: discountAbout(isTakeaway(table) ? 'Takeaway' : `Table ${table.tableNumber}`, off, total) }).then(({ results }) => results[0]);
+        let r = await send(separate.current !== table._id);
+        if (r?.openBill !== undefined) {
+          if (!(await askSeparate(table, r.openBill))) throw KEEP;
+          r = await send(false);
+        }
         if (r?.billNo) saved = r;
         else why = r?.error || 'The server did not accept this bill.';
       }
     } catch (err) {
-      if (!noAnswer(err)) why = apiMessage(err, 'The server could not save this bill. Please try again.');
+      if (err === KEEP) why = 'No bill was made. The table has an open bill.';
+      else if (!noAnswer(err)) why = apiMessage(err, 'The server could not save this bill. Please try again.');
     }
     making.current = false;
     if (why) {
-      saveDraft(draftKey, { lines, disc, guests }); // refused or cancelled, no bill: the dishes stay on the screen
+      saveDraft(draftKey, { lines, disc, guests, place }); // refused or cancelled, no bill: the dishes stay on the screen
       return setError(why);
     }
     if (!saved) setQueueSaved((q) => [...q, entry]);
@@ -234,6 +250,8 @@ export function QuickBill() {
       payMode,
     });
     setLines([]);
+    setPlace('');
+    separate.current = '';
     setGuests('');
     setDisc({ type: 'amount', value: '' });
   }
@@ -242,14 +260,34 @@ export function QuickBill() {
   const failed = queue.filter((b) => b.error);
   const q = search.trim().toLowerCase();
   const dishes = (menu || []).filter((m) => !q || m.name.toLowerCase().includes(q) || (m.nameHi || '').includes(q));
-  function pickTable(tableId) {
+  // Asked when the table is picked, and again by the server if the guests ordered meanwhile.
+  async function askSeparate(t, amount) {
+    const yes = await askBox({
+      title: `Table ${t.tableNumber} has an open bill`,
+      text: `The guests there still have to pay ${formatCurrency(amount)}. This will be a separate bill. To add dishes to their bill, open the table in Tables.`,
+      ok: 'Make separate bill',
+      no: 'Go back',
+    });
+    if (yes) separate.current = t._id;
+    return Boolean(yes);
+  }
+  async function pickTable(tableId) {
+    const t = cache.tables.find((x) => x._id === tableId);
+    if (!t) return;
+    if (!isTakeaway(t) && navigator.onLine) {
+      // No answer: go on, the server looks again when the bill is made.
+      const tab = await orderService.getFloor().then(({ tabs }) => tabs.find((x) => x.table._id === tableId)).catch(() => null);
+      if (tab && !(await askSeparate(t, tab.orders.reduce((s, o) => s + o.totalAmount, 0)))) return;
+    }
+    setError('');
+    setPlace(tableId);
     const next = { ...cache, tableId };
     setCache(next);
     save(cacheKey, next);
     setLines([]);
     refreshMenu(tableId);
   }
-  const tapDish = (m) => (m.variants?.length || m.addons?.length ? setPicking(m) : addLine(m));
+  const tapDish = (m) => (!table ? setError('First pick Takeaway or a table.') : m.variants?.length || m.addons?.length ? setPicking(m) : addLine(m));
   function retryFailed(id) {
     setQueueSaved((q) => q.map((b) => (b.clientId === id ? { ...b, error: undefined } : b)));
     sync(queue.find((b) => b.clientId === id));
@@ -339,15 +377,16 @@ export function QuickBill() {
             <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
               <input aria-label="Search dish" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search dish" style={{ flex: 1, minWidth: 0, padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-14, 14px)' }} />
               <select
-                value={cache.tableId}
+                value={place}
                 onChange={(e) => pickTable(e.target.value)}
                 title="Bill on this table"
                 style={{ padding: '8px', borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-13, 13px)' }}
               >
+                <option value="" disabled>Pick Takeaway or a table</option>
                 {cache.tables.map((t) => (
                   <option key={t._id} value={t._id}>
-                    Table {t.tableNumber}
-                    {t.area ? ` · ${t.area}` : ''}
+                    {t._id === TAKEAWAY ? '' : `Table ${t.tableNumber}`}
+                    {t.area ? ` ${t.area}` : ''}
                   </option>
                 ))}
               </select>
@@ -372,7 +411,7 @@ export function QuickBill() {
 
           <div style={{ ...box, flex: '1 1 300px', maxWidth: 420 }}>
             <div style={{ fontWeight: 800, fontSize: 'var(--fs-15, 15px)', marginBottom: 8 }}>
-              Bill · Table {table?.tableNumber}
+              Bill{table?.tableNumber != null ? ` · Table ${table.tableNumber}` : ''}
               {table?.area ? ` · ${table.area}` : ''}
             </div>
             {!lines.length && <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', padding: '8px 0' }}>Tap dishes to add them.</div>}

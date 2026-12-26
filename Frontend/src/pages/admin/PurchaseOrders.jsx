@@ -3,7 +3,7 @@ import { D } from '../../components/tmc/Customer';
 import { IconButton, StaffButton } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { AMBER, Empty, ErrorLine, Field, Fold, GREEN, Pill, RED, col, field, line, small } from '../../components/tmc/Admin';
-import ingredientService, { qtyText, isLow, whatsappLink } from '../../services/ingredientService';
+import ingredientService, { qtyText, toBuy, whatsappLink } from '../../services/ingredientService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { askBox } from '../../utils/askBox';
 import { say } from '../../utils/say';
@@ -31,7 +31,7 @@ export function PurchaseOrders({ items, restaurantName, onReceived }) {
     load();
   }, []);
 
-  const low = items.filter(isLow);
+  const low = items.filter(toBuy);
   const suppliers = [...new Map(items.filter((i) => i.supplierName).map((i) => [i.supplierName, i.supplierPhone || ''])).entries()];
   const byId = Object.fromEntries(items.map((i) => [i._id, i]));
   const open = orders.filter((o) => o.status === 'open');

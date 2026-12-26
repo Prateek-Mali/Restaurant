@@ -3,7 +3,9 @@ const { pinOk, DISCOUNT_LIMIT, pinProblem, hashPin } = require('../utils/payPin'
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { signToken } = require('../utils/token');
-const { sendMail } = require('../utils/dailySummary');
+const { sendMail, mailReady } = require('../utils/dailySummary');
+const { sendVerify, waitsForEmail, sha256, mailBox, site, NO_MAIL } = require('../utils/verifyEmail');
+const { limiter, MIN } = require('../utils/limit');
 const User = require('../models/User');
 const Restaurant = require('../models/Restaurant');
 const Settings = require('../models/Settings');
@@ -62,6 +64,12 @@ async function login(req, res) {
   others.splice(others.indexOf(now), 1);
   loginFails.set(keys[1][0], others);
 
+  // A new login whose email nobody opened yet. The password was right, so a new link may go out.
+  if (waitsForEmail(user)) {
+    const out = await sendVerify(user);
+    return res.status(403).json({ success: false, code: 'VERIFY_EMAIL', message: out.sent || out.soon ? `First open the link we sent to ${user.email}. Look in Spam too. Then sign in here.` : 'We could not send the link to your email. Please try again in a minute, or call support.' });
+  }
+
   let block = await accessBlock(user);
   // One closed outlet must not lock the owner out of the others: open the first that works.
   if (block?.code === 'RESTAURANT_UNAVAILABLE' && user.role === 'admin') {
@@ -91,38 +99,28 @@ async function logout(req, res) {
 }
 
 // ---- Forgot password ----
-const sha256 = (t) => crypto.createHash('sha256').update(t).digest('hex');
-const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-// ponytail: per-visitor limit kept in memory (resets on restart): 5 asks an hour.
-const resetAsks = new Map();
+const RESET_MS = 15 * MIN;
+const asksByVisitor = limiter(5, 60 * MIN);
+const asksByEmail = limiter(3, 60 * MIN); // counted for unknown emails too, but only told as "on its way"
+const linkTries = limiter(20, 60 * MIN);
 
-// POST /api/auth/forgot { email } — emails a one-time link that works for 30 minutes.
+// POST /api/auth/forgot { email } — emails a one-time link that works for 15 minutes, only to an email its owner confirmed.
 // Same answer whether or not the email has an account, so nobody can test which emails exist.
 async function forgotPassword(req, res) {
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
   if (!email) return fail(res, 400, 'Enter your email');
-  // Only with Brevo, on purpose: MAIL_SCRIPT_URL alone must not turn this on, as TMC's login emails may not be the owner's real inboxes.
-  if (!process.env.BREVO_API_KEY || !process.env.MAIL_FROM) {
-    return fail(res, 503, 'Password reset by email is not set up yet. Ask your restaurant admin or the super admin to change it for you.');
-  }
-  const now = Date.now();
-  const mine = (resetAsks.get(visitorIp(req)) || []).filter((t) => now - t < 3600 * 1000);
-  if (mine.length >= 5) return fail(res, 429, 'Too many tries. Please wait an hour and try again.');
-  resetAsks.set(visitorIp(req), [...mine, now]);
+  if (!mailReady()) return fail(res, 503, 'Password reset by email is not set up yet. Ask your restaurant admin or the super admin to change it for you.');
+  if (asksByVisitor(visitorIp(req))) return fail(res, 429, 'Too many tries. Please wait an hour and try again.');
 
-  const done = { success: true, message: 'If this email has an account, a reset link is on its way. Check your inbox and spam folder.' };
-  res.json(done); // before looking, so the time it takes says nothing either
-  const user = await User.findOne({ email, active: true });
-  if (!user || user.resetUntil > now + 25 * 60 * 1000) return; // one email in 5 minutes, or anyone could flood this inbox
+  res.json({ success: true, message: 'If this email has a confirmed login, a reset link is on its way. Look in Spam too. No email? Ask your admin to help.' }); // before looking, so the time it takes says nothing either
+  if (asksByEmail(email)) return;
+  const user = await User.findOne({ email, active: true, emailVerified: true });
+  if (!user) return;
 
   const token = crypto.randomBytes(32).toString('hex');
-  await User.updateOne({ _id: user._id }, { resetHash: sha256(token), resetUntil: new Date(now + 30 * 60 * 1000) });
-  const link = `${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/reset-password?token=${token}`;
-  const sent = await sendMail(
-    [user.email],
-    'Reset your password',
-    `<p>Hi ${esc(user.name)},</p><p>Someone asked to reset the password for this login. Click below to set a new one. The link works once, for 30 minutes.</p><p><a href="${link}" style="background:#DE5B33;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Set a new password</a></p><p>If it wasn't you, ignore this email. Your password stays the same.</p>`
-  ).catch((e) => ({ sent: false, reason: e.message }));
+  await User.updateOne({ _id: user._id }, { resetHash: sha256(token), resetUntil: new Date(Date.now() + RESET_MS) }); // an older link stops working
+  const sent = await sendMail([user.email], 'Reset your password', mailBox(user.name, 'Someone asked to reset the password of this login. The link works once, for 15 minutes.', `${site()}/reset-password?token=${token}`, 'Set a new password'), undefined, 'Restaurant login')
+    .catch((e) => ({ sent: false, reason: e.message }));
   if (!sent.sent) console.error('Reset email failed:', sent.reason);
 }
 
@@ -131,14 +129,40 @@ async function resetPassword(req, res) {
   const { token, password } = req.body || {};
   if (typeof token !== 'string' || typeof password !== 'string') return fail(res, 400, 'Bad request');
   if (password.length < 8) return fail(res, 400, 'New password must be at least 8 characters');
-  const user = await User.findOne({ resetHash: sha256(token), resetUntil: { $gt: new Date() } }).select('+password');
+  if (linkTries(visitorIp(req))) return fail(res, 429, 'Too many tries. Please wait an hour and try again.');
+  // Taken in one step: the same link used twice at the same moment works once.
+  const user = await User.findOneAndUpdate({ resetHash: sha256(token), resetUntil: { $gt: new Date() } }, { $unset: { resetHash: 1, resetUntil: 1 } }, { returnDocument: 'after' }).select('+password');
   if (!user) return fail(res, 400, 'This reset link is wrong, used, or expired. Ask for a new one.');
-  user.password = password;
-  user.resetHash = undefined;
-  user.resetUntil = undefined;
+  user.password = password; // saving it also ends every older sign-in (passwordChangedAt)
   await user.save();
   await recheckStaff(user._id);
+  await logAction({ restaurantId: user.restaurant, user }, 'account', 'Set a new password with a reset link');
   res.json({ success: true, message: 'Password changed. You can sign in now.' });
+}
+
+// POST /api/auth/verify { token } — the link in the email was opened: from now on this email is the login.
+async function verifyEmail(req, res) {
+  const token = req.body?.token;
+  if (typeof token !== 'string') return fail(res, 400, 'Bad request');
+  if (linkTries(visitorIp(req))) return fail(res, 429, 'Too many tries. Please wait an hour and try again.');
+  const its = { verifyHash: sha256(token), verifyUntil: { $gt: new Date() } };
+  const user = await User.findOne(its);
+  if (!user) return fail(res, 400, 'This link is wrong, used, or expired. Sign in to get a new one.');
+  if (await User.exists({ email: user.verifyEmail, _id: { $ne: user._id } })) return fail(res, 409, 'Another login already uses this email');
+  // A reset link that went to the old email must not work any more.
+  const done = await User.findOneAndUpdate({ _id: user._id, ...its }, { $set: { email: user.verifyEmail, emailVerified: true }, $unset: { mustVerify: 1, verifyHash: 1, verifyUntil: 1, verifyEmail: 1, resetHash: 1, resetUntil: 1 } }, { returnDocument: 'after' });
+  if (!done) return fail(res, 400, 'This link is wrong, used, or expired. Sign in to get a new one.');
+  await logAction({ restaurantId: user.restaurant, user }, 'account', user.email === done.email ? 'Login email confirmed' : 'Login email changed and confirmed');
+  res.json({ success: true, message: `${done.email} is confirmed. Sign in with it.` });
+}
+
+// POST /api/auth/verify-email — signed in: sends the link to your own login email, or to the new one that waits.
+async function askVerify(req, res) {
+  const waits = req.user.verifyEmail && req.user.verifyEmail !== req.user.email && req.user.verifyUntil > new Date() ? req.user.verifyEmail : null;
+  if (req.user.emailVerified && !waits) return res.json({ success: true, sent: false, reason: 'Your email is already confirmed' });
+  const to = waits || req.user.email;
+  const out = await sendVerify(req.user, to);
+  res.json({ success: true, sent: out.sent, reason: out.reason, to });
 }
 
 // What the frontend gets to know about the signed-in account, including which
@@ -154,7 +178,9 @@ async function publicUser(user) {
     if (r) restaurant = { id: r._id, name: r.name, theme: r.theme || 'new', dayEndsAt: r.dayEndsAt || 0, collect, help, openAt: r.openAt || '', closeAt: r.closeAt || '', discountLimit: r.discountLimit ?? DISCOUNT_LIMIT, chefBills: r.chefBills === 'yes' };
   }
   const outlets = user.role === 'admin' && user.outlets?.length > 1 ? user.outlets.map(String) : undefined;
-  return { id: user._id, name: user.name, email: user.email, role: user.role, restaurant, outlets };
+  // verify: ask this person to confirm their login email. newEmail: a changed one that waits for its link.
+  const newEmail = user.verifyEmail && user.verifyEmail !== user.email && user.verifyUntil > new Date() ? user.verifyEmail : undefined;
+  return { id: user._id, name: user.name, email: user.email, role: user.role, restaurant, outlets, verify: mailReady() && (!user.emailVerified || Boolean(newEmail)), newEmail };
 }
 
 // POST /api/auth/register — a restaurant admin adds chef or admin accounts to
@@ -195,12 +221,15 @@ async function registerStaff(req, res) {
     role: finalRole,
     salary,
     restaurant: isBootstrap ? undefined : req.restaurantId,
+    mustVerify: isBootstrap || !mailReady() ? undefined : true, // the first super admin is never locked out
   });
+  const mail = isBootstrap ? {} : await sendVerify(user);
   await logAction(req, 'staff.add', `${user.name} (${user.role}), ${user.email}`);
 
   res.status(201).json({
     success: true,
     bootstrap: isBootstrap,
+    linkSent: Boolean(mail.sent),
     user: { id: user._id, name: user.name, email: user.email, role: user.role },
   });
 }
@@ -239,16 +268,20 @@ async function updateMe(req, res) {
   }
   if (email !== undefined && typeof email !== 'string') return fail(res, 400, 'Enter a valid email');
   if (email && email.toLowerCase() !== user.email) {
-    if (await User.exists({ email: email.toLowerCase() })) return fail(res, 409, 'Another account already uses this email');
-    user.email = email.toLowerCase();
+    if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email.trim())) return fail(res, 400, 'Enter a valid email');
+    if (await User.exists({ email: email.trim().toLowerCase() })) return fail(res, 409, 'Another account already uses this email');
+    if (!mailReady()) return fail(res, 503, NO_MAIL);
   }
-
-  const what = [user.isModified('password') && 'password', user.isModified('email') && 'login email'].filter(Boolean);
+  // The new email is used only after its link was opened. Until then the old one signs in, so nobody is locked out.
+  const next = email && email.trim().toLowerCase() !== user.email ? email.trim().toLowerCase() : null;
+  const what = [user.isModified('password') && 'password'].filter(Boolean);
   await user.save();
+  const link = next ? await sendVerify(user, next) : null;
+  if (link?.sent) { Object.assign(user, { verifyEmail: next, verifyUntil: new Date(Date.now() + 24 * 60 * MIN) }); await logAction(req, 'account', 'Asked for a new login email'); }
   if (what.length) await logAction(req, 'account', `Changed own ${what.join(' and ')}`);
   user.restaurant = req.restaurantId; // the outlet that is open now (after the save, so it is not stored)
   // A new password ends every older login, also this one, so it gets a new token.
-  res.json({ success: true, token: signToken(user, what.includes('password') ? undefined : req.user.$locals.session), user: await publicUser(user) });
+  res.json({ success: true, token: signToken(user, what.includes('password') ? undefined : req.user.$locals.session), user: await publicUser(user), link: link && { to: next, sent: link.sent, reason: link.reason } });
   if (what.includes('password')) recheckStaff(user._id).catch((err) => console.error(err)); // after the reply, so this screen has its new token first
 }
 
@@ -320,4 +353,4 @@ async function deleteStaff(req, res) {
   res.json({ success: true, message: 'Staff member removed' });
 }
 
-module.exports = { openOutlet, forgotPassword, resetPassword, login, logout, registerStaff, getMe, updateMe, getAllStaff, setStaffPin, setStaffSalary, toggleStaffActive, deleteStaff };
+module.exports = { verifyEmail, askVerify, openOutlet, forgotPassword, resetPassword, login, logout, registerStaff, getMe, updateMe, getAllStaff, setStaffPin, setStaffSalary, toggleStaffActive, deleteStaff };

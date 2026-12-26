@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import ingredientService, { byNeed, shelfOf, qtyText, isLow, whatsappLink } from '../../services/ingredientService';
+import ingredientService, { byNeed, shelfOf, qtyText, isLow, toBuy, whatsappLink } from '../../services/ingredientService';
 import { useAuth } from '../../hooks/useAuth';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
@@ -106,7 +106,9 @@ export function Ingredients() {
   }
 
   const list = items || [];
-  const low = list.filter(isLow).sort(byNeed);
+  // Below zero is a wrong count, not something to buy.
+  const recount = list.filter((i) => i.stock < 0).sort(byNeed);
+  const low = list.filter(toBuy).sort(byNeed);
   const bySupplier = {};
   low.filter((i) => i.supplierPhone).forEach((i) => {
     (bySupplier[i.supplierPhone] ||= { name: i.supplierName, items: [] }).items.push(i);
@@ -120,7 +122,7 @@ export function Ingredients() {
 
   if (isNew)
     return (
-      <StockTmc {...{ items, history, days, form, set, editingId, problem, busy, low, bySupplier }} setDays={pickDays} units={UNITS} restaurantName={user?.restaurant?.name} onSave={save} onEdit={edit}
+      <StockTmc {...{ items, history, days, form, set, editingId, problem, busy, low, recount, bySupplier }} setDays={pickDays} units={UNITS} restaurantName={user?.restaurant?.name} onSave={save} onEdit={edit}
         onStartDates={startDates} onCancelEdit={cancelEdit} onReceived={received} onWaste={waste} onCount={count} onRemove={remove} onReload={load} />
     );
 

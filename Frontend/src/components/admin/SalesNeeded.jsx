@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import reportService from '../../services/reportService';
+import { notAdded } from '../../hooks/useExpenses';
 import { formatCurrency } from '../../utils/formatCurrency';
 
 // "Sales needed today to avoid a loss". again: a new value loads it again.
@@ -17,7 +18,7 @@ export function SalesNeeded({ again, style }) {
       {need.amount === null ? <div style={{ fontWeight: 600 }}>{need.why}</div> : (
         <>
           <div style={{ fontWeight: 800, fontSize: 24 }}>{formatCurrency(need.amount)}</div>
-          <div>{need.missing.length ? `The real number is higher: ${need.missing.join(', ')} not added yet.` : 'For salary, monthly costs, GST and raw material.'}</div>
+          <div>{need.missing.length ? `The real number is higher: ${need.missing.map(notAdded).join(', ')}.` : 'For salary, monthly costs, GST and raw material.'}</div>
         </>
       )}
     </div>

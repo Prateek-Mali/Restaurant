@@ -11,7 +11,7 @@ import { paidByText } from '../../utils/payment';
 import { businessNow, dayEndMs } from '../../utils/businessDay';
 import { halfTaxOf, rateOf, withoutGst } from '../../utils/gst';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { STAFF, WASTED, profitName, useExpenses } from '../../hooks/useExpenses';
+import { STAFF, WASTED, profitName, useExpenses, noRecipe } from '../../hooks/useExpenses';
 import { useIsNew } from '../../hooks/useLook';
 import { ReportsTmc } from './ReportsTmc';
 
@@ -149,7 +149,10 @@ export function saveCsv(lines, name) {
 export const COST_WARNING = 'Recipe costs did not load, so raw material cost shows ₹0 and profit looks too high.';
 
 // Costs that are not in the profit: what the server says, and sold dishes without a recipe cost.
-export const missingOf = (expenses, dishes) => [...expenses.missing, ...(dishes.some(([, d]) => !d.cost) ? ['dish costs'] : [])];
+export function missingOf(expenses, dishes) {
+  const none = dishes.filter(([, d]) => !d.cost).length;
+  return [...expenses.missing, ...(none ? [noRecipe(none)] : [])];
+}
 
 // One file that opens in Excel: summary, table-wise, dish-wise, day-wise, then every order.
 // ponytail: CSV, so one sheet and no formulas; switch to real .xlsx if owners need tabs.

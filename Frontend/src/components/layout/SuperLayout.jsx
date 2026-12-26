@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { VerifyNotice } from '../VerifyNotice';
 import { useAuth } from '../../hooks/useAuth';
 import { applyTheme, themeName } from '../../utils/theme';
 import { PageTabs, rowActive } from './PageTabs';
@@ -93,6 +94,7 @@ export function SuperLayout() {
       </div>
 
       <div style={{ flex: 1, padding: narrow ? '24px 16px' : '36px 40px', boxSizing: 'border-box', minWidth: 0 }}>
+        <VerifyNotice />
         <PageTabs rows={NAV_ITEMS} />
         <Outlet />
       </div>

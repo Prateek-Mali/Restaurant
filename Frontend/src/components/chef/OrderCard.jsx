@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { askBox } from '../../utils/askBox';
 import { printKot, stationsOf } from '../../utils/printKot';
 import { useIsNew } from '../../hooks/useLook';
 import { StaffButton, TableBadge, Ticket } from '../tmc/Staff';
@@ -22,17 +22,16 @@ const actionFor = (order, role) => (canAccept(order) || (role === 'waiter' && or
 const canCancel = (order, role) => !order.paid && order.status === 'placed' && (role === 'admin' || (role === 'waiter' && !order.acceptedAt));
 const confirmText = (order) => order.status === 'placed' && (order.acceptedAt ? 'Confirmed' : 'QR order, confirm it first');
 
-// Asks once more, so a wrong tap cancels nothing.
-function CancelOrder({ onCancel, render }) {
-  const [sure, setSure] = useState(false);
-  if (!sure) return render('Cancel order', () => setSure(true));
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div role="alert" style={{ fontWeight: 700, fontSize: 16 }}>Is the table empty? The guest will see that the order is cancelled.</div>
-      {render('Yes, cancel it', onCancel)}
-      {render('Keep the order', () => setSure(false))}
-    </div>
-  );
+// Asks why, so a wrong tap cancels nothing and the owner can see the reason in Reports.
+async function cancelOrder(order, onAdvance) {
+  const got = await askBox({
+    title: `Cancel ${order.token ? `Token ${order.token}` : `Table ${order.table?.tableNumber ?? ''}`}?`,
+    text: 'The guest will see that the order is cancelled.',
+    fields: [{ label: 'Why?', choices: ['Guest left', 'Wrong order', 'Item finished', 'Other'] }],
+    ok: 'Cancel order',
+    no: 'Keep order',
+  });
+  if (got) onAdvance(order._id, 'cancelled', got[0]);
 }
 
 function OldOrderCard({ order, now, isNew, onAdvance, station }) {
@@ -131,7 +130,7 @@ function OldOrderCard({ order, now, isNew, onAdvance, station }) {
       )}
       {canCancel(order, user?.role) && (
         <div style={{ marginTop: 10, color: '#FFFFFF' }}>
-          <CancelOrder onCancel={() => onAdvance(order._id, 'cancelled')} render={(text, onClick) => <button type="button" onClick={onClick} style={{ width: '100%', minHeight: 48, borderRadius: 12, border: '2px solid #6B6B6B', background: 'transparent', color: '#FFFFFF', font: 'inherit', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>{text}</button>} />
+          <button type="button" onClick={() => cancelOrder(order, onAdvance)} style={{ width: '100%', minHeight: 48, borderRadius: 12, border: '2px solid #6B6B6B', background: 'transparent', color: '#FFFFFF', font: 'inherit', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>Cancel order</button>
         </div>
       )}
     </div>
@@ -166,7 +165,7 @@ function NewOrderCard({ order, now, isNew, onAdvance, station }) {
       lines={order.items.filter((it) => !station || stationsOf(it).includes(station)).map((it) => ({ qty: it.quantity, ...splitName(it), ask: it.note }))}
       action={<>
         {canAccept(order) && <StaffButton kind={action ? 'second' : 'kitchen'} icon="yes" onClick={() => onAdvance(order._id, 'accepted')}>Confirm order</StaffButton>}
-        {canCancel(order, user?.role) && <CancelOrder onCancel={() => onAdvance(order._id, 'cancelled')} render={(text, onClick) => <StaffButton kind="second" icon={text === 'Keep the order' ? 'back' : 'close'} onClick={onClick}>{text}</StaffButton>} />}
+        {canCancel(order, user?.role) && <StaffButton kind="second" icon="close" onClick={() => cancelOrder(order, onAdvance)}>Cancel order</StaffButton>}
         {action && <StaffButton kind="kitchen" icon={order.status === 'placed' ? 'kitchen' : order.status === 'preparing' ? 'food-ready' : 'eating'} onClick={() => onAdvance(order._id, action.next)}>{action.label}</StaffButton>}
       </>}
     />

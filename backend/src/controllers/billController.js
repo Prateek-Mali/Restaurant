@@ -201,7 +201,7 @@ async function cancelBill(req, res) {
       if (!table) throw httpError(409, 'The table of this bill was deleted, so it can\'t be billed again. Choose "Money returned".');
     }
     let changed = 0;
-    if (after === 'returned') changed = (await Order.updateMany(paid, { $set: { status: 'cancelled' }, $unset: { kitchenStep: 1 } }, { session })).modifiedCount;
+    if (after === 'returned') changed = (await Order.updateMany(paid, { $set: { status: 'cancelled', cancel: { reason, by: req.user._id, byName: req.user.name, at: new Date() } }, $unset: { kitchenStep: 1 } }, { session })).modifiedCount;
     // To pay again: food still in the kitchen goes back to that step, the rest is served.
     else for (const step of ['placed', 'preparing', 'ready', null]) {
       const back = { $set: { status: step || 'served', billNo: null, discount: 0 }, $unset: { kitchenStep: 1, paidAt: 1, gstPercent: 1, payMode: 1, payments: 1, settledBy: 1, settledByName: 1, billClientId: 1, offlineNo: 1 } };

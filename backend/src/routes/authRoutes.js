@@ -13,6 +13,8 @@ const {
   deleteStaff,
   forgotPassword,
   resetPassword,
+  verifyEmail,
+  askVerify,
 } = require('../controllers/authController');
 const { protect, restrictTo, optionalAuth } = require('../middleware/authMiddleware');
 
@@ -22,6 +24,8 @@ router.post('/login', login);
 router.post('/logout', protect, logout);
 router.post('/forgot', forgotPassword);
 router.post('/reset', resetPassword);
+router.post('/verify', verifyEmail);
+router.post('/verify-email', protect, askVerify);
 router.get('/me', protect, getMe);
 router.post('/outlet', protect, restrictTo('admin'), openOutlet);
 router.patch('/me', protect, updateMe);

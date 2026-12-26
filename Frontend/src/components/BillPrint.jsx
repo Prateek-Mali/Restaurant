@@ -35,7 +35,7 @@ export function BillPrint({ bill, mark, auto }) {
           {billTitle(r.gstin, rate)}{bill.billNo ? ` No. ${bill.billNo}` : ''}
         </div>
         <div>
-          {bill.tableNumber === undefined ? '' : `Table ${bill.tableNumber}`}{bill.area ? ` · ${bill.area}` : ''}{bill.tableNumber === undefined ? '' : ' · '}{new Date(bill.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+          {bill.tableNumber == null ? '' : `Table ${bill.tableNumber} · `}{bill.area ? `${bill.area} · ` : ''}{new Date(bill.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
         </div>
         {cameAt(bill) && <div>Came: {cameAt(bill)}</div>}
         {bill.guestPhone && <div>Mobile: {bill.guestPhone}</div>}

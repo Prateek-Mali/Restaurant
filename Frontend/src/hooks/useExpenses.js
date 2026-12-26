@@ -3,8 +3,11 @@ import reportService from '../services/reportService';
 
 export const STAFF = 'Staff salary';
 export const WASTED = 'Food wasted';
+// A cost nobody told us, or sold dishes without a recipe: the real count, never "dish costs".
+export const noRecipe = (n) => (n === 1 ? '1 dish has no recipe' : `${n} dishes have no recipe`);
+export const notAdded = (m) => (m.endsWith('no recipe') ? m : `${m} not added`);
 // The name of the profit number, the same as in the emails (profitName in backend/src/utils/costs.js), change both together.
-export const profitName = (missing, loss) => `${loss ? 'Loss' : 'Profit'} ${missing.length ? `so far, ${missing[0]} not added` : 'after expenses'}`;
+export const profitName = (missing, loss) => `${loss ? 'Loss' : 'Profit'} ${missing.length ? `so far, ${notAdded(missing[0])}` : 'after expenses'}`;
 
 // Everything taken off the profit between two days (YYYY-MM-DD), worked out by the server: expenses, salary, monthly costs, wasted food. list is null while loading or when it did not load (failed).
 export function useExpenses(from, to) {

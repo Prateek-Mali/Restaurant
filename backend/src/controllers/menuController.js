@@ -232,6 +232,13 @@ async function createMenuItem(req, res) {
   // A combo gets its mark from what is inside. Never guessed: a wrong green mark is a real problem for the guest.
   if (!req.body.combo?.length && typeof req.body.isVeg !== 'boolean') return fail(res, 400, 'Choose Veg or Non-veg');
 
+  // Two dishes with one name confuse the guest and the kitchen. sameName: the admin was asked and wants it anyway.
+  if (req.body.sameName !== true) {
+    const plain = (t) => String(t).trim().replace(/\s+/g, ' ').toLowerCase();
+    const same = (await MenuItem.find({ restaurant: req.restaurantId }).select('name price isAvailable').lean()).find((m) => plain(m.name) === plain(name));
+    if (same) return res.status(409).json({ success: false, code: 'SAME_NAME', message: `${same.name} is already on the menu at ₹${same.price}${same.isAvailable === false ? ', switched off' : ''}.` });
+  }
+
   // The model's pre-validate hook checks that section/group/subgroup actually
   // exist together in the taxonomy.
   const item = new MenuItem({

@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 const Restaurant = require('../models/Restaurant');
+const { mailReady } = require('../utils/dailySummary');
+const { sendVerify, NO_MAIL } = require('../utils/verifyEmail');
 const User = require('../models/User');
 const Table = require('../models/Table');
 const MenuItem = require('../models/MenuItem');
@@ -106,8 +108,10 @@ async function createRestaurant(req, res) {
   }
 
   const restaurant = await Restaurant.create(pick(req.body));
+  let owner;
   try {
-    await User.create({
+    owner = await User.create({
+      mustVerify: mailReady() || undefined,
       name: admin.name,
       email: admin.email.toLowerCase(),
       password: admin.password,
@@ -120,7 +124,8 @@ async function createRestaurant(req, res) {
     throw err;
   }
 
-  res.status(201).json({ success: true, restaurant });
+  const mail = await sendVerify(owner);
+  res.status(201).json({ success: true, restaurant, linkSent: Boolean(mail.sent) });
 }
 
 // GET /api/super/restaurants/:id — one restaurant with its staff and recent errors.
@@ -235,8 +240,9 @@ async function addStaff(req, res) {
   if (!User.STAFF_ROLES.includes(role)) throw httpError(400, 'role must be one of: ' + User.STAFF_ROLES.join(', '));
   if (await User.exists({ email: email.toLowerCase() })) throw httpError(409, 'A user with this email already exists');
 
-  const user = await User.create({ name, email: email.toLowerCase(), password, role, restaurant: restaurant._id });
-  res.status(201).json({ success: true, user });
+  const user = await User.create({ name, email: email.toLowerCase(), password, role, restaurant: restaurant._id, mustVerify: mailReady() || undefined });
+  const mail = await sendVerify(user);
+  res.status(201).json({ success: true, user, linkSent: Boolean(mail.sent) });
 }
 
 async function findStaff(req) {
@@ -250,6 +256,7 @@ async function findStaff(req) {
 async function updateStaff(req, res) {
   const user = await findStaff(req);
   const { password, active, name, email, role, outlets } = req.body;
+  let next; // a new login email: used only after its link was opened, the old one works until then
   if (name !== undefined) {
     if (typeof name !== 'string' || !name.trim()) throw httpError(400, 'Enter a name');
     user.name = name.trim();
@@ -258,7 +265,8 @@ async function updateStaff(req, res) {
     const e = typeof email === 'string' ? email.trim().toLowerCase() : '';
     if (!/^\S+@\S+\.\S+$/.test(e)) throw httpError(400, 'Enter a valid email');
     if (e !== user.email && (await User.exists({ email: e }))) throw httpError(409, 'Another login already uses this email');
-    user.email = e;
+    if (e !== user.email && !mailReady()) throw httpError(503, NO_MAIL);
+    if (e !== user.email) next = e;
   }
   if (role !== undefined) {
     if (!User.STAFF_ROLES.includes(role)) throw httpError(400, 'Pick a role');
@@ -276,8 +284,9 @@ async function updateStaff(req, res) {
   }
   if (active !== undefined) user.active = Boolean(active);
   await user.save();
+  const link = next ? await sendVerify(user, next) : null;
   await recheckStaff(user._id);
-  res.json({ success: true, user });
+  res.json({ success: true, user, link: link && { to: next, sent: link.sent, reason: link.reason } });
 }
 
 // DELETE /api/super/restaurants/:id/staff/:userId

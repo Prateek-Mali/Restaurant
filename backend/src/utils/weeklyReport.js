@@ -9,7 +9,7 @@ const { sendMail, mailReady, ownerMail, reportsOf, NO_OWNER, rupees } = require(
 const { makeXlsx } = require('./xlsx');
 const { lastMonth, monthName, noGstin, caFile } = require('./caReport');
 const { salaryByDay } = require('./salary');
-const { costsOf, daysOfMonth, plus, profitName } = require('./costs');
+const { costsOf, daysOfMonth, plus, profitName, noRecipe } = require('./costs');
 const { isLow, byNeed } = require('./inventory');
 const { inKitchen } = require('./shelfLife');
 const { sendDuePlans } = require('./planMail');
@@ -119,7 +119,8 @@ async function buildWeek(restaurant, { from, to }) {
   const text = (n) => String(Number(Number(n || 0).toFixed(n >= 10 ? 0 : 2)));
   const today = dayOfDate(new Date());
   const noCost = Object.values(dishes).filter((d) => !d.raw);
-  const low = ingredients.filter(isLow).sort(byNeed);
+  const recount = ingredients.filter((i) => i.stock < 0).sort(byNeed); // below zero: a wrong count, nobody knows yet if it must be bought
+  const low = ingredients.filter((i) => isLow(i) && i.stock >= 0).sort(byNeed);
   const old = ingredients.filter((i) => i.useBy && i.stock > 0 && i.useBy <= plus(today, 7)).sort((a, b) => (a.useBy < b.useBy ? -1 : 1));
   const names = (list) => list.map((i) => i.name);
   return {
@@ -130,8 +131,8 @@ async function buildWeek(restaurant, { from, to }) {
     dishes: Object.entries(dishes).sort((a, b) => b[1].qty - a[1].qty || b[1].sales - a[1].sales),
     noCost: { dishes: noCost.length, sales: noCost.reduce((s, d) => s + d.sales, 0) },
     discounts: round(orders.reduce((s, o) => s + (o.discount || 0), 0)), cancelled: { count: cancelled.length, amount: total(cancelled) }, unpaid: total(unpaid), unpaidBills: new Set(unpaid.map((o) => String(o.token ? o._id : o.table?._id || o._id))).size,
-    missing: [...costs.missing, ...(noCost.length ? ['dish costs'] : [])], low: names(low), expired: names(old.filter((i) => i.useBy < today)),
-    lowStock: low.map((i) => `${i.name} (${round(i.stock)} ${i.unit})${i.stock < 0 ? ': count it again' : ''}`),
+    missing: [...costs.missing, ...(noCost.length ? [noRecipe(noCost.length)] : [])], low: names(low), recount: names(recount), expired: names(old.filter((i) => i.useBy < today)),
+    lowStock: low.map((i) => `${i.name} (${round(i.stock)} ${i.unit})`), countAgain: recount.map((i) => `${i.name} (${round(i.stock)} ${i.unit})`),
     expiring: old.map((i) => `${i.name} (${round(i.stock)} ${i.unit}): ${i.useBy < today ? `do not use, it expired ${nice(i.useBy)}` : `use before ${nice(i.useBy)}`}`),
     // If the next days sell as much as these did. Under a week says too little.
     buy: daysIn({ from, to }) < 7 ? [] : ingredients.filter((i) => used[i._id] > Math.max(0, i.stock)).map((i) => `${i.name}: buy about ${text(used[i._id] - Math.max(0, i.stock))} ${i.unit} (${text(used[i._id])} ${i.unit} used, ${text(i.stock)} ${i.unit} left)`),
@@ -142,7 +143,7 @@ async function buildWeek(restaurant, { from, to }) {
 const result = (w) => `${profitName(w.missing, w.profit < 0)}: ${rupees(Math.abs(w.profit))}`;
 // What the profit does not know. Said in the file, or a missing recipe looks like money earned.
 const warnings = (w) => [
-  w.noCost.dishes && `${w.noCost.dishes} sold ${w.noCost.dishes === 1 ? 'dish has' : 'dishes have'} no recipe cost (${rupees(w.noCost.sales)} of sales), so the cost of ingredients is not taken off for ${w.noCost.dishes === 1 ? 'it' : 'them'}. The real profit is lower.`,
+  w.noCost.dishes && `${w.noCost.dishes} sold ${w.noCost.dishes === 1 ? 'dish has' : 'dishes have'} no recipe cost (${rupees(w.noCost.sales)} of sales), so the cost of ingredients is not taken off for ${w.noCost.dishes === 1 ? 'it' : 'them'}. The real ${w.profit < 0 ? 'loss is bigger' : 'profit is lower'}.`,
   w.missing.includes('rent') && 'Rent is not taken off. Add it on the Expenses page, under Every month.',
   w.missing.includes('electricity') && 'Electricity is not taken off. Add it on the Expenses page, under Every month.',
   w.missing.includes('salary') && 'No salary is taken off. Add it for each person on the Staff page.',
@@ -158,15 +159,16 @@ const hourText = (h) => { const at = (x) => `${x % 12 || 12} ${x % 24 < 12 ? 'am
 const visits = (n) => `${n} ${n === 1 ? 'visit' : 'visits'}`;
 const TITLE = { week: 'last week', month: 'last month', dates: 'report' };
 
-// The three things to do first. Low stock has the same items and the same count as the Stock page.
+// The three things to do first. The stock lines have the same items and the same count as the Stock page.
 function toDo(w, parts = PARTS) {
   const has = (part) => parts.includes(part);
   const few = (list) => `${list.slice(0, 3).join(', ')}${list.length > 3 ? ` and ${list.length - 3} more` : ''}`;
-  const rent = w.missing.filter((m) => m !== 'dish costs');
+  const rent = w.missing.filter((m) => !m.endsWith('no recipe'));
   return [
     w.unpaid > 0 && `Take the payment of ${w.unpaidBills} unpaid ${w.unpaidBills === 1 ? 'bill' : 'bills'}, ${rupees(w.unpaid)}.`,
     has('stock') && w.expired.length && `Do not use, it expired: ${few(w.expired)}.`,
-    has('stock') && w.low.length && `Low stock, ${w.low.length} ${w.low.length === 1 ? 'item' : 'items'}: ${few(w.low)}.`,
+    has('stock') && w.recount.length && `Count again, ${w.recount.length} below zero: ${few(w.recount)}.`,
+    has('stock') && w.low.length && `Buy soon, ${w.low.length} ${w.low.length === 1 ? 'item' : 'items'}: ${few(w.low)}.`,
     has('profit') && rent.length && `Add ${rent.join(', ').replace(/, (\w+)$/, ' and $1')}, so you see the real profit.`,
     has('profit') && w.noCost.dishes && `Add the recipe of ${w.noCost.dishes} sold ${w.noCost.dishes === 1 ? 'dish' : 'dishes'}, so their cost is taken off.`,
     has('quiet') && w.quiet.length && `Look at ${w.quiet.length} ${w.quiet.length === 1 ? 'dish' : 'dishes'} nobody ordered.`,
@@ -228,7 +230,7 @@ function weekXlsx(name, w, before, kind = 'week', parts = PARTS) {
       ['Time', 'Visits'], ...w.hours.map(([h, v]) => [hourText(h), n(v)]),
       [], total('Table', 'Visits', 'Sales'), ...w.tables.map(([t, v]) => [`Table ${t}`, n(v.visits), v.sales]),
     ] },
-    has('stock') && { name: 'Stock', widths: [80], rows: [['Low stock now'], ...w.lowStock.map((t) => [t]), [], total('Use soon, before it expires'), ...w.expiring.map((t) => [t]), [], total('Buy next (if the next days sell the same)'), ...w.buy.map((t) => [t])] },
+    has('stock') && { name: 'Stock', widths: [80], rows: [['Count again (below zero)'], ...w.countAgain.map((t) => [t]), [], total('Buy soon'), ...w.lowStock.map((t) => [t]), [], total('Use soon, before it expires'), ...w.expiring.map((t) => [t]), [], total('Buy next (if the next days sell the same)'), ...w.buy.map((t) => [t])] },
     has('expenses') && { name: 'Expenses', widths: [14, 22, 14, 40], rows: [['Day', 'What for', 'Amount', 'Note'], ...w.expenses.map((e) => [nice(e.day), e.kind, e.amount, e.note]), total('Total', '', w.spent)] },
     has('bills') && { name: 'Bills', widths: [10, 20, 10, 60, 14, 14, 14, 26], rows: [
       ['Bill no', 'Paid at', 'Table', 'Dishes', 'Total', 'Discount', 'Paid', 'Paid by'],
@@ -254,7 +256,7 @@ async function salesNeeded(restaurant, now = new Date()) {
   const food = known.length ? (add(known, 'raw') / add(known, 'sales')) * (add(all, 'sales') / w.sales) : 0;
   const left = (w.sales - w.gst) / w.sales - food;
   if (left < 0.01) return { amount: null, why: 'The dishes cost more than they sell for. Check the recipes and prices.', missing };
-  return { amount: Math.ceil(cost / left), cost: round(cost), missing: known.length ? missing : [...missing, 'dish costs'] };
+  return { amount: Math.ceil(cost / left), cost: round(cost), missing: known.length ? missing : [...missing, noRecipe(all.length)] };
 }
 
 // Last week of one restaurant to its owner, or the days of range { from, to }. Compared with as many days just before.
