@@ -3,7 +3,7 @@ const { pinOk, pinProblem, hashPin } = require('../utils/payPin');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { sendMail } = require('../utils/dailySummary');
+const { sendMail, mailReady } = require('../utils/dailySummary');
 const User = require('../models/User');
 const Restaurant = require('../models/Restaurant');
 const Settings = require('../models/Settings');
@@ -99,7 +99,7 @@ const resetAsks = new Map();
 async function forgotPassword(req, res) {
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
   if (!email) return fail(res, 400, 'Enter your email');
-  if (!process.env.BREVO_API_KEY || !process.env.MAIL_FROM) {
+  if (!mailReady()) {
     return fail(res, 503, 'Password reset by email is not set up yet. Ask your restaurant admin or the super admin to change it for you.');
   }
   const now = Date.now();

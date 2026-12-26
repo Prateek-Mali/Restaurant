@@ -6,7 +6,7 @@ const Expense = require('../models/Expense');
 const { logAction } = require('../utils/activity');
 const Restaurant = require('../models/Restaurant');
 const User = require('../models/User');
-const { buildDailySummary, summaryHtml, sendMail, rupees } = require('../utils/dailySummary');
+const { buildDailySummary, summaryHtml, sendMail, mailReady, rupees } = require('../utils/dailySummary');
 const { sendWeek } = require('../utils/weeklyReport');
 const { fail } = require('../utils/fail');
 
@@ -120,7 +120,7 @@ async function setWeekly(req, res) {
     return res.json({ success: true, to: r.weeklyTo || '' });
   }
   const on = req.body?.on === true;
-  if (on && !(process.env.BREVO_API_KEY && process.env.MAIL_FROM)) return fail(res, 409, 'Email is not set up on the server yet, so nothing could be sent. Ask support to set it up.');
+  if (on && !mailReady()) return fail(res, 409, 'Email is not set up on the server yet, so nothing could be sent. Ask support to set it up.');
   await Restaurant.updateOne({ _id: req.restaurantId }, { weeklyEmail: on });
   await logAction(req, 'report.weekly', `Weekly report by email turned ${on ? 'ON' : 'OFF'}`);
   res.json({ success: true, on });

@@ -7,7 +7,7 @@ const User = require('../models/User');
 const { soldIn } = require('./dateFilter');
 const { dayOfDate, zoneOf } = require('./businessDay');
 const { gstOf, paidByText, round } = require('./bills');
-const { sendMail, rupees } = require('./dailySummary');
+const { sendMail, mailReady, rupees } = require('./dailySummary');
 const { makeXlsx } = require('./xlsx');
 
 // Every Sunday morning: last week (Sunday to Saturday, full days) by email, with its profit or loss and an Excel file.
@@ -155,7 +155,7 @@ async function sendWeek(restaurant, logins, now) {
 // Everyone who turned it on and did not get this week yet. The week is noted before sending, so a restart
 // or a second server never sends it twice; if the email fails the note is taken back and the next round tries again.
 async function sendDueWeeks(now = new Date()) {
-  if (!isTime(now) || !process.env.BREVO_API_KEY || !process.env.MAIL_FROM) return;
+  if (!isTime(now) || !mailReady()) return;
   const { to } = lastWeek(now);
   for (const r of await Restaurant.find({ weeklyEmail: true, weeklySent: { $ne: to } })) {
     if (r.blockReason(now)) continue;
