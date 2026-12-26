@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ReportList } from '../../components/admin/ReportList';
 import { EarnedProfit } from '../../components/admin/EarnedProfit';
-import { profitName, useExpenses } from '../../hooks/useExpenses';
+import { per100 } from '../../utils/per100';
+import { notAdded, profitName, useExpenses } from '../../hooks/useExpenses';
 import { SalesNeeded } from '../../components/admin/SalesNeeded';
 import { EmailBox } from '../../components/admin/EmailBox';
 import orderService from '../../services/orderService';
@@ -449,7 +450,12 @@ export function ReportsTmc() {
   const payTotal = (f) => payRows.reduce((t, [, v]) => t + v[f], 0);
   const top5 = [...S.dishes].sort((a, b) => b[1].profit - a[1].profit).slice(0, 5);
   const dishes = [...S.dishes].sort((a, b) => (sort === 'cost' ? pct(b[1].cost, b[1].amount - b[1].gst) - pct(a[1].cost, a[1].amount - a[1].gst) : b[1][sort] - a[1][sort]));
-  const where = S.sales > 0 ? [['Profit before expenses', S.profit, A, '#FFFFFF', 'money'], ['Raw material', S.rawCost, BRASS, INK, 'stock'], ['GST', S.gst, 'var(--faint, #8C877B)', '#FFFFFF', 'reports']].map(([t, v, bg, c, ic]) => [t, Math.max(0, Math.round((v / S.sales) * 100)), bg, c, ic]) : [];
+  const lossNow = after && S.profit < expenses.total;
+  const PART = {
+    profit: [after ? profitName(missing, lossNow) : 'Profit before expenses', lossNow ? RED : A, '#FFFFFF', 'money'], raw: ['Raw material', BRASS, INK, 'stock'], gst: ['GST', 'var(--faint, #8C877B)', '#FFFFFF', 'reports'],
+    salary: ['Staff salary', PURPLE, '#FFFFFF', 'person'], monthly: ['Monthly costs', '#2F5D8C', '#FFFFFF', 'time'], expenses: ['Expenses', '#8A5300', '#FFFFFF', 'payments'], wasted: ['Food wasted', '#6B4A3A', '#FFFFFF', 'delete'],
+  };
+  const where = per100(S, after ? expenses : null).map(({ key, amount, share }) => [PART[key][0], share, ...PART[key].slice(1), amount]);
 
   // Busy hours: orders per weekday and hour over all the chosen dates.
   const heat = series(7, () => ({}));
@@ -655,7 +661,7 @@ export function ReportsTmc() {
                   foot={[profitName(missing, S.profit < expenses.total), <span key="v" style={{ color: S.profit < expenses.total ? RED : GREEN }}>{rs(S.profit - expenses.total)}</span>]}
                 />
                 <Hint>
-                  {missing.length > 0 && `Not taken off yet: ${missing.join(', ')}. The real profit is lower. `}
+                  {missing.length > 0 && `Still missing: ${missing.map(notAdded).join(', ')}. The real ${S.profit < expenses.total ? 'loss is bigger' : 'profit is lower'}. `}
                   {Object.keys(expenses.fixed).length > 0 && 'Monthly costs are shared over the days. '}
                   {expenses.wasted > 0 && 'Food wasted is what was thrown away or missing at a count on the Stock page.'}
                 </Hint>
@@ -674,15 +680,17 @@ export function ReportsTmc() {
                     ))}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {where.map(([t, v, bg, , ic]) => (
+                    {where.map(([t, v, bg, , ic, amount]) => (
                       <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <span style={{ width: 14, height: 14, borderRadius: 4, background: bg }} />
                         <TmcIcon name={ic} size={19} />
                         <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{t}</span>
-                        <span style={{ ...num, fontWeight: 700 }}>₹{v}</span>
+                        <span style={{ ...num, color: MUT, fontSize: 16 }}>{rs(amount)}</span>
+                        <span style={{ ...num, fontWeight: 700, minWidth: 48, textAlign: 'right' }}>{v < 0 ? '−' : ''}₹{Math.abs(v)}</span>
                       </div>
                     ))}
                   </div>
+                  {lossNow && <span style={{ color: RED, fontWeight: 600 }}>You spent more than you earned, so the costs are more than ₹100.</span>}
                   {S.rawCost === 0 && <span style={{ color: MUT, fontSize: 16 }}>Raw material is ₹0 because no recipe costs are set yet (Stock page).</span>}
                 </>
               ) : <None>No sales in these dates</None>}

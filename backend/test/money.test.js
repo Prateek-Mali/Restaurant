@@ -93,7 +93,7 @@ test('low stock in the email has the items of the Stock page', async () => {
   await stock(r, 'At its level', 5, 1, { alertAt: 5 });
   await stock(r, 'Enough', 6, 1, { alertAt: 5 });
   await stock(r, 'Not kept', 0, 1);
-  assert.deepEqual((await week(r)).low, ['Below zero', 'At its level']);
+  assert.deepEqual((await week(r)).low, ['At its level']);
 });
 
 test('one press sends one email', async () => {

@@ -73,7 +73,10 @@ async function costsOf(restaurant, from, to) {
   };
 }
 
+// A cost nobody told us, or sold dishes without a recipe: the real count, never "dish costs".
+const noRecipe = (n) => (n === 1 ? '1 dish has no recipe' : `${n} dishes have no recipe`);
+const notAdded = (m) => (m.endsWith('no recipe') ? m : `${m} not added`);
 // The name of the profit number, the same on the Reports page (hooks/useExpenses.js), change both together.
-const profitName = (missing, loss) => `${loss ? 'Loss' : 'Profit'} ${missing.length ? `so far, ${missing[0]} not added` : 'after expenses'}`;
+const profitName = (missing, loss) => `${loss ? 'Loss' : 'Profit'} ${missing.length ? `so far, ${notAdded(missing[0])}` : 'after expenses'}`;
 
-module.exports = { FIXED, costsOf, daysOfMonth, plus, profitName };
+module.exports = { FIXED, costsOf, daysOfMonth, plus, profitName, noRecipe };

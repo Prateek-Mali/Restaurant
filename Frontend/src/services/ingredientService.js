@@ -32,6 +32,8 @@ export function expiry(i, today = new Date()) {
 export const shelfOf = (i) => i.shelfDays ?? i.usualDays ?? null;
 // To buy: at or below its alert level, or counted below zero.
 export const isLow = (i) => i.stock < 0 || (i.alertAt > 0 && i.stock <= i.alertAt);
+// The part of it to buy. Below zero is a wrong count: count it again first.
+export const toBuy = (i) => isLow(i) && i.stock >= 0;
 // Nothing there and no alert level: a product this restaurant does not keep.
 export const notStocked = (i) => i.stock === 0 && !(i.alertAt > 0);
 // Below zero first, then the ones furthest below their alert level.

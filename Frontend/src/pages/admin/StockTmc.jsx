@@ -19,11 +19,12 @@ const when = (d) => new Date(d).toLocaleString([], { day: 'numeric', month: 'sho
 const waButton = { ...bare, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 12, flexShrink: 0, color: GREEN, background: D.soft };
 
 // Ingredients & stock screen of the 2nd design. Ingredients.jsx holds the data and the saving.
-export function StockTmc({ items, history, days, setDays, units, form, set, editingId, problem, busy, restaurantName, onSave, onStartDates, onEdit, onCancelEdit, onReceived, onWaste, onCount, onRemove, low, bySupplier, onReload }) {
+export function StockTmc({ items, history, days, setDays, units, form, set, editingId, problem, busy, restaurantName, onSave, onStartDates, onEdit, onCancelEdit, onReceived, onWaste, onCount, onRemove, low, recount, bySupplier, onReload }) {
   const [open, setOpen] = useState(false); // the add form
   const [all, setAll] = useState(false); // full history
   const [search, setSearch] = useState('');
   const [allLow, setAllLow] = useState(false);
+  const [allCount, setAllCount] = useState(false);
   const phone = useNarrow();
   const card = useRef(null);
   const showForm = open || !!editingId;
@@ -68,6 +69,15 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
       <PageHead title="Ingredients & stock" sub="Goes down by itself when dishes are cooked">
         <StaffButton icon="add" onClick={() => { onCancelEdit(); setOpen(true); setTimeout(() => card.current?.querySelector('input')?.focus()); }}>Add ingredient</StaffButton>
       </PageHead>
+
+      {recount.length > 0 && (
+        <div style={{ ...line, gap: 8 }}>
+          <b style={{ fontWeight: 700, marginRight: 4 }}>Count again</b>
+          {(allCount ? recount : recount.slice(0, 10)).map((i) => <StaffButton key={i._id} kind="second" icon="count-stock" disabled={busy(i._id)} onClick={() => onCount(i)}>{i.name}, {qtyText(i.stock)} {i.unit}</StaffButton>)}
+          {recount.length > 10 && <StaffButton kind="quiet" onClick={() => setAllCount(!allCount)}>{allCount ? 'Show less' : `Show all ${recount.length}`}</StaffButton>}
+          <span style={{ ...small, flex: '1 1 100%' }}>These show less than zero, so the count is wrong. Count what is there and tap the name.</span>
+        </div>
+      )}
 
       {low.length > 0 && (
         <div style={{ ...line, gap: 8 }}>
