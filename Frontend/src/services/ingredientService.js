@@ -6,6 +6,7 @@ const ingredientService = {
   create: (payload) => api.post('/ingredients', payload).then((r) => r.data.ingredient),
   update: (id, payload) => api.put(`/ingredients/${id}`, payload).then((r) => r.data.ingredient),
   addStock: (id, qty, cost, useBy) => api.patch(`/ingredients/${id}/add`, { qty, cost, useBy }).then((r) => r.data.ingredient),
+  startDates: () => api.post('/ingredients/start-dates').then((r) => r.data.count),
   remove: (id) => api.delete(`/ingredients/${id}`),
   waste: (id, qty, note) => api.patch(`/ingredients/${id}/waste`, { qty, note }).then((r) => r.data.ingredient),
   orders: () => api.get('/ingredients/purchase-orders').then((r) => r.data.orders),
@@ -27,6 +28,8 @@ export function expiry(i, today = new Date()) {
   const date = new Date(`${i.useBy}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   return { late: i.useBy < day(0), text: i.useBy < day(0) ? `expired ${date}` : i.useBy === day(0) ? 'use today' : `use before ${date}` };
 }
+// Days it keeps: set by the admin, else the usual for this product. 0 = does not expire, null = not known.
+export const shelfOf = (i) => i.shelfDays ?? i.usualDays ?? null;
 export const isLow = (i) => i.alertAt > 0 && i.stock <= i.alertAt;
 
 // WhatsApp link to a supplier listing the low items.

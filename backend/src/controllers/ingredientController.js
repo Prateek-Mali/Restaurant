@@ -6,20 +6,23 @@ const PurchaseOrder = require('../models/PurchaseOrder');
 const StockLog = require('../models/StockLog');
 const { fail } = require('../utils/fail');
 const { dateFilter } = require('../utils/dateFilter');
+const { usualDays, freshUntil, inKitchen } = require('../utils/shelfLife');
 
-const FIELDS = ['name', 'unit', 'stock', 'alertAt', 'cost', 'useBy', 'supplierName', 'supplierPhone'];
+const FIELDS = ['name', 'unit', 'stock', 'alertAt', 'cost', 'shelfDays', 'useBy', 'supplierName', 'supplierPhone'];
 const pick = (body) => Object.fromEntries(FIELDS.filter((f) => body[f] !== undefined).map((f) => [f, body[f]]));
 
 // GET /api/ingredients
 async function getIngredients(req, res) {
-  const ingredients = await Ingredient.find({ restaurant: req.restaurantId }).sort({ name: 1 });
-  res.json({ success: true, ingredients });
+  const list = await Ingredient.find({ restaurant: req.restaurantId }).sort({ name: 1 }).lean();
+  // useBy: the soonest date in the kitchen. usualDays: the shelf life when the admin set none.
+  res.json({ success: true, ingredients: list.map(({ batches, ...i }) => ({ ...i, useBy: inKitchen({ ...i, batches }).soonest, usualDays: usualDays(i.name) })) });
 }
 
 // POST /api/ingredients
 async function createIngredient(req, res) {
   if (!req.body.name) return fail(res, 400, 'Name is required');
-  const ingredient = await Ingredient.create({ ...pick(req.body), restaurant: req.restaurantId });
+  const fields = pick(req.body);
+  const ingredient = await Ingredient.create({ ...fields, useBy: fields.useBy || (fields.stock > 0 ? freshUntil(fields) : ''), restaurant: req.restaurantId });
   res.status(201).json({ success: true, ingredient });
 }
 
@@ -41,7 +44,11 @@ const log = (req, ingredient, type, qty, note, extra) =>
 async function updateIngredient(req, res) {
   const before = await Ingredient.findOne({ _id: req.params.id, restaurant: req.restaurantId });
   if (!before) return fail(res, 404, 'Ingredient not found');
-  const ingredient = await Ingredient.findOneAndUpdate({ _id: before._id, restaurant: req.restaurantId }, pick(req.body), {
+  const fields = pick(req.body);
+  // A new date is for all that is in the kitchen. The same date sent back changes nothing.
+  if (fields.useBy === inKitchen(before).soonest) delete fields.useBy;
+  else if (fields.useBy !== undefined) fields.batches = [];
+  const ingredient = await Ingredient.findOneAndUpdate({ _id: before._id, restaurant: req.restaurantId }, fields, {
     returnDocument: 'after',
     runValidators: true,
   });
@@ -54,9 +61,15 @@ async function updateIngredient(req, res) {
   res.json({ success: true, ingredient });
 }
 
-// Goods received: stock + qty (atomic, safe while orders cook), new cost if given. null = no such ingredient.
+// Goods received: stock + qty (atomic, safe while orders cook), new cost if given, use-before date if given, else from the shelf life. null = no such ingredient.
 async function receive(req, id, qty, cost, supplier, useBy) {
-  const update = { $inc: { stock: qty }, $set: { ...(cost > 0 && { cost }), ...(useBy !== undefined && { useBy }) } };
+  const before = await Ingredient.findOne({ _id: id, restaurant: req.restaurantId }).lean();
+  if (!before) return null;
+  const update = {
+    $inc: { stock: qty },
+    $set: { ...(cost > 0 && { cost }), ...(!inKitchen(before).older && { useBy: '' }) },
+    $push: { batches: { $each: [{ qty, useBy: useBy || freshUntil(before) }], $slice: -30 } },
+  };
   const ingredient = await Ingredient.findOneAndUpdate({ _id: id, restaurant: req.restaurantId }, update, { returnDocument: 'after', runValidators: true });
   if (!ingredient) return null;
   await log(req, ingredient, 'received', qty, supplier ? `From ${supplier}` : undefined, { supplier: supplier || ingredient.supplierName });
@@ -68,9 +81,20 @@ async function receive(req, id, qty, cost, supplier, useBy) {
 async function addStock(req, res) {
   const qty = Number(req.body.qty);
   if (!(qty > 0)) return fail(res, 400, 'Quantity must be more than 0');
-  const ingredient = await receive(req, req.params.id, qty, Number(req.body.cost), undefined, typeof req.body.useBy === 'string' ? req.body.useBy : undefined);
+  const { useBy } = req.body;
+  if (useBy && !/^\d{4}-\d{2}-\d{2}$/.test(useBy)) return fail(res, 400, 'Pick the use-before date again');
+  const ingredient = await receive(req, req.params.id, qty, Number(req.body.cost), undefined, useBy);
   if (!ingredient) return fail(res, 404, 'Ingredient not found');
   res.json({ success: true, ingredient });
+}
+
+// POST /api/ingredients/start-dates — stock that has no date yet counts as fresh today.
+async function startDates(req, res) {
+  const list = await Ingredient.find({ restaurant: req.restaurantId, stock: { $gt: 0 } }).lean();
+  const none = list.filter((i) => !inKitchen(i).soonest && freshUntil(i));
+  if (none.length) await Ingredient.bulkWrite(none.map((i) => ({ updateOne: { filter: { _id: i._id, restaurant: req.restaurantId }, update: { useBy: freshUntil(i), batches: [] } } })));
+  await logAction(req, 'stock.dates', `Use-before dates started today for ${none.length} ingredients`);
+  res.json({ success: true, count: none.length });
 }
 
 // GET /api/ingredients/purchase-orders — newest first
@@ -168,4 +192,4 @@ async function deleteIngredient(req, res) {
   res.json({ success: true });
 }
 
-module.exports = { getPurchaseOrders, createPurchaseOrder, receivePurchaseOrder, cancelPurchaseOrder, getIngredients, createIngredient, updateIngredient, addStock, wasteStock, getHistory, deleteIngredient };
+module.exports = { startDates, getPurchaseOrders, createPurchaseOrder, receivePurchaseOrder, cancelPurchaseOrder, getIngredients, createIngredient, updateIngredient, addStock, wasteStock, getHistory, deleteIngredient };

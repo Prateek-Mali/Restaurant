@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import ingredientService, { qtyText, isLow, whatsappLink } from '../../services/ingredientService';
+import ingredientService, { shelfOf, qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { useAuth } from '../../hooks/useAuth';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
@@ -9,7 +9,7 @@ import { useAction } from '../../hooks/useAction';
 import { askBox } from '../../utils/askBox';
 
 const UNITS = ['g', 'kg', 'ml', 'L', 'pcs'];
-const EMPTY = { name: '', unit: 'g', stock: '', alertAt: '', cost: '', useBy: '', supplierName: '', supplierPhone: '' };
+const EMPTY = { name: '', unit: 'g', stock: '', alertAt: '', cost: '', shelfDays: '', useBy: '', supplierName: '', supplierPhone: '' };
 const input = { padding: '9px 10px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 'var(--fs-13-5, 13.5px)', background: '#FFFFFF', minWidth: 0 };
 const btn = { padding: '8px 12px', border: '1px solid var(--border, #E5E7EB)', borderRadius: 10, fontSize: 'var(--fs-13, 13px)', fontWeight: 500, background: '#FFFFFF', color: 'var(--muted, #374151)', cursor: 'pointer' };
 const cell = { padding: '12px 10px', borderTop: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-13-5, 13.5px)', color: 'var(--text, #1F2937)', verticalAlign: 'middle' };
@@ -42,7 +42,7 @@ export function Ingredients() {
   };
 
   async function save() {
-    const payload = { ...form, stock: Number(form.stock), alertAt: Number(form.alertAt), cost: Number(form.cost) };
+    const payload = { ...form, stock: Number(form.stock), alertAt: Number(form.alertAt), cost: Number(form.cost), shelfDays: form.shelfDays === '' ? null : Number(form.shelfDays) };
     const saved = await run(() => (editingId ? ingredientService.update(editingId, payload) : ingredientService.create(payload)), `Could not save ${form.name}.`);
     if (saved) {
       cancelEdit();
@@ -53,16 +53,24 @@ export function Ingredients() {
 
   function edit(i) {
     setEditingId(i._id);
-    setForm({ name: i.name, unit: i.unit, stock: qtyText(i.stock), alertAt: i.alertAt || '', cost: i.cost || '', useBy: i.useBy || '', supplierName: i.supplierName || '', supplierPhone: i.supplierPhone || '' });
+    setForm({ name: i.name, unit: i.unit, stock: qtyText(i.stock), alertAt: i.alertAt || '', cost: i.cost || '', shelfDays: i.shelfDays ?? '', useBy: i.useBy || '', supplierName: i.supplierName || '', supplierPhone: i.supplierPhone || '' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  async function startDates() {
+    if (!window.confirm('Count all stock without a date as fresh today? Then correct the ones that are older: tap Edit and set Use before.')) return;
+    if (await run(() => ingredientService.startDates(), 'Could not set the dates.')) load();
+  }
+
   async function received(i) {
+    const keeps = shelfOf(i);
+    const until = new Date();
+    until.setDate(until.getDate() + (keeps || 0));
     const number = { type: 'number', min: '0', step: 'any', inputMode: 'decimal' };
     const typed = await askBox({ title: `${i.name} received`, ok: 'Save', fields: [
       { label: `How much arrived? (${i.unit})`, input: { ...number, min: '0.001', required: true } },
       { label: `Price per ${i.unit} (₹), empty = same as before`, input: number },
-      { label: 'Use before (the soonest date, can be empty)', input: { type: 'date', value: i.stock > 0 ? i.useBy || '' : '' } },
+      { label: keeps ? `Use before (keeps ${keeps} days; change it if the packet says another date)` : 'Use before (can be empty)', input: { type: 'date', value: keeps ? until.toLocaleDateString('en-CA') : '' } },
     ] });
     if (!typed) return;
     const [qty, cost, useBy] = typed;
@@ -106,7 +114,7 @@ export function Ingredients() {
   if (isNew)
     return (
       <StockTmc {...{ items, history, days, form, set, editingId, problem, busy, low, bySupplier }} setDays={pickDays} units={UNITS} restaurantName={user?.restaurant?.name} onSave={save} onEdit={edit}
-        onCancelEdit={cancelEdit} onReceived={received} onWaste={waste} onCount={count} onRemove={remove} onReload={load} />
+        onStartDates={startDates} onCancelEdit={cancelEdit} onReceived={received} onWaste={waste} onCount={count} onRemove={remove} onReload={load} />
     );
 
   return (
