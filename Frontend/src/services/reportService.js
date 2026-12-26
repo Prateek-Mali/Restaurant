@@ -8,6 +8,9 @@ const sendDailySummary = () => api.post('/reports/daily-summary').then((r) => r.
 // Last week's profit or loss with an Excel file: the switch of the Sunday email, and one to me now.
 const getWeekly = () => api.get('/reports/weekly').then((r) => r.data);
 const setWeekly = (on) => api.put('/reports/weekly', { on }).then((r) => r.data.on);
+const setMonthly = (monthly) => api.put('/reports/weekly', { monthly }).then((r) => r.data.on);
+const setReportParts = (parts) => api.put('/reports/weekly', { parts }).then((r) => r.data.parts);
+const sendCa = (month) => api.post('/reports/ca', { month }, { timeout: 60000 }).then((r) => r.data);
 // dates: { from, to }, empty = last week.
 const sendWeekly = (dates = {}) => api.post('/reports/weekly', dates, { timeout: 60000 }).then((r) => r.data);
 
@@ -30,4 +33,4 @@ const addExpense = (body) => api.post('/reports/expenses', body);
 const changeExpense = (id, body) => api.put(`/reports/expenses/${id}`, body);
 const deleteExpense = (id) => api.delete(`/reports/expenses/${id}`);
 
-export default { getDay, closeDay, openDay, setDayEnd, getExpenses, addExpense, changeExpense, deleteExpense, getCash, saveCash, getOutlets, getActivity, sendDailySummary, getWeekly, setWeekly, sendWeekly };
+export default { getDay, closeDay, openDay, setDayEnd, getExpenses, addExpense, changeExpense, deleteExpense, getCash, saveCash, getOutlets, getActivity, sendDailySummary, getWeekly, setWeekly, setMonthly, setReportParts, sendWeekly, sendCa };

@@ -8,6 +8,11 @@ const { dayOfDate, zoneOf } = require('./businessDay');
 const { gstOf, paidByText, round } = require('./bills');
 const { sendMail, mailReady, ownerMail, NO_OWNER, rupees } = require('./dailySummary');
 const { makeXlsx } = require('./xlsx');
+const { lastMonth, sendMonth } = require('./caReport');
+
+// What the admin can leave out of the email and its Excel file. Total earned is always in it.
+const PARTS = ['profit', 'orders', 'pay', 'days', 'dishes', 'expenses', 'bills', 'stock'];
+const partsOf = (restaurant) => restaurant.reportParts ?? PARTS;
 
 // The same report also goes out for any dates the admin picks on the Reports page (range in sendWeek).
 // Every Sunday morning: last week (Sunday to Saturday, full days) by email, with its profit or loss and an Excel file.
@@ -108,64 +113,66 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const minus = (n) => (n < 0 ? `−${rupees(-n)}` : rupees(n));
 
 // weekly: the Sunday email, else the dates the admin picked.
-function weekHtml(name, w, before, weekly = true) {
+function weekHtml(name, w, before, weekly = true, parts = PARTS) {
+  const has = (part) => parts.includes(part);
+  const inFile = [['days', 'day'], ['dishes', 'dish'], ['expenses', 'expense'], ['bills', 'bill']].filter(([part]) => has(part)).map(([, word]) => word);
   const count = daysIn(w);
   const was = weekly ? 'The week before' : count === 1 ? 'The day before' : `The ${count} days before`;
   const colour = w.profit < 0 ? '#A3341F' : '#1E6B41';
   const row = (k, v, style = '') => `<tr><td style="padding:6px 16px 6px 0;${style}">${esc(k)}</td><td style="padding:6px 0;text-align:right;white-space:nowrap;${style}">${esc(v)}</td></tr>`;
-  const notes = warnings(w);
+  const notes = has('profit') ? warnings(w) : [];
   return `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.45;color:#1B1A17;max-width:520px">
 <h2 style="margin:0">${esc(name)}: ${weekly ? 'last week' : 'report'}</h2><div style="color:#66625A">${esc(weekText(w))}</div>
 <p style="font-size:24px;font-weight:bold;margin:18px 0 0">Total earned ${esc(rupees(w.sales))}</p>
-<p style="font-size:24px;font-weight:bold;color:${colour};margin:2px 0">${esc(result(w))}</p>
-<div style="color:#66625A">${was}: ${before.orders || before.expenses.length ? `${esc(rupees(before.sales))} earned, ${esc(result(before).toLowerCase())}` : 'no sales'}</div>
-<table style="border-collapse:collapse;width:100%;margin-top:14px">${lines(w).map(([k, v]) => row(k, minus(v))).join('')}${row(w.profit < 0 ? 'Loss' : 'Profit', rupees(Math.abs(w.profit)), `font-weight:bold;border-top:1px solid #C9C4B8;color:${colour};`)}</table>
+${has('profit') ? `<p style="font-size:24px;font-weight:bold;color:${colour};margin:2px 0">${esc(result(w))}</p>` : ''}
+<div style="color:#66625A">${was}: ${before.orders || before.expenses.length ? `${esc(rupees(before.sales))} earned${has('profit') ? `, ${esc(result(before).toLowerCase())}` : ''}` : 'no sales'}</div>
+${has('profit') ? `<table style="border-collapse:collapse;width:100%;margin-top:14px">${lines(w).map(([k, v]) => row(k, minus(v))).join('')}${row(w.profit < 0 ? 'Loss' : 'Profit', rupees(Math.abs(w.profit)), `font-weight:bold;border-top:1px solid #C9C4B8;color:${colour};`)}</table>` : ''}
 ${notes.length ? `<div style="background:#FFF6E3;padding:10px 14px;margin-top:14px">${notes.map((n) => `<div style="margin:4px 0">${esc(n)}</div>`).join('')}</div>` : ''}
-<table style="border-collapse:collapse;width:100%;margin-top:20px">${usual(w).map(([k, v, many]) => row(k, many ? String(v) : rupees(v))).join('')}</table>
-${w.pay.length ? `<h3 style="margin:20px 0 4px">Paid by</h3><table style="border-collapse:collapse;width:100%">${w.pay.map(([k, v]) => row(k.toUpperCase(), rupees(v))).join('')}</table>` : ''}
-${count > 31 || count === 1 ? '' : `<h3 style="margin:20px 0 4px">Day by day</h3>
+${has('orders') ? `<table style="border-collapse:collapse;width:100%;margin-top:20px">${usual(w).map(([k, v, many]) => row(k, many ? String(v) : rupees(v))).join('')}</table>` : ''}
+${has('pay') && w.pay.length ? `<h3 style="margin:20px 0 4px">Paid by</h3><table style="border-collapse:collapse;width:100%">${w.pay.map(([k, v]) => row(k.toUpperCase(), rupees(v))).join('')}</table>` : ''}
+${!has('days') || count > 31 || count === 1 ? '' : `<h3 style="margin:20px 0 4px">Day by day</h3>
 <table style="border-collapse:collapse;width:100%">${row('Day', 'Sales', 'color:#66625A;')}${Object.entries(w.days).map(([d, v]) => row(`${nice(d, { weekday: 'short' })}, ${v.orders} ${v.orders === 1 ? 'order' : 'orders'}`, rupees(v.sales))).join('')}</table>`}
-<h3 style="margin:20px 0 4px">Sold the most</h3>${w.dishes.slice(0, 5).map(([n, d]) => `${d.qty} × ${esc(n)}, ${esc(rupees(d.sales))}`).join('<br>') || 'Nothing sold'}
-${w.lowStock.length ? `<h3 style="margin:20px 0 4px">Low stock now</h3>${w.lowStock.slice(0, 15).map(esc).join('<br>')}${w.lowStock.length > 15 ? `<br>and ${w.lowStock.length - 15} more` : ''}` : ''}
-<p style="color:#66625A;margin-top:20px">Every day, dish, expense and bill is in the Excel file.${weekly ? ' To stop this email, turn off Weekly report by email on the Reports page.' : ''}</p></div>`;
+${has('dishes') ? `<h3 style="margin:20px 0 4px">Sold the most</h3>${w.dishes.slice(0, 5).map(([n, d]) => `${d.qty} × ${esc(n)}, ${esc(rupees(d.sales))}`).join('<br>') || 'Nothing sold'}` : ''}
+${has('stock') && w.lowStock.length ? `<h3 style="margin:20px 0 4px">Low stock now</h3>${w.lowStock.slice(0, 15).map(esc).join('<br>')}${w.lowStock.length > 15 ? `<br>and ${w.lowStock.length - 15} more` : ''}` : ''}
+<p style="color:#66625A;margin-top:20px">${inFile.length ? `Every ${inFile.join(', ').replace(/, (\w+)$/, ' and $1')} is in the Excel file.` : 'The same numbers are in the Excel file.'}${weekly ? ' To stop this email, turn off Weekly report by email on the Reports page.' : ''}</p></div>`;
 }
 
-function weekXlsx(name, w, before, weekly = true) {
+function weekXlsx(name, w, before, weekly = true, parts = PARTS) {
+  const has = (part) => parts.includes(part);
+  const profit = has('profit');
   const total = (...cells) => Object.assign(cells, { bold: true });
   const n = (v) => ({ v, count: true });
   const time = (d) => new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   return makeXlsx([
-    { name: 'Profit or loss', widths: [44, 18, 18], rows: [
+    { name: profit ? 'Profit or loss' : 'Summary', widths: [44, 18, 18], rows: [
       [`${name}, ${weekText(w)}`, weekly ? 'This week' : 'These dates', weekly ? 'Week before' : weekText(before)],
       ['Total earned (with GST, after discounts)', w.sales, before.sales],
-      ['GST', -w.gst, -before.gst],
-      ['Raw material (from recipes)', -w.raw, -before.raw],
-      ['Expenses', -w.spent, -before.spent],
-      total(w.profit < 0 ? 'LOSS' : 'PROFIT', w.profit, before.profit),
-      [],
-      ...usual(w).map(([k, v, many], i) => { const old = usual(before)[i][1]; return many ? [k, n(v), n(old)] : [k, v, old]; }),
-      [],
-      total('Paid by'),
-      ...w.pay.map(([k, v]) => [k.toUpperCase(), v]),
-      ...(w.lowStock.length ? [[], total('Low stock now'), ...w.lowStock.map((t) => [t])] : []),
-      [],
-      ...warnings(w).map((t) => [t]),
+      ...(profit ? [
+        ['GST', -w.gst, -before.gst],
+        ['Raw material (from recipes)', -w.raw, -before.raw],
+        ['Expenses', -w.spent, -before.spent],
+        total(w.profit < 0 ? 'LOSS' : 'PROFIT', w.profit, before.profit),
+      ] : []),
+      ...(has('orders') ? [[], ...usual(w).map(([k, v, many], i) => { const old = usual(before)[i][1]; return many ? [k, n(v), n(old)] : [k, v, old]; })] : []),
+      ...(has('pay') ? [[], total('Paid by'), ...w.pay.map(([k, v]) => [k.toUpperCase(), v])] : []),
+      ...(has('stock') && w.lowStock.length ? [[], total('Low stock now'), ...w.lowStock.map((t) => [t])] : []),
+      ...(profit ? [[], ...warnings(w).map((t) => [t])] : []),
     ] },
-    { name: 'Day by day', widths: [18, 10, 14, 14, 14, 14, 14], rows: [
-      ['Day', 'Orders', 'Sales', 'GST', 'Raw material', 'Expenses', 'Profit or loss'],
-      ...Object.entries(w.days).map(([d, v]) => [nice(d, { weekday: 'short' }), n(v.orders), v.sales, v.gst, v.raw, v.expenses, v.profit]),
-      total('Total', n(w.orders), w.sales, w.gst, w.raw, w.spent, w.profit),
+    has('days') && { name: 'Day by day', widths: [18, 10, 14, 14, 14, 14, 14], rows: [
+      ['Day', 'Orders', 'Sales', ...(profit ? ['GST', 'Raw material', 'Expenses', 'Profit or loss'] : [])],
+      ...Object.entries(w.days).map(([d, v]) => [nice(d, { weekday: 'short' }), n(v.orders), v.sales, ...(profit ? [v.gst, v.raw, v.expenses, v.profit] : [])]),
+      total('Total', n(w.orders), w.sales, ...(profit ? [w.gst, w.raw, w.spent, w.profit] : [])),
     ] },
-    { name: 'Dishes', widths: [40, 10, 22, 16, 18], rows: [
-      ['Dish', 'Sold', 'Sales (before discount)', 'Raw material', 'Recipe cost'],
-      ...w.dishes.map(([dish, d]) => [dish, n(d.qty), d.sales, d.raw, d.raw ? 'Yes' : 'Missing']),
+    has('dishes') && { name: 'Dishes', widths: [40, 10, 22, 16, 18], rows: [
+      ['Dish', 'Sold', 'Sales (before discount)', ...(profit ? ['Raw material', 'Recipe cost'] : [])],
+      ...w.dishes.map(([dish, d]) => [dish, n(d.qty), d.sales, ...(profit ? [d.raw, d.raw ? 'Yes' : 'Missing'] : [])]),
     ] },
-    { name: 'Expenses', widths: [14, 22, 14, 40], rows: [['Day', 'What for', 'Amount', 'Note'], ...w.expenses.map((e) => [nice(e.day), e.kind, e.amount, e.note]), total('Total', '', w.spent)] },
-    { name: 'Bills', widths: [10, 20, 10, 60, 14, 14, 14, 26], rows: [
+    has('expenses') && { name: 'Expenses', widths: [14, 22, 14, 40], rows: [['Day', 'What for', 'Amount', 'Note'], ...w.expenses.map((e) => [nice(e.day), e.kind, e.amount, e.note]), total('Total', '', w.spent)] },
+    has('bills') && { name: 'Bills', widths: [10, 20, 10, 60, 14, 14, 14, 26], rows: [
       ['Bill no', 'Paid at', 'Table', 'Dishes', 'Total', 'Discount', 'Paid', 'Paid by'],
       ...w.bills.map((b) => [b.billNo ? n(b.billNo) : '', time(b.at), String(b.table ?? ''), b.items.join(', '), b.total, b.discount, b.paid, b.paidBy]),
     ] },
-  ]);
+  ].filter(Boolean));
 }
 
 // Last week of one restaurant to its owner, or the days of range { from, to }. Compared with as many days just before.
@@ -175,28 +182,38 @@ async function sendWeek(restaurant, now, range) {
   const week = range || lastWeek(now);
   const back = -daysIn(week);
   const [w, before] = await Promise.all([buildWeek(restaurant, week), buildWeek(restaurant, { from: plus(week.from, back), to: plus(week.to, back) })]);
-  const sent = await sendMail([to], `${restaurant.name}: ${result(w)}, ${weekText(w)}`, weekHtml(restaurant.name, w, before, !range), [{ name: range ? `report-${w.from}-to-${w.to}.xlsx` : `weekly-report-${w.to}.xlsx`, content: weekXlsx(restaurant.name, w, before, !range).toString('base64') }]);
+  const parts = partsOf(restaurant);
+  const sent = await sendMail([to], `${restaurant.name}: ${parts.includes('profit') ? result(w) : `Total earned ${rupees(w.sales)}`}, ${weekText(w)}`, weekHtml(restaurant.name, w, before, !range, parts), [{ name: range ? `report-${w.from}-to-${w.to}.xlsx` : `weekly-report-${w.to}.xlsx`, content: weekXlsx(restaurant.name, w, before, !range, parts).toString('base64') }]);
   return { ...sent, to };
 }
 
-// Everyone who turned it on and did not get this week yet. The week is noted before sending, so a restart
-// or a second server never sends it twice; if the email fails the note is taken back and the next round tries again.
-async function sendDueWeeks(now = new Date()) {
-  if (!isTime(now) || !mailReady()) return;
-  const { to } = lastWeek(now);
-  for (const r of await Restaurant.find({ weeklyEmail: true, weeklySent: { $ne: to } })) {
+// Everyone who turned an email on (the field on) and did not get this one yet (the field done holds the last one). It is noted
+// before sending, so a restart or a second server never sends it twice; if it fails the note is taken back and the next round tries again.
+async function sendDue(on, done, period, send, now) {
+  for (const r of await Restaurant.find({ [on]: true, [done]: { $ne: period } })) {
     if (r.blockReason(now) || !ownerMail(r)) continue;
-    if (!(await Restaurant.findOneAndUpdate({ _id: r._id, weeklyEmail: true, weeklySent: { $ne: to } }, { weeklySent: to }))) continue;
-    const out = await sendWeek(r, now).catch((e) => ({ sent: false, reason: e.message }));
+    if (!(await Restaurant.findOneAndUpdate({ _id: r._id, [on]: true, [done]: { $ne: period } }, { [done]: period }))) continue;
+    const out = await send(r).catch((e) => ({ sent: false, reason: e.message }));
     if (out.sent) continue;
-    console.error('Weekly report failed:', r.name, out.reason);
-    await Restaurant.updateOne({ _id: r._id, weeklySent: to }, r.weeklySent ? { weeklySent: r.weeklySent } : { $unset: { weeklySent: 1 } });
+    console.error('Report by email failed:', r.name, period, out.reason);
+    await Restaurant.updateOne({ _id: r._id, [done]: period }, r[done] ? { [done]: r[done] } : { $unset: { [done]: 1 } });
   }
+}
+async function sendDueWeeks(now = new Date()) {
+  if (isTime(now) && mailReady()) await sendDue('weeklyEmail', 'weeklySent', lastWeek(now).to, (r) => sendWeek(r, now), now);
+}
+// The 1st from 8 in the morning, and the next two days in case the server was down.
+async function sendDueMonths(now = new Date()) {
+  const india = new Date(now.getTime() + 5.5 * 3600 * 1000);
+  const day = india.getUTCDate();
+  if (day > 3 || (day === 1 && india.getUTCHours() < 8) || !mailReady()) return;
+  const month = lastMonth(now);
+  await sendDue('monthlyEmail', 'monthlySent', month, (r) => sendMonth(r, month, now), now);
 }
 
 // Only on Render: a server on somebody's own computer must not send emails to real owners.
 function startWeekly(on = process.env.RENDER_EXTERNAL_URL) {
-  if (on) setInterval(() => sendDueWeeks().catch((e) => console.error('Weekly report:', e.message)), 10 * 60 * 1000).unref();
+  if (on) setInterval(() => sendDueWeeks().then(() => sendDueMonths()).catch((e) => console.error('Report by email:', e.message)), 10 * 60 * 1000).unref();
 }
 
-module.exports = { lastWeek, isTime, buildWeek, weekHtml, weekXlsx, sendWeek, sendDueWeeks, startWeekly };
+module.exports = { PARTS, partsOf, lastWeek, isTime, buildWeek, weekHtml, weekXlsx, sendWeek, sendDueWeeks, sendDueMonths, startWeekly };

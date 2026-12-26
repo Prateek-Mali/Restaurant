@@ -6,7 +6,8 @@ const Expense = require('../models/Expense');
 const { logAction } = require('../utils/activity');
 const Restaurant = require('../models/Restaurant');
 const { mailReady, ownerMail, NO_OWNER } = require('../utils/dailySummary');
-const { sendWeek } = require('../utils/weeklyReport');
+const { PARTS, partsOf, sendWeek } = require('../utils/weeklyReport');
+const { sendMonth } = require('../utils/caReport');
 const { fail } = require('../utils/fail');
 
 // GET /api/reports/activity?limit — admin: newest staff actions first.
@@ -103,17 +104,26 @@ async function sendMySummary(req, res) {
   res.json({ success: true, ...(await sendToday(await Restaurant.findById(req.restaurantId))) });
 }
 
-// GET / PUT /api/reports/weekly { on } — admin: the switch of the Sunday email to the owner. POST: last week now, or the days { from, to }.
+// GET / PUT /api/reports/weekly { on } the Sunday email, { monthly } the month-end data for the CA, { parts } what goes in the Sunday one — admin. POST: last week now, or the days { from, to }.
 async function getWeekly(req, res) {
-  const r = await Restaurant.findById(req.restaurantId).select('weeklyEmail ownerEmail');
-  res.json({ success: true, on: r?.weeklyEmail === true, to: ownerMail(r) });
+  const r = await Restaurant.findById(req.restaurantId).select('weeklyEmail monthlyEmail reportParts ownerEmail');
+  res.json({ success: true, on: r?.weeklyEmail === true, to: ownerMail(r), monthly: r?.monthlyEmail === true, parts: r ? partsOf(r) : PARTS });
 }
 async function setWeekly(req, res) {
-  const on = req.body?.on === true;
+  const { parts, monthly } = req.body || {};
+  if (parts !== undefined) {
+    if (!Array.isArray(parts) || !parts.every((p) => PARTS.includes(p))) return fail(res, 400, 'Pick from the list what goes in the email');
+    const picked = PARTS.filter((p) => parts.includes(p));
+    await Restaurant.updateOne({ _id: req.restaurantId }, { reportParts: picked });
+    await logAction(req, 'report.weekly', `Report by email now has: ${picked.join(', ') || 'only the total earned'}`);
+    return res.json({ success: true, parts: picked });
+  }
+  const forCa = typeof monthly === 'boolean';
+  const on = forCa ? monthly : req.body?.on === true;
   if (on && !mailReady()) return fail(res, 409, 'Email is not set up on the server yet, so nothing could be sent. Ask support to set it up.');
   if (on && !ownerMail(await Restaurant.findById(req.restaurantId).select('ownerEmail'))) return fail(res, 409, NO_OWNER);
-  await Restaurant.updateOne({ _id: req.restaurantId }, { weeklyEmail: on });
-  await logAction(req, 'report.weekly', `Weekly report by email turned ${on ? 'ON' : 'OFF'}`);
+  await Restaurant.updateOne({ _id: req.restaurantId }, { [forCa ? 'monthlyEmail' : 'weeklyEmail']: on });
+  await logAction(req, 'report.weekly', `${forCa ? 'Month-end data for the CA' : 'Weekly report'} by email turned ${on ? 'ON' : 'OFF'}`);
   res.json({ success: true, on });
 }
 async function sendMyWeek(req, res) {
@@ -122,6 +132,13 @@ async function sendMyWeek(req, res) {
   if (range && !(isDay(from) && isDay(to) && from <= to && to <= today())) return fail(res, 400, 'Pick the dates again. The last day can be today.');
   if (range && Date.parse(to) - Date.parse(from) >= 92 * 86400000) return fail(res, 400, 'Pick at most 92 days (3 months) for one email.');
   res.json({ success: true, ...(await sendWeek(await Restaurant.findById(req.restaurantId), new Date(), range)) });
+}
+
+// POST /api/reports/ca { month: '2026-12' } — admin: that month's raw data for the CA, to the owner now.
+async function sendMyMonth(req, res) {
+  const { month } = req.body || {};
+  if (typeof month !== 'string' || !isDay(`${month}-01`) || `${month}-01` > today()) return fail(res, 400, 'Pick the month again');
+  res.json({ success: true, ...(await sendMonth(await Restaurant.findById(req.restaurantId), month)) });
 }
 
 // GET /api/reports/daily-summary/cron?key=… — called once a night by a free timer
@@ -143,4 +160,4 @@ async function cronDailySummary(req, res) {
   res.json({ success: true, results });
 }
 
-module.exports = { cashFields, isDay, getExpenses, addExpense, changeExpense, deleteExpense, getCashChecks, saveCashCheck, getActivity, sendMySummary, cronDailySummary, getWeekly, setWeekly, sendMyWeek };
+module.exports = { cashFields, isDay, getExpenses, addExpense, changeExpense, deleteExpense, getCashChecks, saveCashCheck, getActivity, sendMySummary, cronDailySummary, getWeekly, setWeekly, sendMyWeek, sendMyMonth };

@@ -1,7 +1,7 @@
-const { crc32 } = require('zlib');
+const { crc32, deflateRawSync } = require('zlib');
 
-// Makes a real Excel file (.xlsx) without a package: a zip of a few XML files, stored without compression.
-// sheets: [{ name, widths, rows }]. A cell is a text, a number (shown as money), or { v, count: true } for a plain number.
+// Makes a real Excel file (.xlsx) without a package: a zip of a few XML files.
+// sheets: [{ name, widths, rows }]. A cell is a text, a number (shown as money), { v, count: true } for a plain number, or { day: '2026-12-31' } for a date.
 // The first row of every sheet, and a row marked with bold: true, is bold.
 const esc = (s) => String(s).replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
@@ -9,12 +9,13 @@ const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const PACK = 'http://schemas.openxmlformats.org/package/2006';
 
-// Styles by number: 0 text, 1 bold text, 2 money, 3 bold money.
-const STYLES = `${XML}<styleSheet xmlns="${MAIN}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs></styleSheet>`;
+// Styles by number: 0 text, 1 bold text, 2 money, 3 bold money, 4 date.
+const STYLES = `${XML}<styleSheet xmlns="${MAIN}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`;
 
 function sheetXml({ widths = [], rows }) {
   const cell = (c, bold) => {
     if (c === undefined || c === null || c === '') return '<c/>';
+    if (c.day) return `<c s="4"><v>${Date.parse(c.day) / 86400000 + 25569}</v></c>`; // Excel counts days from 1900
     const v = typeof c === 'object' ? c.v : c;
     if (typeof v === 'number') return `<c s="${(typeof c === 'object' ? 0 : 2) + bold}"><v>${Math.round(v * 100) / 100}</v></c>`;
     return `<c t="inlineStr" s="${bold}"><is><t xml:space="preserve">${esc(v)}</t></is></c>`; // always text, so it never runs as a formula
@@ -28,15 +29,17 @@ function zip(files) {
   const index = [];
   let at = 0;
   for (const [name, text] of files) {
-    const data = Buffer.from(text);
+    const plain = Buffer.from(text);
+    const data = deflateRawSync(plain);
     const file = Buffer.from(name);
     const info = Buffer.alloc(26); // what both headers of a file share
     info.writeUInt16LE(20, 0);
     info.writeUInt16LE(0x0800, 2); // names are UTF-8
+    info.writeUInt16LE(8, 4); // deflate
     info.writeUInt16LE(0x21, 8); // 1 January 1980
-    info.writeUInt32LE(crc32(data), 10);
+    info.writeUInt32LE(crc32(plain), 10);
     info.writeUInt32LE(data.length, 14);
-    info.writeUInt32LE(data.length, 18);
+    info.writeUInt32LE(plain.length, 18);
     info.writeUInt16LE(file.length, 22);
     const where = Buffer.alloc(14);
     where.writeUInt32LE(at, 10);
