@@ -10,6 +10,7 @@ const { sendMail, mailReady, ownerMail, NO_OWNER, rupees } = require('./dailySum
 const { makeXlsx } = require('./xlsx');
 const { lastMonth, monthName, noGstin, caFile } = require('./caReport');
 const { salaryByDay } = require('./salary');
+const { inKitchen } = require('./shelfLife');
 const { sendDuePlans } = require('./planMail');
 const { sendOnce } = require('./sendOnce');
 
@@ -44,7 +45,7 @@ async function buildWeek(restaurant, { from, to }) {
   const at = (day) => new Date(`${day}T00:00:00${zoneOf(endsAt)}`);
   const [all, ingredients, expenses, salaries, menu] = await Promise.all([
     Order.find({ restaurant: restaurant._id, ...soldIn({ $gte: at(from), $lt: at(plus(to, 1)) }) }).sort({ paidAt: 1, createdAt: 1 }).populate('table', 'tableNumber').lean(),
-    Ingredient.find({ restaurant: restaurant._id }).select('name unit stock alertAt cost useBy').lean(),
+    Ingredient.find({ restaurant: restaurant._id }).select('name unit stock alertAt cost useBy batches').lean().then((list) => list.map((i) => ({ ...i, useBy: inKitchen(i).soonest }))),
     Expense.find({ restaurant: restaurant._id, day: { $gte: from, $lte: to } }).sort({ day: 1 }).lean(),
     salaryByDay(restaurant._id, from, to),
     MenuItem.find({ restaurant: restaurant._id }).select('name recipe isAvailable').sort({ name: 1 }).lean(),

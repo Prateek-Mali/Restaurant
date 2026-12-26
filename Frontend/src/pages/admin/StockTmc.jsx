@@ -3,7 +3,7 @@ import { D, bare } from '../../components/tmc/Customer';
 import { IconButton, StaffButton } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { AMBER, Empty, Field, GREEN, IconBox, PageHead, Panel, Pill, RED, Segments, Table, col, field, line, page, small, td } from '../../components/tmc/Admin';
-import { expiry, qtyText, isLow, whatsappLink } from '../../services/ingredientService';
+import { expiry, shelfOf, qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { PurchaseOrders } from './PurchaseOrders';
 import { formatCurrency } from '../../utils/formatCurrency';
 
@@ -18,12 +18,13 @@ const when = (d) => new Date(d).toLocaleString([], { day: 'numeric', month: 'sho
 const waButton = { ...bare, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 12, flexShrink: 0, color: GREEN, background: D.soft };
 
 // Ingredients & stock screen of the 2nd design. Ingredients.jsx holds the data and the saving.
-export function StockTmc({ items, history, days, setDays, units, form, set, editingId, problem, busy, restaurantName, onSave, onEdit, onCancelEdit, onReceived, onWaste, onCount, onRemove, low, bySupplier, onReload }) {
+export function StockTmc({ items, history, days, setDays, units, form, set, editingId, problem, busy, restaurantName, onSave, onStartDates, onEdit, onCancelEdit, onReceived, onWaste, onCount, onRemove, low, bySupplier, onReload }) {
   const [open, setOpen] = useState(false); // the add form
   const [all, setAll] = useState(false); // full history
   const card = useRef(null);
   const showForm = open || !!editingId;
   const list = items || [];
+  const noDate = list.filter((i) => i.stock > 0 && !i.useBy && shelfOf(i));
   const soon = list.filter((i) => expiry(i)).sort((a, b) => (a.useBy < b.useBy ? -1 : 1));
   const sum = (f) => formatCurrency(history.filter(f).reduce((s, l) => s + logMoney(l), 0));
 
@@ -50,6 +51,7 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
               <Field label="In stock now"><input type="number" min="0" step="any" value={form.stock} onChange={set('stock')} style={field} /></Field>
               <Field label="Alert at"><input type="number" min="0" step="any" value={form.alertAt} onChange={set('alertAt')} style={field} /></Field>
               <Field label={`Cost (₹ per ${form.unit})`}><input type="number" min="0" step="any" value={form.cost} onChange={set('cost')} style={field} /></Field>
+              <Field label="Keeps how many days"><input type="number" min="0" max="3650" step="1" placeholder={`Empty = usual${editingId ? `, ${list.find((i) => i._id === editingId)?.usualDays ?? 'not known'}` : ''}`} value={form.shelfDays} onChange={set('shelfDays')} style={field} /></Field>
               <Field label="Use before (can be empty)"><input type="date" value={form.useBy} onChange={set('useBy')} style={field} /></Field>
               <Field label="Supplier"><input value={form.supplierName} onChange={set('supplierName')} style={field} /></Field>
               <Field label="Supplier WhatsApp"><input type="tel" value={form.supplierPhone} onChange={set('supplierPhone')} style={field} /></Field>
@@ -102,6 +104,13 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
 
       <PurchaseOrders items={list} restaurantName={restaurantName} onReceived={onReload} />
 
+      {noDate.length > 0 && (
+        <div style={{ ...line, gap: 12 }}>
+          <span style={{ flex: '1 1 260px' }}>{noDate.length} products in stock have no use-before date, so nothing warns you when they expire. New stock gets its date by itself.</span>
+          <StaffButton kind="second" icon="time" disabled={busy()} onClick={onStartDates}>Start dates from today</StaffButton>
+        </div>
+      )}
+
       {soon.length > 0 && (
         <div style={{ ...line, gap: 8 }}>
           <b style={{ fontWeight: 700, marginRight: 4 }}>Use first</b>
@@ -121,12 +130,12 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
         </div>
       )}
 
-      <Table min={1040} cols={[['Ingredient', '17%'], ['In stock', '12%'], ['Alert at', '9%'], ['Cost', '12%'], ['Supplier', '16%'], ['', '34%']]}>
+      <Table min={1040} cols={[['Ingredient', '20%'], ['In stock', '11%'], ['Alert at', '8%'], ['Cost', '12%'], ['Supplier', '15%'], ['', '34%']]}>
         {items === null && <tr><td colSpan={6} style={td}><Empty>Loading…</Empty></td></tr>}
         {items && !list.length && <tr><td colSpan={6} style={td}><Empty>No ingredients yet. Add your costly ones: paneer, chicken, oil, milk.</Empty></td></tr>}
         {list.map((i) => (
           <tr key={i._id}>
-            <td style={{ ...td, fontWeight: 600 }}><span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><TmcIcon name="stock" size={20} /><span style={col}>{i.name}{expiry(i) && <span style={{ ...small, color: expiry(i).late ? RED : AMBER }}>{expiry(i).text}</span>}</span></span></td>
+            <td style={{ ...td, fontWeight: 600 }}><span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><TmcIcon name="stock" size={20} /><span style={col}>{i.name}{shelfOf(i) > 0 && <span style={{ ...small, fontWeight: 400 }}>Keeps {shelfOf(i)} days</span>}{expiry(i) && <span style={{ ...small, color: expiry(i).late ? RED : AMBER }}>{expiry(i).text}</span>}</span></span></td>
             <td style={td}>
               <span style={{ fontWeight: 600, color: i.stock < 0 ? RED : isLow(i) ? AMBER : D.ink }}>{qtyText(i.stock)} {i.unit}</span>
               {/* The bar is full at 3 times the alert level; without an alert level there is nothing to compare with. */}

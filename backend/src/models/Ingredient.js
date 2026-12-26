@@ -9,7 +9,10 @@ const ingredientSchema = new mongoose.Schema({
   stock: { type: Number, default: 0 },
   alertAt: { type: Number, default: 0, min: 0 }, // low-stock alert when stock is at or below this
   cost: { type: Number, default: 0, min: 0 }, // ₹ per unit
-  useBy: { type: String, match: /^(\d{4}-\d{2}-\d{2})?$/ }, // use before this day (YYYY-MM-DD), the soonest one in the kitchen. Empty = does not expire
+  // Shelf life and use-before dates: utils/shelfLife.js. No shelfDays = the usual days for this product, 0 = does not expire.
+  shelfDays: { type: Number, min: 0, max: 3650 },
+  useBy: { type: String, match: /^(\d{4}-\d{2}-\d{2})?$/ }, // YYYY-MM-DD, of the stock that is in no batch
+  batches: [{ _id: false, qty: Number, useBy: String }], // the last deliveries, oldest first
   supplierName: { type: String, trim: true },
   supplierPhone: { type: String, trim: true },
 });
