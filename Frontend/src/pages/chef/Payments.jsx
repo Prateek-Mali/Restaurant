@@ -9,7 +9,7 @@ import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
 import { halfTaxOf, rateOf } from '../../utils/gst';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { PAY_MODES } from '../../utils/payment';
+import { PAY_MODES, discountOff, discountProblem } from '../../utils/payment';
 import { getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
 import { BillPrint, PrinterLink } from '../../components/BillPrint';
 import { useAction } from '../../hooks/useAction';
@@ -21,6 +21,7 @@ import { useIsNew } from '../../hooks/useLook';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { D } from '../../components/tmc/Customer';
 import { StaffButton, TableBadge, MessageCard } from '../../components/tmc/Staff';
+import { ErrorLine, Fold } from '../../components/tmc/Admin';
 import { apiMessage } from '../../utils/apiMessage';
 
 const NO_DISCOUNT = { type: 'amount', value: '' };
@@ -82,7 +83,6 @@ export function Payments({ only, onDue, onPaid }) {
   const [offline, setOffline] = useState(false);
   const isNew = useIsNew();
   const [mode, setMode] = useState({}); // TMC look: table id → chosen pay mode
-  const [discOpen, setDiscOpen] = useState({}); // TMC look: table id → discount box open
 
   function loadTabs() {
     return orderService
@@ -167,8 +167,8 @@ export function Payments({ only, onDue, onPaid }) {
     const total = orders.reduce((s, o) => s + o.totalAmount, 0);
     const d = disc[tab.table._id] || NO_DISCOUNT;
     const value = Number(d.value) || 0;
-    const off = Math.min(total, Math.round((d.type === 'percent' ? (total * value) / 100 : value) * 100) / 100);
-    return { orders, d, total, off, payable: total - off, discount: value > 0 ? { type: d.type, value } : undefined };
+    const off = discountOff(d, total);
+    return { orders, d, total, off, wrong: discountProblem(d, total), payable: total - off, discount: value > 0 ? { type: d.type, value } : undefined };
   }
 
   const setD = (tab, patch) => setDisc((p) => ({ ...p, [tab.table._id]: { ...billFor(tab).d, ...patch } }));
@@ -194,8 +194,8 @@ export function Payments({ only, onDue, onPaid }) {
   // another device did not take money for the same dish.
   async function payDishes(tab, { orders, payments, dishes }) {
     const id = tab.table._id;
-    const { discount, total } = sumFor(tab, orders);
-    if (discount && (discount.value > (discount.type === 'percent' ? 100 : total))) return setError('The discount is more than the bill.');
+    const { discount, wrong } = sumFor(tab, orders);
+    if (wrong) return setError(wrong);
     if (phoneWrong(tab)) return undefined;
     setCheckingOutId(id);
     setError('');
@@ -216,9 +216,11 @@ export function Payments({ only, onDue, onPaid }) {
 
   async function handleCheckout(tab, payMode, payments) {
     const tableMongoId = tab.table._id;
-    const { orders, discount, total, off, payable } = billFor(tab);
+    const { orders, discount, total, off, payable, wrong } = billFor(tab);
     // Checked here too: without internet the server can't say no in time.
-    if (discount && (discount.value > (discount.type === 'percent' ? 100 : total))) return setError('The discount is more than the bill.');
+    if (wrong) return setError(wrong);
+    const limit = user.restaurant.discountLimit ?? 50;
+    if (off > (total * limit) / 100 + 0.005 && (offline || !navigator.onLine)) return setError(`A discount above ${limit}% needs internet, so the admin can approve it.`);
     if (phoneWrong(tab)) return undefined;
     setCheckingOutId(tableMongoId);
     setError('');
@@ -348,26 +350,9 @@ export function Payments({ only, onDue, onPaid }) {
                       <div key={name} style={{ ...row, padding: '3px 0' }}><span>{l.q} × {name}</span><span>{formatCurrency(l.a)}</span></div>
                     ))}
                   </div>
-                  <div style={{ borderTop: `1px solid ${D.line}`, paddingTop: 10, color: D.mut }}>
-                    <div style={row}><span>Item total</span><span>{formatCurrency(b.total)}</span></div>
-                    <div style={row}><span>Discount</span><span>{b.off ? `−${formatCurrency(b.off)}` : formatCurrency(0)}</span></div>
-                    {rate > 0 && <div style={row}><span>GST {rate}% (included)</span><span>{formatCurrency(gst)}</span></div>}
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <StaffButton kind="second" icon="move" onClick={() => handleMove(tab)} style={{ flex: 1, padding: '0 8px' }}>Move / merge</StaffButton>
-                    {!waiter && <StaffButton kind="second" icon="discount" aria-pressed={!!discOpen[id]} onClick={() => setDiscOpen((p) => ({ ...p, [id]: !p[id] }))} style={{ flex: 1, padding: '0 8px' }}>Discount</StaffButton>}
-                  </div>
-                  {discOpen[id] && (
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <input type="number" min="0" step="any" aria-label="Discount" value={b.d.value} placeholder="0" onChange={(e) => setD(tab, { value: e.target.value })} style={{ flex: 1, minWidth: 0, height: 46 }} />
-                      <select aria-label="Discount type" value={b.d.type} onChange={(e) => setD(tab, { type: e.target.value })} style={{ height: 46 }}>
-                        <option value="amount">₹ off</option>
-                        <option value="percent">% off</option>
-                      </select>
-                    </div>
-                  )}
-                  <Guests value={guests[id] || ''} onChange={(v) => setGuests((p) => ({ ...p, [id]: v }))} />
-                  {customer(tab, b)}
+                  {b.off > 0 && <div style={{ ...row, color: D.mut }}><span>Discount</span><span>−{formatCurrency(b.off)}</span></div>}
+                  <div style={{ ...row, borderTop: `1px solid ${D.line}`, paddingTop: 10, fontWeight: 700, fontSize: 19 }}><span>Total</span><span>{formatCurrency(b.payable)}</span></div>
+                  {b.wrong && <ErrorLine>{b.wrong}</ErrorLine>}
                   <div>
                     <div style={{ fontWeight: 600, marginBottom: 6 }}>How did the customer pay?</div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
@@ -376,19 +361,37 @@ export function Payments({ only, onDue, onPaid }) {
                       ))}
                     </div>
                   </div>
-                  <StaffButton icon="yes" disabled={!mode[id] || busy || !b.orders.length} onClick={() => handleCheckout(tab, mode[id])} style={{ minHeight: 52, fontSize: 18, background: '#1E6B41' }}>
+                  <StaffButton icon="yes" disabled={!mode[id] || busy || !b.orders.length || !!b.wrong} onClick={() => handleCheckout(tab, mode[id])} style={{ minHeight: 52, fontSize: 18, background: '#1E6B41' }}>
                     {busy ? 'Saving…' : 'Mark as paid'}
                   </StaffButton>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <StaffButton kind="second" disabled={busy || !b.orders.length} onClick={() => openSplit(tab)} style={{ flex: 1, padding: '0 8px' }}>Split bill</StaffButton>
-                    {!waiter && <StaffButton kind="second" icon="print" disabled={!forKitchen(b.orders).length} onClick={() => printKots(forKitchen(b.orders), user.restaurant.name)} style={{ flex: 1, padding: '0 8px' }}>Print KOT</StaffButton>}
-                  </div>
+                  <Fold plain title="More options" start={Boolean(phoneOf(tab) || b.d.value)}>
+                    {!waiter && (
+                      <label style={{ ...row, alignItems: 'center' }}>Discount
+                        <span style={{ display: 'flex', gap: 8 }}>
+                          <input type="number" min="0" step="any" aria-label="Discount" value={b.d.value} placeholder="0" onChange={(e) => setD(tab, { value: e.target.value })} style={{ width: 90, boxSizing: 'border-box', height: 46 }} />
+                          <select aria-label="Discount type" value={b.d.type} onChange={(e) => setD(tab, { type: e.target.value })} style={{ height: 46 }}>
+                            <option value="amount">₹ off</option>
+                            <option value="percent">% off</option>
+                          </select>
+                        </span>
+                      </label>
+                    )}
+                    <Guests value={guests[id] || ''} onChange={(v) => setGuests((p) => ({ ...p, [id]: v }))} />
+                    {customer(tab, b)}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                      <StaffButton kind="second" icon="move" onClick={() => handleMove(tab)} style={{ padding: '0 8px' }}>Move / merge</StaffButton>
+                      <StaffButton kind="second" disabled={busy || !b.orders.length} onClick={() => openSplit(tab)} style={{ padding: '0 8px' }}>Split bill</StaffButton>
+                      {!waiter && <StaffButton kind="second" icon="print" disabled={!forKitchen(b.orders).length} onClick={() => printKots(forKitchen(b.orders), user.restaurant.name)} style={{ padding: '0 8px' }}>Print KOT</StaffButton>}
+                    </div>
+                    {rate > 0 && <div style={{ ...row, color: D.mut }}><span>GST {rate}% (included)</span><span>{formatCurrency(gst)}</span></div>}
+                  </Fold>
                 </div>
               );
             })}
           </div>
         )}
-        {error && <div style={{ marginTop: 14, color: '#A3341F', fontWeight: 600 }}>{error}</div>}
+        {/* Stays in view: with many tables the end of the page is far away. */}
+        {error && <div role="alert" style={{ position: 'sticky', bottom: 80, zIndex: 5, marginTop: 14, padding: '12px 16px', borderRadius: 14, border: '1px solid #A3341F', background: '#FFFFFF', color: '#A3341F', fontWeight: 600 }}>{error}</div>}
         {splitModal}
         {billModal}
       </div>

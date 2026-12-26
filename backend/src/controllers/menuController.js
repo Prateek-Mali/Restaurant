@@ -229,6 +229,9 @@ async function createMenuItem(req, res) {
 
   if (!name || price === undefined || !section || !group) return fail(res, 400, 'name, price, section and group are required');
 
+  // A combo gets its mark from what is inside. Never guessed: a wrong green mark is a real problem for the guest.
+  if (!req.body.combo?.length && typeof req.body.isVeg !== 'boolean') return fail(res, 400, 'Choose Veg or Non-veg');
+
   // The model's pre-validate hook checks that section/group/subgroup actually
   // exist together in the taxonomy.
   const item = new MenuItem({

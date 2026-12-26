@@ -27,6 +27,7 @@ const userSchema = new mongoose.Schema({
   // Forgot password: hash of the emailed one-time link, and when it stops working.
   resetHash: { type: String, select: false },
   resetUntil: { type: Date },
+  signedOut: { type: [String], select: false, default: undefined }, // sign-ins that were ended with Sign out (sid in utils/token.js), the last 200
   // Set on every password change; tokens issued before it stop working (logs out everywhere).
   passwordChangedAt: { type: Date },
   createdAt: { type: Date, default: Date.now },

@@ -28,6 +28,10 @@ const orderSchema = new mongoose.Schema(
       enum: ['placed', 'preparing', 'ready', 'served', 'paid', 'cancelled'],
       default: 'placed',
     },
+    // Paid before the food was served: how far the kitchen is. Gone once it is served. Payment never stops the cooking.
+    kitchenStep: { type: String, enum: ['placed', 'preparing', 'ready'], default: undefined },
+    // Dishes a friend paid for alone (split bill): the order they came from. Its kitchen ticket already has them.
+    partOf: { type: mongoose.Schema.Types.ObjectId, default: undefined },
     totalAmount: { type: Number, required: true, min: 0 },
     // true once its ingredients were taken from stock (cooking started), so it happens once
     stockUsed: { type: Boolean, default: false },
@@ -84,6 +88,7 @@ orderSchema.pre('validate', function calculateTotal() {
 // Fast count of a table's recent orders (order limit).
 orderSchema.index({ table: 1, createdAt: -1 });
 orderSchema.index({ restaurant: 1, phone: 1, paidAt: -1 }, { partialFilterExpression: { phone: { $type: 'string' } } });
+orderSchema.index({ restaurant: 1, kitchenStep: 1 }, { partialFilterExpression: { kitchenStep: { $type: 'string' } } });
 orderSchema.index({ restaurant: 1, clientId: 1 }, { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } });
 orderSchema.index({ restaurant: 1, billClientId: 1 }, { partialFilterExpression: { billClientId: { $type: 'string' } } });
 

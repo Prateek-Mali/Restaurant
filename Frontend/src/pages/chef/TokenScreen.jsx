@@ -54,9 +54,9 @@ export function TokenScreen() {
     );
     return (
       <div style={{ minHeight: '100vh', background: 'var(--side-bg, #1B1A17)', display: 'flex', flexDirection: narrow ? 'column' : 'row' }}>
-        {ncol('Preparing', making, false)}
+        {ncol('Cooking', making, false)}
         <div style={{ [narrow ? 'height' : 'width']: 2, background: 'var(--side-line, #35332D)' }} />
-        {ncol('Ready to collect', ready, true)}
+        {ncol('Ready', ready, true)}
         {note}
       </div>
     );
@@ -78,9 +78,9 @@ export function TokenScreen() {
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--text, #111111)', display: 'flex', flexDirection: narrow ? 'column' : 'row', fontFamily: 'var(--font, Inter), system-ui, sans-serif' }}>
-      {col('Preparing', making, '#F5C26B')}
+      {col('Cooking', making, '#F5C26B')}
       <div style={{ [narrow ? 'height' : 'width']: 2, background: '#2A2A2A' }} />
-      {col('Ready to collect', ready, '#4ADE80')}
+      {col('Ready', ready, '#4ADE80')}
       {note}
     </div>
   );

@@ -25,6 +25,8 @@ const billSchema = new mongoose.Schema(
     items: [{ _id: false, menuItem: mongoose.Schema.Types.ObjectId, name: { type: String, required: true }, price: money, quantity: { type: Number, required: true, min: 1 } }],
     totalAmount: money, // before the discount
     discount: money,
+    discountReason: text, // only for a discount above the admin's limit, and who approved it (utils/payPin.js)
+    discountBy: text,
     payable: money, // what the customer paid, GST included
     gstPercent: { type: Number, default: undefined }, // the rate on that day; empty on older bills, which are all 5%
     taxable: money, // payable = taxable + cgst + sgst

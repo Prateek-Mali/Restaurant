@@ -16,6 +16,7 @@ export function SocketProvider({ children }) {
     instance.on('disconnect', async (reason) => {
       if (reason !== 'io server disconnect') return;
       await new Promise((go) => setTimeout(go, 1500)); // I changed my own password: its new token is just being saved
+      if (!localStorage.getItem('token')) return instance.connect(); // I tapped Sign out
       const refused = await authService.getMe().then(() => false, (err) => [401, 403].includes(err.response?.status));
       if (!refused || window.location.pathname.startsWith('/menu')) return instance.connect();
       localStorage.removeItem('token');

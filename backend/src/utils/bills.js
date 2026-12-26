@@ -40,7 +40,7 @@ async function checkSeals(restaurant, first, last, session) {
 // saved, or none of them. So a number is never lost or given twice, also when two devices settle
 // together or the server stops halfway (the database then repeats or undoes the whole step).
 // getOrders(session, billNo, gstPercent) marks or creates the orders and returns them; if it throws, nothing is saved.
-function saveBill({ restaurantId, user, table, discount, payMode, payments, paidAt = new Date(), guests, guestPhone, clientId, offlineNo, printedTotal }, getOrders) {
+function saveBill({ restaurantId, user, table, discount, discountReason, discountBy, payMode, payments, paidAt = new Date(), guests, guestPhone, clientId, offlineNo, printedTotal }, getOrders) {
   return mongoose.connection.transaction(async (session) => {
     // First step on purpose: bills of one restaurant wait for each other here.
     const seller = await Restaurant.findByIdAndUpdate(restaurantId, { $inc: { billSeq: 1 } }, { returnDocument: 'after', session });
@@ -61,6 +61,8 @@ function saveBill({ restaurantId, user, table, discount, payMode, payments, paid
       items: orders.flatMap((o) => o.items.map(({ menuItem, name, price, quantity }) => ({ menuItem, name, price, quantity }))),
       totalAmount,
       discount,
+      discountReason,
+      discountBy,
       payable,
       ...gstOf(payable, percent),
       payMode,

@@ -20,6 +20,17 @@ import { formatCurrency } from './formatCurrency';
 // The ways to pay that staff can pick. The server has the same list: PAY_MODES in backend/src/utils/bills.js.
 export const PAY_MODES = [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card']];
 
+// A discount as typed: { type: 'amount' | 'percent', value }. Only from 0 to the whole bill; the server checks the same.
+export const discountProblem = ({ type, value }, total) => {
+  const v = Number(value) || 0;
+  if (type === 'percent') return v < 0 || v > 100 ? 'The discount can be 0 to 100%.' : '';
+  return v < 0 || v > total ? `The discount can be ₹0 to ${formatCurrency(total)}.` : '';
+};
+export const discountOff = ({ type, value }, total) => {
+  const v = Number(value) || 0;
+  return Math.max(0, Math.min(total, Math.round((type === 'percent' ? (total * v) / 100 : v) * 100) / 100));
+};
+
 const NAMES = { ...Object.fromEntries(PAY_MODES), online: 'Online' }; // online: only on old orders
 // How a bill was paid, as text: "UPI", or "Cash ₹50 + UPI ₹50" when paid in parts.
 export const paidByText = ({ payMode, payments }) => (payments?.length ? payments.map((p) => `${NAMES[p.mode]} ${formatCurrency(p.amount)}`).join(' + ') : payMode === 'mixed' ? 'In parts' : NAMES[payMode] || payMode || '');

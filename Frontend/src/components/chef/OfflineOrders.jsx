@@ -13,7 +13,7 @@ export function OfflineOrders({ style }) {
   const rid = user?.restaurant?.id;
   const isNew = useIsNew();
   const takesOrders = ['admin', 'waiter', 'cashier'].includes(user?.role);
-  const canBill = ['admin', 'chef', 'cashier', 'waiter'].includes(user?.role);
+  const canBill = ['admin', 'cashier', 'waiter'].includes(user?.role) || Boolean(user?.restaurant?.chefBills);
   const [orders, setOrders] = useState([]);
   const [bills, setBills] = useState([]);
   const [online, setOnline] = useState(navigator.onLine);

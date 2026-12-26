@@ -22,9 +22,10 @@ const TABS = [
 // The rows this login may use. A row with one page left is that page itself, without a switch.
 function rowsFor(user) {
   const may = (roles) => roles.includes(user?.role);
+  const noBills = user?.role === 'chef' && !user.restaurant?.chefBills; // the admin's switch in My restaurant
   return TABS.flatMap((row) => {
     if (!row.tabs) return may(row.roles) ? [row] : [];
-    const tabs = row.tabs.filter(([to, , roles]) => may(roles) && (to !== '/haiku/collect' || user.restaurant?.collect !== false)); // Collect: only when the admin has it on
+    const tabs = row.tabs.filter(([to, , roles]) => may(roles) && (to !== '/haiku/collect' || user.restaurant?.collect !== false) && !(noBills && ['/haiku/payments', '/haiku/quick-bill'].includes(to))); // Collect: only when the admin has it on
     if (tabs.length > 1) return [{ ...row, tabs }];
     return tabs.map(([to, label, , icon]) => ({ to, label, icon }));
   });

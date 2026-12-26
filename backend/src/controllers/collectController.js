@@ -186,6 +186,7 @@ async function setOnline(req, res) {
   const r = await Restaurant.findById(req.restaurantId);
   const on = req.body?.on === true;
   if (on && !r.upiId) return fail(res, 400, 'First add your UPI ID in My restaurant. Customers pay there.');
+  if (on && !(r.openAt && r.closeAt)) return fail(res, 400, 'First fill in Opens at and Closes at in My restaurant. Customers can pick up only in those hours.');
   await Restaurant.updateOne({ _id: r._id }, { collectOrders: on });
   await logAction(req, 'booking.online', `Order and collect turned ${on ? 'ON' : 'OFF'}`);
   res.json({ success: true, on });

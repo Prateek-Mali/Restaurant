@@ -21,14 +21,16 @@ import { PageHead } from '../../components/tmc/Admin';
 // ponytail: "bill printed" isn't tracked, so there is no separate Printed colour.
 const STATES = {
   free: { label: 'Free', bg: '#FFFFFF', border: '1.5px dashed var(--border-strong, #D1D5DB)', text: 'var(--muted, #6B7280)' },
-  kitchen: { label: 'In kitchen', bg: '#FFF1B8', border: '1.5px solid #E9C43A', text: '#6B5200' },
-  ready: { label: 'Food ready', bg: '#FFD9C2', border: '1.5px solid var(--accent, #DC2626)', text: '#9A3412' },
-  eating: { label: 'Eating', bg: 'var(--blue-bg, #CFE8FF)', border: '1.5px solid #5AA6E8', text: 'var(--blue, #1E4E79)' },
+  new: { label: 'New', bg: '#FBE9E5', border: '1.5px solid #A3341F', text: '#A3341F' },
+  kitchen: { label: 'Cooking', bg: '#FFF1B8', border: '1.5px solid #E9C43A', text: '#6B5200' },
+  ready: { label: 'Ready', bg: '#FFD9C2', border: '1.5px solid var(--accent, #DC2626)', text: '#9A3412' },
+  eating: { label: 'Served', bg: 'var(--blue-bg, #CFE8FF)', border: '1.5px solid #5AA6E8', text: 'var(--blue, #1E4E79)' },
 };
 
 // Legend swatches in the 2nd design: [background, icon colour, icon]
 const SWATCH = {
   free: ['#FFFFFF', 'var(--text, #1B1A17)', 'add'],
+  new: ['#A3341F', '#FFFFFF', 'new'],
   kitchen: ['var(--brass, #F2A625)', 'var(--text, #1B1A17)', 'kitchen'],
   ready: ['#1E6B41', '#FFFFFF', 'food-ready'],
   eating: ['var(--text, #1B1A17)', '#FFFFFF', 'eating'],
@@ -39,7 +41,8 @@ const SWATCH = {
 function stateOf(tab) {
   if (!tab) return 'free';
   const s = tab.orders.map((o) => o.status);
-  if (s.some((x) => x === 'placed' || x === 'preparing')) return 'kitchen';
+  if (s.includes('placed')) return 'new';
+  if (s.includes('preparing')) return 'kitchen';
   if (s.includes('ready')) return 'ready';
   return 'eating';
 }
@@ -48,7 +51,7 @@ const since = (d) => {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} m`;
 };
 const clock = (d) => new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-const ORDER_STEP = { placed: ['New', '#DC2626'], accepted: ['Accepted', '#15803D'], preparing: ['Preparing', '#1F5FA8'], ready: ['Ready to serve', '#15803D'], served: ['Served', '#6B7280'] };
+const ORDER_STEP = { placed: ['New', '#DC2626'], accepted: ['New', '#DC2626'], preparing: ['Cooking', '#8A5300'], ready: ['Ready', '#15803D'], served: ['Served', '#6B7280'] };
 const rupees = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const plainBtn = { height: 34, borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.12)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '12px 16px', fontSize: 14.5, fontWeight: 700 };
 
@@ -62,6 +65,7 @@ export function TakeOrder() {
   const menusSaved = useRef(false);
   const [tables, setTables] = useState(null);
   const [tabs, setTabs] = useState({}); // table id → { orders, totalAmount }
+  const [known, setKnown] = useState(false); // the orders are here too: before that every table would look free
   const [booked, setBooked] = useState({}); // table id → today's next booking
   const [view, setView] = useState(null); // table whose orders are shown
   const [details, setDetails] = useState(false); // new look: the bar at the bottom first, the orders after "See orders"
@@ -82,9 +86,12 @@ export function TakeOrder() {
       const next = Object.fromEntries(list.map((t) => [t.table._id, t]));
       setTabs(next);
       setOffline(false);
-      remember(rid, { tabs: next });
+      remember(rid, { tabs: next, tabsAt: Date.now() });
+      setKnown(true);
     } catch {
       setOffline(true); // keep the last picture, but say it may be old
+      setTabs((now) => (Object.keys(now).length ? now : seen(rid).tabs));
+      if (seen(rid).tabsAt) setKnown(true); // never loaded here: a table must not look free
     }
   }
 
@@ -150,7 +157,7 @@ export function TakeOrder() {
 
   const areas = {};
   (tables || []).forEach((t) => (areas[t.area || 'Main hall'] ||= []).push(t));
-  const counts = { free: 0, kitchen: 0, ready: 0, eating: 0 };
+  const counts = { free: 0, new: 0, kitchen: 0, ready: 0, eating: 0 };
   (tables || []).forEach((t) => counts[stateOf(tabs[t._id])]++);
   const viewTab = view && tabs[view._id];
   const viewBooking = view && booked[view._id];
@@ -166,7 +173,7 @@ export function TakeOrder() {
             {Object.entries(SWATCH).map(([k, [bg, ink, icon]]) => (
               <span key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 16 }}>
                 <span style={{ width: 30, height: 30, borderRadius: 9, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', background: bg, color: ink, border: k === 'free' ? '1.5px solid var(--faint, #8C877B)' : 0 }}><TmcIcon name={icon} size={17} /></span>
-                {k === 'reserved' ? 'Reserved' : STATES[k].label} {k === 'reserved' ? Object.keys(booked).length : counts[k]}
+                {k === 'reserved' ? 'Reserved' : STATES[k].label} {!tables || !known ? '' : k === 'reserved' ? Object.keys(booked).length : counts[k]}
               </span>
             ))}
           </div>
@@ -188,7 +195,7 @@ export function TakeOrder() {
         {Object.entries(STATES).map(([k, s]) => (
           <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <span style={{ width: 14, height: 14, borderRadius: 4, background: s.bg, border: s.border, boxSizing: 'border-box' }} />
-            {s.label} <b>{counts[k]}</b>
+            {s.label} <b>{tables && known ? counts[k] : ''}</b>
           </span>
         ))}
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -205,7 +212,9 @@ export function TakeOrder() {
 
       <ServerNote show={offline} />
       {noBookings && !offline && <Problem onRetry={loadBookings}>Could not load today&apos;s bookings, so reserved tables are not marked.</Problem>}
-      {!tables ? (
+      {tables && !known && offline ? (
+        <Problem onRetry={loadTabs}>Could not load the open orders, so we can&apos;t say which tables are free.</Problem>
+      ) : !tables || !known ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>Loading tables…</div>
       ) : tables.length === 0 ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>No tables yet. The admin adds them under Tables, QR & settings.</div>
@@ -267,7 +276,7 @@ export function TakeOrder() {
         <div style={{ position: 'sticky', bottom: 12, zIndex: 20, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', borderRadius: 18, padding: '14px 16px', background: 'var(--side-bg, #1B1A17)', color: '#FFFFFF', fontSize: 17 }}>
           <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: 54, height: 56, borderRadius: 12, flexShrink: 0, fontWeight: 700, background: 'var(--brass, #F2A625)', color: 'var(--text, #1B1A17)' }}><TmcIcon name="table" size={18} />T{view.tableNumber}</span>
           <span style={{ display: 'flex', flexDirection: 'column', flex: '1 1 170px', minWidth: 0 }}>
-            <span style={{ fontWeight: 700, fontSize: 18 }}>Table {view.tableNumber} {viewTab ? { kitchen: 'is in the kitchen', ready: 'has food ready', eating: 'is eating' }[stateOf(viewTab)] : viewBooking ? 'is reserved' : 'is free'}</span>
+            <span style={{ fontWeight: 700, fontSize: 18 }}>Table {view.tableNumber}: {viewTab ? STATES[stateOf(viewTab)].label : viewBooking ? 'Reserved' : 'Free'}</span>
             <span style={{ fontSize: 16, color: 'var(--side-muted, #C9C4B8)' }}>{viewTab ? `${viewTab.orders.length} ${viewTab.orders.length === 1 ? 'order' : 'orders'}, ${rupees(viewTab.totalAmount)} so far` : viewBooking ? `${viewBooking.name}, ${clock(viewBooking.at)}` : 'No open orders'}</span>
           </span>
           <StaffButton kind="onblack" icon="take-order" onClick={() => setDetails(true)}>{viewTab ? 'See orders' : 'See booking'}</StaffButton>

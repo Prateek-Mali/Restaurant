@@ -200,14 +200,14 @@ async function cancelBill(req, res) {
       const table = await Table.findOneAndUpdate({ _id: done.table, restaurant: req.restaurantId }, { status: 'occupied' }, { session });
       if (!table) throw httpError(409, 'The table of this bill was deleted, so it can\'t be billed again. Choose "Money returned".');
     }
-    const orders = await Order.updateMany(
-      paid,
-      after === 'again'
-        ? { $set: { status: 'served', billNo: null, discount: 0 }, $unset: { paidAt: 1, gstPercent: 1, payMode: 1, payments: 1, settledBy: 1, settledByName: 1, billClientId: 1, offlineNo: 1 } }
-        : { status: 'cancelled' },
-      { session }
-    );
-    if (orders.modifiedCount !== done.orders.length) throw httpError(409, 'The orders of this bill do not match it, so nothing was changed');
+    let changed = 0;
+    if (after === 'returned') changed = (await Order.updateMany(paid, { $set: { status: 'cancelled' }, $unset: { kitchenStep: 1 } }, { session })).modifiedCount;
+    // To pay again: food still in the kitchen goes back to that step, the rest is served.
+    else for (const step of ['placed', 'preparing', 'ready', null]) {
+      const back = { $set: { status: step || 'served', billNo: null, discount: 0 }, $unset: { kitchenStep: 1, paidAt: 1, gstPercent: 1, payMode: 1, payments: 1, settledBy: 1, settledByName: 1, billClientId: 1, offlineNo: 1 } };
+      changed += (await Order.updateMany({ ...paid, kitchenStep: step }, back, { session })).modifiedCount;
+    }
+    if (changed !== done.orders.length) throw httpError(409, 'The orders of this bill do not match it, so nothing was changed');
     return done;
   });
 

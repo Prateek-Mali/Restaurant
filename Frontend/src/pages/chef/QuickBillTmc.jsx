@@ -66,7 +66,7 @@ export function BillLine({ name, url, price, quantity, onLess, onMore }) {
 // Bar at the bottom of a phone that jumps to the bill. above: leave room for the bottom menu.
 export function SeeBar({ count, amount, label, target, above }) {
   return (
-    <button type="button" onClick={() => document.getElementById(target).scrollIntoView({ block: 'start' })} style={{ ...bare, position: 'fixed', left: 14, right: 14, bottom: `calc(${above ? 68 : 12}px + env(safe-area-inset-bottom))`, zIndex: 35, ...row, minHeight: 52, padding: '0 16px', borderRadius: 14, background: D.brass, color: '#1B1A17', fontWeight: 700 }}>
+    <button type="button" className="see-bar" onClick={() => document.getElementById(target).scrollIntoView({ block: 'start' })} style={{ ...bare, position: 'fixed', right: 14, bottom: `calc(${above ? 68 : 12}px + env(safe-area-inset-bottom))`, zIndex: 35, ...row, minHeight: 52, padding: '0 16px', borderRadius: 14, background: D.brass, color: '#1B1A17', fontWeight: 700 }}>
       <span>{count} {count === 1 ? 'item' : 'items'}, {formatCurrency(amount)}</span>
       <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>{label}<TmcIcon name="next" size={18} /></span>
     </button>

@@ -1,5 +1,6 @@
 import { createContext, useEffect, useState } from 'react';
 import authService from '../services/authService';
+import { sessionOf } from '../utils/session';
 import { applyTheme } from '../utils/theme';
 import { setDayEnd } from '../utils/businessDay';
 
@@ -13,7 +14,7 @@ export function AuthProvider({ children }) {
   // Another tab signed in, signed out or opened another outlet: reload, so this tab never
   // shows one restaurant while saving to another.
   useEffect(() => {
-    const onStorage = (e) => e.key === 'token' && window.location.reload();
+    const onStorage = (e) => e.key === 'token' && sessionOf(e.newValue) !== sessionOf(e.oldValue) && window.location.reload(); // not when it was only renewed
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
@@ -62,6 +63,8 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
+    const token = localStorage.getItem('token');
+    if (token) authService.logout(token).catch(() => {}); // without internet it ends by itself within 12 hours
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setUser(null);

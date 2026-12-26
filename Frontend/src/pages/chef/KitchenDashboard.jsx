@@ -20,7 +20,7 @@ const STATION_ICON = { Kitchen: 'kitchen', Tandoor: 'tandoor', Bar: 'bar' };
 
 const COLUMN_DEFS = [
   { key: 'placed', label: 'New', color: '#EF4444' },
-  { key: 'preparing', label: 'Preparing', color: '#5FA8E0' },
+  { key: 'preparing', label: 'Cooking', color: '#5FA8E0' },
   { key: 'ready', label: 'Ready', color: '#4ADE80' },
 ];
 
@@ -132,11 +132,13 @@ export function KitchenDashboard() {
 
     socket.on('new_order', handleNewOrder);
     socket.on('order_status_updated', handleUpdate);
+    socket.on('payment_updated', loadOrders); // paid ones stay, marked as paid
 
     return () => {
       socket.off('connect', joinKitchen);
       socket.off('new_order', handleNewOrder);
       socket.off('order_status_updated', handleUpdate);
+      socket.off('payment_updated', loadOrders);
     };
   }, [socket]);
 

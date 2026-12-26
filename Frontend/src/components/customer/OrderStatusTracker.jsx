@@ -40,5 +40,5 @@ function OldOrderStatusTracker({ stageIndex, placedAt, accepted }) {
 }
 
 export function OrderStatusTracker(props) {
-  return useIsNew() ? <Progress stage={props.stageIndex} accepted={props.accepted} /> : <OldOrderStatusTracker {...props} />;
+  return useIsNew() ? <Progress stage={props.stageIndex} /> : <OldOrderStatusTracker {...props} />;
 }

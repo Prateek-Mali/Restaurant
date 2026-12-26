@@ -1,7 +1,7 @@
 import { D, bare, VegMarkNew } from '../../components/tmc/Customer';
 import { IconButton, StaffButton, Switch } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
-import { ErrorLine, Field, PageHead, Panel, RED, col, field, line, page, picked, plainInput, small } from '../../components/tmc/Admin';
+import { ErrorLine, Field, Fold, PageHead, Panel, RED, col, field, line, page, picked, plainInput, small } from '../../components/tmc/Admin';
 import { ComboPicker } from '../../components/admin/ComboPicker';
 import { useCategory } from '../../components/admin/MenuItemForm';
 import { PhotoPicker, isUploaded } from '../../components/admin/PhotoPicker';
@@ -45,32 +45,21 @@ export function DishTmc({ mode, id, menu, form, ingredients, onChange, onCancel,
       }}
       style={page}
     >
-      <PageHead title={mode === 'add' ? 'Add menu item' : 'Edit menu item'} sub="Only name and price are needed. The rest can wait.">
+      <PageHead title={mode === 'add' ? 'Add menu item' : 'Edit menu item'} sub="These four are needed. The rest can wait.">
         <StaffButton kind="second" icon="close" onClick={onCancel}>Cancel</StaffButton>
         <StaffButton type="submit" icon="yes" disabled={saving}>{saving ? 'Saving…' : 'Save item'}</StaffButton>
       </PageHead>
       <ErrorLine>{error}</ErrorLine>
 
-      <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-        <div style={{ ...col, gap: 18, flex: '3 1 480px', maxWidth: '100%' }}>
-          <Panel title="Name" icon="edit">
+          <Panel>
             <div style={pair}>
               <Field label="Name"><input required value={form.name} onChange={set('name')} style={field} /></Field>
-              <Field label="Name in Hindi"><input value={form.nameHi} onChange={set('nameHi')} placeholder="पनीर टिक्का" style={field} /></Field>
-              <Field label="Description"><textarea value={form.description} onChange={set('description')} style={{ ...field, height: 84, padding: 12, resize: 'vertical' }} /></Field>
-              <Field label="Description in Hindi"><textarea value={form.descriptionHi} onChange={set('descriptionHi')} style={{ ...field, height: 84, padding: 12, resize: 'vertical' }} /></Field>
-            </div>
-          </Panel>
-
-          <Panel title="Price and place" icon="money">
-            <div style={pair}>
               <Field label="Price" icon="money"><input required type="number" min="0" step="0.01" className="tmc-bare" value={form.price} onChange={set('price')} style={plainInput} /></Field>
               <div style={{ ...col, gap: 6, fontWeight: 600, fontSize: 16 }}>
                 Food type
                 <div style={{ display: 'flex', gap: 8 }}>
                   {[[true, 'Veg'], [false, 'Non-veg']].map(([v, label]) => (
-                    // Tap the picked one again to leave the dish unmarked.
-                    <button key={label} type="button" aria-pressed={form.isVeg === v} onClick={() => put('isVeg')(form.isVeg === v ? null : v)} style={{ ...bare, flex: 1, height: 48, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, whiteSpace: 'nowrap', boxShadow: `inset 0 0 0 1.5px ${D.line}`, ...(form.isVeg === v ? picked : null) }}>
+                    <button key={label} type="button" aria-pressed={form.isVeg === v} onClick={() => put('isVeg')(v)} style={{ ...bare, flex: 1, height: 48, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, whiteSpace: 'nowrap', boxShadow: `inset 0 0 0 1.5px ${D.line}`, ...(form.isVeg === v ? picked : null) }}>
                       <VegMarkNew isVeg={v} size={16} />
                       {label}
                     </button>
@@ -85,10 +74,21 @@ export function DishTmc({ mode, id, menu, form, ingredients, onChange, onCancel,
                   {cat.showSubgroup && select('Cuisine', form.subgroup || '', put('subgroup'), cat.subgroups)}
                 </>
               )}
+            </div>
+          </Panel>
+
+      <Fold title="More details" start={mode !== 'add'}>
+      <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        <div style={{ ...col, gap: 18, flex: '3 1 480px', maxWidth: '100%' }}>
+          <Panel title="Words" icon="edit">
+            <div style={pair}>
+              <Field label="Name in Hindi"><input value={form.nameHi} onChange={set('nameHi')} placeholder="पनीर टिक्का" style={field} /></Field>
               <Field label="Station (who makes it)">
                 <input list="stations" value={form.station || ''} onChange={set('station')} placeholder="Kitchen" style={field} />
                 <datalist id="stations"><option value="Kitchen" /><option value="Bar" /><option value="Tandoor" /></datalist>
               </Field>
+              <Field label="Description"><textarea value={form.description} onChange={set('description')} style={{ ...field, height: 84, padding: 12, resize: 'vertical' }} /></Field>
+              <Field label="Description in Hindi"><textarea value={form.descriptionHi} onChange={set('descriptionHi')} style={{ ...field, height: 84, padding: 12, resize: 'vertical' }} /></Field>
             </div>
           </Panel>
 
@@ -165,6 +165,7 @@ export function DishTmc({ mode, id, menu, form, ingredients, onChange, onCancel,
           </Panel>
         </div>
       </div>
+      </Fold>
     </form>
   );
 }

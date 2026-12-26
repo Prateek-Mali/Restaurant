@@ -9,7 +9,7 @@ import { getElapsedColor, getElapsedMinutes, formatElapsedLabel } from '../../ut
 const takenOffline = (o) => o.offlineAt && `Taken ${new Date(o.offlineAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, no internet${o.kitchenTold ? '. The waiter already showed it to you' : ''}`;
 
 const ACTION_BY_STATUS = {
-  placed: { label: 'Start preparing', bg: '#5FA8E0', next: 'preparing' },
+  placed: { label: 'Start cooking', bg: '#5FA8E0', next: 'preparing' },
   preparing: { label: 'Mark ready', bg: '#4ADE80', next: 'ready' },
   ready: { label: 'Mark served', bg: '#FFFFFF', next: 'served' },
 };
@@ -19,8 +19,8 @@ const canAccept = (order) => order.status === 'placed' && !order.acceptedAt;
 // The next step, if this person may take it. Nothing is cooked before the order is confirmed. The API enforces both.
 const actionFor = (order, role) => (canAccept(order) || (role === 'waiter' && order.status !== 'ready') ? null : ACTION_BY_STATUS[order.status]);
 // The API enforces the same: a waiter only before it is confirmed.
-const canCancel = (order, role) => order.status === 'placed' && (role === 'admin' || (role === 'waiter' && !order.acceptedAt));
-const confirmText = (order) => order.status === 'placed' && (order.acceptedAt ? 'Confirmed' : 'QR order, waiting for the waiter');
+const canCancel = (order, role) => !order.paid && order.status === 'placed' && (role === 'admin' || (role === 'waiter' && !order.acceptedAt));
+const confirmText = (order) => order.status === 'placed' && (order.acceptedAt ? 'Confirmed' : 'QR order, confirm it first');
 
 // Asks once more, so a wrong tap cancels nothing.
 function CancelOrder({ onCancel, render }) {
@@ -161,7 +161,7 @@ function NewOrderCard({ order, now, isNew, onAdvance, station }) {
       badge={<TableBadge token={order.token} status={order.status} label={order.token ? `#${order.token}` : `T${t}`} />}
       time={formatElapsedLabel(min)}
       late={min > 10}
-      where={[order.orderNo && `Order ${order.orderNo}`, order.token ? 'Takeaway' : 'Dine in', order.table?.area, confirmText(order), takenOffline(order)].filter(Boolean).join(', ')}
+      where={[order.paid && 'Paid', order.orderNo && `Order ${order.orderNo}`, order.token ? 'Takeaway' : 'Dine in', order.table?.area, confirmText(order), takenOffline(order)].filter(Boolean).join(', ')}
       onReprint={() => printKot(order, user?.restaurant?.name, station)}
       lines={order.items.filter((it) => !station || stationsOf(it).includes(station)).map((it) => ({ qty: it.quantity, ...splitName(it), ask: it.note }))}
       action={<>

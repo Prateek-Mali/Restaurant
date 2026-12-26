@@ -8,7 +8,7 @@ import { GST_HINT, GST_RATES } from '../../utils/gst';
 import { UPI_KIND_HINT, UPI_KINDS } from '../../utils/payment';
 import { Btn, C, Card, Choice, ErrorText, Field, PageTitle, dateText } from '../super/ui';
 
-const FIELDS = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'address', 'gstin', 'gstPercent', 'fssai', 'upiId', 'upiKind', 'logoUrl', 'phone', 'openAt', 'closeAt'];
+const FIELDS = ['name', 'ownerName', 'ownerPhone', 'ownerEmail', 'city', 'address', 'gstin', 'gstPercent', 'fssai', 'upiId', 'upiKind', 'logoUrl', 'phone', 'openAt', 'closeAt', 'discountLimit', 'chefBills'];
 const two = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', columnGap: 12 };
 
 // The owner's own restaurant details: what is printed on the bill, where UPI money goes, the logo.
@@ -77,6 +77,8 @@ export function Details() {
             <Choice label="UPI ID type" value={form.upiKind} onChange={set('upiKind')} options={UPI_KINDS} hint={UPI_KIND_HINT} />
             <Field label="GSTIN" value={form.gstin} onChange={set('gstin')} hint="Empty = no GST on the bill" />
             <Choice label="GST rate" value={form.gstPercent} onChange={set('gstPercent')} options={GST_RATES} hint={GST_HINT} />
+            <Field label="Biggest discount without the admin (%)" type="number" min="0" max="100" step="1" value={form.discountLimit} onChange={set('discountLimit')} hint="Above this a reason and the admin's payment PIN are needed" />
+            <Choice label="Chef may take payments" value={form.chefBills} onChange={set('chefBills')} options={[['', 'No'], ['yes', 'Yes']]} hint="Yes also lets the chef give discounts and make quick bills" />
             <Field label="FSSAI number" value={form.fssai} onChange={set('fssai')} hint="14 digits" />
             <Field label="Owner name" value={form.ownerName} onChange={set('ownerName')} maxLength={100} />
             <Field label="Owner phone" type="tel" value={form.ownerPhone} onChange={set('ownerPhone')} maxLength={20} />
@@ -95,8 +97,8 @@ export function Details() {
             </div>
           </div>
           <div style={two}>
-            <Field label="Opens at" type="time" value={form.openAt} onChange={set('openAt')} hint="Every day. Customers can book only in these hours." />
-            <Field label="Closes at" type="time" value={form.closeAt} onChange={set('closeAt')} hint="Empty = hours not shown, any time can be booked" />
+            <Field label="Opens at" type="time" value={form.openAt} onChange={set('openAt')} hint="Every day. Customers can book and pick up only in these hours." />
+            <Field label="Closes at" type="time" value={form.closeAt} onChange={set('closeAt')} hint="Empty = hours not shown, any time can be booked, and no pickup orders" />
           </div>
           <Field label="Public phone" type="tel" value={form.phone} onChange={set('phone')} maxLength={16} hint="Everyone can see this number on your website. Empty = not shown" />
           <ErrorText>{error}</ErrorText>

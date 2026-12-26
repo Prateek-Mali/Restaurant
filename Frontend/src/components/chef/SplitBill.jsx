@@ -58,7 +58,7 @@ export function SplitBill({ tab, orders, billOf, needsInternet, busy, error, onP
           </div>
         );
       }))}
-      {byDish && picked.some((o) => ['placed', 'preparing'].includes(o.status)) && <div style={{ ...quiet, color: C.warnInk, paddingTop: 8 }}>Some of these are still cooking. Paid dishes leave the kitchen screen.</div>}
+      {byDish && picked.some((o) => ['placed', 'preparing'].includes(o.status)) && <div style={{ ...quiet, paddingTop: 8 }}>Some of these are still cooking. They stay on the kitchen screen until they are served.</div>}
 
       <div style={{ ...line, justifyContent: 'space-between', fontWeight: 800, fontSize: 18, paddingTop: 12 }}><span>To pay now</span><span>{formatCurrency(b.payable)}</span></div>
       {b.off > 0 && <div style={quiet}>{formatCurrency(b.total)} − {formatCurrency(b.off)} discount</div>}

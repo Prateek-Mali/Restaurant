@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import { D, bare } from '../../components/tmc/Customer';
-import { IconButton, StaffButton } from '../../components/tmc/Staff';
+import { StaffButton } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
-import { AMBER, Empty, Field, GREEN, IconBox, PageHead, Panel, Pill, RED, Segments, Table, col, field, line, page, small, td } from '../../components/tmc/Admin';
+import { useNarrow } from '../../hooks/useNarrow';
+import { AMBER, Empty, Field, Fold, GREEN, IconBox, IconInput, More, PageHead, Panel, Pill, RED, Segments, Table, col, field, line, page, plainInput, small, stay, td } from '../../components/tmc/Admin';
 import { expiry, shelfOf, qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { PurchaseOrders } from './PurchaseOrders';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -21,13 +22,44 @@ const waButton = { ...bare, width: 44, height: 44, display: 'flex', alignItems: 
 export function StockTmc({ items, history, days, setDays, units, form, set, editingId, problem, busy, restaurantName, onSave, onStartDates, onEdit, onCancelEdit, onReceived, onWaste, onCount, onRemove, low, bySupplier, onReload }) {
   const [open, setOpen] = useState(false); // the add form
   const [all, setAll] = useState(false); // full history
+  const [search, setSearch] = useState('');
+  const [allLow, setAllLow] = useState(false);
+  const phone = useNarrow();
   const card = useRef(null);
   const showForm = open || !!editingId;
   const list = items || [];
+  const q = search.trim().toLowerCase();
+  const shown = list.filter((i) => !q || i.name.toLowerCase().includes(q) || (i.supplierName || '').toLowerCase().includes(q));
   const noDate = list.filter((i) => i.stock > 0 && !i.useBy && shelfOf(i));
   const soon = list.filter((i) => expiry(i)).sort((a, b) => (a.useBy < b.useBy ? -1 : 1));
   const editing = list.find((i) => i._id === editingId);
   const sum = (f) => formatCurrency(history.filter(f).reduce((s, l) => s + logMoney(l), 0));
+
+  // The parts of one ingredient: cells of the table, or a card on a phone.
+  const nameOf = (i) => <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, minWidth: 0 }}><TmcIcon name="stock" size={20} /><span style={{ ...col, overflowWrap: 'anywhere' }}>{i.name}{shelfOf(i) > 0 && <span style={{ ...small, fontWeight: 400 }}>Keeps {shelfOf(i)} days</span>}{expiry(i) && <span style={{ ...small, color: expiry(i).late ? RED : AMBER }}>{expiry(i).text}</span>}</span></span>;
+  const stockOf = (i) => (
+    <>
+      <span style={{ fontWeight: 600, color: i.stock <= 0 ? RED : isLow(i) ? AMBER : D.ink }}>{qtyText(i.stock)} {i.unit}</span>
+      {/* The bar is full at 3 times the alert level; without an alert level there is nothing to compare with. */}
+      {i.alertAt > 0 && (
+        <span style={{ display: 'block', height: 8, borderRadius: 4, background: D.soft, marginTop: 4 }}>
+          <span style={{ display: 'block', height: 8, borderRadius: 4, width: `${Math.max(3, Math.min(100, (i.stock / (i.alertAt * 3)) * 100))}%`, background: isLow(i) ? D.brass : GREEN }} />
+        </span>
+      )}
+    </>
+  );
+  const supplierOf = (i) => (
+    <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      {i.supplierPhone && <a href={whatsappLink(i.supplierPhone, i.supplierName, [i], restaurantName)} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${i.supplierName || i.supplierPhone}`} title={i.supplierPhone} style={waButton}><TmcIcon name="whatsapp" size={20} /></a>}
+      {i.supplierName || i.supplierPhone || '–'}
+    </span>
+  );
+  const actionsOf = (i, wide) => (
+    <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+      <StaffButton kind="quiet" icon="add" disabled={busy(i._id)} onClick={() => onReceived(i)} style={{ padding: '0 12px', ...(wide && { flex: 1 }) }}>Received</StaffButton>
+      <More label={`More for ${i.name}`} disabled={busy(i._id)} options={[['Waste', () => onWaste(i), !(i.stock > 0)], ['Count', () => onCount(i)], ['Edit', () => onEdit(i)], ['Delete', () => onRemove(i)]]} />
+    </span>
+  );
 
   return (
     <div style={page}>
@@ -35,6 +67,33 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
       <PageHead title="Ingredients & stock" sub="Goes down by itself when dishes are cooked">
         <StaffButton icon="add" onClick={() => { onCancelEdit(); setOpen(true); setTimeout(() => card.current?.querySelector('input')?.focus()); }}>Add ingredient</StaffButton>
       </PageHead>
+
+      {low.length > 0 && (
+        <div style={{ ...line, gap: 8 }}>
+          <b style={{ fontWeight: 700, marginRight: 4 }}>Buy soon</b>
+          {(allLow ? low : low.slice(0, 10)).map((i) => <Pill key={i._id} icon="problem" color={i.stock > 0 ? AMBER : RED} background="var(--brass-light, #F9E7C3)">{i.name}, {qtyText(i.stock)} {i.unit}</Pill>)}
+          {low.length > 10 && <StaffButton kind="quiet" onClick={() => setAllLow(!allLow)}>{allLow ? 'Show less' : `Show all ${low.length}`}</StaffButton>}
+          {Object.entries(bySupplier).map(([phone, s]) => (
+            <a key={phone} href={whatsappLink(phone, s.name, s.items, restaurantName)} target="_blank" rel="noreferrer" style={{ minHeight: 44, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', borderRadius: 12, fontWeight: 600, color: GREEN, border: `1.5px solid ${D.line}`, background: '#FFFFFF', textDecoration: 'none' }}>
+              <TmcIcon name="whatsapp" size={19} />Order from {s.name || phone}
+            </a>
+          ))}
+        </div>
+      )}
+
+      {soon.length > 0 && (
+        <div style={{ ...line, gap: 8 }}>
+          <b style={{ fontWeight: 700, marginRight: 4 }}>Use first</b>
+          {soon.map((i) => <Pill key={i._id} icon="time" color={expiry(i).late ? RED : AMBER} background="var(--brass-light, #F9E7C3)">{i.name}, {expiry(i).text}</Pill>)}
+        </div>
+      )}
+
+      {noDate.length > 0 && (
+        <div style={{ ...line, gap: 12 }}>
+          <span style={{ flex: '1 1 260px' }}>{noDate.length} products in stock have no use-before date, so nothing warns you when they expire. New stock gets its date by itself.</span>
+          <StaffButton kind="second" icon="time" disabled={busy()} onClick={onStartDates}>Start dates from today</StaffButton>
+        </div>
+      )}
 
       {showForm && (
         <Panel title={editingId ? `Edit ${form.name}` : 'Add ingredient'} icon="stock">
@@ -66,7 +125,8 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
         </Panel>
       )}
 
-      <Panel title="Purchase and waste history" icon="time" right={<Segments options={[[7, '7 days'], [30, '30 days'], [90, '90 days']]} value={days} onChange={setDays} />}>
+      <Fold title="Purchase and waste history" icon="time">
+        <div style={{ maxWidth: 340 }}><Segments options={[[7, '7 days'], [30, '30 days'], [90, '90 days']]} value={days} onChange={setDays} /></div>
         <div style={{ ...line, gap: 8 }}>
           <Pill icon="received" color={GREEN}>Bought {sum((l) => l.type === 'received')}</Pill>
           <Pill icon="delete" color={RED}>Wasted {sum((l) => l.type === 'waste')}</Pill>
@@ -102,71 +162,37 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
           </Table>
         )}
         {history.length > 3 && <StaffButton kind="quiet" icon={all ? 'less' : 'open-list'} style={{ alignSelf: 'flex-start' }} onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${history.length}`}</StaffButton>}
-      </Panel>
+      </Fold>
 
       <PurchaseOrders items={list} restaurantName={restaurantName} onReceived={onReload} />
 
-      {noDate.length > 0 && (
-        <div style={{ ...line, gap: 12 }}>
-          <span style={{ flex: '1 1 260px' }}>{noDate.length} products in stock have no use-before date, so nothing warns you when they expire. New stock gets its date by itself.</span>
-          <StaffButton kind="second" icon="time" disabled={busy()} onClick={onStartDates}>Start dates from today</StaffButton>
-        </div>
-      )}
+      <IconInput icon="search" style={{ maxWidth: 420, width: '100%' }}>
+        <input className="tmc-bare" type="search" aria-label="Search ingredient" placeholder="Search ingredient or supplier" value={search} onChange={(e) => setSearch(e.target.value)} style={plainInput} />
+      </IconInput>
 
-      {soon.length > 0 && (
-        <div style={{ ...line, gap: 8 }}>
-          <b style={{ fontWeight: 700, marginRight: 4 }}>Use first</b>
-          {soon.map((i) => <Pill key={i._id} icon="time" color={expiry(i).late ? RED : AMBER} background="var(--brass-light, #F9E7C3)">{i.name}, {expiry(i).text}</Pill>)}
-        </div>
-      )}
-
-      {low.length > 0 && (
-        <div style={{ ...line, gap: 8 }}>
-          <b style={{ fontWeight: 700, marginRight: 4 }}>Buy soon</b>
-          {low.map((i) => <Pill key={i._id} icon="problem" color={AMBER} background="var(--brass-light, #F9E7C3)">{i.name}, {qtyText(i.stock)} {i.unit}</Pill>)}
-          {Object.entries(bySupplier).map(([phone, s]) => (
-            <a key={phone} href={whatsappLink(phone, s.name, s.items, restaurantName)} target="_blank" rel="noreferrer" style={{ minHeight: 44, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', borderRadius: 12, fontWeight: 600, color: GREEN, border: `1.5px solid ${D.line}`, background: '#FFFFFF', textDecoration: 'none' }}>
-              <TmcIcon name="whatsapp" size={19} />Order from {s.name || phone}
-            </a>
+      {items === null && <Panel><Empty>Loading…</Empty></Panel>}
+      {items && !shown.length && <Panel><Empty>{list.length ? 'Nothing found with this name.' : 'No ingredients yet. Add your costly ones: paneer, chicken, oil, milk.'}</Empty></Panel>}
+      {phone && shown.map((i) => (
+        <Panel key={i._id} style={{ padding: 14, gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>{nameOf(i)}<span style={{ textAlign: 'right', minWidth: 96 }}>{stockOf(i)}</span></div>
+          {(i.cost > 0 || i.supplierName || i.supplierPhone) && <div style={{ ...line, justifyContent: 'space-between' }}><span>{i.cost ? `${formatCurrency(i.cost)} / ${i.unit}` : ''}</span>{supplierOf(i)}</div>}
+          {actionsOf(i, true)}
+        </Panel>
+      ))}
+      {!phone && shown.length > 0 && (
+        <Table keep min={900} cols={[['Ingredient', '25%'], ['In stock', '13%'], ['Alert at', '10%'], ['Cost', '13%'], ['Supplier', '16%'], ['', '23%']]}>
+          {shown.map((i) => (
+            <tr key={i._id}>
+              <td style={{ ...td, ...stay, background: '#FFFFFF' }}>{nameOf(i)}</td>
+              <td style={td}>{stockOf(i)}</td>
+              <td style={{ ...td, color: D.mut }}>{i.alertAt ? `${qtyText(i.alertAt)} ${i.unit}` : '–'}</td>
+              <td style={td}>{i.cost ? `${formatCurrency(i.cost)} / ${i.unit}` : '–'}</td>
+              <td style={td}>{supplierOf(i)}</td>
+              <td style={td}>{actionsOf(i)}</td>
+            </tr>
           ))}
-        </div>
+        </Table>
       )}
-
-      <Table min={1040} cols={[['Ingredient', '20%'], ['In stock', '11%'], ['Alert at', '8%'], ['Cost', '12%'], ['Supplier', '15%'], ['', '34%']]}>
-        {items === null && <tr><td colSpan={6} style={td}><Empty>Loading…</Empty></td></tr>}
-        {items && !list.length && <tr><td colSpan={6} style={td}><Empty>No ingredients yet. Add your costly ones: paneer, chicken, oil, milk.</Empty></td></tr>}
-        {list.map((i) => (
-          <tr key={i._id}>
-            <td style={{ ...td, fontWeight: 600 }}><span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><TmcIcon name="stock" size={20} /><span style={col}>{i.name}{shelfOf(i) > 0 && <span style={{ ...small, fontWeight: 400 }}>Keeps {shelfOf(i)} days</span>}{expiry(i) && <span style={{ ...small, color: expiry(i).late ? RED : AMBER }}>{expiry(i).text}</span>}</span></span></td>
-            <td style={td}>
-              <span style={{ fontWeight: 600, color: i.stock < 0 ? RED : isLow(i) ? AMBER : D.ink }}>{qtyText(i.stock)} {i.unit}</span>
-              {/* The bar is full at 3 times the alert level; without an alert level there is nothing to compare with. */}
-              {i.alertAt > 0 && (
-                <span style={{ display: 'block', height: 8, borderRadius: 4, background: D.soft, marginTop: 4 }}>
-                  <span style={{ display: 'block', height: 8, borderRadius: 4, width: `${Math.max(3, Math.min(100, (i.stock / (i.alertAt * 3)) * 100))}%`, background: isLow(i) ? D.brass : GREEN }} />
-                </span>
-              )}
-            </td>
-            <td style={{ ...td, color: D.mut }}>{i.alertAt ? `${qtyText(i.alertAt)} ${i.unit}` : '–'}</td>
-            <td style={td}>{i.cost ? `${formatCurrency(i.cost)} / ${i.unit}` : '–'}</td>
-            <td style={td}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {i.supplierPhone && <a href={whatsappLink(i.supplierPhone, i.supplierName, [i], restaurantName)} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${i.supplierName || i.supplierPhone}`} title={i.supplierPhone} style={waButton}><TmcIcon name="whatsapp" size={20} /></a>}
-                {i.supplierName || i.supplierPhone || '–'}
-              </span>
-            </td>
-            <td style={td}>
-              <span style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                <StaffButton kind="quiet" icon="add" disabled={busy(i._id)} onClick={() => onReceived(i)} style={{ padding: '0 12px' }}>Received</StaffButton>
-                <IconButton icon="delete" label={`Waste ${i.name}`} color={AMBER} disabled={busy(i._id)} onClick={() => onWaste(i)} />
-                <IconButton icon="count-stock" label={`Count ${i.name}`} disabled={busy(i._id)} onClick={() => onCount(i)} />
-                <IconButton icon="edit" label={`Edit ${i.name}`} onClick={() => onEdit(i)} />
-                <IconButton icon="close" label={`Delete ${i.name}`} color={RED} disabled={busy(i._id)} onClick={() => onRemove(i)} />
-              </span>
-            </td>
-          </tr>
-        ))}
-      </Table>
     </div>
   );
 }

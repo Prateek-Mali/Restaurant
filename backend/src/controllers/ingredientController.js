@@ -6,6 +6,7 @@ const PurchaseOrder = require('../models/PurchaseOrder');
 const StockLog = require('../models/StockLog');
 const { fail } = require('../utils/fail');
 const { dateFilter } = require('../utils/dateFilter');
+const { oneByOne } = require('../utils/oneByOne');
 const { usual, freshUntil, inKitchen } = require('../utils/shelfLife');
 
 const FIELDS = ['name', 'unit', 'stock', 'alertAt', 'cost', 'shelfDays', 'useBy', 'supplierName', 'supplierPhone'];
@@ -18,11 +19,19 @@ async function getIngredients(req, res) {
   res.json({ success: true, ingredients: list.map(({ batches, ...i }) => ({ ...i, useBy: inKitchen({ ...i, batches }).soonest, usualDays: usual(i.name)?.days ?? null, usualFrom: usual(i.name)?.from })) });
 }
 
-// POST /api/ingredients
-async function createIngredient(req, res) {
-  if (!req.body.name) return fail(res, 400, 'Name is required');
+// "Milk", " milk" and "MILK" are the same ingredient.
+const plain = (name) => String(name).trim().replace(/\s+/g, ' ').toLowerCase();
+const nameTaken = async (req, name) => (await Ingredient.find({ restaurant: req.restaurantId }).select('name').lean()).find((i) => plain(i.name) === plain(name) && String(i._id) !== req.params.id)?.name;
+
+// POST /api/ingredients — one after another, or a double tap would save the same name twice.
+const createIngredient = (req, res) => oneByOne(`ingredient:${req.restaurantId}`, () => addIngredient(req, res));
+async function addIngredient(req, res) {
+  if (typeof req.body.name !== 'string' || !req.body.name.trim()) return fail(res, 400, 'Name is required');
+  const taken = await nameTaken(req, req.body.name);
+  if (taken) return fail(res, 409, `${taken} is already in your stock. Use Received to add to it.`);
   const fields = pick(req.body);
   const ingredient = await Ingredient.create({ ...fields, useBy: fields.useBy || (fields.stock > 0 ? freshUntil(fields) : ''), restaurant: req.restaurantId });
+  await logAction(req, 'stock.add', `${ingredient.name}: ${ingredient.stock} ${ingredient.unit}${ingredient.cost ? `, ₹${ingredient.cost} per ${ingredient.unit}` : ''}`);
   res.status(201).json({ success: true, ingredient });
 }
 
@@ -44,6 +53,9 @@ const log = (req, ingredient, type, qty, note, extra) =>
 async function updateIngredient(req, res) {
   const before = await Ingredient.findOne({ _id: req.params.id, restaurant: req.restaurantId });
   if (!before) return fail(res, 404, 'Ingredient not found');
+  // Only when the name changes: two that already have the same name can still be edited.
+  const taken = req.body.name !== undefined && plain(req.body.name) !== plain(before.name) && (await nameTaken(req, req.body.name));
+  if (taken) return fail(res, 409, `${taken} is already in your stock.`);
   const fields = pick(req.body);
   // A new date is for all that is in the kitchen. The same date sent back changes nothing.
   if (fields.useBy === inKitchen(before).soonest) delete fields.useBy;
@@ -169,8 +181,12 @@ async function wasteStock(req, res) {
   const qty = Number(req.body.qty);
   if (!(qty > 0)) return fail(res, 400, 'Quantity must be more than 0');
   const note = typeof req.body.note === 'string' ? req.body.note.slice(0, 200) : undefined;
-  const ingredient = await Ingredient.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, { $inc: { stock: -qty } }, { returnDocument: 'after' });
-  if (!ingredient) return fail(res, 404, 'Ingredient not found');
+  // Checked in the same step: more than there is can never be thrown away, also not by two phones at once.
+  const ingredient = await Ingredient.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId, stock: { $gte: qty } }, { $inc: { stock: -qty } }, { returnDocument: 'after' });
+  if (!ingredient) {
+    const it = await Ingredient.findOne({ _id: req.params.id, restaurant: req.restaurantId });
+    return it ? fail(res, 400, it.stock > 0 ? `Only ${Number(it.stock.toFixed(3))} ${it.unit} of ${it.name} in stock` : `There is no ${it.name} in stock`) : fail(res, 404, 'Ingredient not found');
+  }
   await log(req, ingredient, 'waste', qty, note);
   await logAction(req, 'stock.waste', `${ingredient.name}: ${qty} ${ingredient.unit} thrown away${note ? ` (${note})` : ''}`);
   res.json({ success: true, ingredient });

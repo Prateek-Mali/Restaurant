@@ -211,10 +211,12 @@ async function publicMessage(req, res) {
 }
 
 // POST /api/reservations
+const isPast = (at) => at < Date.now() - 60 * 1000; // the minute on the clock still counts
 async function createReservation(req, res) {
   const data = await clean(req.body || {}, req.restaurantId);
   if (typeof data === 'string') return fail(res, 400, data);
   if (!data.name || !data.people || !data.at) return fail(res, 400, 'Name, people, date and time are needed');
+  if (isPast(data.at)) return fail(res, 400, 'This time is already over. Pick a later time.');
   delete data.status;
   const r = await Reservation.create({ ...data, restaurant: req.restaurantId, by: req.user.name });
   await logAction(req, 'booking.add', `${r.name}, ${r.people} people, ${when(r.at)}`);
@@ -225,6 +227,8 @@ async function createReservation(req, res) {
 async function updateReservation(req, res) {
   const data = await clean(req.body || {}, req.restaurantId);
   if (typeof data === 'string') return fail(res, 400, data);
+  // Only a new time: a booking from earlier can still be marked seated or no-show.
+  if (data.at && isPast(data.at) && !(await Reservation.exists({ _id: String(req.params.id), restaurant: req.restaurantId, at: data.at }).catch(() => null))) return fail(res, 400, 'This time is already over. Pick a later time.');
   const r = await Reservation.findOneAndUpdate({ _id: req.params.id, restaurant: req.restaurantId }, data, { returnDocument: 'after', runValidators: true })
     .populate('table', 'tableNumber area')
     .catch(() => null);

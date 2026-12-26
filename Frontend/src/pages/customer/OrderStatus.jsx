@@ -16,8 +16,8 @@ const STAGE_INDEX = { placed: 0, accepted: 0, preparing: 1, ready: 2, served: 3,
 const STAGE_COPY = {
   placed: { headline: 'Order placed', sub: 'We have your order and will confirm it soon.' },
   accepted: { headline: 'Order accepted', sub: 'The restaurant confirmed it. The kitchen will start soon.' },
-  preparing: { headline: 'Preparing your food', sub: 'Your dishes are being cooked fresh.' },
-  ready: { headline: 'Ready for pickup', sub: 'Your order is ready — a server is bringing it over.' },
+  preparing: { headline: 'Cooking your food', sub: 'Your dishes are being cooked fresh.' },
+  ready: { headline: 'Ready', sub: 'Your order is ready — a server is bringing it over.' },
   served: { headline: 'Served — enjoy!', sub: "Bon appétit. Tap below whenever you're ready to pay." },
   paid: { headline: 'Paid — thank you!', sub: 'See you again soon.' },
 };
@@ -99,7 +99,7 @@ export function OrderStatus() {
               {copy.sub} Placed {placedAtLabel}, {elapsedLabel}.
             </div>
             <div style={{ color: D.mut, paddingTop: 5 }}>You came at {cameLabel}</div>
-            <div data-tip="track" style={{ paddingTop: 18 }}><Progress stage={stageIndex} accepted={step === 'accepted'} /></div>
+            <div data-tip="track" style={{ paddingTop: 18 }}><Progress stage={stageIndex} /></div>
             {me.code && <div style={{ paddingTop: 18 }}><ShowCode code={me.code} /></div>}
           </div>
           <div style={{ padding: '24px 18px 0' }}>
