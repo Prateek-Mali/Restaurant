@@ -62,6 +62,7 @@ export function TakeOrder() {
   const menusSaved = useRef(false);
   const [tables, setTables] = useState(null);
   const [tabs, setTabs] = useState({}); // table id → { orders, totalAmount }
+  const [known, setKnown] = useState(false); // the orders are here too: before that every table would look free
   const [booked, setBooked] = useState({}); // table id → today's next booking
   const [view, setView] = useState(null); // table whose orders are shown
   const [details, setDetails] = useState(false); // new look: the bar at the bottom first, the orders after "See orders"
@@ -85,6 +86,9 @@ export function TakeOrder() {
       remember(rid, { tabs: next });
     } catch {
       setOffline(true); // keep the last picture, but say it may be old
+      setTabs((now) => (Object.keys(now).length ? now : seen(rid).tabs));
+    } finally {
+      setKnown(true);
     }
   }
 
@@ -166,7 +170,7 @@ export function TakeOrder() {
             {Object.entries(SWATCH).map(([k, [bg, ink, icon]]) => (
               <span key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 16 }}>
                 <span style={{ width: 30, height: 30, borderRadius: 9, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', background: bg, color: ink, border: k === 'free' ? '1.5px solid var(--faint, #8C877B)' : 0 }}><TmcIcon name={icon} size={17} /></span>
-                {k === 'reserved' ? 'Reserved' : STATES[k].label} {k === 'reserved' ? Object.keys(booked).length : counts[k]}
+                {k === 'reserved' ? 'Reserved' : STATES[k].label} {!tables || !known ? '' : k === 'reserved' ? Object.keys(booked).length : counts[k]}
               </span>
             ))}
           </div>
@@ -188,7 +192,7 @@ export function TakeOrder() {
         {Object.entries(STATES).map(([k, s]) => (
           <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <span style={{ width: 14, height: 14, borderRadius: 4, background: s.bg, border: s.border, boxSizing: 'border-box' }} />
-            {s.label} <b>{counts[k]}</b>
+            {s.label} <b>{tables && known ? counts[k] : ''}</b>
           </span>
         ))}
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -205,7 +209,7 @@ export function TakeOrder() {
 
       <ServerNote show={offline} />
       {noBookings && !offline && <Problem onRetry={loadBookings}>Could not load today&apos;s bookings, so reserved tables are not marked.</Problem>}
-      {!tables ? (
+      {!tables || !known ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>Loading tables…</div>
       ) : tables.length === 0 ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>No tables yet. The admin adds them under Tables, QR & settings.</div>

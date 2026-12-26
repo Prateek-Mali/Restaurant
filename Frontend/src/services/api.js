@@ -36,6 +36,20 @@ api.interceptors.response.use(
       error.config.onPin?.(pin);
       return reply;
     }
+    // A discount above the admin's limit: ask why, and for the admin's PIN when it is not the admin (approveDiscount in the same file).
+    if (data?.code === 'APPROVAL_NEEDED' || data?.code === 'APPROVAL_WRONG') {
+      const [reason, pin] = (await askBox({
+        title: 'Big discount',
+        text: data.pin ? 'This discount is above the limit. The admin writes why, and types their payment PIN.' : 'This discount is above your limit. Write why you give it.',
+        error: data.code === 'APPROVAL_WRONG' ? "That is not the admin's PIN." : '',
+        ok: 'Approve',
+        fields: [{ label: 'Reason', input: { type: 'text', required: true, minLength: 3, maxLength: 200, value: decodeURIComponent(error.config.headers['X-Discount-Reason'] || '') } }, ...(data.pin ? [{ label: "Admin's PIN", digits: true }] : [])],
+      })) || [];
+      if (!reason) throw error;
+      error.config.headers['X-Discount-Reason'] = encodeURIComponent(reason);
+      if (pin) error.config.headers['X-Admin-Pin'] = pin;
+      return api(error.config);
+    }
     const onStaffScreen = !window.location.pathname.startsWith('/menu');
     if (status === 403 && onStaffScreen && localStorage.getItem('token') && data?.code === 'RESTAURANT_UNAVAILABLE') {
       localStorage.removeItem('token');
@@ -46,7 +60,7 @@ api.interceptors.response.use(
   }
 );
 
-// The PIN was not given, was wrong or is locked: what to show. Otherwise ''.
-export const pinRefused = (err) => (err.response?.data?.code?.startsWith('PIN_') ? err.response.data.message : '');
+// The PIN or the approval of a discount was not given, was wrong or is locked: what to show. Otherwise ''.
+export const pinRefused = (err) => (/^(PIN|APPROVAL)_/.test(err.response?.data?.code) ? err.response.data.message : '');
 
 export default api;

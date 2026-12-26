@@ -28,7 +28,7 @@ const EMPTY_FORM = {
   imageUrl: '',
   isAvailable: true,
   top: false,
-  isVeg: true,
+  isVeg: null, // chosen for every new dish, never guessed
   stock: '',
   recipe: [],
   variants: [],
@@ -111,6 +111,7 @@ export function ManageMenu() {
   }
 
   async function handleSave() {
+    if (!editingId && form.isVeg === null && !form.combo.some((c) => c.menuItem)) return setFormError('Choose Veg or Non-veg.');
     setSaving(true);
     setFormError('');
     try {

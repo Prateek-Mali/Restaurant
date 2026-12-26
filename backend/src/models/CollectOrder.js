@@ -33,4 +33,4 @@ collectOrderSchema.index({ createdAt: 1 }, { expireAfterSeconds: 7 * 24 * 3600, 
 
 module.exports = mongoose.model('CollectOrder', collectOrderSchema);
 // Does this restaurant take orders to collect? The money goes to its UPI ID, so it needs one.
-module.exports.takesCollect = (r) => r.collectOrders === true && Boolean(r.upiId);
+module.exports.takesCollect = (r) => r.collectOrders === true && Boolean(r.upiId && r.openAt && r.closeAt); // no hours = it would offer 3 am

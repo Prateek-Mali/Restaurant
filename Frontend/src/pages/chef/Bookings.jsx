@@ -9,6 +9,7 @@ import { OnOff } from '../../components/admin/Classic';
 import { Problem } from '../../components/Problem';
 import { useSwitch } from '../../hooks/useSwitch';
 import { useCopy } from '../../hooks/useCopy';
+import { isOpen } from '../../utils/bookingTime';
 import { apiMessage } from '../../utils/apiMessage';
 
 // Calendar of table bookings.
@@ -179,8 +180,27 @@ export function Bookings() {
     setError('');
     setPanel(next);
   }
-  const openForm = (date, time, table) => open({ add: { name: '', phone: '', people: 2, date: ymd(date), time, table, note: '' } });
-  const openNew = () => openForm(day, '20:00', '');
+  // The next half hour from this time that is open and still has a free table. Never in the past.
+  function nextFree(from, table) {
+    const HALF = 30 * 60000;
+    const first = Math.ceil(Math.max(from, Date.now()) / HALF) * HALF;
+    for (let t = first; t < first + 48 * HALF; t += HALF) {
+      const d = new Date(t);
+      const held = (list || []).filter((r) => ['requested', 'booked', 'seated'].includes(r.status) && Math.abs(new Date(r.at) - t) < LENGTH * 60000);
+      const full = table ? held.some((r) => r.table?._id === table) : tables.length > 0 && held.length >= tables.length;
+      if (isOpen(user?.restaurant || {}, d.getHours() + d.getMinutes() / 60) && !full) return d;
+    }
+    return new Date(first);
+  }
+  const openForm = (date, time, table) => {
+    const at = new Date(`${ymd(date)}T${time}`);
+    const d = at < Date.now() ? nextFree(at, table) : at;
+    open({ add: { name: '', phone: '', people: 2, date: ymd(d), time: d.toTimeString().slice(0, 5), table, note: '' } });
+  };
+  const openNew = () => {
+    const d = nextFree(ymd(day) > today ? new Date(`${ymd(day)}T20:00`) : now, '');
+    openForm(d, d.toTimeString().slice(0, 5), '');
+  };
 
   // Add a booking at this minute of the day (rounded to the half hour).
   function openAddAt(col, minute) {
@@ -389,7 +409,7 @@ function Panel({ panel, tables, error, saving, onClose, onSave }) {
             <input required autoFocus maxLength={60} placeholder="Name" value={form.name} onChange={set('name')} style={input} />
             <input type="tel" maxLength={20} placeholder="Phone" value={form.phone} onChange={set('phone')} style={input} />
             <div style={{ display: 'flex', gap: 8 }}>
-              <input required type="date" value={form.date} onChange={set('date')} style={{ ...input, flex: 1 }} aria-label="Date" />
+              <input required type="date" min={ymd(new Date())} value={form.date} onChange={set('date')} style={{ ...input, flex: 1 }} aria-label="Date" />
               <input required type="time" step={900} value={form.time} onChange={set('time')} style={{ ...input, flex: 1 }} aria-label="Time" />
               <input required type="number" min={1} max={100} value={form.people} onChange={set('people')} style={{ ...input, width: 70 }} aria-label="People" title="People" />
             </div>

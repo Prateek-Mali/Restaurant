@@ -20,7 +20,7 @@ export function useKitchenTickets(socket) {
     const table = (o) => o.status === 'placed' && o.acceptedAt && print(o);
     const pickup = (o) => o.status === 'confirmed' && print(o);
     const print = (o) => {
-      if (!autoKot.on(id)) return;
+      if (!autoKot.on(id) || (o.partOf && autoKot.printed(o.partOf))) return; // a friend paid these dishes alone: they are on the first ticket
       const once = () => autoKot.first(o._id) && printKot(o, name.current, localStorage.getItem('kdsStation') || undefined);
       // Two open tabs take turns, so one order never gives two tickets.
       if (navigator.locks) navigator.locks.request('kot', once);

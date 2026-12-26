@@ -132,11 +132,13 @@ export function KitchenDashboard() {
 
     socket.on('new_order', handleNewOrder);
     socket.on('order_status_updated', handleUpdate);
+    socket.on('payment_updated', loadOrders); // paid ones stay, marked as paid
 
     return () => {
       socket.off('connect', joinKitchen);
       socket.off('new_order', handleNewOrder);
       socket.off('order_status_updated', handleUpdate);
+      socket.off('payment_updated', loadOrders);
     };
   }, [socket]);
 

@@ -1,5 +1,5 @@
 const { logAction } = require('../utils/activity');
-const { pinOk, pinProblem, hashPin } = require('../utils/payPin');
+const { pinOk, DISCOUNT_LIMIT, pinProblem, hashPin } = require('../utils/payPin');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -144,12 +144,12 @@ async function resetPassword(req, res) {
 async function publicUser(user) {
   let restaurant = null;
   if (user.restaurant) {
-    const r = await Restaurant.findById(user.restaurant).select('name theme dayEndsAt collectOrders upiId');
+    const r = await Restaurant.findById(user.restaurant).select('name theme dayEndsAt collectOrders upiId openAt closeAt discountLimit');
     // collect: show the Collect page to staff. Also when it was turned off while a customer's order is still open.
     const collect = r && (takesCollect(r) || Boolean(await CollectOrder.exists({ restaurant: r._id, status: { $in: ['sent', 'confirmed', 'cooking', 'ready'] } })));
     const s = await Settings.findById('platform').select('supportPhone supportEmail').lean();
     const help = s?.supportPhone || s?.supportEmail || ''; // the Help button of staff and admin screens
-    if (r) restaurant = { id: r._id, name: r.name, theme: r.theme || 'new', dayEndsAt: r.dayEndsAt || 0, collect, help };
+    if (r) restaurant = { id: r._id, name: r.name, theme: r.theme || 'new', dayEndsAt: r.dayEndsAt || 0, collect, help, openAt: r.openAt || '', closeAt: r.closeAt || '', discountLimit: r.discountLimit ?? DISCOUNT_LIMIT };
   }
   const outlets = user.role === 'admin' && user.outlets?.length > 1 ? user.outlets.map(String) : undefined;
   return { id: user._id, name: user.name, email: user.email, role: user.role, restaurant, outlets };

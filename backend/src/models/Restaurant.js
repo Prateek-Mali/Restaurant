@@ -63,6 +63,8 @@ const restaurantSchema = new mongoose.Schema(
     gstin: { type: String, trim: true, uppercase: true, default: null, match: [/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'GSTIN looks wrong (15 characters, e.g. 08ABCDE1234F1Z5)'] },
     // GST inside the menu prices, in percent; used only with a GSTIN (rateOf in utils/bills.js). 0 = composition scheme: no GST on the bill. Not set = 5.
     gstPercent: { type: Number, default: undefined, enum: { values: [0, 5, 18, null], message: 'GST can be 0, 5 or 18 percent' } },
+    // A discount above this many percent needs a reason and an admin's PIN (utils/payPin.js). Not set = 50.
+    discountLimit: { type: Number, default: undefined, min: [0, 'Discount limit can be 0 to 100'], max: [100, 'Discount limit can be 0 to 100'] },
     fssai: { type: String, trim: true, default: null, match: [/^\d{14}$/, 'FSSAI number must be 14 digits'] },
     // Restaurant's UPI ID (e.g. tmc@okaxis). Shows a UPI QR code on the bill.
     upiId: { type: String, trim: true, default: null, match: [/^[\w.-]{2,}@[a-zA-Z]{2,}$/, 'UPI ID looks wrong (example: name@okaxis)'] },

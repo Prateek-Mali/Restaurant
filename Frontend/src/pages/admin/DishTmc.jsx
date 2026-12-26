@@ -69,8 +69,7 @@ export function DishTmc({ mode, id, menu, form, ingredients, onChange, onCancel,
                 Food type
                 <div style={{ display: 'flex', gap: 8 }}>
                   {[[true, 'Veg'], [false, 'Non-veg']].map(([v, label]) => (
-                    // Tap the picked one again to leave the dish unmarked.
-                    <button key={label} type="button" aria-pressed={form.isVeg === v} onClick={() => put('isVeg')(form.isVeg === v ? null : v)} style={{ ...bare, flex: 1, height: 48, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, whiteSpace: 'nowrap', boxShadow: `inset 0 0 0 1.5px ${D.line}`, ...(form.isVeg === v ? picked : null) }}>
+                    <button key={label} type="button" aria-pressed={form.isVeg === v} onClick={() => put('isVeg')(v)} style={{ ...bare, flex: 1, height: 48, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, whiteSpace: 'nowrap', boxShadow: `inset 0 0 0 1.5px ${D.line}`, ...(form.isVeg === v ? picked : null) }}>
                       <VegMarkNew isVeg={v} size={16} />
                       {label}
                     </button>

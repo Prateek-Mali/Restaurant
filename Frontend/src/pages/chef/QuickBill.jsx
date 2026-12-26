@@ -6,7 +6,7 @@ import orderService from '../../services/orderService';
 import menuService from '../../services/menuService';
 import tableService from '../../services/tableService';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { PAY_MODES } from '../../utils/payment';
+import { PAY_MODES, discountOff, discountProblem } from '../../utils/payment';
 import { Guests, guestCount } from '../../components/chef/Guests';
 import { useHappyMenu } from '../../hooks/useHappyMenu';
 import { OldPrice } from '../../components/OldPrice';
@@ -113,23 +113,23 @@ export function QuickBill() {
     }
   }
 
-  // Upload waiting bills. Returns { clientId: billNo } for the ones the server saved.
+  // Upload waiting bills. Returns { saved: { clientId: { billNo, bill } }, failed: { clientId: why }, refused }.
   async function sync() {
     const waiting = load(queueKey, []).filter((b) => !b.error).slice(0, 20); // 20 at a time: the server takes no huge uploads
-    if (syncing.current || !waiting.length || !navigator.onLine) return {};
+    if (syncing.current || !waiting.length || !navigator.onLine) return { saved: {}, failed: {} };
     syncing.current = true;
     try {
       const { results } = await orderService.uploadOfflineBills(waiting);
-      const saved = Object.fromEntries(results.filter((r) => r.billNo).map((r) => [r.clientId, r.billNo]));
+      const saved = Object.fromEntries(results.filter((r) => r.billNo).map((r) => [r.clientId, r]));
       const failed = Object.fromEntries(results.filter((r) => r.error).map((r) => [r.clientId, r.error]));
       setQueueSaved((q) => q.filter((b) => !saved[b.clientId]).map((b) => (failed[b.clientId] ? { ...b, error: failed[b.clientId] } : b)));
-      return saved;
+      return { saved, failed };
     } catch (err) {
       const refused = pinRefused(err);
-      if (!refused) return {}; // no internet or server asleep: try again later
+      if (!refused) return { saved: {}, failed: {} }; // no internet or server asleep: try again later
       const ids = new Set(waiting.map((b) => b.clientId));
       setQueueSaved((q) => q.map((b) => (ids.has(b.clientId) ? { ...b, error: refused } : b)));
-      return { refused };
+      return { saved: {}, failed: {}, refused };
     } finally {
       syncing.current = false;
     }
@@ -176,16 +176,20 @@ export function QuickBill() {
 
   const total = lines.reduce((s, l) => s + l.price * l.quantity, 0);
   const value = Number(disc.value) || 0;
-  const off = Math.min(total, Math.round((disc.type === 'percent' ? (total * Math.min(value, 100)) / 100 : value) * 100) / 100);
+  const off = discountOff(disc, total);
+  const wrong = discountProblem(disc, total);
 
   async function makeBill() {
     if (!lines.length || !table || making.current) return;
-    setError('');
+    setError(wrong);
+    if (wrong) return;
+    const limit = user?.restaurant?.discountLimit ?? 50;
+    if (off > (total * limit) / 100 + 0.005 && !navigator.onLine) return setError(`A discount above ${limit}% needs internet, so the admin can approve it.`);
     const entry = {
       clientId: newId(),
       tableId: table._id,
       items: lines.map(({ menuItem, quantity, variant, addons }) => ({ menuItem, quantity, variant, addons })),
-      discount: value > 0 ? { type: disc.type, value: Math.min(value, disc.type === 'percent' ? 100 : total) } : undefined,
+      discount: value > 0 ? { type: disc.type, value } : undefined,
       madeAt: new Date().toISOString(),
       offlineNo: nextOfflineNo(),
       payMode,
@@ -198,17 +202,19 @@ export function QuickBill() {
     setQueueSaved((q) => [...q, entry]); // saved on the phone first, so it is never lost
     saveDraft(draftKey, { lines: [] }); // now, not after the upload: leaving this screen meanwhile must not bring a paid bill back
     making.current = true;
-    const saved = await sync();
+    const { saved, failed: notSaved, refused } = await sync();
     making.current = false;
-    if (saved.refused) {
-      setQueueSaved((q) => q.filter((b) => b.clientId !== entry.clientId)); // no PIN, no bill: the dishes stay on the screen
+    const why = refused || notSaved[entry.clientId];
+    if (why) {
+      setQueueSaved((q) => q.filter((b) => b.clientId !== entry.clientId)); // no PIN or refused, no bill: the dishes stay on the screen
       saveDraft(draftKey, { lines, disc, guests });
-      return setError(saved.refused);
+      return setError(why);
     }
     const info = cache.info || {};
-    setBill({
+    // What the server saved, or without internet what was worked out here.
+    setBill(saved[entry.clientId]?.bill || {
       restaurant: { name: info.restaurantName, address: info.address, gstin: info.gstin, fssai: info.fssai, logoUrl: info.logoUrl },
-      billNo: saved[entry.clientId] || entry.offlineNo,
+      billNo: saved[entry.clientId]?.billNo || entry.offlineNo,
       date: entry.madeAt,
       tableNumber: table.tableNumber,
       area: table.area,

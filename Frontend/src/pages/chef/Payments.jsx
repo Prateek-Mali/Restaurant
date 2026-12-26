@@ -9,7 +9,7 @@ import { useSocket } from '../../hooks/useSocket';
 import orderService from '../../services/orderService';
 import { halfTaxOf, rateOf } from '../../utils/gst';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { PAY_MODES } from '../../utils/payment';
+import { PAY_MODES, discountOff, discountProblem } from '../../utils/payment';
 import { getElapsedMinutes, formatElapsedLabel } from '../../utils/formatElapsedTime';
 import { BillPrint, PrinterLink } from '../../components/BillPrint';
 import { useAction } from '../../hooks/useAction';
@@ -21,6 +21,7 @@ import { useIsNew } from '../../hooks/useLook';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { D } from '../../components/tmc/Customer';
 import { StaffButton, TableBadge, MessageCard } from '../../components/tmc/Staff';
+import { ErrorLine } from '../../components/tmc/Admin';
 import { apiMessage } from '../../utils/apiMessage';
 
 const NO_DISCOUNT = { type: 'amount', value: '' };
@@ -167,8 +168,8 @@ export function Payments({ only, onDue, onPaid }) {
     const total = orders.reduce((s, o) => s + o.totalAmount, 0);
     const d = disc[tab.table._id] || NO_DISCOUNT;
     const value = Number(d.value) || 0;
-    const off = Math.min(total, Math.round((d.type === 'percent' ? (total * value) / 100 : value) * 100) / 100);
-    return { orders, d, total, off, payable: total - off, discount: value > 0 ? { type: d.type, value } : undefined };
+    const off = discountOff(d, total);
+    return { orders, d, total, off, wrong: discountProblem(d, total), payable: total - off, discount: value > 0 ? { type: d.type, value } : undefined };
   }
 
   const setD = (tab, patch) => setDisc((p) => ({ ...p, [tab.table._id]: { ...billFor(tab).d, ...patch } }));
@@ -194,8 +195,8 @@ export function Payments({ only, onDue, onPaid }) {
   // another device did not take money for the same dish.
   async function payDishes(tab, { orders, payments, dishes }) {
     const id = tab.table._id;
-    const { discount, total } = sumFor(tab, orders);
-    if (discount && (discount.value > (discount.type === 'percent' ? 100 : total))) return setError('The discount is more than the bill.');
+    const { discount, wrong } = sumFor(tab, orders);
+    if (wrong) return setError(wrong);
     if (phoneWrong(tab)) return undefined;
     setCheckingOutId(id);
     setError('');
@@ -216,9 +217,11 @@ export function Payments({ only, onDue, onPaid }) {
 
   async function handleCheckout(tab, payMode, payments) {
     const tableMongoId = tab.table._id;
-    const { orders, discount, total, off, payable } = billFor(tab);
+    const { orders, discount, total, off, payable, wrong } = billFor(tab);
     // Checked here too: without internet the server can't say no in time.
-    if (discount && (discount.value > (discount.type === 'percent' ? 100 : total))) return setError('The discount is more than the bill.');
+    if (wrong) return setError(wrong);
+    const limit = user.restaurant.discountLimit ?? 50;
+    if (off > (total * limit) / 100 + 0.005 && (offline || !navigator.onLine)) return setError(`A discount above ${limit}% needs internet, so the admin can approve it.`);
     if (phoneWrong(tab)) return undefined;
     setCheckingOutId(tableMongoId);
     setError('');
@@ -366,6 +369,7 @@ export function Payments({ only, onDue, onPaid }) {
                       </select>
                     </div>
                   )}
+                  {b.wrong && <ErrorLine>{b.wrong}</ErrorLine>}
                   <Guests value={guests[id] || ''} onChange={(v) => setGuests((p) => ({ ...p, [id]: v }))} />
                   {customer(tab, b)}
                   <div>
@@ -376,7 +380,7 @@ export function Payments({ only, onDue, onPaid }) {
                       ))}
                     </div>
                   </div>
-                  <StaffButton icon="yes" disabled={!mode[id] || busy || !b.orders.length} onClick={() => handleCheckout(tab, mode[id])} style={{ minHeight: 52, fontSize: 18, background: '#1E6B41' }}>
+                  <StaffButton icon="yes" disabled={!mode[id] || busy || !b.orders.length || !!b.wrong} onClick={() => handleCheckout(tab, mode[id])} style={{ minHeight: 52, fontSize: 18, background: '#1E6B41' }}>
                     {busy ? 'Saving…' : 'Mark as paid'}
                   </StaffButton>
                   <div style={{ display: 'flex', gap: 8 }}>
