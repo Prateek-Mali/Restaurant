@@ -5,6 +5,7 @@ import { CustomerHeader } from '../../components/layout/CustomerHeader';
 import { OrderStatusTracker } from '../../components/customer/OrderStatusTracker';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useIsNew } from '../../hooks/useLook';
+import { TapTips } from '../../components/customer/TapTips';
 import { D, MainButton, Progress, SecondButton, WaitPicture } from '../../components/tmc/Customer';
 import { Problem } from '../../components/Problem';
 import { ShowCode } from '../../components/customer/TableCode';
@@ -98,7 +99,7 @@ export function OrderStatus() {
               {copy.sub} Placed {placedAtLabel}, {elapsedLabel}.
             </div>
             <div style={{ color: D.mut, paddingTop: 5 }}>You came at {cameLabel}</div>
-            <div style={{ paddingTop: 18 }}><Progress stage={stageIndex} accepted={step === 'accepted'} /></div>
+            <div data-tip="track" style={{ paddingTop: 18 }}><Progress stage={stageIndex} accepted={step === 'accepted'} /></div>
             {me.code && <div style={{ paddingTop: 18 }}><ShowCode code={me.code} /></div>}
           </div>
           <div style={{ padding: '24px 18px 0' }}>
@@ -131,9 +132,10 @@ export function OrderStatus() {
           )}
         </div>
         <div style={{ flexShrink: 0, display: 'flex', gap: 8, padding: '12px 18px 16px', borderTop: `1px solid ${D.line}` }}>
-          <SecondButton onClick={() => navigate(`/menu/${tableId}`)}>Order more</SecondButton>
-          <MainButton onClick={() => navigate(`/menu/${tableId}/bill`)} style={{ minHeight: 54, fontSize: 17 }}>View bill</MainButton>
+          <SecondButton tip="more" onClick={() => navigate(`/menu/${tableId}`)}>Order more</SecondButton>
+          <MainButton tip="bill" onClick={() => navigate(`/menu/${tableId}/bill`)} style={{ minHeight: 54, fontSize: 17 }}>View bill</MainButton>
         </div>
+        <TapTips tableId={tableId} tips={['track', 'more', 'waiter', 'bill']} />
       </div>
     );
   }

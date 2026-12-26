@@ -37,10 +37,10 @@ export function VegMarkNew({ isVeg, size = 14 }) {
 }
 
 // Quantity: 44 touch area on each side, on linen.
-export function Qty({ value, onLess, onMore }) {
+export function Qty({ value, onLess, onMore, tip }) {
   const b = { ...bare, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' };
   return (
-    <div style={{ display: 'flex', alignItems: 'center', background: D.soft, color: D.ink, borderRadius: 12, flexShrink: 0 }}>
+    <div data-tip={tip} style={{ display: 'flex', alignItems: 'center', background: D.soft, color: D.ink, borderRadius: 12, flexShrink: 0 }}>
       <button type="button" aria-label="One less" onClick={onLess} style={b}><TmcIcon name="less" size={17} stroke={2.2} /></button>
       <div style={{ fontWeight: 700, fontSize: 17, textAlign: 'center', minWidth: 14 }}>{value}</div>
       <button type="button" aria-label="One more" onClick={onMore} style={b}><TmcIcon name="add" size={17} stroke={2.2} /></button>
@@ -49,9 +49,10 @@ export function Qty({ value, onLess, onMore }) {
 }
 
 // Main button: 58 high, corner 16, price on the right.
-export function MainButton({ children, price, onClick, disabled, type = 'button', style }) {
+// tip: the name a small tip points at (TapTips.jsx)
+export function MainButton({ children, price, onClick, disabled, type = 'button', style, tip }) {
   return (
-    <button type={type} onClick={onClick} disabled={disabled} style={{ ...bare, display: 'flex', alignItems: 'center', justifyContent: price != null ? 'space-between' : 'center', gap: 12, fontSize: 18, fontWeight: 600, width: '100%', minHeight: 58, borderRadius: 16, padding: '0 18px', background: disabled ? D.bd : D.a, color: '#FFFFFF', cursor: disabled ? 'default' : 'pointer', textDecoration: 'none', ...style }}>
+    <button type={type} data-tip={tip} onClick={onClick} disabled={disabled} style={{ ...bare, display: 'flex', alignItems: 'center', justifyContent: price != null ? 'space-between' : 'center', gap: 12, fontSize: 18, fontWeight: 600, width: '100%', minHeight: 58, borderRadius: 16, padding: '0 18px', background: disabled ? D.bd : D.a, color: '#FFFFFF', cursor: disabled ? 'default' : 'pointer', textDecoration: 'none', ...style }}>
       <span>{children}</span>
       {price != null && <span>{formatCurrency(price)}</span>}
     </button>
@@ -59,9 +60,9 @@ export function MainButton({ children, price, onClick, disabled, type = 'button'
 }
 
 // Second button: 54 high, 1 px line.
-export function SecondButton({ children, onClick, style }) {
+export function SecondButton({ children, onClick, style, tip }) {
   return (
-    <button type="button" onClick={onClick} style={{ ...bare, fontWeight: 600, fontSize: 17, width: '100%', minHeight: 54, border: `1px solid ${D.bd}`, borderRadius: 16, background: '#FFFFFF', color: D.ink, ...style }}>
+    <button type="button" data-tip={tip} onClick={onClick} style={{ ...bare, fontWeight: 600, fontSize: 17, width: '100%', minHeight: 54, border: `1px solid ${D.bd}`, borderRadius: 16, background: '#FFFFFF', color: D.ink, ...style }}>
       {children}
     </button>
   );
@@ -186,7 +187,7 @@ export function CartLineNew({ line, onInc, onDec, onNote, onEdit }) {
           ) : (
             <span style={{ color: D.mut }}>{formatCurrency(line.price)} each</span>
           )}
-          <Qty value={quantity} onLess={() => onDec(line.key)} onMore={() => onInc(line.key)} />
+          <Qty tip="qty" value={quantity} onLess={() => onDec(line.key)} onMore={() => onInc(line.key)} />
         </div>
         <DishNote dish={line.label} value={line.note} onChange={(note) => onNote(line.key, note)} />
       </div>
@@ -218,7 +219,7 @@ export function WaitPicture({ stage, onBack, onCall }) {
     <div style={{ position: 'relative', background: 'var(--side-bg, #1B1A17)', height: 262, overflow: 'hidden', display: 'flex', justifyContent: 'center' }}>
       <div className="tmc-wait" style={{ width: 360, flexShrink: 0 }} dangerouslySetInnerHTML={{ __html: WAIT_SVG[key] }} />
       {onBack && <button type="button" aria-label="Back to menu" onClick={onBack} style={{ ...round, left: 10 }}><TmcIcon name="back" size={23} stroke={1.8} /></button>}
-      {onCall && <button type="button" aria-label="Call waiter" onClick={onCall} style={{ ...round, right: 10 }}><TmcIcon name="call-waiter" size={21} stroke={1.7} /></button>}
+      {onCall && <button type="button" data-tip="waiter" aria-label="Call waiter" onClick={onCall} style={{ ...round, right: 10 }}><TmcIcon name="call-waiter" size={21} stroke={1.7} /></button>}
     </div>
   );
 }
@@ -381,9 +382,9 @@ export function OptionSheet({ item, lang, onAdd, onClose, initial, buttonLabel =
         </div>
         {desc && <p style={{ margin: '6px 0 0', color: D.mut, lineHeight: 1.45 }}>{desc}</p>}
       </div>
-      {variants.length > 0 && <SizeChoice options={variants} value={variant} onPick={setVariant} />}
+      {variants.length > 0 && <div data-tip="size"><SizeChoice options={variants} value={variant} onPick={setVariant} /></div>}
       {addons.length > 0 && (
-        <div>
+        <div data-tip={variants.length ? undefined : 'size'}>
           {addons.map((a) => (
             <AddOn key={a.name} name={a.name} price={a.price} checked={picked.includes(a.name)} onToggle={() => toggle(a.name)} />
           ))}
@@ -420,7 +421,7 @@ export function HeaderNew({ home, tableNumber, restaurantName, title, onBack, ri
 // Call waiter: 44 high, full round, on linen.
 export function CallWaiterButton({ onClick }) {
   return (
-    <button type="button" data-tip="waiter" onClick={onClick} style={{ ...bare, display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 16, background: D.soft, color: D.ink, borderRadius: 99, minHeight: 44, padding: '0 16px 0 12px', marginRight: 10, flexShrink: 0 }}>
+    <button type="button" onClick={onClick} style={{ ...bare, display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 16, background: D.soft, color: D.ink, borderRadius: 99, minHeight: 44, padding: '0 16px 0 12px', marginRight: 10, flexShrink: 0 }}>
       <TmcIcon name="call-waiter" size={20} stroke={1.7} />
       Waiter
     </button>

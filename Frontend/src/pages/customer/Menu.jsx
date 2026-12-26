@@ -300,9 +300,9 @@ export function Menu() {
         </>
       )}
 
-      {/* Not over an open sheet, and not for staff, the website or a table that already ordered. */}
-      {isNew && !outside && !user?.restaurant && !paused && !orderLoading && !hasActiveOrder && !picking && !calling && !browsing && (
-        <TapTips tableId={tableId} lang={lang} hasItems={totalQuantity > 0} />
+      {/* Not for staff, the website or a table that already ordered. */}
+      {isNew && !outside && !user?.restaurant && !paused && !orderLoading && !hasActiveOrder && !calling && !browsing && (
+        <TapTips start tableId={tableId} lang={lang} tips={picking ? ['size'] : totalQuantity > 0 ? ['cart'] : ['type', 'add']} />
       )}
 
       {picking && (
