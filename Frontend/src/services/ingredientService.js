@@ -26,7 +26,7 @@ export function expiry(i, today = new Date()) {
   const day = (n) => { const d = new Date(today); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
   if (i.useBy > day(7)) return null;
   const date = new Date(`${i.useBy}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-  return { late: i.useBy < day(0), text: i.useBy < day(0) ? `expired ${date}` : i.useBy === day(0) ? 'use today' : `use before ${date}` };
+  return { late: i.useBy < day(0), text: i.useBy < day(0) ? `expired ${date}, do not use` : i.useBy === day(0) ? 'use today' : `use before ${date}` };
 }
 // Days it keeps: set by the admin, else the usual for this product. 0 = does not expire, null = not known.
 export const shelfOf = (i) => i.shelfDays ?? i.usualDays ?? null;
