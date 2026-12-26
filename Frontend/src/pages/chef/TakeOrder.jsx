@@ -1,4 +1,5 @@
 import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
+import { TablesSwitch } from '../../components/admin/TablesSwitch';
 import { useEffect, useRef, useState } from 'react';
 import { Problem } from '../../components/Problem';
 import { ServerNote } from '../../components/chef/ServerNote';
@@ -156,13 +157,13 @@ export function TakeOrder() {
   const viewBooking = view && booked[view._id];
 
   return (
-    <div style={{ padding: isNew && inAdmin ? 0 : 'clamp(14px, 4vw, 24px)', background: 'var(--bg, #F7F7F7)', minHeight: isNew && inAdmin ? 0 : 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
+    <div style={{ padding: inAdmin ? 0 : 'clamp(14px, 4vw, 24px)', background: 'var(--bg, #F7F7F7)', minHeight: inAdmin ? 0 : 'calc(100vh - 60px)', boxSizing: 'border-box', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
       {isNew ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginBottom: 18, fontSize: 17 }}>
-          <PageHead title={inAdmin ? 'Live tables' : 'Tables'} sub="Tap a table to take an order">
-            {user?.role === 'admin' && <StaffButton kind="second" icon="edit" onClick={() => navigate('/sonnet/tables')}>Table types</StaffButton>}
+          <PageHead title="Tables" sub="Tap a table to take an order">
             <StaffButton icon="booking" onClick={() => navigate(inAdmin ? '/sonnet/bookings' : '/haiku/bookings')}>Table booking</StaffButton>
           </PageHead>
+          {inAdmin && <TablesSwitch />}
           <div style={{ display: 'flex', gap: '10px 18px', flexWrap: 'wrap' }}>
             {Object.entries(SWATCH).map(([k, [bg, ink, icon]]) => (
               <span key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 16 }}>
@@ -174,6 +175,7 @@ export function TakeOrder() {
         </div>
       ) : (
         <>
+      {inAdmin && <TablesSwitch style={{ marginBottom: 20 }} />}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <div style={{ flex: '1 1 auto' }}>
           <div style={{ fontFamily: 'var(--font, Inter), system-ui, sans-serif', fontWeight: 800, fontSize: 22 }}>Tables</div>
@@ -209,7 +211,7 @@ export function TakeOrder() {
       {!tables ? (
         <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>Loading tables…</div>
       ) : tables.length === 0 ? (
-        <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>No tables yet. The admin adds them under Manage Tables.</div>
+        <div style={{ color: 'var(--muted, #6B7280)', fontSize: 14 }}>No tables yet. The admin adds them under Tables, QR & settings.</div>
       ) : (
         Object.entries(areas).map(([area, list]) => (
           <div key={area} style={{ marginBottom: 22 }}>

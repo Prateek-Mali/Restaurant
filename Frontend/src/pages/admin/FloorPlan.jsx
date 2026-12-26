@@ -94,7 +94,7 @@ export function FloorPlan() {
       const { _id } = await tableService.createTable(tableNumber, seats);
       change({ ...latest.current, tables: [...latest.current.tables, { ...spot, _id, tableNumber }] });
       setPick(_id);
-      setNote(`Table ${tableNumber} with ${seats} seats is added. Drag it into place, then print its QR code on the Tables & QR page.`);
+      setNote(`Table ${tableNumber} with ${seats} seats is added. Drag it into place, then print its QR code on the Tables page, under QR & settings.`);
     }, 'Could not add the table.');
   }
 

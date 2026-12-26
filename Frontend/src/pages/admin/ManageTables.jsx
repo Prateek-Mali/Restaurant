@@ -4,6 +4,7 @@ import tableService from '../../services/tableService';
 import { TableCard } from '../../components/admin/TableCard';
 import { QRCodeModal } from '../../components/admin/QRCodeModal';
 import { PhoneCheckSwitch } from '../../components/admin/QrOrderingSwitch';
+import { TablesSwitch } from '../../components/admin/TablesSwitch';
 import { LocationSetting } from '../../components/admin/LocationSetting';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';
@@ -98,10 +99,11 @@ export function ManageTables() {
 
   return (
     <div>
+      <TablesSwitch style={{ marginBottom: 20 }} />
       {problem}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginBottom: 26, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Tables & QR</div>
+          <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 32, letterSpacing: '-0.02em', color: 'var(--text, #1F2937)' }}>Tables</div>
           <div style={{ fontSize: 'var(--fs-15, 15px)', color: 'var(--muted, #4B5563)', marginTop: 4 }}>
             Print a QR standee for every table · {tables.length} tables, {occupiedCount} in use · <Link to="/sonnet/floor-plan" style={{ color: 'var(--accent, #DC2626)', fontWeight: 600 }}>Floor plan</Link>
           </div>

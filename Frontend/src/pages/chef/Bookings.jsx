@@ -350,7 +350,7 @@ export function Bookings() {
         </div>
       </div>
       {list === null && !failed && <div style={{ ...muted, marginTop: 8 }}>Loading…</div>}
-      {list && view === 'day' && tables.length === 0 && !noTables && <div style={{ ...muted, marginTop: 8 }}>No tables yet. The admin adds them under Manage Tables.</div>}
+      {list && view === 'day' && tables.length === 0 && !noTables && <div style={{ ...muted, marginTop: 8 }}>No tables yet. The admin adds them under Tables, QR & settings.</div>}
 
       {panel && <Panel key={panel.r?._id || 'add'} panel={panel} tables={tables} error={error} saving={saving} onClose={() => setPanel(null)} onSave={save} />}
     </div>
