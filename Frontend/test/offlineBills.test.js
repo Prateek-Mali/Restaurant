@@ -107,3 +107,24 @@ test('an error says what to do next, and never shows words for a programmer', as
   assert.equal(said(''), 'Could not save. Try again.');
   assert.equal(said('Confirm this order first.'), 'Confirm this order first.');
 });
+
+test('an order being sent is not "not in the kitchen yet" until it fails or takes over 5 seconds', () => {
+  const o = (secondsAgo, more) => ({ madeAt: new Date(Date.now() - secondsAgo * 1000).toISOString(), ...more });
+  assert.equal(q.isSending(o(1)), true);
+  assert.equal(q.isSending(o(6)), false);
+  assert.equal(q.isSending(o(1, { failed: true })), false);
+  navigator.onLine = false;
+  assert.equal(q.isSending(o(1)), false);
+});
+
+test('an order that fails is marked at once and stays on the device', async () => {
+  answer = () => { throw new Error('Network Error'); };
+  await q.sendOrder('r', { tableId: 't', items: [] });
+  assert.equal(q.orderList.all('r')[0].failed, true);
+});
+
+test('one number for the same order', async () => {
+  const { orderName } = await vite.ssrLoadModule('/src/utils/printKot.js');
+  assert.deepEqual([{ orderNo: 43 }, { token: 7 }].map(orderName), ['Order 43', 'Token 7']);
+  assert.match(orderName({ createdAt: new Date() }), /^Order of \d/);
+});

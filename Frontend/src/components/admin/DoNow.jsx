@@ -22,7 +22,7 @@ function todo([orders, { tabs }, stock]) {
   return [
     o && { key: 'late', icon: 'time', color: RED, title: `${o.token ? `Token ${o.token}` : `Table ${o.table?.tableNumber ?? '–'}`} is waiting ${formatElapsedLabel(getElapsedMinutes(o.createdAt))}`, text: step + more(late, 'late'), to: '/haiku' },
     t && { key: 'unpaid', icon: 'payments', color: AMBER, title: `Table ${t.table.tableNumber} has not paid ${formatCurrency(t.orders.reduce((s, x) => s + x.totalAmount, 0))}`, text: `All food is served.${more(unpaid, 'not paid')}`, to: `/sonnet/floor/${t.table.tableId}?bill=1` },
-    i && { key: 'stock', icon: 'stock', color: AMBER, title: `Buy ${i.name}`, text: (i.stock < 0 ? 'The count is below zero. Count it again too.' : `${qtyText(i.stock)} ${i.unit} left.`) + more(low, 'to buy'), to: '/sonnet/ingredients' },
+    i && { key: 'stock', icon: 'stock', color: AMBER, title: i.stock < 0 ? `Count ${i.name} again` : `Buy ${i.name}`, text: (i.stock < 0 ? 'The app shows less than zero.' : `${qtyText(i.stock)} ${i.unit} left.`) + more(low, 'to check'), to: '/sonnet/ingredients' },
   ].filter(Boolean);
 }
 
