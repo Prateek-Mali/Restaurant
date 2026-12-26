@@ -11,7 +11,9 @@ import { thumb } from '../../components/customer/MenuItemCard';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { D, bare } from '../../components/tmc/Customer';
 import { GREEN, IconBox, PURPLE, Panel, RED, Segments } from '../../components/tmc/Admin';
-import { WaveChart, ChartStyle, useChartStyle, WAVE } from '../../components/admin/WaveChart';
+import { WaveChart, ChartStyle, useChartStyle, INK_WAVE, WAVE } from '../../components/admin/WaveChart';
+import { useInk } from '../../hooks/useLook';
+import { useSmooth } from '../../hooks/useSmooth';
 import { rateOf, withoutGst } from '../../utils/gst';
 import { PRESETS, daysAgo, day, dayOfSale, isoRange, soldAt, sortOrders, totalOf, loadPlateCost, plateCostOf, paidFor, summarize, downloadExcel, pct, COST_WARNING } from './Reports';
 import { Problem } from '../../components/Problem';
@@ -79,6 +81,9 @@ function Bars({ rows, prev, m, sel, onSel, lab, names, height = 300, headroom = 
   if (m === 'o') st = Math.max(1, Math.round(st));
   const top = Math.max(mx * headroom, st);
   const pc = (x) => `${((x / top) * 100).toFixed(2)}%`;
+  const ink = useInk();
+  const up = useSmooth(v.map((x) => x / top), ink); // heights on their way to the new numbers
+  const upBefore = useSmooth(q.map((x) => x / top), ink);
   const ticks = [];
   for (let y = 0; y <= mx + st * 0.4; y += st) ticks.push(y);
   const n = rows.length;
@@ -102,15 +107,15 @@ function Bars({ rows, prev, m, sel, onSel, lab, names, height = 300, headroom = 
               return (
                 <button key={r.key} type="button" aria-label={`${names(r)}, ${fmt(v[i], m)}`} aria-pressed={on} onClick={() => onSel(i)} style={{ ...bare, position: 'relative', flex: '1 1 0', minWidth: 0, height: '100%' }}>
                   <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: two ? (dense ? 1 : 5) : 0, height: '100%' }}>
-                    {two && <span style={{ display: 'block', width: dense ? '36%' : '30%', height: pc(q[i] || 0), background: PREV, borderRadius: '5px 5px 0 0' }} />}
-                    <span style={{ display: 'block', width: two ? '40%' : dense ? '72%' : '58%', height: pc(v[i]), background: on ? BRASS : A, borderRadius: '6px 6px 0 0' }} />
+                    {two && <span style={{ display: 'block', width: dense ? '36%' : '30%', height: pc((upBefore[i] || 0) * top), background: PREV, borderRadius: '5px 5px 0 0' }} />}
+                    <span style={{ display: 'block', width: two ? '40%' : dense ? '72%' : '58%', height: pc(up[i] * top), background: on ? BRASS : A, borderRadius: '6px 6px 0 0' }} />
                   </div>
                   {!on && !dense && <span style={{ ...num, fontSize: 16, fontWeight: 600, position: 'absolute', left: '50%', transform: 'translateX(-50%)', bottom: `calc(${pc(Math.max(v[i], q[i] || 0))} + 5px)` }}>{fmt(v[i], m)}</span>}
                 </button>
               );
             })}
           </div>
-          <div style={{ position: 'absolute', left: `${Math.min(94, Math.max(6, ((sel + 0.5) / n) * 100))}%`, bottom: `calc(${pc(Math.max(v[sel], q[sel] || 0))} + 8px)`, transform: 'translateX(-50%)', background: 'var(--side-bg, #1B1A17)', color: '#FFFFFF', borderRadius: 12, padding: '6px 10px', textAlign: 'center', pointerEvents: 'none', whiteSpace: 'nowrap' }}>
+          <div className="graph-glide" style={{ position: 'absolute', left: `${Math.min(94, Math.max(6, ((sel + 0.5) / n) * 100))}%`, bottom: `calc(${pc(Math.max(v[sel], q[sel] || 0))} + 8px)`, transform: 'translateX(-50%)', background: 'var(--side-bg, #1B1A17)', color: '#FFFFFF', borderRadius: 12, padding: '6px 10px', textAlign: 'center', pointerEvents: 'none', whiteSpace: 'nowrap' }}>
             <span style={{ ...num, fontWeight: 700, fontSize: 19, display: 'block', lineHeight: 1.3 }}>{fmt(v[sel], m)}</span>
             <span style={{ fontSize: 16, display: 'block', lineHeight: 1.3, color: '#E9E6DF' }}>{m === 'o' ? `${rs(rows[sel].s)} earned` : `${rows[sel].o} orders`}</span>
           </div>
@@ -337,6 +342,7 @@ export function ReportsTmc() {
   const [sort, setSort] = useState('amount');
   const [mail, setMail] = useState('');
   const [chart, setChart] = useChartStyle();
+  const ink = useInk();
   const wave = chart === 'wave';
   // #list = the report list, #hours = that report. After a #, so the switch above (PageTabs) still knows the page.
   const navigate = useNavigate();
@@ -601,9 +607,9 @@ export function ReportsTmc() {
                 names={one ? (r) => hourName(r.key) : (r) => long(r.key)}
               />}
               <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center', color: MUT, fontSize: 16, fontWeight: 600 }}>
-                {legend(wave ? WAVE.main : A, one ? long(from) : `These ${n} days`)}
+                {legend(wave ? (ink ? INK_WAVE : WAVE.main) : A, one ? long(from) : `These ${n} days`)}
                 {cmp && legend(wave ? WAVE.before : PREV, month ? 'The month before' : one ? 'Same day, week before' : `${n} days before`)}
-                {legend(wave ? '#C0392B' : BRASS, 'The one you tapped', wave ? 7 : 4)}
+                {legend(wave && !ink ? '#C0392B' : BRASS, 'The one you tapped', wave ? 7 : 4)}
                 <span style={{ marginLeft: 'auto', fontWeight: 400 }}>{wave ? 'Tap the wave to see any amount' : 'Tap any bar to see its amount'}</span>
               </div>
             </div>

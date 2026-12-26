@@ -5,11 +5,28 @@ import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { Empty, GREEN, IconBox, PageHead, Panel, Table, col, page, small, td } from '../../components/tmc/Admin';
 import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
 import { WaveChart, ChartStyle, WAVE } from '../../components/admin/WaveChart';
+import { useInk } from '../../hooks/useLook';
+import { useSmooth } from '../../hooks/useSmooth';
 import { qtyText, whatsappLink } from '../../services/ingredientService';
 import { formatCurrency } from '../../utils/formatCurrency';
 
 const asButton = { minHeight: 44, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', borderRadius: 12, fontWeight: 600, whiteSpace: 'nowrap', textDecoration: 'none' };
 const row = { display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'stretch' };
+
+function HourBars({ bars, peakHour, hourLabel, hourLong }) {
+  const max = Math.max(1, ...bars.map((b) => b.value));
+  const up = useSmooth(bars.map((b) => b.value / max), useInk());
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 230 }}>
+      {bars.map((b, i) => (
+        <div key={b.hour} title={`${hourLong(b.hour)}: ${formatCurrency(b.value)}`} style={{ ...col, flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%', gap: 8 }}>
+          <div style={{ width: '100%', height: `${Math.round(up[i] * 100)}%`, minHeight: 6, borderRadius: '6px 6px 0 0', background: !b.value ? D.soft : b.hour === peakHour ? D.brass : D.a }} />
+          <span style={small}>{hourLabel(b.hour)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // Dashboard of the 2nd design. Dashboard.jsx works out the numbers.
 export function DashboardTmc({ thisWeek, thisMonth, onExcel, cards, hourBars, peakHour, peakValue, hourLabel, hourLong, chart, setChart, topDishes, photoOf, lowStock, orders, restaurantName }) {
@@ -30,14 +47,7 @@ export function DashboardTmc({ thisWeek, thisMonth, onExcel, cards, hourBars, pe
           {chart === 'wave' ? (
             <WaveChart title="Sales by hour" labels={hourBars.map((b) => hourLong(b.hour))} series={[{ name: 'Sales', colour: WAVE.main, values: hourBars.map((b) => b.value) }]} format={formatCurrency} />
           ) : (
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 230 }}>
-              {hourBars.map((b) => (
-                <div key={b.hour} title={`${hourLong(b.hour)}: ${formatCurrency(b.value)}`} style={{ ...col, flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%', gap: 8 }}>
-                  <div style={{ width: '100%', height: b.pct, minHeight: 6, borderRadius: '6px 6px 0 0', background: !b.value ? D.soft : b.hour === peakHour ? D.brass : D.a }} />
-                  <span style={small}>{hourLabel(b.hour)}</span>
-                </div>
-              ))}
-            </div>
+            <HourBars bars={hourBars} {...{ peakHour, hourLabel, hourLong }} />
           )}
         </Panel>
         <Panel title="Top dishes today" icon="new" style={{ flex: '2 1 320px' }}>
