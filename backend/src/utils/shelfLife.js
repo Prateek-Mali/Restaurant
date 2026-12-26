@@ -1,36 +1,70 @@
 // How many days a raw product usually keeps in a restaurant kitchen (fresh things in the fridge, dry ones closed), by its name.
-// A careful guide, not a promise: the date on the packet always wins, and the admin can set other days on the ingredient.
-// Chicken, fish, prawns, mutton and eggs follow the FoodSafety.gov chart (1-2, 1-2, 3-5 days, 3-5 weeks); paneer about 6 days in Indian studies.
+// Where each number comes from, shown to the admin. Of a published range the shorter part is used: a kitchen fridge is opened all day.
+// The date on the packet always wins, and the admin can set other days on the ingredient.
+const GOV = 'Indian government storage list (WDRA)'; // wdra.gov.in "shelf life as on 28.10.26", conventional storage, first period
+const STUDY = 'Indian dairy studies'; // paneer 5-6 days in the fridge, curd 7.3, khoya up to 10 at 5 degrees
+const CHART = 'food safety charts'; // university charts made from the USDA FoodKeeper: Nebraska, Virginia Tech FN 348-960, NDSU FN579, Ohio HYG-5401/5403, Kansas MF3131, Washington WSDA
+const GUESS = 'our careful guess'; // nothing published was found, or it does not fit India
 // The first line that fits counts, so the narrow names come first (chilli powder before chilli, coconut milk before milk).
 const USUAL = [
-  [180, 'powder|masala|haldi|ajwain|amchur|asafoetida|hing|bay leaf|pepper|salt|cardamom|elaichi|cinnamon|cloves?|cumin|jeera|coriander seeds?|mustard seeds?|fennel|saunf|fenugreek seeds?|poppy|sesame|basil seeds?|dry red chilli|saffron|kesar|kasuri|italian herbs|oregano|kokum|yeast|tea|coffee|baking'],
-  [3, 'coconut milk|mango pulp|puree'],
-  [60, 'tamarind|jaggery|dry coconut|peanuts?|cashew|kaju|almonds?|badam|raisins?|pista|walnuts?|dark chocolate|chocolate bar|ice cream|frozen'],
-  [30, 'sauce|ketchup|mayo|mayonnaise|olives|pickle|jam|syrup|rose water'],
-  [2, 'chicken|fish|surmai|rohu|pomfret|prawns?|shrimps?|crab|squid|keema|mince'],
-  [3, 'mutton|lamb|goat'],
-  [21, 'eggs?'],
-  [5, 'paneer|tofu|curd|dahi|yogh?urt'],
-  [2, 'milk|doodh|khoya|mawa'],
-  [3, 'cream|malai|bread|pav|buns?|pizza base'],
-  [180, 'ghee|oil|vinegar|soda water|cold drink'],
-  [30, 'butter'],
-  [10, 'cheese'],
-  [15, 'papdi|puri|sev|farsan|puffed rice'],
-  [3, 'coriander|mint|pudina|basil|curry leaves|lettuce|spinach|palak|methi|fenugreek leaves|spring onion|mushrooms?|sprouts'],
-  [3, 'watermelon|sweet corn|corn cobs?|green peas'],
-  [4, 'okra|bhindi|beans|drumstick|brinjal|cucumber|bananas?|raw banana|tomato(es)?|cauliflower|gobi|broccoli'],
-  [7, 'capsicum|green chilli|chilli|cabbage|carrots?|beetroot|apples?|mango|pineapple|grapes'],
-  [14, 'lemons?|oranges?|pomegranate|ginger|fresh coconut|pumpkin|lauki|radish'],
-  [21, 'onions?|potato(es)?|sweet potato|yam|garlic'],
-  [90, 'atta|maida|besan|suji|rava|flour|cornflour|broken wheat|dalia|poha|noodles|pasta|vermicelli'],
-  [180, 'rice|dal|chickpeas|chole|chana|rajma|moong|urad|toor|moth|sugar|soya'],
-].map(([days, names]) => [days, new RegExp(`\\b(${names})\\b`, 'i')]);
+  [90, 'milk powder', GOV],
+  [365, 'baking|cocoa|dark chocolate|chocolate bar|vinegar|cinnamon', CHART],
+  [365, 'cloves?', GOV],
+  [90, 'cardamom|elaichi|saffron|kesar|amchur|tea|coffee|jaggery|cashew|kaju|almonds?|badam|raisins?|walnuts?|ghee', GOV],
+  [30, 'soy sauce', CHART],
+  [180, 'cornflour|corn flour|pepper|bay leaf|asafoetida|hing|ajwain|cumin|jeera|coriander seeds?|mustard seeds?|fennel|saunf|fenugreek seeds?|poppy|sesame|curry powder|dry coconut|copra|peanuts?|tamarind', GOV],
+  [180, 'powder|masala|haldi|dry red chilli|kasuri|italian herbs|oregano', CHART],
+  [180, 'salt|basil seeds?|kokum|yeast|soda water|cold drink', GUESS],
+  [5, 'coconut milk', GUESS],
+  [5, 'mango pulp|puree', CHART],
+  [60, 'ice cream|mayo|mayonnaise|peanut butter', CHART],
+  [90, 'frozen|pista', GUESS],
+  [30, 'sauce|ketchup|olives|pickle', CHART],
+  [180, 'syrup|jam', CHART],
+  [30, 'rose water', GUESS],
+  [2, 'chicken|fish|surmai|rohu|pomfret|prawns?|shrimps?|crab|squid|keema|mince', CHART],
+  [3, 'mutton|lamb|goat', CHART],
+  [21, 'eggs?', CHART],
+  [6, 'paneer', STUDY],
+  [7, 'curd|dahi|yogh?urt|khoya|mawa', STUDY],
+  [5, 'tofu', GUESS],
+  [90, 'olive oil', CHART],
+  [180, 'oil', GOV],
+  [30, 'butter', CHART],
+  [10, 'feta', GUESS],
+  [10, 'cheese', CHART],
+  [3, 'cream|malai|bread|pav|buns?|pizza base', CHART],
+  [2, 'milk|doodh', GUESS], // charts say 5 to 7, but Indian pouch milk is dated about 2
+  [15, 'papdi|puri|sev|farsan|puffed rice', GUESS],
+  [7, 'spring onion', CHART],
+  [4, 'spinach|palak|methi|fenugreek leaves|mushrooms?|green peas|beans|cauliflower|gobi', CHART],
+  [3, 'coriander|mint|pudina|basil|curry leaves|sprouts', GUESS],
+  [5, 'lettuce|brinjal|cucumber|tomato(es)?|pineapple|lauki', CHART],
+  [2, 'sweet corn|corn cobs?', CHART],
+  [3, 'raw banana', GUESS],
+  [3, 'okra|bhindi|bananas?', CHART],
+  [6, 'drumstick', 'a storage study'],
+  [4, 'broccoli', GUESS],
+  [5, 'mango', GUESS],
+  [7, 'capsicum|green chilli|chilli|watermelon|grapes', CHART],
+  [10, 'cabbage|sweet potato', CHART],
+  [14, 'carrots?|beetroot|oranges?|lemons?|pumpkin|radish', CHART],
+  [14, 'pomegranate|fresh coconut', GUESS],
+  [21, 'ginger|yam', GUESS],
+  [21, 'apples?|onions?|potato(es)?', CHART],
+  [30, 'garlic', CHART],
+  [90, 'atta|maida|besan|suji|rava|flour', GOV],
+  [180, 'noodles', CHART],
+  [365, 'pasta', CHART],
+  [90, 'broken wheat|dalia|poha|vermicelli', GUESS],
+  [180, 'rice|dal|chickpeas|chole|chana|rajma|moong|urad|toor|moth|sugar|soya', GOV],
+].map(([days, names, from]) => ({ days, from, re: new RegExp(`\\b(${names})\\b`, 'i') }));
 // These words mean something else inside a longer name.
-const EXACT = { 'surti papdi': 4, 'moth beans': 180, 'falooda sev': 90, 'peanut butter': 60, 'sweet potato': 14, 'cooking cream': 5, 'milk powder': 180 };
+const EXACT = { 'surti papdi': { days: 4, from: CHART }, 'moth beans': { days: 180, from: GOV }, 'falooda sev': { days: 90, from: GUESS }, 'peanut butter': { days: 60, from: CHART } };
 
-// null = not known, so no date is worked out.
-const usualDays = (name) => EXACT[String(name).trim().toLowerCase()] ?? USUAL.find(([, re]) => re.test(name))?.[0] ?? null;
+// { days, from }, or undefined = not known, so no date is worked out.
+const usual = (name) => EXACT[String(name).trim().toLowerCase()] ?? USUAL.find(({ re }) => re.test(name));
+const usualDays = (name) => usual(name)?.days ?? null;
 // 0 = does not expire.
 const shelfOf = (i) => i.shelfDays ?? usualDays(i.name);
 
@@ -52,4 +86,4 @@ function inKitchen(i) {
   return { older, soonest: dates.filter(Boolean).sort()[0] || '' };
 }
 
-module.exports = { usualDays, shelfOf, freshUntil, inKitchen };
+module.exports = { usual, usualDays, shelfOf, freshUntil, inKitchen };

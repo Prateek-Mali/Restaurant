@@ -26,6 +26,7 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
   const list = items || [];
   const noDate = list.filter((i) => i.stock > 0 && !i.useBy && shelfOf(i));
   const soon = list.filter((i) => expiry(i)).sort((a, b) => (a.useBy < b.useBy ? -1 : 1));
+  const editing = list.find((i) => i._id === editingId);
   const sum = (f) => formatCurrency(history.filter(f).reduce((s, l) => s + logMoney(l), 0));
 
   return (
@@ -51,11 +52,12 @@ export function StockTmc({ items, history, days, setDays, units, form, set, edit
               <Field label="In stock now"><input type="number" min="0" step="any" value={form.stock} onChange={set('stock')} style={field} /></Field>
               <Field label="Alert at"><input type="number" min="0" step="any" value={form.alertAt} onChange={set('alertAt')} style={field} /></Field>
               <Field label={`Cost (₹ per ${form.unit})`}><input type="number" min="0" step="any" value={form.cost} onChange={set('cost')} style={field} /></Field>
-              <Field label="Keeps how many days"><input type="number" min="0" max="3650" step="1" placeholder={`Empty = usual${editingId ? `, ${list.find((i) => i._id === editingId)?.usualDays ?? 'not known'}` : ''}`} value={form.shelfDays} onChange={set('shelfDays')} style={field} /></Field>
+              <Field label="Keeps how many days"><input type="number" min="0" max="3650" step="1" placeholder={`Empty = usual${editingId ? `, ${editing?.usualDays ?? 'not known'}` : ''}`} value={form.shelfDays} onChange={set('shelfDays')} style={field} /></Field>
               <Field label="Use before (can be empty)"><input type="date" value={form.useBy} onChange={set('useBy')} style={field} /></Field>
               <Field label="Supplier"><input value={form.supplierName} onChange={set('supplierName')} style={field} /></Field>
               <Field label="Supplier WhatsApp"><input type="tel" value={form.supplierPhone} onChange={set('supplierPhone')} style={field} /></Field>
             </div>
+            {editing?.usualDays > 0 && <span style={small}>{editing.name} usually keeps {editing.usualDays} days (from {editing.usualFrom}). The date on the packet always wins.</span>}
             <div style={line}>
               <StaffButton type="submit" icon="yes" disabled={busy()} style={{ minWidth: 160 }}>Save</StaffButton>
               <StaffButton kind="second" onClick={() => { onCancelEdit(); setOpen(false); }}>Cancel</StaffButton>

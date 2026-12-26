@@ -6,7 +6,7 @@ const PurchaseOrder = require('../models/PurchaseOrder');
 const StockLog = require('../models/StockLog');
 const { fail } = require('../utils/fail');
 const { dateFilter } = require('../utils/dateFilter');
-const { usualDays, freshUntil, inKitchen } = require('../utils/shelfLife');
+const { usual, freshUntil, inKitchen } = require('../utils/shelfLife');
 
 const FIELDS = ['name', 'unit', 'stock', 'alertAt', 'cost', 'shelfDays', 'useBy', 'supplierName', 'supplierPhone'];
 const pick = (body) => Object.fromEntries(FIELDS.filter((f) => body[f] !== undefined).map((f) => [f, body[f]]));
@@ -14,8 +14,8 @@ const pick = (body) => Object.fromEntries(FIELDS.filter((f) => body[f] !== undef
 // GET /api/ingredients
 async function getIngredients(req, res) {
   const list = await Ingredient.find({ restaurant: req.restaurantId }).sort({ name: 1 }).lean();
-  // useBy: the soonest date in the kitchen. usualDays: the shelf life when the admin set none.
-  res.json({ success: true, ingredients: list.map(({ batches, ...i }) => ({ ...i, useBy: inKitchen({ ...i, batches }).soonest, usualDays: usualDays(i.name) })) });
+  // useBy: the soonest date in the kitchen. usualDays: the shelf life when the admin set none, usualFrom: where it was published.
+  res.json({ success: true, ingredients: list.map(({ batches, ...i }) => ({ ...i, useBy: inKitchen({ ...i, batches }).soonest, usualDays: usual(i.name)?.days ?? null, usualFrom: usual(i.name)?.from })) });
 }
 
 // POST /api/ingredients

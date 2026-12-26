@@ -128,7 +128,7 @@ async function buildWeek(restaurant, { from, to }) {
     noCost: { dishes: noCost.length, sales: noCost.reduce((s, d) => s + d.sales, 0) },
     discounts: round(orders.reduce((s, o) => s + (o.discount || 0), 0)), cancelled: { count: cancelled.length, amount: total(cancelled) }, unpaid: total(unpaid),
     lowStock: ingredients.filter((i) => i.alertAt > 0 && i.stock <= i.alertAt).map((i) => `${i.name} (${round(i.stock)} ${i.unit})`),
-    expiring: ingredients.filter((i) => i.useBy && i.stock > 0 && i.useBy <= plus(today, 7)).sort((a, b) => (a.useBy < b.useBy ? -1 : 1)).map((i) => `${i.name} (${round(i.stock)} ${i.unit}): ${i.useBy < today ? 'was to be used before' : 'use before'} ${nice(i.useBy)}`),
+    expiring: ingredients.filter((i) => i.useBy && i.stock > 0 && i.useBy <= plus(today, 7)).sort((a, b) => (a.useBy < b.useBy ? -1 : 1)).map((i) => `${i.name} (${round(i.stock)} ${i.unit}): ${i.useBy < today ? `do not use, it expired ${nice(i.useBy)}` : `use before ${nice(i.useBy)}`}`),
     // If the next days sell as much as these did. Under a week says too little.
     buy: daysIn({ from, to }) < 7 ? [] : ingredients.filter((i) => used[i._id] > Math.max(0, i.stock)).map((i) => `${i.name}: buy about ${text(used[i._id] - Math.max(0, i.stock))} ${i.unit} (${text(used[i._id])} ${i.unit} used, ${text(i.stock)} ${i.unit} left)`),
     orders: orders.length, average: orders.length ? round(sum('sales') / orders.length) : 0, sales: sum('sales'), gst: sum('gst'), raw: sum('raw'), salary: sum('salary'), spent: sum('expenses'), profit: sum('profit'),
