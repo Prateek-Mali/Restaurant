@@ -9,6 +9,7 @@ import { applyTheme, themeName } from '../../utils/theme';
 import { ThemeSwitch } from './ThemeSwitch';
 import { useIsNew } from '../../hooks/useLook';
 import { PageTabs, rowActive } from './PageTabs';
+import { HelpLink } from './HelpLink';
 import { BarLogo } from '../tmc/Staff';
 import { TmcIcon } from '../tmc/TmcIcon';
 
@@ -130,10 +131,13 @@ export function AdminLayout() {
         <div style={{ padding: 12, borderTop: '1px solid var(--side-line, var(--border, #EEEEEE))' }}>
           {/* Look for every screen of this restaurant (admin, staff, customer phones). */}
           <ThemeSwitch value={theme} onPick={pickTheme} />
-          <button onClick={logout} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '11px', border: 0, borderRadius: 10, background: 'var(--side-soft, var(--soft, #F3F4F6))', color: 'var(--side-text, var(--text, #1F2937))', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
-            <Icon name="logout" size={16} />
-            Sign out
-          </button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {isNew && <HelpLink style={{ flex: 1, background: 'var(--side-soft, var(--soft, #F3F4F6))', color: 'var(--side-text, var(--text, #1F2937))', fontWeight: 600, fontSize: 14 }} />}
+            <button onClick={logout} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '11px', border: 0, borderRadius: 10, background: 'var(--side-soft, var(--soft, #F3F4F6))', color: 'var(--side-text, var(--text, #1F2937))', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
+              <Icon name="logout" size={16} />
+              Sign out
+            </button>
+          </div>
         </div>
       </aside>
 

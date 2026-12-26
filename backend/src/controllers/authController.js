@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const { sendMail } = require('../utils/dailySummary');
 const User = require('../models/User');
 const Restaurant = require('../models/Restaurant');
+const Settings = require('../models/Settings');
 const CollectOrder = require('../models/CollectOrder');
 const { takesCollect } = CollectOrder;
 const { accessBlock } = require('../middleware/authMiddleware');
@@ -145,7 +146,9 @@ async function publicUser(user) {
     const r = await Restaurant.findById(user.restaurant).select('name theme dayEndsAt collectOrders upiId');
     // collect: show the Collect page to staff. Also when it was turned off while a customer's order is still open.
     const collect = r && (takesCollect(r) || Boolean(await CollectOrder.exists({ restaurant: r._id, status: { $in: ['sent', 'confirmed', 'cooking', 'ready'] } })));
-    if (r) restaurant = { id: r._id, name: r.name, theme: r.theme || 'new', dayEndsAt: r.dayEndsAt || 0, collect };
+    const s = await Settings.findById('platform').select('supportPhone supportEmail').lean();
+    const help = s?.supportPhone || s?.supportEmail || ''; // the Help button of staff and admin screens
+    if (r) restaurant = { id: r._id, name: r.name, theme: r.theme || 'new', dayEndsAt: r.dayEndsAt || 0, collect, help };
   }
   const outlets = user.role === 'admin' && user.outlets?.length > 1 ? user.outlets.map(String) : undefined;
   return { id: user._id, name: user.name, email: user.email, role: user.role, restaurant, outlets };
