@@ -29,7 +29,7 @@ api.interceptors.response.use(
     if (data?.code === 'PIN_NEEDED' || data?.code === 'PIN_WRONG') {
       const [pin] = (await askBox({
         title: 'Your payment PIN',
-        text: /"(payMode|mode)":"upi"/.test(error.config.data || '') || error.config.url.startsWith('/collect') ? "First see the money in the restaurant's own UPI app. A screenshot is not proof." : '',
+        text: (error.config.about ? `${error.config.about}. ` : '') + (/"(payMode|mode)":"upi"/.test(error.config.data || '') || error.config.url.startsWith('/collect') ? "First see the money in the restaurant's own UPI app. A screenshot is not proof." : ''),
         error: data.code === 'PIN_WRONG' ? 'That PIN is not right.' : '',
         ok: 'Confirm',
         fields: [{ label: 'PIN', digits: true }],
@@ -41,10 +41,11 @@ api.interceptors.response.use(
       return reply;
     }
     // A discount above the admin's limit: ask why, and for the admin's PIN when it is not the admin (approveDiscount in the same file).
-    if (data?.code === 'APPROVAL_NEEDED' || data?.code === 'APPROVAL_WRONG') {
+    // Only for the bill on the screen, which says what it is about. A saved bill sent in the background never opens a box.
+    if (error.config?.about && (data?.code === 'APPROVAL_NEEDED' || data?.code === 'APPROVAL_WRONG')) {
       const [reason, pin] = (await askBox({
         title: 'Big discount',
-        text: data.pin ? 'This discount is above the limit. The admin writes why, and types their payment PIN.' : 'This discount is above your limit. Write why you give it.',
+        text: `${error.config.about}. ${data.pin ? 'This is above the limit. The admin writes why, and types their payment PIN.' : 'This is above your limit. Write why you give it.'}`,
         error: data.code === 'APPROVAL_WRONG' ? "That is not the admin's PIN." : '',
         ok: 'Approve',
         fields: [{ label: 'Reason', input: { type: 'text', required: true, minLength: 3, maxLength: 200, value: decodeURIComponent(error.config.headers['X-Discount-Reason'] || '') } }, ...(data.pin ? [{ label: "Admin's PIN", digits: true }] : [])],
@@ -69,8 +70,5 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
-
-// The PIN or the approval of a discount was not given, was wrong or is locked: what to show. Otherwise ''.
-export const pinRefused = (err) => (/^(PIN|APPROVAL)_/.test(err.response?.data?.code) ? err.response.data.message : '');
 
 export default api;

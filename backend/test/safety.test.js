@@ -29,6 +29,28 @@ test('a bill paid first stays on the kitchen screen until it is served', async (
   assert.equal(saved.status, 'paid'); // cooking never changed the payment
 });
 
+test('a table that paid and waits for its food is not free', async () => {
+  const waits = async () => (await call(a.waiter, 'GET', '/orders/open-tabs')).pending.some((p) => p.table === String(a.tables[0]._id));
+  const { order: o } = await order(a, a.waiter);
+  assert.equal(await waits(), false); // not paid: it is an open bill
+  assert.equal((await pay(a, a.admin, [o._id])).status, 200);
+  assert.equal(await waits(), true);
+  for (const status of ['preparing', 'ready']) await call(a.chef, 'PATCH', `/orders/${o._id}/status`, { status });
+  assert.equal(await waits(), true);
+  await call(a.waiter, 'PATCH', `/orders/${o._id}/status`, { status: 'served' });
+  assert.equal(await waits(), false);
+});
+
+test('a refused bill changes nothing: the table is still to pay', async () => {
+  const { order: o } = await order(a, a.waiter);
+  assert.equal((await pay(a, a.admin, [o._id], { discount: { type: 'percent', value: 100 }, clientId: 'refused-bill-1' })).code, 'APPROVAL_NEEDED');
+  const { tabs } = await call(a.admin, 'GET', '/orders/open-tabs');
+  assert.ok(tabs.some((t) => t.orders.some((x) => x._id === o._id)));
+  const done = await pay(a, a.admin, [o._id], { clientId: 'refused-bill-1' }); // the same bill, now without the discount
+  assert.equal(done.status, 200);
+  assert.equal(done.bill.payable, 100);
+});
+
 test('a discount is only from 0 to the whole bill', async () => {
   const { order: o } = await order(a, a.waiter);
   for (const discount of [{ type: 'amount', value: -500 }, { type: 'amount', value: 101 }, { type: 'percent', value: -1 }, { type: 'percent', value: 101 }]) {

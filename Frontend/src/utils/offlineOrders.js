@@ -1,4 +1,5 @@
 import orderService from '../services/orderService';
+import { formatCurrency } from './formatCurrency';
 
 // Staff orders and table bills that work without internet. Each is saved on this device first, then sent;
 // it leaves the device only when the server has it. Its own id (clientId) lets the server skip repeats.
@@ -29,6 +30,10 @@ const listOf = (name) => {
 export const orderList = listOf('owQueue');
 export const billList = listOf('owBills');
 export const isOld = (o) => !o.sendAnyway && Date.now() - new Date(o.madeAt) > HOLD_MS;
+
+// The network failed: no answer at all, or only the host's page that the server can't be reached.
+export const noAnswer = (err) => !err.response || [502, 503, 504].includes(err.response.status);
+export const discountAbout = (table, off, total) => (off > 0 ? `${table}: ${formatCurrency(off)} discount on a bill of ${formatCurrency(total)}` : `${table}: ${formatCurrency(total)}`);
 
 const busy = new Set();
 // Returns { sent: reply }, {} (stays on the device, tried again), or { refused: message }.
@@ -62,24 +67,32 @@ async function sendNew(list, rid, x, post) {
 export const sendOrder = (rid, order) => sendNew(orderList, rid, { ...order, clientId: newId(), madeAt: new Date().toISOString() }, postOrder);
 
 const needsOrders = (rid, b) => orderList.all(rid).some((o) => b.body.clientIds.includes(o.clientId));
-// bill: { table, orders, payable, discount, payMode, payments, print }. Not sent? It gets a paper number: { offlineNo }.
-export async function sendBill(rid, { table, orders, payable, discount, payMode, payments, guests, guestPhone, print }) {
+// Straight to the server, so the bill stays open on the screen until it is saved. Returns { sent }, or { refused: why }.
+// Only when the network fails it is kept on this device, with a paper number: { offline: the bill to print }.
+export async function sendBill(rid, { table, orders, payable, discount, payMode, payments, guests, guestPhone, print, about }) {
   const clientId = newId();
   const body = { orderIds: orders.filter((o) => !o.waiting).map((o) => o._id), clientIds: orders.filter((o) => o.waiting).map((o) => o._id), discount, payMode, payments, guests, guestPhone, clientId, printedTotal: payable };
   // Orders of this bill that are still on this device go up first, however old they are.
   body.clientIds.forEach((id) => orderList.patch(rid, id, { sendAnyway: true }));
   if (body.clientIds.length) await sendWaiting(rid);
+  const refusedOrder = orderList.all(rid).find((x) => x.error && body.clientIds.includes(x.clientId));
+  if (refusedOrder) return { refused: `An order on this bill was not accepted: ${refusedOrder.error} Correct that order first.` };
   const b = { clientId, table, body, payable, payMode, payments, madeAt: new Date().toISOString() };
-  let result = {};
-  if (needsOrders(rid, b)) billList.add(rid, b);
-  else result = await sendNew(billList, rid, b, postBill);
-  if (result.sent || result.refused) return result;
+  if (navigator.onLine && !needsOrders(rid, b)) {
+    try {
+      // A slow server may still save it after 12 s: sent again later with the same id, it is saved once.
+      return { sent: await postBill(b, { timeout: 12000, about }) };
+    } catch (err) {
+      if (!noAnswer(err)) return { refused: err.response.data?.message || 'The server could not save this bill. Please try again.' };
+    }
+  }
   const offlineNo = nextOfflineNo();
-  billList.patch(rid, clientId, { offlineNo, body: { ...body, offlineNo, madeAt: b.madeAt } }); // the time it was paid, not the time it is sent
+  billList.add(rid, { ...b, offlineNo, body: { ...body, offlineNo, madeAt: b.madeAt } }); // the time it was paid, not the time it is sent
   return { offline: { ...print, billNo: offlineNo, date: b.madeAt } };
 }
 
-export async function sendWaiting(rid) {
+// asked: the id of the bill whose Try again was tapped. Only that one may open the box for a big discount.
+export async function sendWaiting(rid, asked) {
   for (const o of orderList.all(rid)) {
     if (o.error || isOld(o)) continue;
     const result = await sendOne(orderList, rid, o, postOrder);
@@ -91,7 +104,7 @@ export async function sendWaiting(rid) {
   try {
     for (const b of billList.all(rid)) {
       if (b.error || needsOrders(rid, b)) continue;
-      const result = await sendOne(billList, rid, b, postBill, { headers: pin && { 'X-Pay-Pin': pin }, onPin: (p) => { pin = p; } });
+      const result = await sendOne(billList, rid, b, postBill, { headers: pin && { 'X-Pay-Pin': pin }, onPin: (p) => { pin = p; }, about: b.clientId === asked ? `Table ${b.table.tableNumber}: ${formatCurrency(b.payable)}` : undefined });
       if (result.refused) billList.patch(rid, b.clientId, { error: result.refused });
     }
   } finally {

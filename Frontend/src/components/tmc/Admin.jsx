@@ -72,7 +72,7 @@ export function More({ label, disabled, options }) {
 }
 
 // Table inside a card; slides sideways on a phone. cols: [[heading, width]]
-// keep: the first column stays in view while the rest slides.
+// keep: the first column stays in view while the rest slides, 'both' = the last one (the buttons) too.
 export function Table({ cols, min = 760, children, keep, bare: noCard }) {
   const table = (
     <div style={{ overflowX: 'auto' }}>
@@ -80,7 +80,7 @@ export function Table({ cols, min = 760, children, keep, bare: noCard }) {
         <thead>
           <tr>
             {cols.map(([h, w], i) => (
-              <th key={i} style={{ width: w, textAlign: 'left', fontSize: 16, fontWeight: 600, color: D.mut, background: D.soft, padding: '11px 12px', ...(keep && i === 0 ? stay : null), borderRadius: i === 0 ? '12px 0 0 12px' : i === cols.length - 1 ? '0 12px 12px 0' : 0 }}>{h}</th>
+              <th key={i} style={{ width: w, textAlign: 'left', fontSize: 16, fontWeight: 600, color: D.mut, background: D.soft, padding: '11px 12px', ...(keep && i === 0 ? stay : keep === 'both' && i === cols.length - 1 ? stayEnd : null), borderRadius: i === 0 ? '12px 0 0 12px' : i === cols.length - 1 ? '0 12px 12px 0' : 0 }}>{h}</th>
             ))}
           </tr>
         </thead>
@@ -91,6 +91,7 @@ export function Table({ cols, min = 760, children, keep, bare: noCard }) {
   return noCard ? table : <Panel style={{ padding: 8 }}>{table}</Panel>;
 }
 export const stay = { position: 'sticky', left: 0, zIndex: 1 };
+export const stayEnd = { position: 'sticky', right: 0, zIndex: 1 };
 export const td = { padding: '9px 12px', borderBottom: `1px solid ${D.line}`, fontSize: 17, verticalAlign: 'middle', overflow: 'hidden', textOverflow: 'ellipsis' };
 
 // Label above a box; with an icon the box draws the line and the input inside stays plain (class tmc-bare).

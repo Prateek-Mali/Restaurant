@@ -6,7 +6,7 @@ import orderService from '../../services/orderService';
 import tableService from '../../services/tableService';
 import { dayOfSale, daysAgo, downloadExcel, paidFor, soldAt, sortOrders, totalOf } from './Reports';
 import { Link } from 'react-router-dom';
-import ingredientService, { qtyText, isLow, whatsappLink } from '../../services/ingredientService';
+import ingredientService, { byNeed, qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { useAuth } from '../../hooks/useAuth';
 import { Problem } from '../../components/Problem';
 import { StatCard } from '../../components/admin/StatCard';
@@ -46,7 +46,7 @@ export function Dashboard() {
 
   function load() {
     setLoading(true);
-    ingredientService.getAll().then((list) => setLowStock(list.filter(isLow))).catch(() => {});
+    ingredientService.getAll().then((list) => setLowStock(list.filter(isLow).sort(byNeed))).catch(() => {});
     menuService.getAllMenuItems().then((list) => setPhotoOf(Object.fromEntries(list.filter((m) => m.imageUrl).map((m) => [m.name, thumb(m.imageUrl)])))).catch(() => {});
     Promise.all([paymentService.getRevenueSummary(), orderService.getAllOrders(), tableService.getAllTables()])
       .then(([revenueData, all, tableList]) => {
@@ -242,7 +242,7 @@ export function Dashboard() {
                     <span style={{ fontSize: 'var(--fs-12-5, 12.5px)', fontWeight: 500, color: 'var(--accent, #DC2626)', border: '1px solid var(--border, #FCA5A5)', background: 'var(--accent-light, #FEF2F2)', borderRadius: 999, padding: '2px 9px' }}>⚠ Low</span>
                   </div>
                   <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)', marginTop: 3 }}>
-                    {qtyText(i.stock)} {i.unit} left (min {qtyText(i.alertAt)} {i.unit})
+                    {qtyText(i.stock)} {i.unit} left{i.alertAt > 0 && ` (min ${qtyText(i.alertAt)} ${i.unit})`}
                   </div>
                 </div>
                 {i.supplierPhone && (

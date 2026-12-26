@@ -334,11 +334,12 @@ async function getOrdersByTable(req, res) {
   res.json({ success: true, orders, me: { ...me, guestPhone, cancelled } });
 }
 
+// Paid, but the food is not served yet. Forgotten there: gone after 12 hours, or yesterday's would never leave.
+const paidNotServed = () => ({ status: 'paid', kitchenStep: { $in: ['placed', 'preparing', 'ready'] }, paidAt: { $gt: new Date(Date.now() - 12 * 3600 * 1000) } });
+
 // GET /api/orders/kitchen — chef/admin only. Active orders, oldest first.
 async function getKitchenOrders(req, res) {
-  // Paid ones stay until they are served. Forgotten there: gone after 12 hours, or yesterday's would never leave.
-  const still = { status: 'paid', kitchenStep: { $in: ['placed', 'preparing', 'ready'] }, paidAt: { $gt: new Date(Date.now() - 12 * 3600 * 1000) } };
-  const orders = await Order.find({ restaurant: req.restaurantId, $or: [{ status: { $in: ['placed', 'preparing', 'ready'] } }, still] })
+  const orders = await Order.find({ restaurant: req.restaurantId, $or: [{ status: { $in: ['placed', 'preparing', 'ready'] } }, paidNotServed()] })
     .populate('table', TABLE_FIELDS)
     .sort({ createdAt: 1 });
 
@@ -433,7 +434,11 @@ async function getOpenTabs(req, res) {
     tab.totalAmount += order.totalAmount;
   }
 
-  res.json({ success: true, tabs: Object.values(tabs) });
+  // Tables that paid but still wait for food: they must not look free.
+  const waiting = await Order.find({ restaurant: req.restaurantId, ...paidNotServed() }).select('table createdAt').sort({ createdAt: -1 }).lean();
+  const pending = Object.values(Object.fromEntries(waiting.filter((o) => o.table).map((o) => [o.table, { table: o.table, since: o.createdAt }]))); // the oldest order of each table
+
+  res.json({ success: true, tabs: Object.values(tabs), pending });
 }
 
 // Everything the cashier needs to print a saved bill.
