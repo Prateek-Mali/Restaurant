@@ -9,8 +9,8 @@ import { Problem } from '../Problem';
 import { D } from '../tmc/Customer';
 import { StaffButton } from '../tmc/Staff';
 
-const NEXT = { confirmed: ['cooking', 'Start preparing'], cooking: ['ready', 'Mark ready'], ready: ['collected', 'Handed over'] };
-const LABEL = { sent: 'Check payment and call', confirmed: 'Confirmed, paid', cooking: 'Preparing', ready: 'Ready to collect', collected: 'Collected', cancelled: 'Cancelled' };
+const NEXT = { confirmed: ['cooking', 'Start cooking'], cooking: ['ready', 'Mark ready'], ready: ['collected', 'Handed over'] };
+const LABEL = { sent: 'Check payment and call', confirmed: 'New, paid', cooking: 'Cooking', ready: 'Ready', collected: 'Collected', cancelled: 'Cancelled' };
 const when = (at) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const card = { background: '#FFFFFF', color: D.ink, border: `1px solid ${D.line}`, borderRadius: 16, padding: 16, display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 };
 const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: 14 };

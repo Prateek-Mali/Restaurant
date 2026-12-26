@@ -87,10 +87,16 @@ export function Ingredients() {
   }
 
   async function waste(i) {
-    const qty = window.prompt(`${i.name}: how much was thrown away? (in ${i.unit})`);
-    if (!qty || !(Number(qty) > 0)) return;
-    const note = window.prompt('Reason? (e.g. spoiled, burnt, dropped)') || '';
-    if (await run(() => ingredientService.waste(i._id, Number(qty), note), `Could not save the ${i.name} waste.`, i._id)) load();
+    if (!(i.stock > 0)) return window.alert(`There is no ${i.name} in stock.`);
+    const all = Number(qtyText(i.stock));
+    const typed = await askBox({ title: `${i.name} wasted`, text: `In stock: ${all} ${i.unit}`, ok: 'Save', fields: [
+      { label: `How much was thrown away? (${i.unit})`, input: { type: 'number', min: '0.001', max: String(all), step: 'any', inputMode: 'decimal', required: true } },
+      { label: 'Why?', choices: ['Spoiled', 'Burnt', 'Dropped', 'Other'] },
+    ] });
+    if (!typed) return;
+    const [qty, note] = typed;
+    // Everything that is shown means everything there is (0.45 may be 0.4499999).
+    if (await run(() => ingredientService.waste(i._id, Number(qty) === all ? i.stock : Number(qty), note), `Could not save the ${i.name} waste.`, i._id)) load();
   }
 
   async function remove(i) {

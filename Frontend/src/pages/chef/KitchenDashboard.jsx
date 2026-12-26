@@ -20,7 +20,7 @@ const STATION_ICON = { Kitchen: 'kitchen', Tandoor: 'tandoor', Bar: 'bar' };
 
 const COLUMN_DEFS = [
   { key: 'placed', label: 'New', color: '#EF4444' },
-  { key: 'preparing', label: 'Preparing', color: '#5FA8E0' },
+  { key: 'preparing', label: 'Cooking', color: '#5FA8E0' },
   { key: 'ready', label: 'Ready', color: '#4ADE80' },
 ];
 

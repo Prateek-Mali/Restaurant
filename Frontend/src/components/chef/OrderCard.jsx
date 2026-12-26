@@ -9,7 +9,7 @@ import { getElapsedColor, getElapsedMinutes, formatElapsedLabel } from '../../ut
 const takenOffline = (o) => o.offlineAt && `Taken ${new Date(o.offlineAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, no internet${o.kitchenTold ? '. The waiter already showed it to you' : ''}`;
 
 const ACTION_BY_STATUS = {
-  placed: { label: 'Start preparing', bg: '#5FA8E0', next: 'preparing' },
+  placed: { label: 'Start cooking', bg: '#5FA8E0', next: 'preparing' },
   preparing: { label: 'Mark ready', bg: '#4ADE80', next: 'ready' },
   ready: { label: 'Mark served', bg: '#FFFFFF', next: 'served' },
 };
@@ -20,7 +20,7 @@ const canAccept = (order) => order.status === 'placed' && !order.acceptedAt;
 const actionFor = (order, role) => (canAccept(order) || (role === 'waiter' && order.status !== 'ready') ? null : ACTION_BY_STATUS[order.status]);
 // The API enforces the same: a waiter only before it is confirmed.
 const canCancel = (order, role) => !order.paid && order.status === 'placed' && (role === 'admin' || (role === 'waiter' && !order.acceptedAt));
-const confirmText = (order) => order.status === 'placed' && (order.acceptedAt ? 'Confirmed' : 'QR order, waiting for the waiter');
+const confirmText = (order) => order.status === 'placed' && (order.acceptedAt ? 'Confirmed' : 'QR order, confirm it first');
 
 // Asks once more, so a wrong tap cancels nothing.
 function CancelOrder({ onCancel, render }) {

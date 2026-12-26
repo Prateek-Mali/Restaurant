@@ -1,8 +1,9 @@
 import { useRef } from 'react';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { D, bare } from '../../components/tmc/Customer';
+import { useNarrow } from '../../hooks/useNarrow';
 import { IconButton, Person, StaffButton, Switch } from '../../components/tmc/Staff';
-import { AMBER, BLUE, ErrorLine, Field, GREEN, PageHead, Panel, Pill, RED, Table, col, page, picked, plainInput, small, td } from '../../components/tmc/Admin';
+import { AMBER, BLUE, ErrorLine, Field, GREEN, PageHead, Panel, Pill, RED, Table, col, page, picked, plainInput, small, stay, td } from '../../components/tmc/Admin';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { roleLabel } from '../../utils/roles';
 
@@ -17,8 +18,21 @@ const short = (role) => (role === 'cashier' ? 'Cashier' : roleLabel(role));
 // Staff screen of the 2nd design. ManageStaff.jsx holds the data and the saving.
 export function StaffTmc({ staff, loading, busy, selfId, form, setForm, onSave, saving, error, onToggle, onPin, onSalary, onRemove }) {
   const nameBox = useRef(null);
+  const phone = useNarrow();
   const salaries = staff.filter((p) => p.active).reduce((s, p) => s + (p.salary || 0), 0);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  // The parts of one person: cells of the table, or a card on a phone.
+  const roleOf = (p) => <Pill icon={(ROLE[p.role] || ROLE.admin).icon} color={(ROLE[p.role] || ROLE.admin).color}>{short(p.role)}</Pill>;
+  const salaryOf = (p) => <StaffButton kind="second" icon="money" disabled={busy(p._id)} aria-label={`Salary of ${p.name}`} onClick={() => onSalary(p)}>{p.salary ? formatCurrency(p.salary) : 'Set salary'}</StaffButton>;
+  const activeOf = (p) => (
+    <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <Switch on={p.active} label={`${p.name} active`} disabled={busy(p._id)} onClick={() => onToggle(p._id)} />
+      <span style={{ fontWeight: 600, color: p.active ? GREEN : D.mut }}>{p.active ? 'Active' : 'Inactive'}</span>
+    </span>
+  );
+  const pinOf = (p, word = '') => <StaffButton kind="second" icon="password" disabled={busy(p._id)} aria-label={`Payment PIN of ${p.name}`} onClick={() => onPin(p)}>{p.hasPin ? `Change ${word}` : 'Set PIN'}</StaffButton>;
+  const removeOf = (p, style) => p._id !== selfId && <IconButton icon="delete" color={RED} label={`Remove ${p.name}`} disabled={busy(p._id)} style={style} onClick={() => window.confirm(`Remove ${p.name}? They can't sign in any more.`) && onRemove(p._id)} />;
 
   return (
     <div style={page}>
@@ -26,30 +40,32 @@ export function StaffTmc({ staff, loading, busy, selfId, form, setForm, onSave, 
         <StaffButton icon="add" onClick={() => nameBox.current?.focus()}>Add staff member</StaffButton>
       </PageHead>
 
-      <Table min={960} cols={[['Name', '19%'], ['Email', '20%'], ['Role', '13%'], ['Salary a month', '15%'], ['Active', '14%'], ['Payment PIN', '13%'], ['', '6%']]}>
-        {staff.map((p) => (
-          <tr key={p._id}>
-            <td style={td}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 12, fontWeight: 600 }}><Person name={p.name} />{p.name}</span>
-            </td>
-            <td style={{ ...td, color: D.mut }}>{p.email}</td>
-            <td style={td}><Pill icon={(ROLE[p.role] || ROLE.admin).icon} color={(ROLE[p.role] || ROLE.admin).color}>{short(p.role)}</Pill></td>
-            <td style={td}><StaffButton kind="second" icon="money" disabled={busy(p._id)} aria-label={`Salary of ${p.name}`} onClick={() => onSalary(p)}>{p.salary ? formatCurrency(p.salary) : 'Set salary'}</StaffButton></td>
-            <td style={td}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Switch on={p.active} label={`${p.name} active`} disabled={busy(p._id)} onClick={() => onToggle(p._id)} />
-                <span style={{ fontWeight: 600, color: p.active ? GREEN : D.mut }}>{p.active ? 'Active' : 'Inactive'}</span>
-              </span>
-            </td>
-            <td style={td}><StaffButton kind="second" icon="password" disabled={busy(p._id)} aria-label={`Payment PIN of ${p.name}`} onClick={() => onPin(p)}>{p.hasPin ? 'Change' : 'Set PIN'}</StaffButton></td>
-            <td style={td}>
-              {p._id !== selfId && (
-                <IconButton icon="delete" color={RED} label={`Remove ${p.name}`} disabled={busy(p._id)} style={{ marginLeft: 'auto' }} onClick={() => window.confirm(`Remove ${p.name}? They can't sign in any more.`) && onRemove(p._id)} />
-              )}
-            </td>
-          </tr>
-        ))}
-      </Table>
+      {phone && staff.map((p) => (
+        <Panel key={p._id} style={{ padding: 14, gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <Person name={p.name} />
+            <span style={{ ...col, flex: 1 }}><b style={{ fontWeight: 600 }}>{p.name}</b><span style={{ ...small, overflowWrap: 'anywhere' }}>{p.email}</span></span>
+            {removeOf(p)}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>{roleOf(p)}{activeOf(p)}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>{salaryOf(p)}{pinOf(p, 'PIN')}</div>
+        </Panel>
+      ))}
+      {!phone && (
+        <Table keep min={960} cols={[['Name', '19%'], ['Email', '20%'], ['Role', '13%'], ['Salary a month', '15%'], ['Active', '14%'], ['Payment PIN', '13%'], ['', '6%']]}>
+          {staff.map((p) => (
+            <tr key={p._id}>
+              <td style={{ ...td, ...stay, background: '#FFFFFF' }}><span style={{ display: 'flex', alignItems: 'center', gap: 12, fontWeight: 600 }}><Person name={p.name} />{p.name}</span></td>
+              <td style={{ ...td, color: D.mut }}>{p.email}</td>
+              <td style={td}>{roleOf(p)}</td>
+              <td style={td}>{salaryOf(p)}</td>
+              <td style={td}>{activeOf(p)}</td>
+              <td style={td}>{pinOf(p)}</td>
+              <td style={td}>{removeOf(p, { marginLeft: 'auto' })}</td>
+            </tr>
+          ))}
+        </Table>
+      )}
 
       <Panel title="Add staff member" icon="person">
         <form

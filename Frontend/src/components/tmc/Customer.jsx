@@ -195,16 +195,16 @@ export function CartLineNew({ line, onInc, onDec, onNote, onEdit }) {
   );
 }
 
-const STEPS = ['Placed', 'Cooking', 'Ready', 'Served'];
+const STEPS = ['New', 'Cooking', 'Ready', 'Served'];
 
 // Order progress: four 5 px bars, yellow up to now.
-export function Progress({ stage, accepted, last }) {
+export function Progress({ stage, last }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 6, width: '100%' }}>
       {STEPS.map((s, i) => (
         <div key={s} style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 16, fontWeight: i === stage ? 700 : 500, color: i <= stage ? D.ink : D.mut }}>
           <div style={{ height: 5, borderRadius: 3, background: i <= stage ? D.brass : D.line }} />
-          {accepted && i === 0 ? 'Accepted' : last && i === STEPS.length - 1 ? last : s}
+          {last && i === STEPS.length - 1 ? last : s}
         </div>
       ))}
     </div>

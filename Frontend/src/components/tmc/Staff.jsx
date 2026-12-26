@@ -211,6 +211,7 @@ export function TableTypePicker({ value = 4, onChange, label = 'Table type' }) {
 // Table on the floor: the table drawing coloured by state, number and icon inside.
 const FLOOR = {
   free: { chair: 'var(--border-strong, #C9C4B8)', top: '#FFFFFF', edge: 'var(--faint, #8C877B)', ink: D.ink, icon: 'add' },
+  new: { chair: '#A3341F', top: '#A3341F', edge: '#A3341F', ink: '#FFFFFF', icon: 'new' },
   kitchen: { chair: D.brass, top: D.brass, edge: D.brass, ink: D.ink, icon: 'kitchen' },
   ready: { chair: '#1E6B41', top: '#1E6B41', edge: '#1E6B41', ink: '#FFFFFF', icon: 'food-ready' },
   eating: { chair: D.ink, top: D.ink, edge: D.ink, ink: '#FFFFFF', icon: 'eating' },

@@ -101,6 +101,10 @@ to{transform:scaleY(1.12) skewX(5deg)}
 /* 2nd design page margins (phones override this below). */
 :where([data-tmc]) .admin-main{padding:26px 28px 32px !important}
 
+/* The yellow bar at the bottom of Quick bill and Take order. Beside the side menu, never over it (Sign out is there). */
+.see-bar{left:14px}
+@media (min-width:801px){.admin-main .see-bar{left:264px}}
+
 /* Admin on phones (all looks): the side menu slides in from a slim top bar. !important beats inline styles. */
 .admin-topbar,.admin-backdrop{display:none}
 @media (max-width:800px){

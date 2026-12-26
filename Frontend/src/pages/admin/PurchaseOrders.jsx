@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { D } from '../../components/tmc/Customer';
 import { IconButton, StaffButton } from '../../components/tmc/Staff';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
-import { AMBER, Empty, ErrorLine, Field, GREEN, Panel, Pill, RED, col, field, line, small } from '../../components/tmc/Admin';
+import { AMBER, Empty, ErrorLine, Field, Fold, GREEN, Pill, RED, col, field, line, small } from '../../components/tmc/Admin';
 import ingredientService, { qtyText, isLow, whatsappLink } from '../../services/ingredientService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { apiMessage } from '../../utils/apiMessage';
@@ -73,7 +73,8 @@ export function PurchaseOrders({ items, restaurantName, onReceived }) {
   }
 
   return (
-    <Panel title="Purchase orders" icon="received" right={!draft && <StaffButton icon="add" disabled={!items.length} onClick={() => { setError(''); setDraft({ name: '', phone: '', rows: low.length ? rowsFor(low) : [{ id: '', qty: '' }] }); }}>New order</StaffButton>}>
+    <Fold title={`Purchase orders${open.length ? ` (${open.length} open)` : ''}`} icon="received">
+      {!draft && <div><StaffButton icon="add" disabled={!items.length} onClick={() => { setError(''); setDraft({ name: '', phone: '', rows: low.length ? rowsFor(low) : [{ id: '', qty: '' }] }); }}>New order</StaffButton></div>}
       {draft && (
         <form onSubmit={save} style={box}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 12 }}>
@@ -156,6 +157,6 @@ export function PurchaseOrders({ items, restaurantName, onReceived }) {
         </div>
       ))}
       {done.length > 0 && <StaffButton kind="quiet" icon={past ? 'less' : 'open-list'} style={{ alignSelf: 'flex-start' }} onClick={() => setPast(!past)}>{past ? 'Hide past orders' : `Past orders (${done.length})`}</StaffButton>}
-    </Panel>
+    </Fold>
   );
 }

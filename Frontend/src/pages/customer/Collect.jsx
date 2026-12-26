@@ -73,7 +73,7 @@ export function Collect() {
                 {line && <p style={{ ...mut, marginTop: 6 }}>{line}</p>}
                 {status === 'cancelled' && <p style={{ ...p, marginTop: 6 }}>{o.cancelReason}. {o.paid && 'If your money was taken, the restaurant returns it.'}</p>}
               </div>
-              {paid && <Progress stage={STAGE[status]} accepted={status === 'confirmed'} last="Picked up" />}
+              {paid && <Progress stage={STAGE[status]} last="Picked up" />}
               <div style={{ ...card, gap: 4 }}>
                 <span style={mut}>Pickup</span>
                 <strong style={{ fontSize: 22 }}>{clock(o.collectAt)}, {niceDay(o.collectAt)}</strong>

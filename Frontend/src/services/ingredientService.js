@@ -30,7 +30,8 @@ export function expiry(i, today = new Date()) {
 }
 // Days it keeps: set by the admin, else the usual for this product. 0 = does not expire, null = not known.
 export const shelfOf = (i) => i.shelfDays ?? i.usualDays ?? null;
-export const isLow = (i) => i.alertAt > 0 && i.stock <= i.alertAt;
+// To buy: at or below its alert level, or nothing left at all.
+export const isLow = (i) => i.stock <= 0 || (i.alertAt > 0 && i.stock <= i.alertAt);
 
 // WhatsApp link to a supplier listing the low items.
 export function whatsappLink(phone, supplierName, items, restaurantName) {
