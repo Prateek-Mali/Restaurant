@@ -4,6 +4,7 @@ import { TmcIcon } from '../tmc/TmcIcon';
 import { useAuth } from '../../hooks/useAuth';
 import { useNarrow } from '../../hooks/useNarrow';
 import { PageTabs, rowActive } from './PageTabs';
+import { HelpLink } from './HelpLink';
 import { WorkClock } from '../chef/WorkClock';
 import { WaiterCalls } from '../chef/WaiterCalls';
 import { OfflineOrders } from '../chef/OfflineOrders';
@@ -70,6 +71,7 @@ export function ChefLayout() {
             </div>
           </a>
           {!narrow && <nav style={{ display: 'flex', gap: 6, flexWrap: 'wrap', flex: '1 1 300px', minWidth: 0 }}>{tabLinks}</nav>}
+          <HelpLink style={{ fontWeight: 500, padding: '0 12px' }} />
           <button onClick={logout} aria-label="Sign out" style={{ border: 0, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 8, borderRadius: 12, minHeight: 44, padding: '0 12px', cursor: 'pointer' }}>
             <TmcIcon name="sign-out" size={20} />
             {!narrow && 'Sign out'}

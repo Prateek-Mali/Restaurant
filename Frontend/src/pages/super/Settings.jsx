@@ -61,7 +61,7 @@ export function Settings() {
       <Card style={{ marginBottom: 16 }}>
         <h2 style={h2}>Support</h2>
         <Field label="Phone or WhatsApp" type="tel" value={form.supportPhone} onChange={set('supportPhone')} maxLength={20} />
-        <Field label="Email" type="email" value={form.supportEmail} onChange={set('supportEmail')} maxLength={100} hint="Owners see these when their plan is ending or has ended" />
+        <Field label="Email" type="email" value={form.supportEmail} onChange={set('supportEmail')} maxLength={100} hint="The Help button of every restaurant opens WhatsApp to this phone number (the email only when there is no number). Owners also see these when their plan is ending." />
       </Card>
       <Card style={{ marginBottom: 16 }}>
         <h2 style={h2}>Free trial and reminder</h2>
