@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import billService from '../../services/billService';
 import { BillPrint } from '../../components/BillPrint';
 import { printBill } from '../../utils/printBill';
@@ -8,6 +9,9 @@ import { apiMessage } from '../../utils/apiMessage';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { PAY_MODES, paidByText } from '../../utils/payment';
 import { Btn, C, Card, ErrorText, Field, Modal, PageTitle } from '../super/ui';
+import { BillsSwitch } from '../../components/admin/PageSwitch';
+import { PageHead, page } from '../../components/tmc/Admin';
+import { useIsNew } from '../../hooks/useLook';
 import { DayBook } from './DayBook';
 import { daysAgo } from './Reports';
 
@@ -21,15 +25,26 @@ const when = (d) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month:
 const quiet = { color: C.muted, fontSize: 'var(--fs-13, 13px)' };
 const input = { font: 'inherit', fontSize: 16, color: C.ink, minHeight: 44, width: '100%', boxSizing: 'border-box', padding: '0 10px', borderRadius: 10, border: `1.5px solid ${C.line}`, background: '#FFFFFF' };
 
-// Two views: every bill, or one line per day.
+// Two views: every bill, or one line per day (?view=days). BillsSwitch moves between them and Quick bill.
 export function Bills() {
-  const [view, setView] = useState('bills');
-  const tab = (key, name) => <Btn kind={view === key ? 'dark' : 'ghost'} style={{ minHeight: 44 }} aria-pressed={view === key} onClick={() => setView(key)}>{name}</Btn>;
+  const isNew = useIsNew();
+  const [params] = useSearchParams();
+  const days = params.get('view') === 'days';
+  const sub = days ? 'One line for each day, on the day the bill was paid.' : "Every paid bill, newest first. A bill can't be changed or deleted, only cancelled.";
   return (
     <div>
-      <PageTitle title="Bills" subtitle={view === 'bills' ? "Every paid bill, newest first. A bill can't be changed or deleted, only cancelled." : 'One line for each day, on the day the bill was paid.'} />
-      <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>{tab('bills', 'All bills')}{tab('days', 'Day book')}</div>
-      {view === 'bills' ? <BillList /> : <DayBook input={input} />}
+      {isNew ? (
+        <div style={{ ...page, marginBottom: 18 }}>
+          <PageHead title="Bills" sub={sub} />
+          <BillsSwitch />
+        </div>
+      ) : (
+        <>
+          <BillsSwitch style={{ marginBottom: 20 }} />
+          <PageTitle title="Bills" subtitle={sub} />
+        </>
+      )}
+      {days ? <DayBook input={input} /> : <BillList />}
     </div>
   );
 }

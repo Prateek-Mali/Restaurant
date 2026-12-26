@@ -1,5 +1,5 @@
 import { QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
-import { TablesSwitch } from '../../components/admin/TablesSwitch';
+import { TablesSwitch } from '../../components/admin/PageSwitch';
 import { useEffect, useRef, useState } from 'react';
 import { Problem } from '../../components/Problem';
 import { ServerNote } from '../../components/chef/ServerNote';

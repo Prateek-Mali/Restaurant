@@ -18,7 +18,6 @@ const ICONS = {
   floor: 'M4 10h16M6 10v9M18 10v9M8 6h8a2 2 0 0 1 2 2v2H6V8a2 2 0 0 1 2-2z',
   'quick-bill': 'M13 3 5 13h6l-1 8 9-11h-6z',
   menu: 'M4 3v7a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V3M6 12v9M17 3c-1.7 0-3 2-3 5s1.3 4 3 4v9M17 3v18',
-  plan: 'M3 3h18v18H3zM3 9h7M10 3v10M14 21v-7h7',
   bookings: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
   collect: 'M5 8h14l-1.2 12H6.2zM9 10V7a3 3 0 0 1 6 0v3',
   customers: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
@@ -46,12 +45,10 @@ export function Icon({ name, size = 18 }) {
 
 const NAV_ITEMS = [
   { to: '/sonnet', label: 'Dashboard', icon: 'dashboard', end: true },
-  { to: '/sonnet/floor', also: '/sonnet/tables', label: 'Tables', icon: 'floor' },
-  { to: '/sonnet/quick-bill', label: 'Quick bill', icon: 'quick-bill' },
-  { to: '/sonnet/bills', label: 'Bills', icon: 'bills' },
+  { to: '/sonnet/floor', also: ['/sonnet/floor-plan', '/sonnet/tables'], label: 'Tables', icon: 'floor' },
+  { to: '/sonnet/quick-bill', also: ['/sonnet/bills'], label: 'Bills', icon: 'bills' },
   { to: '/sonnet/close-day', label: 'Close day', icon: 'close-day' },
   { to: '/sonnet/menu', label: 'Menu', icon: 'menu' },
-  { to: '/sonnet/floor-plan', label: 'Floor plan', icon: 'plan' },
   { to: '/sonnet/bookings', label: 'Bookings', icon: 'bookings' },
   { to: '/sonnet/collect', label: 'Orders to collect', icon: 'collect' },
   { to: '/sonnet/customers', label: 'Customers', icon: 'customers' },
@@ -70,7 +67,7 @@ const NAV_ITEMS = [
 const OUTLETS = { to: '/sonnet/outlets', label: 'My outlets', icon: 'outlets' };
 
 // The design's icon for each menu row (New look).
-const NEW_ICON = { printer: 'print', floor: 'table', plan: 'move', bookings: 'booking', collect: 'cart', staff: 'people', attendance: 'login', customers: 'person', activity: 'time', expenses: 'money', bills: 'bill', 'close-day': 'yes', outlets: 'restaurant', details: 'note', account: 'password', logout: 'sign-out' };
+const NEW_ICON = { printer: 'print', floor: 'table', bookings: 'booking', collect: 'cart', staff: 'people', attendance: 'login', customers: 'person', activity: 'time', expenses: 'money', bills: 'bill', 'close-day': 'yes', outlets: 'restaurant', details: 'note', account: 'password', logout: 'sign-out' };
 
 const initials = (name = '') => { const w = name.split(/\s+/).filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join('') : w[0] || 'R').slice(0, 3).toUpperCase(); };
 
@@ -121,8 +118,8 @@ export function AdminLayout() {
               key={item.to}
               to={item.to}
               end={item.end}
-              // Tables has two addresses: item.also is the second one
-              style={({ isActive: exact }, isActive = exact || pathname === item.also) => ({
+              // Tables and Bills have more than one address: item.also has the others
+              style={({ isActive: exact }, isActive = exact || item.also?.includes(pathname)) => ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: 12,

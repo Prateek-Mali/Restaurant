@@ -1,3 +1,4 @@
+import { BillsSwitch } from '../../components/admin/PageSwitch';
 import { OldPrice } from '../../components/OldPrice';
 import { Guests } from '../../components/chef/Guests';
 import { useState } from 'react';
@@ -91,9 +92,10 @@ export function QuickBillTmc({ cache, table, dishes, lines, search, setSearch, o
 
   return (
     <div style={{ ...page, padding: inAdmin ? `0 0 ${stacked ? 60 : 0}px` : narrow ? '18px 14px 90px' : `24px 24px ${stacked ? 90 : 32}px`, boxSizing: 'border-box' }}>
-      <PageHead title="Quick bill" sub="Tap dishes to make a bill">
+      <PageHead title={inAdmin ? 'Bills' : 'Quick bill'} sub="Tap dishes to make a bill">
         <Pill icon="offline" color={online ? GREEN : AMBER}>{online ? 'Works without internet' : 'No internet, bills are saved here'}</Pill>
       </PageHead>
+      {inAdmin && <BillsSwitch />}
 
       {failed.length > 0 && (
         <Panel icon="problem" title="These bills could not be uploaded">

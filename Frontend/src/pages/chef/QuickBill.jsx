@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { BillsSwitch } from '../../components/admin/PageSwitch';
 import { useAuth } from '../../hooks/useAuth';
 import { pinRefused } from '../../services/api';
 import orderService from '../../services/orderService';
@@ -30,14 +32,32 @@ const load = (key, fallback) => {
   }
 };
 const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+// The bill being made, kept for an hour in this tab, so a look at All bills or a refresh loses nothing.
+const readDraft = (key) => {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(key));
+    return d && Date.now() - d.at < 3600000 ? d : {};
+  } catch {
+    return {};
+  }
+};
+const saveDraft = (key, d) => {
+  try {
+    if (d.lines.length) sessionStorage.setItem(key, JSON.stringify({ ...d, at: Date.now() }));
+    else sessionStorage.removeItem(key);
+  } catch { /* storage is blocked */ }
+};
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
 
 export function QuickBill() {
   const { user } = useAuth();
   const isNew = useIsNew();
+  const inAdmin = useLocation().pathname.startsWith('/sonnet');
   const rid = user?.restaurant?.id || 'x';
   const cacheKey = `qbMenu:${rid}`;
   const queueKey = `qbQueue:${rid}`;
+  const draftKey = `qbDraft:${rid}`;
+  const [draft] = useState(() => readDraft(draftKey));
 
   const [cache, setCache] = useState(() => load(cacheKey, null)); // { tables, tableId, menu, info, at }
   const [queue, setQueue] = useState(() => {
@@ -50,15 +70,19 @@ export function QuickBill() {
   });
   const [payMode, setPayMode] = useState('cash');
   const [online, setOnline] = useState(navigator.onLine);
-  const [lines, setLines] = useState([]);
+  const [lines, setLines] = useState(draft.lines || []);
   const [search, setSearch] = useState('');
   const [picking, setPicking] = useState(null);
-  const [disc, setDisc] = useState({ type: 'amount', value: '' });
-  const [guests, setGuests] = useState('');
+  const [disc, setDisc] = useState(draft.disc || { type: 'amount', value: '' });
+  const [guests, setGuests] = useState(draft.guests || '');
   const [bill, setBill] = useState(null);
   const [error, setError] = useState('');
   const [noMenu, setNoMenu] = useState(false); // the last try to load the menu failed
   const syncing = useRef(false);
+  const making = useRef(false); // a bill is on its way: a second tap must not make it again
+  useEffect(() => {
+    if (!making.current) saveDraft(draftKey, { lines, disc, guests });
+  }, [draftKey, lines, disc, guests]);
 
   // The device's storage is the real list: write it at once, so an upload started right
   // after a new bill already sees it.
@@ -156,7 +180,7 @@ export function QuickBill() {
   const off = Math.min(total, Math.round((disc.type === 'percent' ? (total * Math.min(value, 100)) / 100 : value) * 100) / 100);
 
   async function makeBill() {
-    if (!lines.length || !table) return;
+    if (!lines.length || !table || making.current) return;
     setError('');
     const entry = {
       clientId: newId(),
@@ -173,9 +197,13 @@ export function QuickBill() {
       area: table.area,
     };
     setQueueSaved((q) => [...q, entry]); // saved on the phone first, so it is never lost
+    saveDraft(draftKey, { lines: [] }); // now, not after the upload: leaving this screen meanwhile must not bring a paid bill back
+    making.current = true;
     const saved = await sync();
+    making.current = false;
     if (saved.refused) {
       setQueueSaved((q) => q.filter((b) => b.clientId !== entry.clientId)); // no PIN, no bill: the dishes stay on the screen
+      saveDraft(draftKey, { lines, disc, guests });
       return setError(saved.refused);
     }
     const info = cache.info || {};
@@ -259,10 +287,11 @@ export function QuickBill() {
     );
 
   return (
-    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 20px 40px', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
+    <div style={{ maxWidth: inAdmin ? 'none' : 1100, margin: '0 auto', padding: inAdmin ? 0 : '24px 20px 40px', fontFamily: 'var(--font, Inter), system-ui, sans-serif', color: 'var(--text, #111111)' }}>
+      {inAdmin && <BillsSwitch style={{ marginBottom: 20 }} />}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
         <div>
-          <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 26 }}>Quick bill</div>
+          <div style={{ fontFamily: 'var(--font-head, Inter), system-ui, sans-serif', fontWeight: 'var(--head-weight, 800)', fontSize: 26 }}>{inAdmin ? 'Bills' : 'Quick bill'}</div>
           <div style={{ fontSize: 'var(--fs-13, 13px)', color: 'var(--muted, #6B7280)' }}>Works without internet. Bills upload by themselves when it is back.</div>
         </div>
         <div style={{ fontSize: 'var(--fs-13, 13px)', fontWeight: 700, padding: '6px 12px', borderRadius: 999, background: online ? 'var(--green-bg, #E6F4EA)' : '#FDE8E1', color: online ? 'var(--green, #1E7B3A)' : 'var(--accent-dark, #B91C1C)' }}>
@@ -296,7 +325,7 @@ export function QuickBill() {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
           <div style={{ ...box, flex: '1 1 420px', minWidth: 0 }}>
             <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-              <input aria-label="Search dish" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search dish" style={{ flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-14, 14px)' }} />
+              <input aria-label="Search dish" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search dish" style={{ flex: 1, minWidth: 0, padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border, #E5E7EB)', fontSize: 'var(--fs-14, 14px)' }} />
               <select
                 value={cache.tableId}
                 onChange={(e) => pickTable(e.target.value)}
