@@ -676,7 +676,7 @@ export function ReportsTmc() {
                 <>
                   <div style={{ display: 'flex', gap: 4, height: 92 }}>
                     {where.filter((w) => w[1] > 0).map(([t, v, bg, c]) => (
-                      <div key={t} title={t} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 12, fontWeight: 700, fontSize: 21, ...num, flex: `${v} 1 0`, minWidth: 0, background: bg, color: c, overflow: 'hidden' }}>{v >= 8 ? `₹${v}` : v}</div>
+                      <div key={t} title={t} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 12, fontWeight: 700, fontSize: 21, ...num, flex: `${v} 1 0`, minWidth: 0, background: bg, color: c, overflow: 'hidden' }}>{v >= 8 ? `₹${v}` : v >= 5 ? v : ''}</div>
                     ))}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
