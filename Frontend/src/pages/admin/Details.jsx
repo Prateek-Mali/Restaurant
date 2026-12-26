@@ -69,6 +69,16 @@ export function Details() {
       </Card>
       <Card>
         <form onSubmit={save}>
+          <div id="hours" style={{ border: `1px solid ${C.line}`, borderRadius: 12, padding: '14px 14px 0', marginBottom: 16 }}>
+            <b style={{ color: C.ink }}>Opening hours</b>
+            {!(data.openAt && data.closeAt) && <div role="status" style={{ color: '#A3341F', fontWeight: 600, marginTop: 4 }}>Not set yet, so customers can&apos;t order for pickup.</div>}
+            <div style={{ ...two, marginTop: 10 }}>
+              <Field label="Opens at" type="time" value={form.openAt} onChange={set('openAt')} hint="Every day. Customers can book and pick up only in these hours." />
+              <Field label="Closes at" type="time" value={form.closeAt} onChange={set('closeAt')} hint="After midnight is fine, e.g. 01:00 am" />
+            </div>
+            <Btn kind="primary" type="submit" disabled={state === 'saving' || uploading} style={{ minHeight: 44, marginBottom: 14 }}>{state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved ✓' : 'Save hours'}</Btn>
+            <ErrorText>{error}</ErrorText>
+          </div>
           <Field label="Restaurant name" value={form.name} onChange={set('name')} required maxLength={100} />
           <Field label="Address (printed on bill)" value={form.address} onChange={set('address')} maxLength={300} />
           <div style={two}>
@@ -95,10 +105,6 @@ export function Details() {
             <div style={{ color: C.body, marginTop: 4 }}>
               Customers see your menu and book a table here: <a href={`/r/${data.id}`} target="_blank" rel="noreferrer" style={{ color: C.ink, fontWeight: 600, overflowWrap: 'anywhere' }}>{`${window.location.origin}/r/${data.id}`}</a>
             </div>
-          </div>
-          <div style={two}>
-            <Field label="Opens at" type="time" value={form.openAt} onChange={set('openAt')} hint="Every day. Customers can book and pick up only in these hours." />
-            <Field label="Closes at" type="time" value={form.closeAt} onChange={set('closeAt')} hint="Empty = hours not shown, any time can be booked, and no pickup orders" />
           </div>
           <Field label="Public phone" type="tel" value={form.phone} onChange={set('phone')} maxLength={16} hint="Everyone can see this number on your website. Empty = not shown" />
           <ErrorText>{error}</ErrorText>
