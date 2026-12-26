@@ -12,6 +12,7 @@ import { useIsNew } from '../../hooks/useLook';
 import { UNPAID_STATUSES } from '../../hooks/useActiveOrder';
 import { Problem } from '../../components/Problem';
 import { apiMessage } from '../../utils/apiMessage';
+import { TapTips } from '../../components/customer/TapTips';
 import { MainButton } from '../../components/tmc/Customer';
 
 export function Bill() {
@@ -209,7 +210,7 @@ export function Bill() {
         </div>
         <div className="no-print" style={{ flexShrink: 0, padding: '12px 18px 16px', borderTop: '1px solid var(--border, #E9E6DF)', display: 'flex', flexDirection: 'column', gap: 6 }}>
           {upiId ? (
-            <MainButton price={grandTotal} onClick={showPay}>Pay by UPI</MainButton>
+            <><MainButton tip="pay" price={grandTotal} onClick={showPay}>Pay by UPI</MainButton><TapTips tableId={tableId} tips={['pay']} /></>
           ) : (
             <p style={{ margin: 0, padding: '10px 0', textAlign: 'center', fontWeight: 600, fontSize: 18 }}>Please pay {formatCurrency(grandTotal)} at the counter</p>
           )}

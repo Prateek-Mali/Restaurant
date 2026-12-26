@@ -22,6 +22,7 @@ import { useIsNew } from '../../hooks/useLook';
 import { MenuList, MenuLoading } from '../../components/tmc/MenuList';
 import { D, bare, CallWaiterButton, BrowseButton, BrowseRow, Sheet, WaiterChoices, VegMarkNew } from '../../components/tmc/Customer';
 import { useHappyMenu } from '../../hooks/useHappyMenu';
+import { TapTips } from '../../components/customer/TapTips';
 import { HappyBanner } from '../../components/customer/HappyBanner';
 import { Problem } from '../../components/Problem';
 import { apiMessage, wrongLink } from '../../utils/apiMessage';
@@ -31,7 +32,7 @@ export function Menu() {
   const { id: tableId, outside, site, menu, cart } = usePlace();
   const navigate = useNavigate();
   const { lineList, totalQuantity, subtotal, addItem, reprice, incItem, decItem, clearCart } = useCart();
-  const { hasActiveOrder, latestStatus, total, me } = useActiveOrder(outside ? undefined : tableId);
+  const { hasActiveOrder, latestStatus, total, me, loading: orderLoading } = useActiveOrder(outside ? undefined : tableId);
   const { taxonomy, loading: taxonomyLoading, failed: taxonomyFailed, reload: reloadTaxonomy } = useMenuTaxonomy(tableId);
   const { user: signedIn } = useAuth();
   const user = outside ? null : signedIn; // staff looking at their own website are visitors there
@@ -297,6 +298,11 @@ export function Menu() {
             )}
           </div>
         </>
+      )}
+
+      {/* Not for staff, the website or a table that already ordered. */}
+      {isNew && !outside && !user?.restaurant && !paused && !orderLoading && !hasActiveOrder && !calling && !browsing && (
+        <TapTips start tableId={tableId} lang={lang} tips={picking ? ['size'] : totalQuantity > 0 ? ['cart'] : ['type', 'add']} />
       )}
 
       {picking && (

@@ -115,3 +115,8 @@ to{transform:scaleY(1.12) skewX(5deg)}
 .admin-table{overflow-x:auto !important}
 .admin-table>div{min-width:720px;box-sizing:border-box}
 }
+
+/* The ring around the button a tip points at (TapTips.jsx) */
+@keyframes tmc-point{50%{opacity:.35}}
+.tmc-point{animation:tmc-point 1.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.tmc-point{animation:none}}

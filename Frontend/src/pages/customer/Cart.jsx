@@ -18,6 +18,7 @@ import { useIsNew } from '../../hooks/useLook';
 import { MainButton, SecondButton } from '../../components/tmc/Customer';
 import { TmcIcon } from '../../components/tmc/TmcIcon';
 import { apiMessage } from '../../utils/apiMessage';
+import { TapTips } from '../../components/customer/TapTips';
 import { usePlace } from '../../utils/outside';
 
 // This cart's own id, kept until the order is in. If the reply is lost on bad internet, the next tap sends
@@ -138,7 +139,7 @@ export function Cart() {
                 </div>
                 <strong style={{ fontSize: 22 }}>{formatCurrency(subtotal)}</strong>
               </div>
-              <MainButton disabled={placing} onClick={handlePlaceOrder}>
+              <MainButton tip="place" disabled={placing} onClick={handlePlaceOrder}>
                 {placing ? (staff ? 'Sending…' : 'Checking location & placing order…') : staff ? 'Send to kitchen' : next}
               </MainButton>
               </>
@@ -160,6 +161,7 @@ export function Cart() {
           </div>
         </>
       )}
+      {isNew && !outside && !staff && lineList.length > 0 && !placing && !askPhone && !editing && <TapTips tableId={tableId} tips={['qty', 'place']} />}
       {askPhone && (
         <PhoneCheck
           tableId={tableId}
