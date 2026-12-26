@@ -4,7 +4,7 @@ import tableService from '../../services/tableService';
 import { TableCard } from '../../components/admin/TableCard';
 import { QRCodeModal } from '../../components/admin/QRCodeModal';
 import { PhoneCheckSwitch } from '../../components/admin/QrOrderingSwitch';
-import { TablesSwitch } from '../../components/admin/TablesSwitch';
+import { TablesSwitch } from '../../components/admin/PageSwitch';
 import { LocationSetting } from '../../components/admin/LocationSetting';
 import { useAuth } from '../../hooks/useAuth';
 import { useIsNew } from '../../hooks/useLook';

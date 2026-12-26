@@ -3,7 +3,7 @@ import { IconButton, StaffButton, TableBadge, TableTypePicker } from '../../comp
 import { AMBER, Empty, ErrorLine, Field, GREEN, PageHead, Panel, Pill, RED, col, field, page, small } from '../../components/tmc/Admin';
 import { LocationSetting } from '../../components/admin/LocationSetting';
 import { PhoneCheckSwitch, QrOrderingSwitch } from '../../components/admin/QrOrderingSwitch';
-import { TablesSwitch } from '../../components/admin/TablesSwitch';
+import { TablesSwitch } from '../../components/admin/PageSwitch';
 import { printQr } from '../../components/admin/TableCard';
 
 // QR & settings side of the admin's Tables page, 2nd design. ManageTables.jsx holds the data and the saving.

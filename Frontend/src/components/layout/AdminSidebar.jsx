@@ -47,8 +47,7 @@ export function Icon({ name, size = 18 }) {
 const NAV_ITEMS = [
   { to: '/sonnet', label: 'Dashboard', icon: 'dashboard', end: true },
   { to: '/sonnet/floor', also: '/sonnet/tables', label: 'Tables', icon: 'floor' },
-  { to: '/sonnet/quick-bill', label: 'Quick bill', icon: 'quick-bill' },
-  { to: '/sonnet/bills', label: 'Bills', icon: 'bills' },
+  { to: '/sonnet/quick-bill', also: '/sonnet/bills', label: 'Bills', icon: 'bills' },
   { to: '/sonnet/close-day', label: 'Close day', icon: 'close-day' },
   { to: '/sonnet/menu', label: 'Menu', icon: 'menu' },
   { to: '/sonnet/floor-plan', label: 'Floor plan', icon: 'plan' },
@@ -121,7 +120,7 @@ export function AdminLayout() {
               key={item.to}
               to={item.to}
               end={item.end}
-              // Tables has two addresses: item.also is the second one
+              // Tables and Bills have two addresses: item.also is the second one
               style={({ isActive: exact }, isActive = exact || pathname === item.also) => ({
                 display: 'flex',
                 alignItems: 'center',
